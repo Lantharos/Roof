@@ -1,6 +1,8 @@
-use adler::{AppOptions, Edges, Layer, LayerOptions, Role, run_script};
+mod feeds;
 
-const HEIGHT: u32 = 64;
+use adler::{AppOptions, Edges, KeyboardMode, Layer, LayerOptions, Role, run_script};
+
+const HEIGHT: u32 = 48;
 
 fn main() -> Result<(), adler::Error> {
     run_script(
@@ -15,12 +17,16 @@ fn main() -> Result<(), adler::Error> {
                     top: false,
                 },
                 exclusive_zone: HEIGHT as i32,
-                keyboard: false,
+                keyboard: KeyboardMode::None,
             }),
             width: 0,
             height: HEIGHT,
             list_toplevels: true,
         },
         include_str!(concat!(env!("OUT_DIR"), "/main.js")),
+        vec![
+            Box::new(roof_settings::DesktopFeed::new()?),
+            Box::new(feeds::Status::start()?),
+        ],
     )
 }

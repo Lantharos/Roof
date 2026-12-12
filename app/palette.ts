@@ -1,0 +1,33 @@
+import type { Color } from "@lantharos/adler";
+
+const ink = (light: number, dark: number = light): Color => ({ light: hex("#1b1b1f", light), dark: hex("#ffffff", dark) });
+const fill = (alpha: number): Color => ink(alpha * 0.7, alpha);
+const field = (light: number, dark: number): Color => ({ light: hex("#1b1b1f", light * 0.7), dark: hex("#000000", dark) });
+
+function hex(base: string, alpha: number): string {
+  return base + Math.round(alpha * 255).toString(16).padStart(2, "0");
+}
+
+export const palette = {
+  ink: ink(1),
+  quiet: ink(0.65, 0.72),
+  dot: ink(0.6),
+  hover: fill(0.1),
+  plate: fill(0.15),
+  pressed: fill(0.15),
+  focus: fill(0.17),
+  tile: fill(0.12),
+  "tile-pressed": fill(0.2),
+  row: fill(0.09),
+  field: field(0.13, 0.3),
+  "field-hover": field(0.18, 0.38),
+  "field-pressed": field(0.26, 0.5),
+  paper: { light: "#ffffff", dark: "#15171a" },
+  glass: { light: "#fafafc57", dark: "#00000000" },
+  "glass-deep": { light: "#fafafc85", dark: "#1414184d" },
+  scrim: { light: "#f6f6f93d", dark: "#0a0a0e47" },
+  "power-pressed": fill(0.24),
+  "power-checked": fill(0.14),
+  action: fill(0.12),
+  "action-pressed": fill(0.2),
+} satisfies Record<string, Color>;

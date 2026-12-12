@@ -1,0 +1,99 @@
+import { after, controlToplevel, createSignal, every, onCleanup, symbol, toplevels, tw } from "@lantharos/adler";
+
+import { palette } from "../../../app/palette.ts";
+import { batterySvg, BATTERY_WIDTH } from "./battery.ts";
+import { battery, desktop, network, sound, type Network, type Sound } from "./feeds.ts";
+
+const MINUTE = 60_000;
+const statusButton = tw("h-10 flex items-center gap-3 px-2 rounded-xl hover:bg-hover active:bg-pressed");
+const clockButton = tw("h-10 flex-col items-end justify-center px-2 rounded-xl hover:bg-hover active:bg-pressed");
+
+function networkSymbol(state: Network | undefined): string {
+  switch (state?.kind) {
+    case "wired":
+      return "network-wired";
+    case "connecting":
+      return "network-wireless-acquiring";
+    case "wireless": {
+      const strength = state.strength ?? 0;
+      const level = strength > 80 ? "excellent" : strength > 55 ? "good" : strength > 30 ? "ok" : strength > 5 ? "weak" : "none";
+      return `network-wireless-signal-${level}`;
+    }
+    default:
+      return "network-offline";
+  }
+}
+
+function soundSymbol(state: Sound | undefined): string {
+  const percent = state?.percent ?? 0;
+  if (!state?.present || state.muted || percent === 0) return "audio-volume-muted";
+  if (percent > 100) return "audio-volume-overamplified";
+  return percent < 34 ? "audio-volume-low" : percent < 67 ? "audio-volume-medium" : "audio-volume-high";
+}
+
+function Symbol(props: { name: () => string }) {
+  return <image class="size-4" src={() => symbol(props.name())} fit="contain" tint={palette.ink} />;
+}
+
+function Status() {
+  return (
+    <view style={statusButton}>
+      <Symbol name={() => networkSymbol(network())} />
+      <Symbol name={() => soundSymbol(sound())} />
+      {() => {
+        const state = battery();
+        return state?.present && <image style={{ width: BATTERY_WIDTH, height: 16 }} src={() => batterySvg(state)} fit="contain" />;
+      }}
+    </view>
+  );
+}
+
+function minutes() {
+  const [now, setNow] = createSignal(new Date());
+  let stop = () => {};
+  const start = after(MINUTE - (Date.now() % MINUTE), () => {
+    setNow(new Date());
+    stop = every(MINUTE, () => setNow(new Date()));
+  });
+  onCleanup(() => {
+    start();
+    stop();
+  });
+  return now;
+}
+
+function Clock() {
+  const now = minutes();
+  const date = () => now().toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  const time = () => now().toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", hour12: desktop()?.twelveHour ?? false });
+  return (
+    <view style={clockButton}>
+      <view class="text-xs font-medium text-ink">{date}</view>
+      <view class="text-xs font-medium text-ink">{time}</view>
+    </view>
+  );
+}
+
+let hidden: number[] = [];
+
+function peek() {
+  const shown = toplevels().filter((window) => !window.minimized);
+  if (shown.length > 0) {
+    hidden = shown.map((window) => window.id);
+    hidden.forEach((id) => controlToplevel(id, "minimize"));
+  } else {
+    hidden.forEach((id) => controlToplevel(id, "activate"));
+    hidden = [];
+  }
+}
+
+export function End() {
+  return (
+    <view class="h-full flex items-center">
+      <Status />
+      <Clock />
+      <view class="w-1 h-full" />
+      <view class="w-2 h-full hover:bg-hover" onClick={peek} />
+    </view>
+  );
+}

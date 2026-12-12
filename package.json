@@ -1,12 +1,17 @@
 {
   "name": "roof-workspace",
   "private": true,
-  "workspaces": ["crates/roof-taskbar"],
   "scripts": {
-    "check": "tsc --noEmit -p crates/roof-taskbar"
+    "check": "tsc --noEmit -p crates/roof-taskbar && tsc --noEmit -p crates/roof-start"
   },
   "devDependencies": {
     "@types/bun": "latest",
     "typescript": "latest"
-  }
+  },
+  "dependencies": {
+    "@lantharos/adler": "workspace:*"
+  },
+  "workspaces": [
+    "../adler/packages/adler"
+  ]
 }

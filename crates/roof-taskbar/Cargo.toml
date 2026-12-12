@@ -8,6 +8,12 @@ repository.workspace = true
 
 [dependencies]
 adler.workspace = true
+futures-lite.workspace = true
+libpulse-binding.workspace = true
+roof-settings.workspace = true
+rustix.workspace = true
+serde_json.workspace = true
+zbus.workspace = true
 
 [lints]
 workspace = true

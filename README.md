@@ -6,11 +6,13 @@ Roof is the shell of [Luft](https://luft.computer): the wallpaper, the taskbar a
 | --- | --- |
 | `roof` | Starts every part of the shell |
 | `roof-wallpaper` | The wallpaper picked in Settings, for light and dark style |
-| `roof-taskbar` | Open windows, written in TSX |
+| `roof-taskbar` | Pinned and open apps, status and the clock, written in TSX |
+| `roof-start` | Start: pinned apps, all apps, search and the power menu |
+| `roof-settings` | Reads the settings the shell follows, such as the light or dark style |
 
 ## Try it
 
-Roof builds against Adler checked out beside it, and the taskbar needs Bun.
+Roof builds against Adler checked out beside it, and its TSX parts need Bun.
 
 ```sh
 git clone https://github.com/Lantharos/Adler ../adler

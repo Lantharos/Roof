@@ -1,8 +1,0 @@
-{
-  "name": "roof-taskbar",
-  "private": true,
-  "type": "module",
-  "dependencies": {
-    "@lantharos/adler": "file:../../../adler/packages/adler"
-  }
-}

@@ -8,7 +8,7 @@ repository.workspace = true
 
 [dependencies]
 adler.workspace = true
-gvdb.workspace = true
+roof-settings.workspace = true
 
 [lints]
 workspace = true
