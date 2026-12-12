@@ -87,7 +87,7 @@ export function Menu(props: MenuProps) {
 
   const idle = () => {};
   return (
-    <popup side="top" align="start" gap={10} fromCenter onClose={props.onClose} style={() => (leaving() ? closing : shown)}>
+    <popup side="top" align="start" gap={10} fromCenter onClose={close} style={() => (leaving() ? closing : shown)}>
       {() => {
         const style = arrival;
         arrival = still;

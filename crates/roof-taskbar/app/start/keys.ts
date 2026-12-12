@@ -1,17 +1,18 @@
-import { onKey, quit } from "@lantharos/adler";
+import { onKey } from "@lantharos/adler";
 
 import { allRows, cells, results } from "./apps.ts";
+import { setPower } from "./footer.tsx";
 import { activateCell, COLUMNS } from "./grid.tsx";
 import { open } from "./launch.ts";
 import { appRows } from "./list.tsx";
 import {
+  closeStart,
   folder,
   highlighted,
   powerOpen,
   query,
   setFolder,
   setHighlighted,
-  setPowerOpen,
   setQuery,
   setScrolled,
   setShowingAll,
@@ -19,11 +20,11 @@ import {
 } from "./state.ts";
 
 function back() {
-  if (powerOpen()) setPowerOpen(false);
+  if (powerOpen()) setPower(false);
   else if (query()) setQuery("");
   else if (folder() !== null) setFolder(null);
   else if (showingAll()) setShowingAll(false);
-  else quit();
+  else closeStart();
   setHighlighted(-1);
   setScrolled(0);
 }
@@ -48,7 +49,7 @@ function move(step: number) {
   if (last >= 0) setHighlighted(highlighted() < 0 ? 0 : Math.min(last, Math.max(0, highlighted() + step)));
 }
 
-export function listenToKeys() {
+export function listenToStartKeys() {
   onKey((key) => {
     const grid = !query() && !showingAll();
     const steps: Record<string, number> = grid

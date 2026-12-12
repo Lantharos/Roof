@@ -1,9 +1,25 @@
 import { feed } from "@lantharos/adler";
 
+export interface Folder {
+  name: string;
+  apps: string[];
+}
+
+export interface StartLayout {
+  items: string[];
+  folders: Record<string, Folder>;
+}
+
 export interface Desktop {
   pinned: string[];
+  start: StartLayout | null;
   twelveHour: boolean;
   dark: boolean;
+}
+
+export interface Account {
+  name: string;
+  icon: string | null;
 }
 
 export interface Network {
@@ -27,7 +43,7 @@ export const desktop = feed<Desktop>("desktop");
 export const network = feed<Network>("network");
 export const battery = feed<Battery>("battery");
 export const sound = feed<Sound>("sound");
-export const startOpen = feed<boolean>("start");
+export const account = feed<Account>("account");
 export const airplane = feed<boolean>("airplane");
 export const bluetooth = feed<boolean>("bluetooth");
 

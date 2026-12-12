@@ -1577,15 +1577,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "roof-start"
-version = "0.1.0"
-dependencies = [
- "adler",
- "roof-settings",
- "serde_json",
-]
-
-[[package]]
 name = "roof-taskbar"
 version = "0.1.0"
 dependencies = [

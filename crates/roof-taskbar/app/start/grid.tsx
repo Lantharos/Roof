@@ -1,8 +1,8 @@
 import { symbol, tw, type AppInfo } from "@lantharos/adler";
 
-import { palette } from "../../../app/palette.ts";
+import { palette } from "../../../../app/palette.ts";
 import { cells, type Cell } from "./apps.ts";
-import { desktop } from "./feeds.ts";
+import { desktop } from "../feeds.ts";
 import { open } from "./launch.ts";
 import { folder, highlighted, setFolder, setHighlighted } from "./state.ts";
 

@@ -1,6 +1,6 @@
 import { symbol, tw } from "@lantharos/adler";
 
-import { palette } from "../../../app/palette.ts";
+import { palette } from "../../../../app/palette.ts";
 import { query, setFolder, setHighlighted, setQuery, setScrolled, setShowingAll, showingAll } from "./state.ts";
 
 const viewButton = tw("w-11 h-10 items-center justify-center rounded-full bg-field hover:bg-field-hover active:bg-field-pressed");

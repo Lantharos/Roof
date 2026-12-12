@@ -1,17 +1,22 @@
-import { apps, createMemo, type AppInfo } from "@lantharos/adler";
+import { apps, createMemo, createSignal, type AppInfo } from "@lantharos/adler";
 
-import { desktop, type Folder } from "./feeds.ts";
+import { desktop, type Folder } from "../feeds.ts";
 import { folder, query } from "./state.ts";
 
 export type Cell = { kind: "app"; app: AppInfo } | { kind: "folder"; id: string; folder: Folder; apps: AppInfo[] };
 export type Row = { kind: "group"; title: string } | { kind: "app"; app: AppInfo };
 
 const bare = (id: string) => id.replace(/\.desktop$/, "");
-const installed = apps().filter((entry) => entry.launchable);
-const byId = new Map(installed.map((entry) => [bare(entry.id), entry]));
+const launchable = () => apps().filter((entry) => entry.launchable);
+const [installed, setInstalled] = createSignal(launchable());
+const byId = createMemo(() => new Map(installed().map((entry) => [bare(entry.id), entry])));
 const LETTER = /\p{L}/u;
 
-const find = (id: string) => byId.get(bare(id));
+const find = (id: string) => byId().get(bare(id));
+
+export function refreshApps() {
+  setInstalled(launchable());
+}
 
 export const cells = createMemo<Cell[]>(() => {
   const layout = desktop()?.start ?? { items: [], folders: {} };
@@ -42,7 +47,7 @@ function initial(entry: AppInfo): string {
 export const allRows = createMemo<Row[]>(() => {
   const rows: Row[] = [];
   let current = "";
-  for (const entry of installed) {
+  for (const entry of installed()) {
     const letter = initial(entry);
     if (letter !== current) rows.push({ kind: "group", title: (current = letter) });
     rows.push({ kind: "app", app: entry });
@@ -53,7 +58,7 @@ export const allRows = createMemo<Row[]>(() => {
 export const results = createMemo<Row[]>(() => {
   const wanted = query().trim().toLocaleLowerCase();
   if (!wanted) return [];
-  const scored = installed
+  const scored = installed()
     .map((entry) => ({ entry, at: entry.name.toLocaleLowerCase().indexOf(wanted) }))
     .filter(({ at }) => at >= 0)
     .sort((a, b) => Number(a.at !== 0) - Number(b.at !== 0) || a.at - b.at);

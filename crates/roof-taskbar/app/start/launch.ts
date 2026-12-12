@@ -1,10 +1,10 @@
-import { launch, quit, spawn, type AppInfo } from "@lantharos/adler";
+import { launch, spawn, type AppInfo } from "@lantharos/adler";
 
-import type { SessionAction } from "./state.ts";
+import { closeStart, type SessionAction } from "./state.ts";
 
 export function open(entry: AppInfo) {
   launch(entry.id);
-  quit();
+  closeStart();
 }
 
 const COMMANDS: Record<SessionAction, string[]> = {
@@ -17,5 +17,5 @@ const COMMANDS: Record<SessionAction, string[]> = {
 
 export function run(action: SessionAction) {
   spawn(...COMMANDS[action]);
-  quit();
+  closeStart();
 }

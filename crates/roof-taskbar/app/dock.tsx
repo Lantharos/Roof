@@ -1,9 +1,11 @@
-import { controlToplevel, launch, post, symbol, tw, type Style } from "@lantharos/adler";
+import { controlToplevel, launch, symbol, tw, type Style } from "@lantharos/adler";
 
 import { palette } from "../../../app/palette.ts";
-import { desktop, startOpen } from "./feeds.ts";
+import { desktop } from "./feeds.ts";
 import { groups, type Group } from "./groups.ts";
 import { MARK_PARTS, markPart, type MarkPart } from "./mark.ts";
+import { toggleStart } from "./start/start.tsx";
+import { closeStart, startLeaving, startShown } from "./start/state.ts";
 
 const BUTTON = 40;
 const DOT = 4;
@@ -23,7 +25,7 @@ const markParts: Record<MarkPart, Style> = {
 };
 
 function activate(group: Group) {
-  post("start", "close");
+  closeStart();
   const { windows } = group;
   if (windows.length === 0) return launch(group.app.id);
   const current = windows.findIndex((window) => window.activated);
@@ -64,7 +66,7 @@ function AppButton(props: { group: Group }) {
 export function Dock() {
   return (
     <view class="flex items-center gap-0.5">
-      <view style={() => (startOpen() ? startButtonOpen : startButton)} onClick={() => post("start", "toggle")}>
+      <view style={() => (startShown() && !startLeaving() ? startButtonOpen : startButton)} onClick={toggleStart}>
         <view class="size-5 group-active:squeeze">
           {MARK_PARTS.map((part) => (
             <image style={markParts[part]} src={() => markPart(part)} fit="contain" />

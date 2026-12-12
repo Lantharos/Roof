@@ -1,6 +1,6 @@
 import { symbol, tw } from "@lantharos/adler";
 
-import { palette } from "../../../app/palette.ts";
+import { palette } from "../../../../app/palette.ts";
 import type { Row } from "./apps.ts";
 import { open } from "./launch.ts";
 import { highlighted, scrolled } from "./state.ts";

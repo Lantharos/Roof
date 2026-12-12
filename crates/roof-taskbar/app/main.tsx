@@ -5,6 +5,8 @@ import { desktop } from "./feeds.ts";
 
 import { Dock } from "./dock.tsx";
 import { End } from "./end.tsx";
+import { Start } from "./start/start.tsx";
+import { startShown } from "./start/state.ts";
 
 function Taskbar() {
   return (
@@ -14,6 +16,7 @@ function Taskbar() {
       <view class="w-0 grow h-full flex justify-end">
         <End />
       </view>
+      {() => startShown() && <Start />}
     </view>
   );
 }

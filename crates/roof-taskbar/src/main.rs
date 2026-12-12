@@ -27,7 +27,7 @@ fn main() -> Result<(), adler::Error> {
         vec![
             Box::new(roof_settings::DesktopFeed::new()?),
             Box::new(feeds::Status::start()?),
-            Box::new(feeds::Start::new()?),
+            Box::new(roof_settings::Account),
             Box::new(feeds::Tray::start()?),
         ],
     )

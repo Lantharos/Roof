@@ -1,7 +1,8 @@
-import { after, controlToplevel, createSignal, every, onCleanup, post, symbol, toplevels, tw } from "@lantharos/adler";
+import { after, controlToplevel, createSignal, every, onCleanup, symbol, toplevels, tw } from "@lantharos/adler";
 
 import { palette } from "../../../app/palette.ts";
 import { batterySvg, BATTERY_WIDTH } from "./battery.ts";
+import { closeStart } from "./start/state.ts";
 import { Tray } from "./tray/tray.tsx";
 import { airplane, battery, bluetooth, desktop, network, sound, type Network, type Sound } from "./feeds.ts";
 
@@ -82,7 +83,7 @@ function Clock() {
 let hidden: number[] = [];
 
 function peek() {
-  post("start", "close");
+  closeStart();
   const shown = toplevels().filter((window) => !window.minimized);
   if (shown.length > 0) {
     hidden = shown.map((window) => window.id);
