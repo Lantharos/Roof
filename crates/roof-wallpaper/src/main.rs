@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use adler::taffy::prelude::*;
 use adler::{
     App, AppOptions, Edges, Element, Event, Fit, Image, KeyboardMode, Layer, LayerOptions, Node,
-    Role, Scene, Visual, Wake,
+    Picture, Role, Scene, Visual, Wake,
 };
 use roof_settings::Watcher;
 
@@ -19,10 +19,14 @@ fn fill() -> Style {
     }
 }
 
-fn picture(path: Option<&Path>) -> Option<(Image, Fit)> {
+fn picture(path: Option<&Path>) -> Option<Picture> {
     let path = path?;
     match Image::open(path, SVG_SIZE) {
-        Ok(image) => Some((image, Fit::Cover)),
+        Ok(image) => Some(Picture {
+            image,
+            fit: Fit::Cover,
+            tint: None,
+        }),
         Err(error) => {
             eprintln!("roof-wallpaper: couldn't open {}: {error}", path.display());
             None

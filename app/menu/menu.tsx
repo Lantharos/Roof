@@ -7,6 +7,8 @@ const CLOSE_MS = 120;
 const PAGE_MS = 260;
 const shown = tw("min-w-[176px] max-w-[420px] flex-col p-1.5 rounded-[18px] glass bg-glass border border-ink/10 starting:opacity-0 starting:translate-y-1.5");
 const closing = tw("min-w-[176px] max-w-[420px] flex-col p-1.5 rounded-[18px] glass bg-glass border border-ink/10 opacity-0 translate-y-1.5");
+const fadingIn = tw("min-w-[176px] max-w-[420px] flex-col p-1.5 rounded-[18px] glass bg-glass border border-ink/10 starting:opacity-0");
+const fadingOut = tw("min-w-[176px] max-w-[420px] flex-col p-1.5 rounded-[18px] glass bg-glass border border-ink/10 opacity-0");
 const still = tw("flex-col gap-0.5");
 const arriving = tw("flex-col gap-0.5 starting:opacity-0 starting:translate-x-10");
 const returning = tw("flex-col gap-0.5 starting:opacity-0 starting:-translate-x-10");
@@ -22,6 +24,7 @@ interface Outgoing {
 export interface MenuProps {
   entries: () => MenuEntry[];
   onClose: () => void;
+  atPointer?: boolean;
 }
 
 export function Menu(props: MenuProps) {
@@ -87,7 +90,14 @@ export function Menu(props: MenuProps) {
 
   const idle = () => {};
   return (
-    <popup side="top" align="start" gap={10} fromCenter onClose={close} style={() => (leaving() ? closing : shown)}>
+    <popup
+      side={props.atPointer ? "bottom" : "top"}
+      align="start"
+      gap={props.atPointer ? 0 : 10}
+      fromCenter={!props.atPointer}
+      onClose={close}
+      style={() => (props.atPointer ? (leaving() ? fadingOut : fadingIn) : leaving() ? closing : shown)}
+    >
       {() => {
         const style = arrival;
         arrival = still;
