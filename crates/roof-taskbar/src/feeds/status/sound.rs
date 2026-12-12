@@ -8,7 +8,7 @@ use libpulse_binding::context::subscribe::InterestMaskSet;
 use libpulse_binding::context::{Context, FlagSet, State};
 use libpulse_binding::mainloop::standard::{IterateResult, Mainloop};
 use libpulse_binding::volume::Volume;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::Notifier;
 
@@ -38,14 +38,18 @@ fn run(notifier: Notifier) -> Result<(), adler::Error> {
         }
     }
     let introspect = Rc::new(context.borrow().introspect());
-    let refresh = move || publish_default_sink(&introspect, notifier.clone());
+    let refresh = move || {
+        publish_default_sink(&introspect, notifier.clone());
+        publish_devices(&introspect, notifier.clone());
+    };
     refresh();
     context
         .borrow_mut()
         .set_subscribe_callback(Some(Box::new(move |_, _, _| refresh())));
-    context
-        .borrow_mut()
-        .subscribe(InterestMaskSet::SINK | InterestMaskSet::SERVER, |_| {});
+    context.borrow_mut().subscribe(
+        InterestMaskSet::SINK | InterestMaskSet::SOURCE | InterestMaskSet::SERVER,
+        |_| {},
+    );
     loop {
         iterate(&mut mainloop)?;
     }
@@ -78,4 +82,86 @@ fn publish_default_sink(introspect: &Rc<Introspector>, notifier: Notifier) {
             }
         });
     });
+}
+
+#[derive(Default)]
+struct Devices {
+    default_output: String,
+    default_input: String,
+    outputs: Option<Vec<Value>>,
+    inputs: Option<Vec<Value>>,
+}
+
+fn device(name: Option<&str>, description: Option<&str>, volume: Volume, muted: bool) -> Value {
+    let level = f64::from(volume.0) / f64::from(Volume::NORMAL.0);
+    json!({
+        "name": name.unwrap_or_default(),
+        "description": description.unwrap_or_default(),
+        "percent": (level * 100.0).round(),
+        "muted": muted,
+    })
+}
+
+fn publish_devices(introspect: &Rc<Introspector>, notifier: Notifier) {
+    let lists = Rc::clone(introspect);
+    introspect.get_server_info(move |server| {
+        let devices = Rc::new(RefCell::new(Devices {
+            default_output: server
+                .default_sink_name
+                .as_deref()
+                .unwrap_or_default()
+                .to_owned(),
+            default_input: server
+                .default_source_name
+                .as_deref()
+                .unwrap_or_default()
+                .to_owned(),
+            ..Devices::default()
+        }));
+        let outputs = Rc::clone(&devices);
+        let sinks_done = notifier.clone();
+        let mut collected = Vec::new();
+        lists.get_sink_info_list(move |result| match result {
+            ListResult::Item(sink) => collected.push(device(
+                sink.name.as_deref(),
+                sink.description.as_deref(),
+                sink.volume.avg(),
+                sink.mute,
+            )),
+            _ => {
+                outputs.borrow_mut().outputs = Some(std::mem::take(&mut collected));
+                finish(&outputs, &sinks_done);
+            }
+        });
+        let inputs = Rc::clone(&devices);
+        let sources_done = notifier.clone();
+        let mut collected = Vec::new();
+        lists.get_source_info_list(move |result| match result {
+            ListResult::Item(source) if source.monitor_of_sink.is_none() => collected.push(device(
+                source.name.as_deref(),
+                source.description.as_deref(),
+                source.volume.avg(),
+                source.mute,
+            )),
+            ListResult::Item(_) => {}
+            _ => {
+                inputs.borrow_mut().inputs = Some(std::mem::take(&mut collected));
+                finish(&inputs, &sources_done);
+            }
+        });
+    });
+}
+
+fn finish(devices: &Rc<RefCell<Devices>>, notifier: &Notifier) {
+    let devices = devices.borrow();
+    let (Some(outputs), Some(inputs)) = (&devices.outputs, &devices.inputs) else {
+        return;
+    };
+    let json = json!({
+        "output": devices.default_output,
+        "input": devices.default_input,
+        "outputs": outputs,
+        "inputs": inputs,
+    });
+    notifier.publish("audio", json.to_string());
 }

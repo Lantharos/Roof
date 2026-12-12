@@ -1,7 +1,6 @@
 mod airplane;
 mod battery;
 mod bluetooth;
-mod bus;
 mod network;
 mod sound;
 
@@ -19,9 +18,9 @@ pub(crate) struct Status {
 impl Status {
     pub(crate) fn start() -> Result<Self, adler::Error> {
         let (notifier, woken) = Notifier::new()?;
-        bus::watch("network", notifier.clone(), network::watch);
-        bus::watch("battery", notifier.clone(), battery::watch);
-        bus::watch("bluetooth", notifier.clone(), bluetooth::watch);
+        super::bus::watch("network", notifier.clone(), network::watch);
+        super::bus::watch("battery", notifier.clone(), battery::watch);
+        super::bus::watch("bluetooth", notifier.clone(), bluetooth::watch);
         airplane::watch(notifier.clone());
         sound::watch(notifier.clone());
         Ok(Self { notifier, woken })

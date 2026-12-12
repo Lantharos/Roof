@@ -3,8 +3,8 @@ use serde_json::json;
 use zbus::Connection;
 use zbus::OwnedObjectPath;
 
+use super::super::bus::{changes, property};
 use super::Notifier;
-use super::bus::{changes, property};
 
 const MANAGER: &str = "org.freedesktop.NetworkManager";
 const ROOT: &str = "/org/freedesktop/NetworkManager";

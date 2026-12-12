@@ -1,0 +1,73 @@
+import { createMemo, feed } from "@lantharos/adler";
+
+import { dateOf, dayNumber } from "./days.ts";
+
+interface ServiceCalendar {
+  id: string;
+  color: string;
+  shown: boolean;
+}
+
+interface ServiceEvent {
+  id: string;
+  calendarId: string;
+  title: string;
+  start: number;
+  end: number;
+  allDay: boolean;
+  location?: string;
+  joinUrl?: string;
+}
+
+export interface CalendarEvent {
+  id: string;
+  title: string;
+  start: number;
+  end: number;
+  allDay: boolean;
+  color: string;
+  location?: string;
+  joinUrl?: string;
+}
+
+const service = feed<{ calendars: ServiceCalendar[]; events: ServiceEvent[] }>("calendar");
+
+export const events = createMemo<CalendarEvent[]>(() => {
+  const loaded = service();
+  if (!loaded) return [];
+  const colors = new Map(loaded.calendars.filter((calendar) => calendar.shown).map((calendar) => [calendar.id, calendar.color]));
+  return loaded.events
+    .filter((event) => colors.has(event.calendarId))
+    .map(({ calendarId, ...event }) => ({ ...event, color: colors.get(calendarId)! }))
+    .sort((a, b) => a.start - b.start || a.end - b.end);
+});
+
+export function between(from: number, to: number): CalendarEvent[] {
+  return events().filter((event) => event.start < to && event.end > from);
+}
+
+export function marks(first: number, last: number): Map<number, string> {
+  const found = new Map<number, string>();
+  for (const event of between(dateOf(first).getTime(), dateOf(last).getTime())) {
+    const ends = event.end > event.start ? event.end - 1 : event.start;
+    const lastDay = Math.min(last - 1, dayNumber(new Date(ends)));
+    for (let day = Math.max(first, dayNumber(new Date(event.start))); day <= lastDay; day++) {
+      if (!found.has(day)) found.set(day, event.color);
+    }
+  }
+  return found;
+}
+
+const sameDay = (time: number, day: Date) => dayNumber(new Date(time)) === dayNumber(day);
+
+export function hoursOf(event: CalendarEvent, day: Date, twelveHour: boolean): string {
+  if (event.allDay) return "All day";
+  const time = (at: number) => new Date(at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", hour12: twelveHour });
+  const start = sameDay(event.start, day) ? time(event.start) : null;
+  const end = sameDay(event.end, day) ? time(event.end) : null;
+  if (start && event.end === event.start) return start;
+  if (start && end) return `${start} – ${end}`;
+  if (start) return `From ${start}`;
+  if (end) return `Until ${end}`;
+  return "All day";
+}

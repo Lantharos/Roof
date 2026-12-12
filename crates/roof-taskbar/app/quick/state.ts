@@ -1,0 +1,74 @@
+import { feed, post, spawn } from "@lantharos/adler";
+
+export interface Network {
+  ssid: string;
+  strength: number;
+  secured: boolean;
+  path: string;
+  active: boolean;
+}
+
+export interface Wifi {
+  available: boolean;
+  enabled?: boolean;
+  connecting?: boolean;
+  ssid?: string | null;
+  strength?: number | null;
+  networks?: Network[];
+}
+
+export interface Device {
+  path: string;
+  name: string;
+  icon: string;
+  connected: boolean;
+}
+
+export interface Bluez {
+  available: boolean;
+  powered?: boolean;
+  devices?: Device[];
+}
+
+export interface Profiles {
+  active: string | null;
+  profiles: string[];
+}
+
+export interface Keyboard {
+  available: boolean;
+  level: number;
+  most: number;
+}
+
+export interface Sink {
+  name: string;
+  description: string;
+  percent: number;
+  muted: boolean;
+}
+
+export interface Audio {
+  output: string;
+  input: string;
+  outputs: Sink[];
+  inputs: Sink[];
+}
+
+export const wifi = feed<Wifi>("wifi");
+export const bluez = feed<Bluez>("bluez");
+export const profiles = feed<Profiles>("profiles");
+export const keyboard = feed<Keyboard>("keyboard");
+export const audio = feed<Audio>("audio");
+
+export function act(action: string, details: Record<string, unknown> = {}) {
+  post("quick", { action, ...details });
+}
+
+export function writeSetting(key: string, value: string) {
+  spawn("dconf", "write", key, value);
+}
+
+export function openSettings(page = "") {
+  spawn("xdg-open", `kestrel-settings:${page}`);
+}

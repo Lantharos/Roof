@@ -3,12 +3,18 @@ import { after, controlToplevel, createSignal, every, onCleanup, symbol, topleve
 import { palette } from "../../../app/palette.ts";
 import { batterySvg, BATTERY_WIDTH } from "./battery.ts";
 import { closeStart } from "./start/state.ts";
+import { center, NotificationCenter } from "./center/center.tsx";
+import { Banners } from "./notifications/banners.tsx";
+import { quick, QuickSettings } from "./quick/quick.tsx";
+import type { Panel } from "./surfaces/panel.ts";
 import { Tray } from "./tray/tray.tsx";
 import { airplane, battery, bluetooth, desktop, network, sound, type Network, type Sound } from "./feeds.ts";
 
 const MINUTE = 60_000;
 const statusButton = tw("group h-10 flex items-center px-2 rounded-xl hover:bg-hover active:bg-pressed");
+const statusOpen = tw("group h-10 flex items-center px-2 rounded-xl bg-pressed hover:bg-pressed active:bg-pressed");
 const clockButton = tw("h-10 flex-col items-end justify-center px-2 rounded-xl hover:bg-hover active:bg-pressed");
+const clockOpen = tw("h-10 flex-col items-end justify-center px-2 rounded-xl bg-pressed hover:bg-pressed active:bg-pressed");
 
 function networkSymbol(state: Network | undefined): string {
   switch (state?.kind) {
@@ -37,9 +43,11 @@ function Symbol(props: { name: () => string }) {
   return <image class="size-4" src={() => symbol(props.name())} fit="contain" tint={palette.ink} />;
 }
 
+const opened = (panel: Panel) => panel.shown() && !panel.leaving();
+
 function Status() {
   return (
-    <view style={statusButton}>
+    <view style={() => (opened(quick) ? statusOpen : statusButton)} onClick={quick.toggle} onHover={quick.pointing}>
       <view class="flex items-center gap-3 group-active:squeeze">
         {() => airplane() && <Symbol name={() => "airplane-mode"} />}
         <Symbol name={() => networkSymbol(network())} />
@@ -73,7 +81,7 @@ function Clock() {
   const date = () => now().toLocaleDateString(undefined, { month: "short", day: "numeric" });
   const time = () => now().toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", hour12: desktop()?.twelveHour ?? false });
   return (
-    <view style={clockButton}>
+    <view style={() => (opened(center) ? clockOpen : clockButton)} onClick={center.toggle} onHover={center.pointing}>
       <view class="text-xs font-medium text-ink">{date}</view>
       <view class="text-xs font-medium text-ink">{time}</view>
     </view>
@@ -97,9 +105,14 @@ function peek() {
 export function End() {
   return (
     <view class="h-full flex items-center">
-      <Tray />
-      <Status />
-      <Clock />
+      <view class="h-full flex items-center">
+        <Tray />
+        <Status />
+        <Clock />
+        {() => center.shown() && <NotificationCenter />}
+        {() => quick.shown() && <QuickSettings />}
+        <Banners />
+      </view>
       <view class="w-1 h-full" />
       <view class="w-2 h-full hover:bg-hover" onClick={peek} />
     </view>

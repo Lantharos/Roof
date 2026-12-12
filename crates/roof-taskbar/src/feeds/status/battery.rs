@@ -2,8 +2,8 @@ use futures_lite::StreamExt;
 use serde_json::json;
 use zbus::Connection;
 
+use super::super::bus::{changes, property};
 use super::Notifier;
-use super::bus::{changes, property};
 
 const UPOWER: &str = "org.freedesktop.UPower";
 const DISPLAY: &str = "/org/freedesktop/UPower/devices/DisplayDevice";

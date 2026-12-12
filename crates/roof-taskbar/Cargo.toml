@@ -13,6 +13,7 @@ libpulse-binding.workspace = true
 png.workspace = true
 roof-settings.workspace = true
 rustix.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 zbus.workspace = true
 

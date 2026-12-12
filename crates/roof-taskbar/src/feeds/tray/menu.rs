@@ -3,6 +3,7 @@ use std::collections::HashMap;
 use serde_json::{Value, json};
 use zbus::{Connection, OwnedVariant};
 
+use super::super::picture;
 use super::icon;
 
 const MENU: &str = "com.canonical.dbusmenu";
@@ -86,7 +87,7 @@ fn entry((id, mut properties, children): Layout) -> Option<Value> {
         take("icon-data")
             .and_then(|value| Vec::<u8>::try_from(value).ok())
             .filter(|bytes| !bytes.is_empty())
-            .and_then(|bytes| icon::store_png(&bytes))
+            .and_then(|bytes| picture::store_png(&bytes))
     });
     let icon = icon.map_or(Value::Null, |path| icon::describe(&path));
     let submenu = text(take("children-display")) == "submenu" && !children.is_empty();

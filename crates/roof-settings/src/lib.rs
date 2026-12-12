@@ -19,6 +19,11 @@ const PICTURE: &str = "/org/gnome/desktop/background/picture-uri";
 const PICTURE_DARK: &str = "/org/gnome/desktop/background/picture-uri-dark";
 const PINNED: &str = "/com/lantharos/kestrel/favorite-apps";
 const START: &str = "/com/lantharos/kestrel/gust-layout";
+const WEEK_START: &str = "/com/lantharos/kestrel/week-start";
+const SHOW_BANNERS: &str = "/org/gnome/desktop/notifications/show-banners";
+const TILE_ORDER: &str = "/com/lantharos/kestrel/quick-tile-order";
+const TILES_REMOVED: &str = "/com/lantharos/kestrel/quick-tiles-removed";
+const DEFAULT_REMOVED: [&str; 3] = ["screenshot", "settings", "lock"];
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Settings {
@@ -27,6 +32,11 @@ pub struct Settings {
     pub start: Option<String>,
     pub twelve_hour: bool,
     pub dark: bool,
+    pub week_start: Option<String>,
+    pub show_banners: bool,
+    pub tile_order: Vec<String>,
+    pub tiles_removed: Vec<String>,
+    pub tiles_customized: bool,
 }
 
 pub struct Watcher {
@@ -61,10 +71,10 @@ impl Watcher {
 
     pub fn settings(&self) -> Settings {
         let Ok(file) = File::from_file(&self.database) else {
-            return Settings::default();
+            return Settings::defaults();
         };
         let Ok(table) = file.hash_table() else {
-            return Settings::default();
+            return Settings::defaults();
         };
         let string = |key: &str| table.get::<String>(key).ok();
         let dark = string(COLOR_SCHEME).as_deref() == Some("prefer-dark");
@@ -79,8 +89,30 @@ impl Watcher {
             start: string(START),
             twelve_hour: string(CLOCK_FORMAT).as_deref() == Some("12h"),
             dark,
+            week_start: string(WEEK_START).filter(|start| start != "automatic"),
+            show_banners: table.get::<bool>(SHOW_BANNERS).unwrap_or(true),
+            tile_order: table.get::<Vec<String>>(TILE_ORDER).unwrap_or_default(),
+            tiles_customized: table.get::<Vec<String>>(TILE_ORDER).is_ok()
+                || table.get::<Vec<String>>(TILES_REMOVED).is_ok(),
+            tiles_removed: table
+                .get::<Vec<String>>(TILES_REMOVED)
+                .unwrap_or_else(|_| default_removed()),
         }
     }
+}
+
+impl Settings {
+    fn defaults() -> Self {
+        Self {
+            show_banners: true,
+            tiles_removed: default_removed(),
+            ..Self::default()
+        }
+    }
+}
+
+fn default_removed() -> Vec<String> {
+    DEFAULT_REMOVED.map(String::from).to_vec()
 }
 
 fn config_dir() -> Option<PathBuf> {

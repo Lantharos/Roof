@@ -8,7 +8,11 @@ function hex(base: string, alpha: number): string {
   return base + Math.round(alpha * 255).toString(16).padStart(2, "0");
 }
 
+const FILLS = [6, 7, 8, 10, 12, 13, 14, 15, 16, 18, 19, 24, 26, 32, 34, 38] as const;
+const fills = Object.fromEntries(FILLS.map((percent) => [`fill-${percent}`, fill(percent / 100)])) as Record<`fill-${(typeof FILLS)[number]}`, Color>;
+
 export const palette = {
+  ...fills,
   ink: ink(1),
   quiet: ink(0.65, 0.72),
   muted: ink(0.7),
@@ -47,6 +51,19 @@ export const palette = {
   "menu-hover": fill(0.16),
   "menu-pressed": fill(0.24),
   "menu-line": fill(0.12),
+  "ink-30": ink(0.3),
+  "ink-50": ink(0.5),
+  "ink-55": ink(0.55),
+  "ink-60": ink(0.6),
+  "ink-62": ink(0.62),
+  "ink-65": ink(0.65),
+  "ink-72": ink(0.72),
+  "ink-78": ink(0.78),
+  "ink-85": ink(0.85),
+  "ink-94": ink(0.94),
+  bubble: { light: "#fafafcf0", dark: "#1c1c20eb" },
+  lifted: { light: "#ffffffb8", dark: "#ffffff33" },
+  danger: "#e5484d",
   bar: { light: "#eeeeee", dark: "#131313" },
   "bar-ink": { light: "#1b1b1b", dark: "#e2e2e2" },
   "bar-quiet": { light: "#777777", dark: "#919191" },

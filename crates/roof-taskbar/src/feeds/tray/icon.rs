@@ -1,11 +1,9 @@
-use std::env;
-use std::fs;
-use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 
-const FOLDER: &str = "roof-tray";
+use super::super::picture;
+
 const LARGEST_SIDE: i32 = 1024;
 const WANTED_SIDE: i32 = 32;
 
@@ -50,30 +48,5 @@ fn store_pixmap(width: i32, height: i32, argb: &[u8]) -> Option<PathBuf> {
         .iter()
         .flat_map(|&[alpha, red, green, blue]| [red, green, blue, alpha])
         .collect();
-    let path = stored(&rgba, "png")?;
-    if path.exists() {
-        return Some(path);
-    }
-    let file = fs::File::create(&path).ok()?;
-    let mut encoder = png::Encoder::new(file, width as u32, height as u32);
-    encoder.set_color(png::ColorType::Rgba);
-    encoder.set_depth(png::BitDepth::Eight);
-    encoder.write_header().ok()?.write_image_data(&rgba).ok()?;
-    Some(path)
-}
-
-pub(super) fn store_png(bytes: &[u8]) -> Option<PathBuf> {
-    let path = stored(bytes, "png")?;
-    if !path.exists() {
-        fs::write(&path, bytes).ok()?;
-    }
-    Some(path)
-}
-
-fn stored(bytes: &[u8], extension: &str) -> Option<PathBuf> {
-    let folder = PathBuf::from(env::var_os("XDG_RUNTIME_DIR")?).join(FOLDER);
-    fs::create_dir_all(&folder).ok()?;
-    let mut hasher = DefaultHasher::new();
-    bytes.hash(&mut hasher);
-    Some(folder.join(format!("{:016x}.{extension}", hasher.finish())))
+    picture::store_rgba(width as u32, height as u32, &rgba)
 }

@@ -15,6 +15,11 @@ export interface Desktop {
   start: StartLayout | null;
   twelveHour: boolean;
   dark: boolean;
+  weekStart: "monday" | "sunday" | null;
+  showBanners: boolean;
+  tileOrder: string[];
+  tilesRemoved: string[];
+  tilesCustomized: boolean;
 }
 
 export interface Account {

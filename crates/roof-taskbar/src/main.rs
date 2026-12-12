@@ -29,6 +29,8 @@ fn main() -> Result<(), adler::Error> {
             Box::new(feeds::Status::start()?),
             Box::new(roof_settings::Account),
             Box::new(feeds::Tray::start()?),
+            Box::new(feeds::Center::start()?),
+            Box::new(feeds::Quick::start()?),
         ],
     )
 }
