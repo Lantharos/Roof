@@ -8,6 +8,7 @@ Roof is the shell of [Luft](https://luft.computer): the wallpaper, the taskbar a
 | `roof-wallpaper` | The wallpaper picked in Settings, for light and dark style |
 | `roof-taskbar` | Pinned and open apps, status and the clock, written in TSX |
 | `roof-start` | Start: pinned apps, all apps, search and the power menu |
+| `roof-session` | The dialog that confirms signing out, restarting or powering off |
 | `roof-settings` | Reads the settings the shell follows, such as the light or dark style |
 
 ## Try it
@@ -22,7 +23,7 @@ bun install && cargo build
 Run it inside [Kestrel](https://github.com/Lantharos/Kestrel), together with an app:
 
 ```sh
-kestrel sh -c "target/debug/roof & gtk3-widget-factory"
+PATH=$PWD/target/debug:$PATH kestrel sh -c "roof & gtk3-widget-factory"
 ```
 
 ## License

@@ -8,7 +8,7 @@ fn main() -> Result<(), adler::Error> {
     run_script(
         AppOptions {
             role: Role::Layer(LayerOptions {
-                layer: Layer::Bottom,
+                layer: Layer::Top,
                 namespace: "taskbar".into(),
                 anchor: Edges {
                     bottom: true,
@@ -27,6 +27,7 @@ fn main() -> Result<(), adler::Error> {
         vec![
             Box::new(roof_settings::DesktopFeed::new()?),
             Box::new(feeds::Status::start()?),
+            Box::new(feeds::Start::new()?),
         ],
     )
 }

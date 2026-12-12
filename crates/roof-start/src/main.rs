@@ -1,7 +1,5 @@
-mod account;
-
 use adler::{AppOptions, Edges, KeyboardMode, Layer, LayerOptions, Role, run_script};
-use roof_settings::DesktopFeed;
+use roof_settings::{Account, DesktopFeed};
 
 fn main() -> Result<(), adler::Error> {
     run_script(
@@ -10,7 +8,7 @@ fn main() -> Result<(), adler::Error> {
                 layer: Layer::Overlay,
                 namespace: "start".into(),
                 anchor: Edges::ALL,
-                exclusive_zone: -1,
+                exclusive_zone: 0,
                 keyboard: KeyboardMode::Exclusive,
             }),
             width: 0,
@@ -18,6 +16,6 @@ fn main() -> Result<(), adler::Error> {
             list_toplevels: false,
         },
         include_str!(concat!(env!("OUT_DIR"), "/main.js")),
-        vec![Box::new(DesktopFeed::new()?), Box::new(account::Account)],
+        vec![Box::new(DesktopFeed::new()?), Box::new(Account)],
     )
 }

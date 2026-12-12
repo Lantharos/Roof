@@ -1,11 +1,11 @@
-import { after, controlToplevel, createSignal, every, onCleanup, symbol, toplevels, tw } from "@lantharos/adler";
+import { after, controlToplevel, createSignal, every, onCleanup, post, symbol, toplevels, tw } from "@lantharos/adler";
 
 import { palette } from "../../../app/palette.ts";
 import { batterySvg, BATTERY_WIDTH } from "./battery.ts";
-import { battery, desktop, network, sound, type Network, type Sound } from "./feeds.ts";
+import { airplane, battery, bluetooth, desktop, network, sound, type Network, type Sound } from "./feeds.ts";
 
 const MINUTE = 60_000;
-const statusButton = tw("h-10 flex items-center gap-3 px-2 rounded-xl hover:bg-hover active:bg-pressed");
+const statusButton = tw("group h-10 flex items-center px-2 rounded-xl hover:bg-hover active:bg-pressed");
 const clockButton = tw("h-10 flex-col items-end justify-center px-2 rounded-xl hover:bg-hover active:bg-pressed");
 
 function networkSymbol(state: Network | undefined): string {
@@ -38,12 +38,16 @@ function Symbol(props: { name: () => string }) {
 function Status() {
   return (
     <view style={statusButton}>
-      <Symbol name={() => networkSymbol(network())} />
-      <Symbol name={() => soundSymbol(sound())} />
-      {() => {
-        const state = battery();
-        return state?.present && <image style={{ width: BATTERY_WIDTH, height: 16 }} src={() => batterySvg(state)} fit="contain" />;
-      }}
+      <view class="flex items-center gap-3 group-active:squeeze">
+        {() => airplane() && <Symbol name={() => "airplane-mode"} />}
+        <Symbol name={() => networkSymbol(network())} />
+        {() => bluetooth() && <Symbol name={() => "bluetooth-active"} />}
+        <Symbol name={() => soundSymbol(sound())} />
+        {() => {
+          const state = battery();
+          return state?.present && <image style={{ width: BATTERY_WIDTH, height: 16 }} src={() => batterySvg(state)} fit="contain" />;
+        }}
+      </view>
     </view>
   );
 }
@@ -77,6 +81,7 @@ function Clock() {
 let hidden: number[] = [];
 
 function peek() {
+  post("start", "close");
   const shown = toplevels().filter((window) => !window.minimized);
   if (shown.length > 0) {
     hidden = shown.map((window) => window.id);

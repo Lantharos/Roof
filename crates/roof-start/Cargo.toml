@@ -8,7 +8,6 @@ repository.workspace = true
 
 [dependencies]
 adler.workspace = true
-libc.workspace = true
 roof-settings.workspace = true
 serde_json.workspace = true
 

@@ -6,6 +6,7 @@ fn main() {
     let out = env::var("OUT_DIR").expect("cargo sets OUT_DIR");
     println!("cargo::rerun-if-changed=app");
     println!("cargo::rerun-if-changed=../../interface.ts");
+    println!("cargo::rerun-if-changed=../../app");
     println!("cargo::rerun-if-changed=../../../adler/packages/adler/src");
     println!("cargo::rerun-if-changed=../../../adler/packages/adler/tailwind");
     let status = Command::new("bun")

@@ -10,9 +10,9 @@ export function open(entry: AppInfo) {
 const COMMANDS: Record<SessionAction, string[]> = {
   lock: ["loginctl", "lock-session"],
   suspend: ["systemctl", "suspend"],
-  logout: ["loginctl", "terminate-session", "self"],
-  restart: ["systemctl", "reboot"],
-  poweroff: ["systemctl", "poweroff"],
+  logout: ["roof-session", "logout"],
+  restart: ["roof-session", "restart"],
+  poweroff: ["roof-session", "shutdown"],
 };
 
 export function run(action: SessionAction) {

@@ -27,3 +27,6 @@ export const desktop = feed<Desktop>("desktop");
 export const network = feed<Network>("network");
 export const battery = feed<Battery>("battery");
 export const sound = feed<Sound>("sound");
+export const startOpen = feed<boolean>("start");
+export const airplane = feed<boolean>("airplane");
+export const bluetooth = feed<boolean>("bluetooth");

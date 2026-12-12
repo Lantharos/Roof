@@ -1554,11 +1554,24 @@ name = "roof"
 version = "0.1.0"
 
 [[package]]
+name = "roof-session"
+version = "0.1.0"
+dependencies = [
+ "adler",
+ "roof-settings",
+ "rustix 1.1.6",
+ "serde",
+ "serde_json",
+ "zbus",
+]
+
+[[package]]
 name = "roof-settings"
 version = "0.1.0"
 dependencies = [
  "adler",
  "gvdb",
+ "libc",
  "rustix 1.1.6",
  "serde_json",
 ]
@@ -1568,7 +1581,6 @@ name = "roof-start"
 version = "0.1.0"
 dependencies = [
  "adler",
- "libc",
  "roof-settings",
  "serde_json",
 ]

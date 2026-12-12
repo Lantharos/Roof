@@ -3,14 +3,14 @@ import { symbol, tw } from "@lantharos/adler";
 import { palette } from "../../../app/palette.ts";
 import { account } from "./feeds.ts";
 import { run } from "./launch.ts";
-import { powerOpen, setConfirming, setPowerOpen, type SessionAction } from "./state.ts";
+import { powerOpen, setPowerOpen, type SessionAction } from "./state.ts";
 
-const ACTIONS: { action: SessionAction; icon: string; label: string; confirms: boolean }[] = [
-  { action: "lock", icon: "system-lock-screen", label: "Lock", confirms: false },
-  { action: "suspend", icon: "weather-clear-night", label: "Sleep", confirms: false },
-  { action: "logout", icon: "system-log-out", label: "Sign out…", confirms: true },
-  { action: "restart", icon: "system-reboot", label: "Restart…", confirms: true },
-  { action: "poweroff", icon: "system-shutdown", label: "Power off…", confirms: true },
+const ACTIONS: { action: SessionAction; icon: string; label: string }[] = [
+  { action: "lock", icon: "system-lock-screen", label: "Lock" },
+  { action: "suspend", icon: "weather-clear-night", label: "Sleep" },
+  { action: "logout", icon: "system-log-out", label: "Sign out…" },
+  { action: "restart", icon: "system-reboot", label: "Restart…" },
+  { action: "poweroff", icon: "system-shutdown", label: "Power off…" },
 ];
 
 const powerButton = tw("size-10 items-center justify-center rounded-[10px] hover:bg-hover active:bg-power-pressed");
@@ -36,8 +36,8 @@ function Account() {
 function Actions() {
   return (
     <view class="grow flex items-center gap-1">
-      {ACTIONS.map(({ action, icon, label, confirms }) => (
-        <view style={actionButton} onClick={() => (confirms ? setConfirming(action) : run(action))}>
+      {ACTIONS.map(({ action, icon, label }) => (
+        <view style={actionButton} onClick={() => run(action)}>
           <image class="size-4" src={symbol(icon)} fit="contain" tint={palette.ink} />
           <view class="text-xs font-medium text-ink">{label}</view>
         </view>

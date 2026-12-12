@@ -1,7 +1,8 @@
+mod account;
 mod feed;
-mod tint;
 mod uri;
 
+pub use account::{Account, Person};
 pub use feed::DesktopFeed;
 
 use std::env;

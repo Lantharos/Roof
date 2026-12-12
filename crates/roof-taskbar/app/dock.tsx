@@ -1,20 +1,29 @@
-import { controlToplevel, launch, spawn, tw } from "@lantharos/adler";
+import { controlToplevel, launch, post, symbol, tw, type Style } from "@lantharos/adler";
 
 import { palette } from "../../../app/palette.ts";
-import { desktop } from "./feeds.ts";
+import { desktop, startOpen } from "./feeds.ts";
 import { groups, type Group } from "./groups.ts";
-import { startMark } from "./mark.ts";
+import { MARK_PARTS, markPart, type MarkPart } from "./mark.ts";
 
 const BUTTON = 40;
 const DOT = 4;
 const DOT_GAP = 3;
 const MOST_DOTS = 4;
 
-const button = tw("size-10 flex-col items-center pt-1.5 gap-0.5 rounded-xl hover:bg-hover active:bg-pressed");
-const plated = tw("size-10 flex-col items-center pt-1.5 gap-0.5 rounded-xl bg-plate hover:bg-plate active:bg-pressed");
-const startButton = tw("size-10 items-center justify-center rounded-xl hover:bg-hover active:bg-pressed");
+const button = tw("group size-10 flex-col items-center pt-1.5 gap-0.5 rounded-xl hover:bg-hover active:bg-pressed");
+const icon = tw("size-7 group-hover:-translate-y-1 group-active:squeeze");
+const plate = { ...tw("absolute inset-0 rounded-xl bg-plate"), layoutId: "plate" };
+const startButton = tw("group size-10 items-center justify-center rounded-xl hover:bg-hover active:bg-pressed");
+const startButtonOpen = tw("group size-10 items-center justify-center rounded-xl bg-pressed hover:bg-pressed active:bg-pressed");
+const markParts: Record<MarkPart, Style> = {
+  topLeft: tw("absolute inset-0 ease-release group-hover:-translate-x-[1.2px] group-hover:-translate-y-[1.2px] group-active:translate-x-[1.4px] group-active:translate-y-[1.4px]"),
+  swoosh: tw("absolute inset-0 ease-release delay-[30ms] origin-[77.88%_22.12%] group-hover:translate-x-[1.2px] group-hover:-translate-y-[1.2px] group-hover:-rotate-[14deg] group-active:-translate-x-[1.4px] group-active:translate-y-[1.4px]"),
+  bottomRight: tw("absolute inset-0 ease-release delay-[60ms] group-hover:translate-x-[1.2px] group-hover:translate-y-[1.2px] group-active:-translate-x-[1.4px] group-active:-translate-y-[1.4px]"),
+  bottomLeft: tw("absolute inset-0 ease-release delay-[90ms] group-hover:-translate-x-[1.2px] group-hover:translate-y-[1.2px] group-active:translate-x-[1.4px] group-active:-translate-y-[1.4px]"),
+};
 
 function activate(group: Group) {
+  post("start", "close");
   const { windows } = group;
   if (windows.length === 0) return launch(group.app.id);
   const current = windows.findIndex((window) => window.activated);
@@ -40,11 +49,12 @@ function AppButton(props: { group: Group }) {
   const { group } = props;
   const focused = group.windows.some((window) => window.activated);
   return (
-    <view style={focused ? plated : button} represents={group.windows.map((window) => window.id)} onClick={() => activate(group)}>
+    <view style={button} represents={group.windows.map((window) => window.id)} onClick={() => activate(group)}>
+      {focused && <view style={plate} />}
       {group.app.icon ? (
-        <image class="size-7" src={group.app.icon} fit="contain" />
+        <image style={icon} src={group.app.icon} fit="contain" />
       ) : (
-        <view class="size-7 items-center justify-center text-sm font-semibold text-ink">{group.app.name.slice(0, 1).toUpperCase()}</view>
+        <image style={icon} src={symbol("application-x-executable")} fit="contain" tint={palette.ink} />
       )}
       <Dots group={group} focused={focused} />
     </view>
@@ -54,8 +64,12 @@ function AppButton(props: { group: Group }) {
 export function Dock() {
   return (
     <view class="flex items-center gap-0.5">
-      <view style={startButton} onClick={() => spawn("roof-start")}>
-        <image class="size-5" src={() => startMark()} fit="contain" />
+      <view style={() => (startOpen() ? startButtonOpen : startButton)} onClick={() => post("start", "toggle")}>
+        <view class="size-5 group-active:squeeze">
+          {MARK_PARTS.map((part) => (
+            <image style={markParts[part]} src={() => markPart(part)} fit="contain" />
+          ))}
+        </view>
       </view>
       {() => groups(desktop()?.pinned ?? []).map((group) => <AppButton group={group} />)}
     </view>

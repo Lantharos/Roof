@@ -5,12 +5,10 @@ import { activateCell, COLUMNS } from "./grid.tsx";
 import { open } from "./launch.ts";
 import { appRows } from "./list.tsx";
 import {
-  confirming,
   folder,
   highlighted,
   powerOpen,
   query,
-  setConfirming,
   setFolder,
   setHighlighted,
   setPowerOpen,
@@ -21,8 +19,7 @@ import {
 } from "./state.ts";
 
 function back() {
-  if (confirming()) setConfirming(null);
-  else if (powerOpen()) setPowerOpen(false);
+  if (powerOpen()) setPowerOpen(false);
   else if (query()) setQuery("");
   else if (folder() !== null) setFolder(null);
   else if (showingAll()) setShowingAll(false);

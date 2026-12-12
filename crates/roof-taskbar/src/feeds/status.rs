@@ -1,4 +1,6 @@
+mod airplane;
 mod battery;
+mod bluetooth;
 mod bus;
 mod network;
 mod sound;
@@ -40,6 +42,8 @@ impl Status {
         };
         bus::watch("network", notifier.clone(), network::watch);
         bus::watch("battery", notifier.clone(), battery::watch);
+        bus::watch("bluetooth", notifier.clone(), bluetooth::watch);
+        airplane::watch(notifier.clone());
         sound::watch(notifier.clone());
         Ok(Self { notifier, woken })
     }
