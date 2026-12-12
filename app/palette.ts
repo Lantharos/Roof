@@ -43,4 +43,8 @@ export const palette = {
   "warning-wash": { light: "#9c6e031a", dark: "#cd93091a" },
   lightbox: "#00000045",
   "action-pressed": fill(0.2),
+  "menu-ink": ink(0.86),
+  "menu-hover": fill(0.16),
+  "menu-pressed": fill(0.24),
+  "menu-line": fill(0.12),
 } satisfies Record<string, Color>;

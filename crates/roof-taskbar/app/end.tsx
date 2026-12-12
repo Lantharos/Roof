@@ -2,6 +2,7 @@ import { after, controlToplevel, createSignal, every, onCleanup, post, symbol, t
 
 import { palette } from "../../../app/palette.ts";
 import { batterySvg, BATTERY_WIDTH } from "./battery.ts";
+import { Tray } from "./tray/tray.tsx";
 import { airplane, battery, bluetooth, desktop, network, sound, type Network, type Sound } from "./feeds.ts";
 
 const MINUTE = 60_000;
@@ -95,6 +96,7 @@ function peek() {
 export function End() {
   return (
     <view class="h-full flex items-center">
+      <Tray />
       <Status />
       <Clock />
       <view class="w-1 h-full" />

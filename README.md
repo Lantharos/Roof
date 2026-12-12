@@ -6,7 +6,7 @@ Roof is the shell of [Luft](https://luft.computer): the wallpaper, the taskbar a
 | --- | --- |
 | `roof` | Starts every part of the shell |
 | `roof-wallpaper` | The wallpaper picked in Settings, for light and dark style |
-| `roof-taskbar` | Pinned and open apps, status and the clock, written in TSX |
+| `roof-taskbar` | Pinned and open apps, tray apps, status and the clock, written in TSX |
 | `roof-start` | Start: pinned apps, all apps, search and the power menu |
 | `roof-session` | The dialog that confirms signing out, restarting or powering off |
 | `roof-settings` | Reads the settings the shell follows, such as the light or dark style |

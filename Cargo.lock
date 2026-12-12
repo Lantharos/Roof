@@ -1592,6 +1592,7 @@ dependencies = [
  "adler",
  "futures-lite",
  "libpulse-binding",
+ "png",
  "roof-settings",
  "rustix 1.1.6",
  "serde_json",

@@ -30,3 +30,28 @@ export const sound = feed<Sound>("sound");
 export const startOpen = feed<boolean>("start");
 export const airplane = feed<boolean>("airplane");
 export const bluetooth = feed<boolean>("bluetooth");
+
+export interface TrayIcon {
+  src: string;
+  symbolic: boolean;
+}
+
+export interface TrayItem {
+  id: string;
+  title: string;
+  icon: TrayIcon;
+  menu: boolean;
+  onlyMenu: boolean;
+}
+
+export type TrayEntry =
+  | { separator: true }
+  | { id: number; label: string; enabled: boolean; icon: TrayIcon | null; checked: boolean | null; children: TrayEntry[] | null };
+
+export interface TrayMenu {
+  id: string;
+  entries: TrayEntry[];
+}
+
+export const tray = feed<TrayItem[]>("tray");
+export const trayMenu = feed<TrayMenu>("trayMenu");

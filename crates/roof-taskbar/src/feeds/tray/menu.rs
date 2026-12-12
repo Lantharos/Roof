@@ -1,0 +1,114 @@
+use std::collections::HashMap;
+
+use serde_json::{Value, json};
+use zbus::{Connection, OwnedVariant};
+
+use super::icon;
+
+const MENU: &str = "com.canonical.dbusmenu";
+
+type Layout = (i32, HashMap<String, OwnedVariant>, Vec<OwnedVariant>);
+
+pub(super) async fn load(connection: &Connection, bus: &str, path: &str) -> Vec<Value> {
+    let _ = connection
+        .call_method(Some(bus), path, Some(MENU), "AboutToShow", &(0i32,))
+        .await;
+    let Ok(reply) = connection
+        .call_method(
+            Some(bus),
+            path,
+            Some(MENU),
+            "GetLayout",
+            &(0i32, -1i32, Vec::<String>::new()),
+        )
+        .await
+    else {
+        return Vec::new();
+    };
+    reply
+        .body()
+        .deserialize::<(u32, Layout)>()
+        .map(|(_, (_, _, children))| entries(children))
+        .unwrap_or_default()
+}
+
+pub(super) async fn choose(connection: &Connection, bus: &str, path: &str, entry: i32) {
+    let _ = connection
+        .call_method(
+            Some(bus),
+            path,
+            Some(MENU),
+            "Event",
+            &(entry, "clicked", zbus::Variant::from(0i32), 0u32),
+        )
+        .await;
+}
+
+fn entries(children: Vec<OwnedVariant>) -> Vec<Value> {
+    let flat: Vec<Value> = children
+        .into_iter()
+        .filter_map(|child| Layout::try_from(child).ok())
+        .filter_map(entry)
+        .collect();
+    flat.iter()
+        .enumerate()
+        .filter(|&(index, value)| {
+            !separator(value) || index > 0 && index + 1 < flat.len() && !separator(&flat[index - 1])
+        })
+        .map(|(_, value)| value.clone())
+        .collect()
+}
+
+fn separator(value: &Value) -> bool {
+    value["separator"] == true
+}
+
+fn entry((id, mut properties, children): Layout) -> Option<Value> {
+    let mut take = |key: &str| properties.remove(key);
+    let text = |value: Option<OwnedVariant>| {
+        value
+            .and_then(|value| String::try_from(value).ok())
+            .unwrap_or_default()
+    };
+    let flag = |value: Option<OwnedVariant>, fallback: bool| {
+        value
+            .and_then(|value| bool::try_from(value).ok())
+            .unwrap_or(fallback)
+    };
+    if !flag(take("visible"), true) {
+        return None;
+    }
+    let label = strip_mnemonics(&text(take("label")));
+    if text(take("type")) == "separator" || label.is_empty() {
+        return Some(json!({ "separator": true }));
+    }
+    let icon = adler::find_icon(&text(take("icon-name")), None).or_else(|| {
+        take("icon-data")
+            .and_then(|value| Vec::<u8>::try_from(value).ok())
+            .filter(|bytes| !bytes.is_empty())
+            .and_then(|bytes| icon::store_png(&bytes))
+    });
+    let icon = icon.map_or(Value::Null, |path| icon::describe(&path));
+    let submenu = text(take("children-display")) == "submenu" && !children.is_empty();
+    let toggle = text(take("toggle-type"));
+    let checked = (toggle == "checkmark" || toggle == "radio").then(|| {
+        take("toggle-state")
+            .and_then(|value| i32::try_from(value).ok())
+            .is_some_and(|state| state == 1)
+    });
+    Some(json!({
+        "id": id,
+        "label": label,
+        "enabled": flag(take("enabled"), true),
+        "icon": icon,
+        "checked": checked,
+        "children": submenu.then(|| entries(children)),
+    }))
+}
+
+fn strip_mnemonics(label: &str) -> String {
+    label
+        .replace("__", "\0")
+        .replace('_', "")
+        .replace('\0', "_")
+}

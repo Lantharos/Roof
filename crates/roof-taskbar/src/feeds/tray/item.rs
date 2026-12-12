@@ -1,0 +1,99 @@
+use std::collections::HashMap;
+
+use serde_json::{Value, json};
+use zbus::{Connection, OwnedObjectPath, OwnedVariant};
+
+use super::icon::{self, Pixmap};
+
+pub(super) const ITEM: &str = "org.kde.StatusNotifierItem";
+const PROPERTIES: &str = "org.freedesktop.DBus.Properties";
+
+type ToolTip = (String, Vec<Pixmap>, String, String);
+
+pub(super) struct Item {
+    pub(super) bus: String,
+    pub(super) path: String,
+    pub(super) shown: Option<Value>,
+    pub(super) menu: Option<String>,
+}
+
+impl Item {
+    pub(super) fn id(&self) -> String {
+        format!("{}{}", self.bus, self.path)
+    }
+}
+
+pub(super) async fn fetch(connection: &Connection, bus: &str, path: &str) -> Option<Item> {
+    let reply = connection
+        .call_method(Some(bus), path, Some(PROPERTIES), "GetAll", &(ITEM,))
+        .await
+        .ok()?;
+    let mut properties: HashMap<String, OwnedVariant> = reply.body().deserialize().ok()?;
+    let mut take = |name: &str| properties.remove(name);
+    let text = |value: Option<OwnedVariant>| {
+        value
+            .and_then(|value| String::try_from(value).ok())
+            .unwrap_or_default()
+    };
+    let pixmaps = |value: Option<OwnedVariant>| {
+        value
+            .and_then(|value| Vec::<Pixmap>::try_from(value).ok())
+            .unwrap_or_default()
+    };
+    let status = text(take("Status"));
+    let theme = text(take("IconThemePath"));
+    let attention = (status == "NeedsAttention")
+        .then(|| {
+            icon::resolve(
+                &text(take("AttentionIconName")),
+                &theme,
+                &pixmaps(take("AttentionIconPixmap")),
+            )
+        })
+        .filter(|found| !found.is_null());
+    let glyph = attention.unwrap_or_else(|| {
+        icon::resolve(
+            &text(take("IconName")),
+            &theme,
+            &pixmaps(take("IconPixmap")),
+        )
+    });
+    let tooltip = take("ToolTip")
+        .and_then(|value| ToolTip::try_from(value).ok())
+        .map(|(_, _, title, _)| title)
+        .unwrap_or_default();
+    let title = [tooltip, text(take("Title")), text(take("Id"))]
+        .into_iter()
+        .find(|title| !title.is_empty())
+        .unwrap_or_default();
+    let menu = take("Menu")
+        .and_then(|value| OwnedObjectPath::try_from(value).ok())
+        .map(|path| path.as_str().to_owned())
+        .filter(|path| path != "/");
+    let only_menu = take("ItemIsMenu")
+        .and_then(|value| bool::try_from(value).ok())
+        .unwrap_or(false);
+    let id = format!("{bus}{path}");
+    let shown = (!glyph.is_null() && status != "Passive").then(|| {
+        json!({
+            "id": id,
+            "title": title,
+            "icon": glyph,
+            "menu": menu.is_some(),
+            "onlyMenu": only_menu,
+        })
+    });
+    Some(Item {
+        bus: bus.to_owned(),
+        path: path.to_owned(),
+        shown,
+        menu,
+    })
+}
+
+pub(super) async fn activate(connection: &Connection, item: (&str, &str)) {
+    let (bus, path) = item;
+    let _ = connection
+        .call_method(Some(bus), path, Some(ITEM), "Activate", &(0i32, 0i32))
+        .await;
+}

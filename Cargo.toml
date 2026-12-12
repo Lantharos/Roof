@@ -19,7 +19,8 @@ libc = "0.2"
 libpulse-binding = "2.30"
 serde = "1"
 serde_json = "1"
-zbus = { version = "6.6", default-features = false, features = ["default-rt", "proxy"] }
+zbus = { version = "6.6", default-features = false, features = ["default-rt", "proxy", "service"] }
+png = "0.18"
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
