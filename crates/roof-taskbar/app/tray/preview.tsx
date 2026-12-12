@@ -14,7 +14,7 @@ const LAYOUTS: Spot[][] = [
 
 function Glyph(props: { icon: TrayIcon; spot: Spot }) {
   const [x, y, size] = props.spot;
-  const style: Style = { position: "absolute", inset: [y, 0, 0, x], width: size, height: size };
+  const style: Style = { position: "absolute", inset: [y, null, null, x], width: size, height: size };
   return props.icon.symbolic ? (
     <image style={style} src={props.icon.src} fit="contain" tint={palette.ink} />
   ) : (

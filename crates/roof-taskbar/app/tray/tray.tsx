@@ -26,7 +26,8 @@ function itemEntry(item: TrayItem): MenuEntry {
     open: () => post("tray", { action: "menu", id: item.id }),
     children: () => {
       const loaded = trayMenu();
-      const list = loaded?.id === item.id ? entries(item.id, loaded.entries) : [];
+      if (loaded?.id !== item.id) return undefined;
+      const list = entries(item.id, loaded.entries);
       if (item.onlyMenu) return list;
       return [{ label: `Open ${item.title}`, run: activate }, ...(list.length > 0 ? ["separator" as const, ...list] : [])];
     },

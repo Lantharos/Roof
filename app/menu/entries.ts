@@ -16,7 +16,7 @@ export interface MenuGroup {
   enabled?: boolean;
   icon?: MenuIcon | null;
   open?: () => void;
-  children: () => MenuEntry[];
+  children: () => MenuEntry[] | undefined;
 }
 
 export type MenuEntry = "separator" | MenuAction | MenuGroup;
