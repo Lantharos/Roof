@@ -7,6 +7,7 @@ import { Dock } from "./dock.tsx";
 import { End } from "./end.tsx";
 import { Start } from "./start/start.tsx";
 import { startShown } from "./start/state.ts";
+import { Titlebars } from "./titlebar/titlebar.tsx";
 
 function Taskbar() {
   return (
@@ -17,6 +18,7 @@ function Taskbar() {
         <End />
       </view>
       {() => startShown() && <Start />}
+      <Titlebars />
     </view>
   );
 }

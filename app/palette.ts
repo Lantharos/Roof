@@ -47,4 +47,9 @@ export const palette = {
   "menu-hover": fill(0.16),
   "menu-pressed": fill(0.24),
   "menu-line": fill(0.12),
+  bar: { light: "#eeeeee", dark: "#131313" },
+  "bar-ink": { light: "#1b1b1b", dark: "#e2e2e2" },
+  "bar-quiet": { light: "#777777", dark: "#919191" },
+  "bar-faint": { light: "#777777b3", dark: "#919191b3" },
+  "bar-hover": { light: "#1b1b1b11", dark: "#e2e2e211" },
 } satisfies Record<string, Color>;
