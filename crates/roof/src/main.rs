@@ -1,0 +1,20 @@
+use std::env;
+use std::io;
+use std::process::{Child, Command};
+
+const SURFACES: [&str; 2] = ["roof-wallpaper", "roof-taskbar"];
+
+fn main() -> io::Result<()> {
+    let here = env::current_exe()?
+        .parent()
+        .expect("an executable lives in a folder")
+        .to_owned();
+    let mut children: Vec<Child> = SURFACES
+        .iter()
+        .map(|surface| Command::new(here.join(surface)).spawn())
+        .collect::<io::Result<_>>()?;
+    for child in &mut children {
+        child.wait()?;
+    }
+    Ok(())
+}
