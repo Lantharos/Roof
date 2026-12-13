@@ -50,11 +50,12 @@ function Dots(props: { group: Group; focused: boolean }) {
 function AppButton(props: { group: Group }) {
   const { group } = props;
   const focused = group.windows.some((window) => window.activated);
+  const source = group.app.icon || group.windows.find((window) => window.windowIcon)?.windowIcon;
   return (
     <view style={button} represents={group.windows.map((window) => window.id)} onClick={() => activate(group)}>
       {focused && <view style={plate} />}
-      {group.app.icon ? (
-        <image style={icon} src={group.app.icon} fit="contain" />
+      {source ? (
+        <image style={icon} src={source} fit="contain" />
       ) : (
         <image style={icon} src={symbol("application-x-executable")} fit="contain" tint={palette.ink} />
       )}
