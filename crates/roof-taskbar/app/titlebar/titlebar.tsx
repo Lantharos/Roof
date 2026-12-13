@@ -38,15 +38,23 @@ function MenuAnchor(props: { window: () => Toplevel; at: [number, number]; onClo
   );
 }
 
+function Bar(props: { window: () => Toplevel }) {
+  return (
+    <>
+      <view class="w-0 grow mx-2.5 text-[13px] font-semibold truncate">{() => props.window().title}</view>
+      {BUTTONS.map((action) => (
+        <Button window={props.window} action={action} />
+      ))}
+    </>
+  );
+}
+
 function Titlebar(props: { window: () => Toplevel }) {
   const [menuAt, setMenuAt] = createSignal<[number, number] | null>(null);
   return (
     <decoration class="w-full h-full" toplevel={props.window().id} onMenu={(x, y) => setMenuAt([x, y])}>
       <view style={() => (props.window().activated ? bar.activated : bar.backdrop)}>
-        <view class="w-0 grow mx-2.5 text-[13px] font-semibold truncate">{() => props.window().title}</view>
-        {BUTTONS.map((action) => (
-          <Button window={props.window} action={action} />
-        ))}
+        {() => props.window().decorated && <Bar window={props.window} />}
         {() => {
           const at = menuAt();
           return at && <MenuAnchor window={props.window} at={at} onClose={() => setMenuAt(null)} />;
@@ -58,7 +66,7 @@ function Titlebar(props: { window: () => Toplevel }) {
 
 export function Titlebars() {
   return (
-    <For each={() => toplevels().filter((window) => window.decorated)} by={(window) => window.id}>
+    <For each={toplevels} by={(window) => window.id}>
       {(window) => <Titlebar window={window} />}
     </For>
   );
