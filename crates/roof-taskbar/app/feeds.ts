@@ -27,6 +27,7 @@ export interface Keys {
   start: string[];
   notifications: string[];
   quick: string[];
+  lock: string[];
 }
 
 export interface Account {

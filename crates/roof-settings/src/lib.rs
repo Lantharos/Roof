@@ -1,11 +1,15 @@
+mod accessibility;
 mod account;
 mod feed;
 mod keys;
+mod locking;
 mod uri;
 
+pub use accessibility::AccessibilityFeed;
 pub use account::{Account, Person};
 pub use feed::DesktopFeed;
 pub use keys::Keys;
+pub use locking::Locking;
 
 use std::env;
 use std::fs;

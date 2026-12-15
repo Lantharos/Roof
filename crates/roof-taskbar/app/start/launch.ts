@@ -7,8 +7,14 @@ export function open(entry: AppInfo) {
   closeStart();
 }
 
+const LOCK = ["busctl", "--user", "call", "org.gnome.ScreenSaver", "/org/gnome/ScreenSaver", "org.gnome.ScreenSaver", "Lock"];
+
+export function lockScreen() {
+  spawn(...LOCK);
+}
+
 const COMMANDS: Record<SessionAction, string[]> = {
-  lock: ["loginctl", "lock-session"],
+  lock: LOCK,
   suspend: ["systemctl", "suspend"],
   logout: ["roof-session", "logout"],
   restart: ["roof-session", "restart"],

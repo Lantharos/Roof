@@ -1,11 +1,13 @@
 const OVERLAY_KEY: &str = "/org/gnome/mutter/overlay-key";
 const KEYBINDINGS: &str = "/com/lantharos/kestrel/keybindings/";
+const LOCK: &str = "/org/gnome/settings-daemon/plugins/media-keys/screensaver";
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Keys {
     pub start: Vec<String>,
     pub notifications: Vec<String>,
     pub quick: Vec<String>,
+    pub lock: Vec<String>,
 }
 
 impl Keys {
@@ -25,6 +27,7 @@ impl Keys {
                 .collect(),
             notifications: keys("toggle-message-tray", &["<Super>n", "<Super>m"]),
             quick: keys("toggle-quick-settings", &["<Super>s"]),
+            lock: list(LOCK).unwrap_or_else(|| vec!["<Super>l".into()]),
         }
     }
 }

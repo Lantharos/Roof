@@ -1,0 +1,145 @@
+use std::env;
+use std::sync::Arc;
+
+use roof_settings::{Locking, Watcher};
+use rustix::event::{PollFd, PollFlags, Timespec, poll};
+use zbus::Connection;
+
+use crate::idle::{Error, Idle};
+use crate::locker::{Ended, Locker};
+use crate::requests::{self, Inbox, Request};
+use crate::screensaver::{self, Shield};
+
+const LOCKER: &str = "roof-lock";
+
+pub(crate) struct Guard {
+    bus: Connection,
+    shield: Arc<Shield>,
+    inbox: Inbox,
+    settings: Watcher,
+    locking: Locking,
+    idle: Idle,
+    locker: Locker,
+}
+
+struct Woke {
+    requests: bool,
+    settings: bool,
+    ready: bool,
+    exited: bool,
+}
+
+impl Guard {
+    pub(crate) fn start() -> Result<Self, Error> {
+        let program = env::current_exe()?
+            .parent()
+            .expect("an executable lives in a folder")
+            .join(LOCKER);
+        let (requests, inbox) = requests::channel()?;
+        let shield = Arc::new(Shield::default());
+        let bus = zbus::block_on(screensaver::serve(requests.clone(), shield.clone()))?;
+        crate::login::follow(requests)?;
+        let settings = Watcher::new()?;
+        let locking = settings.locking();
+        let mut idle = Idle::connect()?;
+        idle.watch(locking.idle);
+        Ok(Self {
+            bus,
+            shield,
+            inbox,
+            settings,
+            locking,
+            idle,
+            locker: Locker::new(program),
+        })
+    }
+
+    pub(crate) fn run(mut self) -> Result<(), Error> {
+        loop {
+            let woke = self.wait()?;
+            let engaged = self.locker.engaged();
+            self.follow_locker(&woke)?;
+            if woke.settings {
+                self.reread_settings();
+            }
+            if self.idle.idled()? {
+                self.locker.lock()?;
+            }
+            if woke.requests {
+                self.answer_requests()?;
+            }
+            self.locker.respawn_if_due()?;
+            if self.locker.engaged() != engaged {
+                screensaver::announce(&self.bus, &self.shield, self.locker.engaged());
+            }
+        }
+    }
+
+    fn wait(&mut self) -> Result<Woke, Error> {
+        let wayland = self.idle.prepare()?;
+        let watched = [
+            Some(wayland.connection_fd()),
+            Some(self.inbox.fd()),
+            Some(self.settings.fd()),
+            self.locker.ready_fd(),
+            self.locker.exited_fd(),
+        ];
+        let mut fds: Vec<PollFd> = watched
+            .iter()
+            .flatten()
+            .map(|fd| PollFd::from_borrowed_fd(*fd, PollFlags::IN))
+            .collect();
+        let timeout = self
+            .locker
+            .respawn_in()
+            .map(|wait| Timespec::try_from(wait).expect("a short wait"));
+        poll(&mut fds, timeout.as_ref())?;
+        let mut fired = fds.iter().map(|fd| !fd.revents().is_empty());
+        let [wayland_woke, requests, settings, ready, exited] =
+            watched.map(|fd| fd.is_some() && fired.next() == Some(true));
+        if wayland_woke {
+            wayland.read()?;
+        }
+        Ok(Woke {
+            requests,
+            settings,
+            ready,
+            exited,
+        })
+    }
+
+    fn follow_locker(&mut self, woke: &Woke) -> Result<(), Error> {
+        if woke.ready {
+            self.locker.hear_ready();
+        }
+        if woke.exited && matches!(self.locker.reap()?, Ended::Crashed) {
+            eprintln!("roof-guard: the lock screen stopped, so it's starting again");
+        }
+        Ok(())
+    }
+
+    fn reread_settings(&mut self) {
+        self.settings.drain();
+        let locking = self.settings.locking();
+        if locking != self.locking {
+            self.locking = locking;
+            self.idle.watch(locking.idle);
+        }
+    }
+
+    fn answer_requests(&mut self) -> Result<(), Error> {
+        for request in self.inbox.drain() {
+            match request {
+                Request::Lock => self.locker.lock()?,
+                Request::Sleeping(inhibitor) if self.locking.enabled => {
+                    self.locker.lock()?;
+                    if let Some(inhibitor) = inhibitor {
+                        self.locker.hold_sleep_until_locked(inhibitor);
+                    }
+                }
+                Request::Sleeping(_) => {}
+            }
+        }
+        Ok(())
+    }
+}

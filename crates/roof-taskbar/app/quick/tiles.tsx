@@ -1,6 +1,7 @@
-import { spawn, type Child } from "@lantharos/adler";
+import type { Child } from "@lantharos/adler";
 
 import { battery, desktop, network } from "../feeds.ts";
+import { lockScreen } from "../start/launch.ts";
 import { BluetoothMenu } from "./pages/bluetooth.tsx";
 import { signal, WifiMenu, WiredMenu } from "./pages/network.tsx";
 import { awake, AwakeMenu, awakeSubtitle, KeyboardMenu, keepAwake, PowerMenu, profileIcon, profileName } from "./pages/power.tsx";
@@ -163,7 +164,7 @@ export function tileSpecs(): TileSpec[] {
       subtitle: () => "",
       checked: () => false,
       shown: () => true,
-      press: () => spawn("loginctl", "lock-session"),
+      press: lockScreen,
       settings: "privacy",
     },
   ];

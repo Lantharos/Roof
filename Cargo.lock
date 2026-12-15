@@ -1554,6 +1554,31 @@ name = "roof"
 version = "0.1.0"
 
 [[package]]
+name = "roof-guard"
+version = "0.1.0"
+dependencies = [
+ "futures-lite",
+ "roof-settings",
+ "rustix 1.1.6",
+ "wayland-client",
+ "wayland-protocols",
+ "zbus",
+]
+
+[[package]]
+name = "roof-lock"
+version = "0.1.0"
+dependencies = [
+ "adler",
+ "futures-lite",
+ "png",
+ "roof-settings",
+ "rustix 1.1.6",
+ "serde_json",
+ "zbus",
+]
+
+[[package]]
 name = "roof-session"
 version = "0.1.0"
 dependencies = [

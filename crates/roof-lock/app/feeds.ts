@@ -1,0 +1,40 @@
+import { feed } from "@lantharos/adler";
+
+export interface Desktop {
+  dark: boolean;
+  twelveHour: boolean;
+  wallpaper: string | null;
+}
+
+export interface Account {
+  name: string;
+  icon: string | null;
+}
+
+export interface Backdrop {
+  picture: string | null;
+  clock: string | null;
+}
+
+export type Reply =
+  | { kind: "question"; text: string; secret: boolean }
+  | { kind: "message"; text: string; error: boolean }
+  | { kind: "failed"; refused: boolean; why: string }
+  | { kind: "success" };
+
+export const desktop = feed<Desktop>("desktop");
+export const account = feed<Account>("account");
+export const backdrop = feed<Backdrop>("backdrop");
+export const reply = feed<Reply>("unlock");
+export const session = feed<{ unlocked: boolean }>("session");
+
+export interface Accessibility {
+  screenReader: boolean;
+  zoom: boolean;
+  keyboard: boolean;
+  highContrast: boolean;
+  dwellClick: boolean;
+  largerText: boolean;
+}
+
+export const accessibility = feed<Accessibility>("accessibility");

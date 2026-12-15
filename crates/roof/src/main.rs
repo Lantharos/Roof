@@ -2,7 +2,7 @@ use std::env;
 use std::io;
 use std::process::{Child, Command};
 
-const SURFACES: [&str; 2] = ["roof-wallpaper", "roof-taskbar"];
+const SURFACES: [&str; 3] = ["roof-wallpaper", "roof-taskbar", "roof-guard"];
 
 fn main() -> io::Result<()> {
     let here = env::current_exe()?

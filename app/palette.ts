@@ -8,7 +8,7 @@ function hex(base: string, alpha: number): string {
   return base + Math.round(alpha * 255).toString(16).padStart(2, "0");
 }
 
-const FILLS = [6, 7, 8, 10, 12, 13, 14, 15, 16, 18, 19, 24, 26, 32, 34, 38] as const;
+const FILLS = [6, 7, 8, 10, 12, 13, 14, 15, 16, 18, 19, 20, 24, 26, 32, 34, 38] as const;
 const fills = Object.fromEntries(FILLS.map((percent) => [`fill-${percent}`, fill(percent / 100)])) as Record<`fill-${(typeof FILLS)[number]}`, Color>;
 
 export const palette = {
@@ -60,6 +60,7 @@ export const palette = {
   "ink-65": ink(0.65),
   "ink-72": ink(0.72),
   "ink-78": ink(0.78),
+  "ink-80": ink(0.8),
   "ink-85": ink(0.85),
   "ink-94": ink(0.94),
   bubble: { light: "#fafafcf0", dark: "#1c1c20eb" },

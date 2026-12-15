@@ -3,6 +3,7 @@ import { createEffect, createMemo, onCleanup, shortcut, type ShortcutHandlers } 
 import { center } from "./center/center.tsx";
 import { desktop, type Keys } from "./feeds.ts";
 import { quick } from "./quick/quick.tsx";
+import { lockScreen } from "./start/launch.ts";
 import { toggleStart } from "./start/start.tsx";
 
 function bind(accelerators: string[], handlers: ShortcutHandlers) {
@@ -17,5 +18,6 @@ export function bindShortcuts() {
     bind(chosen.start, { released: toggleStart });
     bind(chosen.notifications, { pressed: center.toggle });
     bind(chosen.quick, { pressed: quick.toggle });
+    bind(chosen.lock, { pressed: lockScreen });
   });
 }

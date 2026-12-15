@@ -36,6 +36,7 @@ impl Feed for DesktopFeed {
                 "start": settings.start.as_deref().and_then(|layout| serde_json::from_str::<serde_json::Value>(layout).ok()),
                 "twelveHour": settings.twelve_hour,
                 "dark": settings.dark,
+                "wallpaper": settings.wallpaper,
                 "weekStart": settings.week_start,
                 "showBanners": settings.show_banners,
                 "tileOrder": settings.tile_order,
@@ -45,6 +46,7 @@ impl Feed for DesktopFeed {
                     "start": settings.keys.start,
                     "notifications": settings.keys.notifications,
                     "quick": settings.keys.quick,
+                    "lock": settings.keys.lock,
                 },
             })
             .to_string(),

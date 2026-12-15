@@ -13,7 +13,7 @@ repository = "https://github.com/Lantharos/Roof"
 adler = { path = "../adler/crates/adler" }
 gvdb = "0.10"
 roof-settings = { path = "crates/roof-settings" }
-rustix = { version = "1.1", features = ["fs", "pipe"] }
+rustix = { version = "1.1", features = ["event", "fs", "pipe", "process"] }
 futures-lite = "2"
 libc = "0.2"
 libpulse-binding = "2.30"
@@ -21,6 +21,8 @@ serde = "1"
 serde_json = "1"
 zbus = { version = "6.6", default-features = false, features = ["default-rt", "proxy", "service"] }
 png = "0.18"
+wayland-client = "0.31"
+wayland-protocols = { version = "0.32", features = ["client", "staging"] }
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }

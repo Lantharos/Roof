@@ -1,0 +1,74 @@
+use std::sync::{Arc, Mutex};
+use std::time::Instant;
+
+use zbus::object_server::SignalEmitter;
+use zbus::{Connection, connection, interface};
+
+use crate::requests::{Request, Requests};
+
+const NAME: &str = "org.gnome.ScreenSaver";
+const PATH: &str = "/org/gnome/ScreenSaver";
+
+#[derive(Default)]
+pub(crate) struct Shield {
+    since: Mutex<Option<Instant>>,
+}
+
+impl Shield {
+    fn since(&self) -> Option<Instant> {
+        *self.since.lock().expect("never poisoned")
+    }
+}
+
+struct ScreenSaver {
+    requests: Requests,
+    shield: Arc<Shield>,
+}
+
+#[interface(name = "org.gnome.ScreenSaver")]
+impl ScreenSaver {
+    fn lock(&self) {
+        self.requests.send(Request::Lock);
+    }
+
+    fn get_active(&self) -> bool {
+        self.shield.since().is_some()
+    }
+
+    fn set_active(&self, active: bool) {
+        if active {
+            self.requests.send(Request::Lock);
+        }
+    }
+
+    fn get_active_time(&self) -> u32 {
+        self.shield
+            .since()
+            .map_or(0, |since| since.elapsed().as_secs() as u32)
+    }
+
+    #[zbus(signal)]
+    async fn active_changed(emitter: &SignalEmitter<'_>, active: bool) -> zbus::Result<()>;
+}
+
+pub(crate) async fn serve(requests: Requests, shield: Arc<Shield>) -> zbus::Result<Connection> {
+    connection::Builder::session()
+        .name(NAME)
+        .serve_at(PATH, ScreenSaver { requests, shield })
+        .build()
+        .await
+}
+
+pub(crate) fn announce(connection: &Connection, shield: &Shield, active: bool) {
+    *shield.since.lock().expect("never poisoned") = active.then(Instant::now);
+    let emitted = zbus::block_on(async {
+        let screensaver = connection
+            .object_server()
+            .interface::<_, ScreenSaver>(PATH)
+            .await?;
+        ScreenSaver::active_changed(screensaver.signal_emitter(), active).await
+    });
+    if let Err(error) = emitted {
+        eprintln!("roof-guard: the lock change wasn't announced: {error}");
+    }
+}
