@@ -9,6 +9,7 @@ mod notices;
 mod recent;
 mod snapshot;
 mod uri;
+mod write;
 
 pub use accessibility::AccessibilityFeed;
 pub use account::{Account, Person};
@@ -20,6 +21,8 @@ pub use media_keys::{Binding, CustomShortcut, MediaKeys};
 pub use notices::LockScreenNotice;
 pub use recent::remember_sources;
 pub use snapshot::Snapshot;
+pub use uri::to_path;
+pub use write::write;
 
 use std::env;
 use std::fs;
