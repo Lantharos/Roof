@@ -52,6 +52,7 @@ export function Menu(props: MenuProps) {
   const close = () => {
     if (leaving()) return;
     setLeaving(true);
+    pages().toReversed().forEach((group) => group.close?.());
     after(CLOSE_MS, props.onClose);
   };
   const open = (group: MenuGroup) => {
@@ -64,7 +65,10 @@ export function Menu(props: MenuProps) {
     setWaiting(null);
     untrack(() => turn([...pages(), group], false));
   });
-  const goBack = () => turn(pages().slice(0, -1), true);
+  const goBack = () => {
+    pages().at(-1)?.close?.();
+    turn(pages().slice(0, -1), true);
+  };
   const choose = (entry: MenuAction | MenuGroup) => {
     if (isGroup(entry)) return open(entry);
     entry.run();

@@ -1879,6 +1879,7 @@ name = "roof-taskbar"
 version = "0.1.0"
 dependencies = [
  "adler",
+ "async-channel",
  "futures-lite",
  "libpulse-binding",
  "png",

@@ -17,6 +17,7 @@ export interface MenuGroup {
   enabled?: boolean;
   icon?: MenuIcon | null;
   open?: () => void;
+  close?: () => void;
   children: () => MenuEntry[] | undefined;
 }
 

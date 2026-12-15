@@ -4,6 +4,7 @@ use serde_json::Value;
 use zbus::Connection;
 
 use super::item::{self, Item};
+use super::watcher::{WATCHER, WATCHER_PATH};
 use roof_status::Notifier;
 
 const MOST_PER_APP: usize = 8;
@@ -40,36 +41,51 @@ impl Items {
         let Some(fresh) = item::fetch(connection, bus, path).await else {
             return;
         };
-        {
+        let added = {
             let mut list = self.lock();
             match list
                 .iter_mut()
                 .find(|item| item.bus == bus && item.path == path)
             {
-                Some(known) => *known = fresh,
-                None => list.push(fresh),
+                Some(known) => {
+                    *known = fresh;
+                    None
+                }
+                None => {
+                    let id = fresh.id();
+                    list.push(fresh);
+                    Some(id)
+                }
             }
+        };
+        self.publish();
+        if let Some(id) = added {
+            announce(connection, "StatusNotifierItemRegistered", &id).await;
+        }
+    }
+
+    pub(super) async fn forget(&self, connection: &Connection, bus: &str) {
+        let removed: Vec<String> = {
+            let mut list = self.lock();
+            let gone = list
+                .iter()
+                .filter(|item| item.bus == bus)
+                .map(Item::id)
+                .collect();
+            list.retain(|item| item.bus != bus);
+            gone
+        };
+        if removed.is_empty() {
+            return;
         }
         self.publish();
-    }
-
-    pub(super) fn forget(&self, bus: &str) {
-        let removed = {
-            let mut list = self.lock();
-            let before = list.len();
-            list.retain(|item| item.bus != bus);
-            before != list.len()
-        };
-        if removed {
-            self.publish();
+        for id in removed {
+            announce(connection, "StatusNotifierItemUnregistered", &id).await;
         }
     }
 
-    pub(super) fn address(&self, id: &str) -> Option<(String, String, Option<String>)> {
-        self.lock()
-            .iter()
-            .find(|item| item.id() == id)
-            .map(|item| (item.bus.clone(), item.path.clone(), item.menu.clone()))
+    pub(super) fn address(&self, id: &str) -> Option<Item> {
+        self.lock().iter().find(|item| item.id() == id).cloned()
     }
 
     fn publish(&self) {
@@ -85,4 +101,10 @@ impl Items {
     fn lock(&self) -> std::sync::MutexGuard<'_, Vec<Item>> {
         self.list.lock().expect("never poisoned")
     }
+}
+
+async fn announce(connection: &Connection, signal: &str, id: &str) {
+    let _ = connection
+        .emit_signal(None::<()>, WATCHER_PATH, WATCHER, signal, &(id,))
+        .await;
 }

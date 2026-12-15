@@ -8,6 +8,7 @@ repository.workspace = true
 
 [dependencies]
 adler.workspace = true
+async-channel.workspace = true
 futures-lite.workspace = true
 libpulse-binding.workspace = true
 png.workspace = true

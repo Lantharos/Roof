@@ -82,4 +82,4 @@ export interface TrayMenu {
 }
 
 export const tray = feed<TrayItem[]>("tray");
-export const trayMenu = feed<TrayMenu>("trayMenu");
+export const trayMenu = feed<TrayMenu | null>("trayMenu");

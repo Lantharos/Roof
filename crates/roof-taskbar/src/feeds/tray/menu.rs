@@ -6,43 +6,64 @@ use zbus::{Connection, OwnedVariant};
 use super::super::picture;
 use super::icon;
 
-const MENU: &str = "com.canonical.dbusmenu";
+pub(super) const MENU: &str = "com.canonical.dbusmenu";
+pub(super) const ROOT: i32 = 0;
 
 type Layout = (i32, HashMap<String, OwnedVariant>, Vec<OwnedVariant>);
 
-pub(super) async fn load(connection: &Connection, bus: &str, path: &str) -> Vec<Value> {
-    let _ = connection
-        .call_method(Some(bus), path, Some(MENU), "AboutToShow", &(0i32,))
-        .await;
-    let Ok(reply) = connection
-        .call_method(
-            Some(bus),
-            path,
-            Some(MENU),
-            "GetLayout",
-            &(0i32, -1i32, Vec::<String>::new()),
-        )
-        .await
-    else {
-        return Vec::new();
-    };
-    reply
-        .body()
-        .deserialize::<(u32, Layout)>()
-        .map(|(_, (_, _, children))| entries(children))
-        .unwrap_or_default()
+pub(super) struct Address<'a> {
+    pub(super) bus: &'a str,
+    pub(super) path: &'a str,
 }
 
-pub(super) async fn choose(connection: &Connection, bus: &str, path: &str, entry: i32) {
-    let _ = connection
-        .call_method(
-            Some(bus),
-            path,
-            Some(MENU),
-            "Event",
-            &(entry, "clicked", zbus::Variant::from(0i32), 0u32),
-        )
-        .await;
+impl Address<'_> {
+    pub(super) async fn load(&self, connection: &Connection) -> Vec<Value> {
+        let Ok(reply) = connection
+            .call_method(
+                Some(self.bus),
+                self.path,
+                Some(MENU),
+                "GetLayout",
+                &(ROOT, -1i32, Vec::<String>::new()),
+            )
+            .await
+        else {
+            return Vec::new();
+        };
+        reply
+            .body()
+            .deserialize::<(u32, Layout)>()
+            .map(|(_, (_, _, children))| entries(children))
+            .unwrap_or_default()
+    }
+
+    pub(super) async fn about_to_show(&self, connection: &Connection, entry: i32) -> bool {
+        let Ok(reply) = connection
+            .call_method(
+                Some(self.bus),
+                self.path,
+                Some(MENU),
+                "AboutToShow",
+                &(entry,),
+            )
+            .await
+        else {
+            return false;
+        };
+        reply.body().deserialize::<bool>().unwrap_or(false)
+    }
+
+    pub(super) async fn event(&self, connection: &Connection, entry: i32, event: &str) {
+        let _ = connection
+            .call_method(
+                Some(self.bus),
+                self.path,
+                Some(MENU),
+                "Event",
+                &(entry, event, zbus::Variant::from(0i32), 0u32),
+            )
+            .await;
+    }
 }
 
 fn entries(children: Vec<OwnedVariant>) -> Vec<Value> {
