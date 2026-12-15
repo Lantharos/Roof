@@ -1,4 +1,4 @@
-import { app, toplevels, type AppInfo, type Toplevel } from "@lantharos/adler";
+import { app, launching, toplevels, type AppInfo, type Toplevel } from "@lantharos/adler";
 
 export interface Group {
   key: string;
@@ -6,7 +6,7 @@ export interface Group {
   windows: Toplevel[];
 }
 
-const bare = (id: string) => id.replace(/\.desktop$/, "").toLowerCase();
+export const bare = (id: string) => id.replace(/\.desktop$/, "").toLowerCase();
 
 export function groups(pinned: string[]): Group[] {
   const listed = new Map<string, Group>();
@@ -16,6 +16,9 @@ export function groups(pinned: string[]): Group[] {
     let group = listed.get(key);
     if (!group) listed.set(key, (group = { key, app: app(window.appId), windows: [] }));
     group.windows.push(window);
+  }
+  for (const id of launching()) {
+    if (!listed.has(bare(id))) listed.set(bare(id), { key: bare(id), app: app(id), windows: [] });
   }
   return [...listed.values()].filter((group) => group.windows.length > 0 || group.app.launchable);
 }
