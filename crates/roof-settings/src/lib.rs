@@ -1,9 +1,11 @@
 mod account;
 mod feed;
+mod keys;
 mod uri;
 
 pub use account::{Account, Person};
 pub use feed::DesktopFeed;
+pub use keys::Keys;
 
 use std::env;
 use std::fs;
@@ -37,6 +39,7 @@ pub struct Settings {
     pub tile_order: Vec<String>,
     pub tiles_removed: Vec<String>,
     pub tiles_customized: bool,
+    pub keys: Keys,
 }
 
 pub struct Watcher {
@@ -97,6 +100,7 @@ impl Watcher {
             tiles_removed: table
                 .get::<Vec<String>>(TILES_REMOVED)
                 .unwrap_or_else(|_| default_removed()),
+            keys: Keys::read(string, |key| table.get::<Vec<String>>(key).ok()),
         }
     }
 }
@@ -106,6 +110,7 @@ impl Settings {
         Self {
             show_banners: true,
             tiles_removed: default_removed(),
+            keys: Keys::read(|_| None, |_| None),
             ..Self::default()
         }
     }

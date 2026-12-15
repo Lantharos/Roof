@@ -20,6 +20,13 @@ export interface Desktop {
   tileOrder: string[];
   tilesRemoved: string[];
   tilesCustomized: boolean;
+  keys: Keys;
+}
+
+export interface Keys {
+  start: string[];
+  notifications: string[];
+  quick: string[];
 }
 
 export interface Account {
