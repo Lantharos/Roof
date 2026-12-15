@@ -2,6 +2,7 @@ import { createEffect, For, outputs, post, screen } from "@lantharos/adler";
 
 import { backdrop, desktop } from "./feeds.ts";
 import { LiftedFrost } from "./lift.tsx";
+import { LockNotice } from "./osd.tsx";
 import { Shade } from "./shade.tsx";
 
 function Frost() {
@@ -33,6 +34,7 @@ export function Covers() {
         <cover output={output().id} class="w-full h-full relative">
           <Frost />
           <Shade />
+          <LockNotice output={() => output().name} />
         </cover>
       )}
     </For>

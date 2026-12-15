@@ -1,7 +1,7 @@
 mod backdrop;
 mod fingerprint;
 mod notices;
-mod outbox;
+mod osd;
 mod session;
 mod unlock;
 
@@ -12,6 +12,7 @@ use roof_status::battery::BatteryFeed;
 use backdrop::Backdrop;
 use fingerprint::Fingerprint;
 use notices::Notices;
+use osd::Osd;
 use session::Session;
 use unlock::Unlock;
 
@@ -38,6 +39,7 @@ fn main() -> Result<(), adler::Error> {
             Box::new(Session::start()?),
             Box::new(Notices::start()?),
             Box::new(BatteryFeed::start()?),
+            Box::new(Osd::start()?),
         ],
     )?;
     session::unlocked();

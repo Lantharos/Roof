@@ -15,7 +15,7 @@ use std::time::SystemTime;
 use adler::{Feed, Image, Update};
 use serde_json::{Value, json};
 
-use crate::outbox::{self, Inbox, Outbox};
+use roof_status::outbox::{self, Inbox, Outbox};
 
 const FOLDER: &str = "roof-lock";
 const SVG_SIZE: u32 = 2048;

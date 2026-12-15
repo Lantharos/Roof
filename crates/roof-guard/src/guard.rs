@@ -11,6 +11,7 @@ use crate::locker::{Ended, Locker};
 use crate::prompts::Prompts;
 use crate::requests::{self, Inbox, Request};
 use crate::screensaver::{self, Shield};
+use crate::service::idle;
 use crate::wayland::{Desk, Error};
 
 const LOCKER: &str = "roof-lock";
@@ -145,7 +146,7 @@ impl Guard {
 
     fn follow_locker(&mut self, woke: &Woke) -> Result<(), Error> {
         if woke.ready && self.locker.hear_ready() {
-            self.dimmer.stop()?;
+            self.undim()?;
         }
         if woke.exited && matches!(self.locker.reap()?, Ended::Crashed) {
             eprintln!("roof-guard: the lock screen stopped, so it's starting again");
@@ -179,7 +180,9 @@ impl Guard {
     }
 
     fn dim(&mut self) -> Result<(), Error> {
-        self.dimmer.start()?;
+        if self.dimmer.start()? {
+            idle::announce(&self.bus, true);
+        }
         if self.locking.enabled {
             self.lock_at = Some(Instant::now() + self.locking.grace);
         }
@@ -189,7 +192,14 @@ impl Guard {
     fn brighten(&mut self) -> Result<(), Error> {
         self.lock_at = None;
         if !self.locker.engaged() {
-            self.dimmer.stop()?;
+            self.undim()?;
+        }
+        Ok(())
+    }
+
+    fn undim(&mut self) -> Result<(), Error> {
+        if self.dimmer.stop()? {
+            idle::announce(&self.bus, false);
         }
         Ok(())
     }

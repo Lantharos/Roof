@@ -9,6 +9,7 @@ repository.workspace = true
 [dependencies]
 adler.workspace = true
 futures-lite.workspace = true
+libpulse-binding.workspace = true
 rustix.workspace = true
 serde_json.workspace = true
 zbus.workspace = true

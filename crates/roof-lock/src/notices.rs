@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 use zbus::message::Type;
 use zbus::{Connection, MatchRule, MessageStream};
 
-use crate::outbox::{self, Inbox, Outbox};
+use roof_status::outbox::{self, Inbox, Outbox};
 
 const TASKBAR: &str = "org.freedesktop.Notifications";
 const PATH: &str = "/com/lantharos/Roof/LockScreen";

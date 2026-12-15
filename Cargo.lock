@@ -301,6 +301,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "byteorder"
+version = "1.5.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "34fb07aac3b9f547c7af8dc897dfe73c10847b6c71130c364bdd7891d979c816"
+
+[[package]]
 name = "byteorder-lite"
 version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1105,7 +1111,7 @@ dependencies = [
 [[package]]
 name = "kestrel-protocols"
 version = "0.1.0"
-source = "git+https://github.com/Lantharos/Kestrel#9079c5f73d31fe733d9cff043a3da6ac1a96eca1"
+source = "git+https://github.com/Lantharos/Kestrel#5d885a9131ec47945c43570e21fa59567e8b625a"
 dependencies = [
  "bitflags",
  "wayland-backend",
@@ -1124,6 +1130,17 @@ dependencies = [
  "euclid",
  "polycool",
  "smallvec",
+]
+
+[[package]]
+name = "lewton"
+version = "0.10.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "777b48df9aaab155475a83a7df3070395ea1ac6902f5cd062b8f2b028075c030"
+dependencies = [
+ "byteorder",
+ "ogg",
+ "tinyvec",
 ]
 
 [[package]]
@@ -1404,6 +1421,15 @@ checksum = "e3e0adef53c21f888deb4fa59fc59f7eb17404926ee8a6f59f5df0fd7f9f3272"
 dependencies = [
  "bitflags",
  "objc2",
+]
+
+[[package]]
+name = "ogg"
+version = "0.8.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6951b4e8bf21c8193da321bcce9c9dd2e13c858fe078bf9054a288b419ae5d6e"
+dependencies = [
+ "byteorder",
 ]
 
 [[package]]
@@ -1775,6 +1801,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "roof-osd"
+version = "0.1.0"
+dependencies = [
+ "adler",
+ "futures-lite",
+ "lewton",
+ "libpulse-binding",
+ "roof-settings",
+ "roof-status",
+ "rustix 1.1.6",
+ "serde_json",
+ "shell-words",
+ "zbus",
+]
+
+[[package]]
 name = "roof-prompt"
 version = "0.1.0"
 dependencies = [
@@ -1815,6 +1857,7 @@ version = "0.1.0"
 dependencies = [
  "adler",
  "futures-lite",
+ "libpulse-binding",
  "rustix 1.1.6",
  "serde_json",
  "zbus",
@@ -1969,6 +2012,12 @@ dependencies = [
  "quote",
  "syn 3.0.10",
 ]
+
+[[package]]
+name = "shell-words"
+version = "1.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "dc6fe69c597f9c37bfeeeeeb33da3530379845f10be461a66d16d03eca2ded77"
 
 [[package]]
 name = "shlex"
@@ -2268,6 +2317,12 @@ dependencies = [
  "serde_core",
  "zerovec",
 ]
+
+[[package]]
+name = "tinyvec"
+version = "1.13.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fd3ca314f692efd6c868f8408f53fe444634a845f96c028b97d35f6a1f79f0ee"
 
 [[package]]
 name = "toml_datetime"

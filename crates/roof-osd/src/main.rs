@@ -1,0 +1,50 @@
+mod actions;
+mod brightness;
+mod desktop;
+mod idle;
+mod keys;
+mod notice;
+mod sound;
+mod system;
+
+use adler::{AppOptions, Edges, KeyboardMode, Layer, LayerOptions, Role, run_script};
+use roof_settings::DesktopFeed;
+use roof_status::outbox;
+
+use actions::Actions;
+use keys::KeysFeed;
+use notice::Osd;
+
+const ROOM: (u32, u32) = (640, 96);
+
+fn main() -> Result<(), adler::Error> {
+    let (outbox, inbox) = outbox::channel()?;
+    let osd = Osd::start(outbox.clone())?;
+    let keys = KeysFeed::new()?;
+    let actions = Actions::start(osd, outbox, inbox, keys.shared())?;
+    run_script(
+        AppOptions {
+            role: Role::Layer(LayerOptions {
+                layer: Layer::Overlay,
+                namespace: "osd".into(),
+                anchor: Edges {
+                    top: false,
+                    bottom: true,
+                    left: false,
+                    right: false,
+                },
+                exclusive_zone: 0,
+                keyboard: KeyboardMode::None,
+            }),
+            width: ROOM.0,
+            height: ROOM.1,
+            list_toplevels: false,
+        },
+        include_str!(concat!(env!("OUT_DIR"), "/main.js")),
+        vec![
+            Box::new(DesktopFeed::new()?),
+            Box::new(keys),
+            Box::new(actions),
+        ],
+    )
+}

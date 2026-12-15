@@ -1,4 +1,4 @@
-import { createEffect, createSignal, onScroll, quit, render, screen } from "@lantharos/adler";
+import { createEffect, createSignal, onScroll, outputs, quit, render, screen } from "@lantharos/adler";
 
 import { followScheme } from "../../../app/scheme.ts";
 import { Backdrop, Covers } from "./backdrop.tsx";
@@ -7,12 +7,14 @@ import { Controls } from "./controls/controls.tsx";
 import { desktop, session } from "./feeds.ts";
 import { layoutFor } from "./layout.ts";
 import { Notices } from "./notices.tsx";
+import { followNotices, LockNotice } from "./osd.tsx";
 import { conversation } from "./prompt/conversation.ts";
 import { LiftedInterface, lift } from "./lift.tsx";
 import { Prompt } from "./prompt/prompt.tsx";
 import { Shade, shade } from "./shade.tsx";
 
 followScheme(desktop);
+followNotices();
 
 const [awake, setAwake] = createSignal(false);
 const talk = conversation(lift);
@@ -46,5 +48,6 @@ render(() => (
       </view>
     </LiftedInterface>
     <Shade />
+    <LockNotice output={() => outputs().find((output) => output.main)?.name ?? ""} />
   </view>
 ));

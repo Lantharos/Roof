@@ -1,0 +1,130 @@
+mod device;
+mod sample;
+mod theme;
+mod tick;
+
+use std::sync::mpsc::{self, Sender};
+use std::thread;
+
+use libpulse_binding::context::{Context, State};
+use libpulse_binding::mainloop::standard::Mainloop;
+use libpulse_binding::volume::Volume as Level;
+use roof_settings::Snapshot;
+use roof_status::pulse;
+
+use crate::notice::{Notice, Osd};
+use device::Device;
+use tick::Tick;
+
+const STEP: f64 = 0.06;
+const PRECISE_STEP: f64 = 0.02;
+const ABOVE_FULL: &str = "/org/gnome/desktop/sound/allow-volume-above-100-percent";
+const OUTPUT_ICONS: [&str; 5] = [
+    "audio-volume-muted",
+    "audio-volume-low",
+    "audio-volume-medium",
+    "audio-volume-high",
+    "audio-volume-overamplified",
+];
+const INPUT_ICONS: [&str; 4] = [
+    "microphone-sensitivity-muted",
+    "microphone-sensitivity-low",
+    "microphone-sensitivity-medium",
+    "microphone-sensitivity-high",
+];
+
+#[derive(Clone, Copy)]
+pub(crate) enum Change {
+    Mute,
+    Down,
+    Up,
+}
+
+pub(crate) struct Volume {
+    pub(crate) output: bool,
+    pub(crate) change: Change,
+    pub(crate) quiet: bool,
+    pub(crate) precise: bool,
+}
+
+struct Server {
+    mainloop: Mainloop,
+    context: Context,
+    tick: Tick,
+}
+
+pub(crate) fn start(osd: Osd) -> Result<Sender<Volume>, adler::Error> {
+    let (sender, received) = mpsc::channel::<Volume>();
+    thread::Builder::new()
+        .name("roof-osd-sound".into())
+        .spawn(move || {
+            let mut server = None;
+            for volume in received {
+                let connected = server
+                    .take()
+                    .filter(|server: &Server| server.context.get_state() == State::Ready)
+                    .or_else(|| {
+                        let (mainloop, context) = pulse::connect("Roof volume keys")?;
+                        Some(Server {
+                            mainloop,
+                            context,
+                            tick: Tick::default(),
+                        })
+                    });
+                let Some(mut connected) = connected else {
+                    eprintln!("roof-osd: the sound server refused the volume keys");
+                    continue;
+                };
+                connected.change(&osd, volume);
+                server = Some(connected);
+            }
+        })?;
+    Ok(sender)
+}
+
+impl Server {
+    fn change(&mut self, osd: &Osd, asked: Volume) {
+        let Some(device) = Device::current(&mut self.mainloop, &self.context, asked.output) else {
+            return;
+        };
+        let settings = Snapshot::current();
+        let max = if asked.output && settings.flag(ABOVE_FULL, false) {
+            f64::from(Level::ui_max().0) / f64::from(Level::NORMAL.0)
+        } else {
+            1.0
+        };
+        let step = if asked.precise { PRECISE_STEP } else { STEP };
+        let old = device.level();
+        let (level, muted) = match asked.change {
+            Change::Mute => (old, !device.muted),
+            Change::Down if old <= step => (0.0, true),
+            Change::Down => (old - step, device.muted),
+            Change::Up if !device.muted || old == 0.0 => ((old + step).min(max), false),
+            Change::Up => (old, false),
+        };
+        if muted != device.muted {
+            device.mute(&mut self.mainloop, &self.context, muted);
+        }
+        let level_changed = device.set_level(&mut self.mainloop, &self.context, level);
+        let shown = if muted { 0.0 } else { level.min(max) };
+        osd.show(Notice {
+            label: device.label.clone(),
+            ..Notice::level(icon(asked.output, muted, shown), shown, max)
+        });
+        let changed = muted != device.muted || level_changed;
+        if asked.output && changed && !asked.quiet && !muted && !device.running && !osd.locked() {
+            self.tick
+                .play(&mut self.mainloop, &mut self.context, &settings);
+        }
+    }
+}
+
+fn icon(output: bool, muted: bool, level: f64) -> &'static str {
+    let names: &[&'static str] = if output { &OUTPUT_ICONS } else { &INPUT_ICONS };
+    let index = if muted {
+        0
+    } else {
+        ((3.0 * level).ceil() as usize).clamp(1, names.len() - 1)
+    };
+    names[index]
+}

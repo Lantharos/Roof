@@ -1,10 +1,10 @@
-import { createSignal, symbol, tw, type Child } from "@lantharos/adler";
+import { createEffect, createSignal, symbol, tw, untrack, type Child } from "@lantharos/adler";
 
 import { batterySvg, BATTERY_WIDTH } from "../../../../app/battery.ts";
 import { layoutEntries } from "../../../../app/layouts.ts";
 import type { MenuEntry } from "../../../../app/menu/entries.ts";
 import { palette } from "../../../../app/palette.ts";
-import { battery } from "../feeds.ts";
+import { battery, powerMenu } from "../feeds.ts";
 import { accessibilityEntries } from "./accessibility.ts";
 import { bindLayoutKeys, hasLayouts, LayoutLabel, layoutNames } from "./layouts.tsx";
 import { LockMenu } from "./menu.tsx";
@@ -43,11 +43,15 @@ function Battery() {
 export function Controls() {
   bindLayoutKeys();
   const [open, setOpen] = createSignal<Control | null>(null);
+  const power: Control = { face: glyph("system-shutdown"), entries: powerEntries };
   const controls: Control[] = [
     { face: LayoutLabel, entries: () => layoutEntries(layoutNames()), shown: hasLayouts() },
     { face: glyph("preferences-desktop-accessibility"), entries: accessibilityEntries },
-    { face: glyph("system-shutdown"), entries: powerEntries },
+    power,
   ];
+  createEffect(() => {
+    if (powerMenu()) untrack(() => setOpen(power));
+  });
   const slot = (control: Control) => controls.length - 1 - controls.indexOf(control);
   const toggle = (control: Control) => setOpen(open() === control ? null : control);
   const menuFor = (control: Control) => (

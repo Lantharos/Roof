@@ -9,9 +9,9 @@ use std::thread;
 use adler::{Feed, Update};
 use serde_json::{Value, json};
 
-use crate::outbox::{self, Inbox, Outbox};
 use channel::forget;
 pub(crate) use channel::{connect, request};
+use roof_status::outbox::{self, Inbox, Outbox};
 
 enum Command {
     Begin,

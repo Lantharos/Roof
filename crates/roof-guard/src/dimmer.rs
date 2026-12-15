@@ -15,18 +15,20 @@ impl Dimmer {
         }
     }
 
-    pub(crate) fn start(&mut self) -> io::Result<()> {
-        if self.running.is_none() {
-            self.running = Some(Command::new(&self.program).spawn()?);
+    pub(crate) fn start(&mut self) -> io::Result<bool> {
+        if self.running.is_some() {
+            return Ok(false);
         }
-        Ok(())
+        self.running = Some(Command::new(&self.program).spawn()?);
+        Ok(true)
     }
 
-    pub(crate) fn stop(&mut self) -> io::Result<()> {
-        if let Some(mut child) = self.running.take() {
-            child.kill()?;
-            child.wait()?;
-        }
-        Ok(())
+    pub(crate) fn stop(&mut self) -> io::Result<bool> {
+        let Some(mut child) = self.running.take() else {
+            return Ok(false);
+        };
+        child.kill()?;
+        child.wait()?;
+        Ok(true)
     }
 }

@@ -1,0 +1,22 @@
+[package]
+name = "roof-osd"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+adler.workspace = true
+futures-lite.workspace = true
+lewton = "0.10"
+libpulse-binding.workspace = true
+roof-settings.workspace = true
+roof-status.workspace = true
+rustix.workspace = true
+serde_json.workspace = true
+shell-words = "1.1"
+zbus.workspace = true
+
+[lints]
+workspace = true

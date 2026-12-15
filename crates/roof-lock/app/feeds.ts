@@ -2,6 +2,7 @@ import { feed } from "@lantharos/adler";
 
 import type { Battery } from "../../../app/battery.ts";
 import type { LayoutName } from "../../../app/layouts.ts";
+import type { Notice } from "../../../app/osd.tsx";
 
 export interface Desktop {
   dark: boolean;
@@ -34,6 +35,8 @@ export const account = feed<Account>("account");
 export const backdrop = feed<Backdrop>("backdrop");
 export const reply = feed<Reply>("unlock");
 export const session = feed<{ unlocked: boolean }>("session");
+export const notice = feed<Notice>("osd");
+export const powerMenu = feed<number>("powerMenu");
 
 export interface Accessibility {
   screenReader: boolean;

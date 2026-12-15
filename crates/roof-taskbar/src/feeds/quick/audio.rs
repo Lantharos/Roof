@@ -4,10 +4,10 @@ use std::sync::mpsc::{self, Sender};
 use std::thread;
 
 use libpulse_binding::callbacks::ListResult;
-use libpulse_binding::context::{Context, FlagSet, State};
-use libpulse_binding::mainloop::standard::{IterateResult, Mainloop};
-use libpulse_binding::operation;
+use libpulse_binding::context::Context;
+use libpulse_binding::mainloop::standard::Mainloop;
 use libpulse_binding::volume::{ChannelVolumes, Volume};
+use roof_status::pulse::{self, wait};
 
 pub(super) enum Sound {
     Volume {
@@ -31,7 +31,7 @@ pub(super) fn start() -> Sender<Sound> {
     let spawned = thread::Builder::new()
         .name("roof-sound-control".into())
         .spawn(move || {
-            let Some((mut mainloop, mut context)) = connect() else {
+            let Some((mut mainloop, mut context)) = pulse::connect("Roof controls") else {
                 eprintln!("roof-taskbar: the sound server refused control");
                 return;
             };
@@ -41,34 +41,6 @@ pub(super) fn start() -> Sender<Sound> {
         });
     spawned.expect("threads start");
     sender
-}
-
-fn connect() -> Option<(Mainloop, Context)> {
-    let mut mainloop = Mainloop::new()?;
-    let mut context = Context::new(&mainloop, "Roof controls")?;
-    context.connect(None, FlagSet::NOFLAGS, None).ok()?;
-    loop {
-        if !matches!(mainloop.iterate(true), IterateResult::Success(_)) {
-            return None;
-        }
-        match context.get_state() {
-            State::Ready => return Some((mainloop, context)),
-            State::Failed | State::Terminated => return None,
-            _ => {}
-        }
-    }
-}
-
-fn wait<T: ?Sized>(
-    mainloop: &mut Mainloop,
-    operation: &operation::Operation<T>,
-    done: &Cell<bool>,
-) {
-    while !done.get() && operation.get_state() == operation::State::Running {
-        if !matches!(mainloop.iterate(true), IterateResult::Success(_)) {
-            return;
-        }
-    }
 }
 
 fn channels(mainloop: &mut Mainloop, context: &Context, input: bool, name: &str) -> u8 {

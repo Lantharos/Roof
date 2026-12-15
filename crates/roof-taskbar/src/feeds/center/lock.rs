@@ -1,12 +1,10 @@
-use std::fs;
-use std::os::fd::{AsFd, AsRawFd};
 use std::path::PathBuf;
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
 
+use roof_status::peer;
 use serde_json::Value;
 use zbus::message::Header;
-use zbus::names::BusName;
 use zbus::{Connection, fdo, interface};
 
 use super::Command;
@@ -60,30 +58,12 @@ impl LockScreen {
 
 impl LockScreen {
     async fn admit(&self, header: &Header<'_>, connection: &Connection) -> fdo::Result<()> {
-        let refused = || fdo::Error::AccessDenied("only the lock screen may ask".into());
-        let sender = header.sender().ok_or_else(refused)?;
-        let credentials = fdo::DBusProxy::new(connection)
-            .await?
-            .get_connection_credentials(BusName::from(sender.to_owned()))
-            .await?;
-        let process = credentials.process_fd().ok_or_else(refused)?;
-        let pid = pid_of(process).ok_or_else(refused)?;
-        let program = fs::read_link(format!("/proc/{pid}/exe")).map_err(|_| refused())?;
-        if program == self.locker && pid_of(process) == Some(pid) {
-            Ok(())
-        } else {
-            Err(refused())
-        }
+        let admitted = match header.sender() {
+            Some(sender) => peer::runs(connection, sender, &self.locker).await,
+            None => false,
+        };
+        admitted
+            .then_some(())
+            .ok_or_else(|| fdo::Error::AccessDenied("only the lock screen may ask".into()))
     }
-}
-
-fn pid_of(process: &impl AsFd) -> Option<i32> {
-    let info =
-        fs::read_to_string(format!("/proc/self/fdinfo/{}", process.as_fd().as_raw_fd())).ok()?;
-    info.lines()
-        .find_map(|line| line.strip_prefix("Pid:"))?
-        .trim()
-        .parse()
-        .ok()
-        .filter(|&pid| pid > 0)
 }

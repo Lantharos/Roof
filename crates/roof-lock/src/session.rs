@@ -10,7 +10,7 @@ use zbus::{Connection, MatchRule, MessageStream, OwnedObjectPath};
 
 use roof_settings::Watcher;
 
-use crate::outbox::{self, Inbox, Outbox};
+use roof_status::outbox::{self, Inbox, Outbox};
 
 const LOGIN: &str = "org.freedesktop.login1";
 const LOGIN_PATH: &str = "/org/freedesktop/login1";

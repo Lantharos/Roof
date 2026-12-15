@@ -48,7 +48,7 @@ impl Feed for DesktopFeed {
                     "start": settings.keys.start,
                     "notifications": settings.keys.notifications,
                     "quick": settings.keys.quick,
-                    "lock": settings.keys.lock,
+                    "search": settings.keys.search,
                     "nextLayout": settings.keys.next_layout,
                     "previousLayout": settings.keys.previous_layout,
                 },

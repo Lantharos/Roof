@@ -4,8 +4,10 @@ mod feed;
 mod keys;
 mod layouts;
 mod locking;
+mod media_keys;
 mod notices;
 mod recent;
+mod snapshot;
 mod uri;
 
 pub use accessibility::AccessibilityFeed;
@@ -14,8 +16,10 @@ pub use feed::DesktopFeed;
 pub use keys::Keys;
 pub use layouts::LayoutName;
 pub use locking::Locking;
+pub use media_keys::{Binding, CustomShortcut, MediaKeys};
 pub use notices::LockScreenNotice;
 pub use recent::remember_layouts;
+pub use snapshot::Snapshot;
 
 use std::env;
 use std::fs;
@@ -71,9 +75,7 @@ pub struct Watcher {
 
 impl Watcher {
     pub fn new() -> Result<Self, adler::Error> {
-        let database = config_dir()
-            .ok_or("there is no home folder")?
-            .join("dconf/user");
+        let database = database().ok_or("there is no home folder")?;
         let folder = database.parent().expect("the database lives in a folder");
         fs::create_dir_all(folder)?;
         let inotify = inotify::init(CreateFlags::NONBLOCK | CreateFlags::CLOEXEC)?;
@@ -168,6 +170,10 @@ fn default_removed() -> Vec<String> {
 
 fn default_enlarged() -> Vec<String> {
     DEFAULT_ENLARGED.map(String::from).to_vec()
+}
+
+fn database() -> Option<PathBuf> {
+    Some(config_dir()?.join("dconf/user"))
 }
 
 fn config_dir() -> Option<PathBuf> {

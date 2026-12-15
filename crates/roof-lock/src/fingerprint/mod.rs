@@ -10,8 +10,8 @@ use adler::{Feed, Update};
 use serde_json::json;
 use zbus::Connection;
 
-use crate::outbox::{self, Inbox, Outbox};
 use reader::Reader;
+use roof_status::outbox::{self, Inbox, Outbox};
 
 #[derive(Clone, Copy, PartialEq)]
 enum Verified {

@@ -2,6 +2,7 @@ mod access;
 mod activation;
 mod callers;
 mod capture;
+pub(crate) mod idle;
 mod showing;
 
 use std::path::PathBuf;
@@ -19,6 +20,7 @@ pub(crate) async fn serve(bus: &zbus::Connection, prompt: PathBuf) -> zbus::Resu
         .at(capture::PATH, capture::Capture(showing.clone()))
         .await?;
     server.at(access::PATH, access::Access(showing)).await?;
+    server.at(idle::PATH, idle::Idle).await?;
     bus.request_name(NAME).await?;
     Ok(())
 }

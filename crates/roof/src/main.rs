@@ -2,11 +2,12 @@ use std::env;
 use std::io;
 use std::process::{Child, Command};
 
-const SURFACES: [&str; 5] = [
+const SURFACES: [&str; 6] = [
     "roof-wallpaper",
     "roof-taskbar",
     "roof-keyboard",
     "roof-switcher",
+    "roof-osd",
     "roof-guard",
 ];
 
