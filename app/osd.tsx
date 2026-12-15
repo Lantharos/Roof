@@ -19,6 +19,7 @@ const ICON = 20;
 const pill = tw("flex items-center gap-3 pl-4 pr-[18px] py-2.5 rounded-full glass bg-glass-deep");
 const caption = tw("text-[13px] text-ink");
 const rail = tw("relative h-1.5 rounded-full bg-fill-16 overflow-hidden");
+const round = tw("rounded-full");
 
 export const levelOf = (notice: Notice, output: string) => (notice.levels ? notice.levels[output] : notice.level);
 
@@ -31,13 +32,13 @@ function Level(props: { level: () => number; max: () => number }) {
   const ease = { settle: "smooth" as const, settleDuration: FADE_MS };
   return (
     <view style={{ ...rail, width: BAR }}>
-      <view style={() => ({ position: "absolute", inset: [0, null, 0, 0], width: normal(), background: palette.ink, ...ease })} />
+      <view style={() => ({ position: "absolute", inset: [0, null, 0, 0], width: normal(), ...round, background: palette.ink, ...ease })} />
       {() =>
         props.max() > 1 && (
           <view style={{ position: "absolute", inset: [0, null, 0, width(1)], width: 2, background: palette["fill-38"] }} />
         )
       }
-      <view style={() => ({ position: "absolute", inset: [0, null, 0, width(1) + 2], width: over(), background: palette.danger, ...ease })} />
+      <view style={() => ({ position: "absolute", inset: [0, null, 0, width(1) + 2], width: over(), ...round, background: palette.danger, ...ease })} />
     </view>
   );
 }
