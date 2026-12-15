@@ -20,9 +20,16 @@ fn main() -> io::Result<()> {
     let mut children: Vec<Child> = SURFACES
         .iter()
         .map(|surface| Command::new(here.join(surface)).spawn())
+        .chain([input_methods()])
         .collect::<io::Result<_>>()?;
     for child in &mut children {
         child.wait()?;
     }
     Ok(())
+}
+
+fn input_methods() -> io::Result<Child> {
+    Command::new("ibus")
+        .args(["start", "--type", "wayland"])
+        .spawn()
 }

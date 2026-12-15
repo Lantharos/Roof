@@ -4,7 +4,7 @@ Roof is the shell of [Luft](https://luft.computer): the wallpaper, the taskbar a
 
 | Crate | What it is |
 | --- | --- |
-| `roof` | Starts every part of the shell |
+| `roof` | Starts every part of the shell, and IBus for input methods such as Mozc |
 | `roof-wallpaper` | The wallpaper picked in Settings, for light and dark style |
 | `roof-taskbar` | Pinned and open apps that open files dropped on them, Start, the keyboard layout, tray apps, quick settings, notifications, the calendar, window title bars, whose menu can enlarge X11 apps that never learned to scale, and the shortcuts that open them, written in TSX |
 | `roof-keyboard` | The on-screen keyboard, shown when a text field is focused on a touchscreen or when it is turned on in Settings, with layouts, emoji and accented letters, written in TSX |

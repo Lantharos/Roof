@@ -86,7 +86,6 @@ impl Feed for KeyboardFeed {
                     "purpose": field.purpose,
                     "hints": field.hints,
                     "before": field.before,
-                    "unavailable": self.method.unavailable,
                 })
                 .to_string(),
             });

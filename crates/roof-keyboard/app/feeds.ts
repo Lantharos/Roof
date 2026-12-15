@@ -12,7 +12,6 @@ export interface Field {
   purpose: number;
   hints: number;
   before: string;
-  unavailable: boolean;
 }
 
 export type KeyAction = "hide" | "languageMenu" | "emoji" | "modifier" | "delete" | "levelSwitch";

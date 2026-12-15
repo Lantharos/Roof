@@ -38,7 +38,6 @@ pub(super) struct Method {
     shown_field: Option<Field>,
     touch: bool,
     shown_touch: Option<bool>,
-    pub(super) unavailable: bool,
 }
 
 impl Method {
@@ -58,7 +57,6 @@ impl Method {
             shown_field: None,
             touch: false,
             shown_touch: None,
-            unavailable: false,
         }
     }
 
@@ -131,7 +129,6 @@ impl Dispatch<ZwpInputMethodV2, ()> for Method {
                 method.dones = method.dones.wrapping_add(1);
                 method.field = method.pending.clone();
             }
-            zwp_input_method_v2::Event::Unavailable => method.unavailable = true,
             _ => {}
         }
     }
