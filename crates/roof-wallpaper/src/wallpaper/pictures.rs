@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use fast_image_resize::images::Image;
+use fast_image_resize::images::{Image, ImageRef};
 use fast_image_resize::{FilterType, PixelType, ResizeAlg, ResizeOptions, Resizer};
 use image::{DynamicImage, ImageDecoder, ImageReader};
 use roof_wallpaper::{Style, fit};
@@ -30,7 +30,7 @@ impl Pixels {
                 data: self.data.clone(),
             });
         }
-        let source = Image::from_slice_u8(self.size.0, self.size.1, &self.data, PixelType::U8x4)?;
+        let source = ImageRef::new(self.size.0, self.size.1, &self.data, PixelType::U8x4)?;
         let mut resized = Image::new(size.0, size.1, PixelType::U8x4);
         Resizer::new().resize(
             &source,

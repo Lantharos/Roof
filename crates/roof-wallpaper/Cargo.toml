@@ -7,8 +7,25 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-adler.workspace = true
+fast_image_resize = "6.2"
+futures-lite.workspace = true
+gstreamer = { version = "0.25", features = ["v1_26"] }
+gstreamer-allocators = { version = "0.25", features = ["v1_26"] }
+gstreamer-app = { version = "0.25", features = ["v1_26"] }
+gstreamer-video = { version = "0.25", features = ["v1_26"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
+libc.workspace = true
+resvg = { version = "0.51", default-features = false }
 roof-settings.workspace = true
+roof-status.workspace = true
+rustix.workspace = true
+serde_json.workspace = true
+sha1 = "0.11"
+wayland-client.workspace = true
+wayland-protocols.workspace = true
+wayland-protocols-wlr = { version = "0.3", features = ["client"] }
+zbus.workspace = true
+zgvariant.workspace = true
 
 [lints]
 workspace = true

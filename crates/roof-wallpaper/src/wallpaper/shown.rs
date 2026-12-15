@@ -70,7 +70,10 @@ impl Wall {
                     .subcompositor
                     .get_subsurface(&surface, &main, &self.handle, ());
                 sub.set_desync();
-                let viewport = self.desk.viewporter.get_viewport(&surface, &self.handle, ());
+                let viewport = self
+                    .desk
+                    .viewporter
+                    .get_viewport(&surface, &self.handle, ());
                 let alpha = self
                     .desk
                     .alpha_modifier

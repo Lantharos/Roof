@@ -1,0 +1,199 @@
+use std::collections::HashMap;
+use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
+use std::path::PathBuf;
+use std::rc::Rc;
+use std::sync::mpsc::{Receiver, Sender, channel};
+use std::thread;
+
+use roof_settings::Snapshot;
+use roof_wallpaper::{Mode, Style, fit, wake};
+use rustix::pipe::{PipeFlags, pipe_with};
+
+use crate::wallpaper::buffers::Buffer;
+use crate::wallpaper::pictures::{self, Job, Look, Target};
+use crate::wallpaper::{Error, Wall};
+
+type Done = (Job, Result<Look, Error>);
+
+struct Drawn {
+    path: PathBuf,
+    style: Style,
+    targets: Vec<Target>,
+    shared: Option<Rc<Buffer>>,
+    composed: HashMap<u32, Rc<Buffer>>,
+    focus: (f64, f64),
+}
+
+pub(crate) struct Drawing {
+    drawn: Option<Drawn>,
+    working: bool,
+    sender: Sender<Done>,
+    results: Receiver<Done>,
+    woken: OwnedFd,
+    wake: std::sync::Arc<OwnedFd>,
+}
+
+fn same_targets(first: &[Target], second: &[Target]) -> bool {
+    first.len() == second.len()
+        && first.iter().zip(second).all(|(first, second)| {
+            first.name == second.name
+                && first.physical == second.physical
+                && first.rect == second.rect
+        })
+}
+
+fn targets(wall: &Wall) -> Vec<Target> {
+    wall.desk
+        .screens
+        .iter()
+        .filter(|screen| {
+            screen
+                .layer
+                .as_ref()
+                .is_some_and(|layer| layer.size.is_some())
+        })
+        .map(|screen| Target {
+            name: screen.name,
+            physical: screen.physical(),
+            rect: screen.rect(),
+        })
+        .collect()
+}
+
+impl Drawing {
+    pub(crate) fn new() -> Result<Self, Error> {
+        let (woken, wake) = pipe_with(PipeFlags::NONBLOCK | PipeFlags::CLOEXEC)?;
+        let (sender, results) = channel();
+        Ok(Self {
+            drawn: None,
+            working: false,
+            sender,
+            results,
+            woken,
+            wake: std::sync::Arc::new(wake),
+        })
+    }
+
+    pub(crate) fn fd(&self) -> BorrowedFd<'_> {
+        self.woken.as_fd()
+    }
+
+    pub(crate) fn want(&mut self, wall: &mut Wall, snapshot: &Snapshot) {
+        let mode = Mode::current(snapshot);
+        let Some(path) = roof_settings::to_path(&mode.picture(snapshot)) else {
+            return;
+        };
+        let style = Style::current(snapshot);
+        let focus = mode.focus(snapshot);
+        let targets = targets(wall);
+        if targets.is_empty() {
+            return;
+        }
+        let current = self.drawn.as_ref().is_some_and(|drawn| {
+            drawn.path == path && drawn.style == style && same_targets(&drawn.targets, &targets)
+        });
+        if current {
+            let drawn = self.drawn.as_mut().expect("checked above");
+            if drawn.focus != focus && style == Style::Zoom {
+                drawn.focus = focus;
+                for target in &drawn.targets {
+                    if let Some(source) = source(drawn, target, wall) {
+                        wall.refocus(target.name, source);
+                    }
+                }
+            }
+            return;
+        }
+        if self.working {
+            return;
+        }
+        self.working = true;
+        let (sender, wake) = (self.sender.clone(), self.wake.clone());
+        let job = Job {
+            path,
+            style,
+            targets,
+        };
+        thread::spawn(move || {
+            let look = pictures::prepare(&job);
+            let _ = sender.send((job, look));
+            let _ = rustix::io::write(&*wake, &[1]);
+        });
+    }
+
+    pub(crate) fn finish(&mut self, wall: &mut Wall, snapshot: &Snapshot) {
+        wake::drain(&self.woken);
+        while let Ok((job, look)) = self.results.try_recv() {
+            self.working = false;
+            let look = match look {
+                Ok(look) => look,
+                Err(error) => {
+                    eprintln!(
+                        "roof-wallpaper: couldn't open {}: {error}",
+                        job.path.display()
+                    );
+                    continue;
+                }
+            };
+            let crossfade = self
+                .drawn
+                .as_ref()
+                .is_some_and(|drawn| drawn.path != job.path || drawn.style != job.style);
+            let mut drawn = Drawn {
+                path: job.path,
+                style: job.style,
+                targets: job.targets,
+                shared: None,
+                composed: HashMap::new(),
+                focus: Mode::current(snapshot).focus(snapshot),
+            };
+            let uploaded = match look {
+                Look::Shared(pixels) => Buffer::upload(wall, &pixels).map(|buffer| {
+                    drawn.shared = Some(Rc::new(buffer));
+                }),
+                Look::Composed(composed) => composed.iter().try_for_each(|(name, pixels)| {
+                    let buffer = Buffer::upload(wall, pixels)?;
+                    drawn.composed.insert(*name, Rc::new(buffer));
+                    Ok(())
+                }),
+            };
+            if let Err(error) = uploaded {
+                eprintln!("roof-wallpaper: the wallpaper can't be shown: {error}");
+                continue;
+            }
+            for target in &drawn.targets {
+                let buffer = drawn
+                    .shared
+                    .clone()
+                    .or_else(|| drawn.composed.get(&target.name).cloned());
+                if let Some(buffer) = buffer {
+                    let fade = crossfade && wall.shows(target.name);
+                    wall.show(target.name, buffer, source(&drawn, target, wall), fade);
+                }
+            }
+            self.drawn = Some(drawn);
+        }
+    }
+}
+
+fn source(drawn: &Drawn, target: &Target, wall: &Wall) -> Option<fit::Rect> {
+    let buffer = drawn.shared.as_ref()?;
+    let content = (f64::from(buffer.size.0), f64::from(buffer.size.1));
+    let size = wall
+        .desk
+        .screen(target.name)
+        .and_then(|screen| screen.layer.as_ref())
+        .and_then(|layer| layer.size)?;
+    match drawn.style {
+        Style::Zoom => Some(fit::cover(
+            content,
+            (f64::from(size.0), f64::from(size.1)),
+            drawn.focus,
+        )),
+        Style::Spanned => {
+            let rects: Vec<fit::Rect> = drawn.targets.iter().map(|target| target.rect).collect();
+            Some(fit::span(content, fit::bounds(&rects), target.rect))
+        }
+        _ => None,
+    }
+}

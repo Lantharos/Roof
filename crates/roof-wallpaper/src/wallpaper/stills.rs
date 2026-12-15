@@ -23,9 +23,7 @@ pub(crate) struct Stills {
 fn data_dir() -> PathBuf {
     env::var_os("XDG_DATA_HOME")
         .map(PathBuf::from)
-        .unwrap_or_else(|| {
-            Path::new(&env::var_os("HOME").unwrap_or_default()).join(".local/share")
-        })
+        .unwrap_or_else(|| Path::new(&env::var_os("HOME").unwrap_or_default()).join(".local/share"))
 }
 
 impl Stills {
@@ -75,8 +73,8 @@ impl Stills {
 
     pub(crate) fn reap(&mut self) -> Vec<String> {
         let mut extracted = Vec::new();
-        self.running.retain_mut(|running| {
-            match running.child.try_wait() {
+        self.running
+            .retain_mut(|running| match running.child.try_wait() {
                 Ok(Some(status)) => {
                     if status.success() {
                         extracted.push(running.uri.clone());
@@ -86,8 +84,7 @@ impl Stills {
                     false
                 }
                 _ => true,
-            }
-        });
+            });
         extracted
     }
 

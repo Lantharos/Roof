@@ -13,7 +13,8 @@ use wayland_protocols::wp::viewporter::client::{
     wp_viewport::WpViewport, wp_viewporter::WpViewporter,
 };
 use wayland_protocols::xdg::xdg_output::zv1::client::{
-    zxdg_output_manager_v1::ZxdgOutputManagerV1, zxdg_output_v1::{self, ZxdgOutputV1},
+    zxdg_output_manager_v1::ZxdgOutputManagerV1,
+    zxdg_output_v1::{self, ZxdgOutputV1},
 };
 use wayland_protocols_wlr::layer_shell::v1::client::{
     zwlr_layer_shell_v1::{Layer as Level, ZwlrLayerShellV1},
@@ -114,6 +115,7 @@ pub struct Desk {
 
 pub trait Shell:
     AsMut<Desk>
+    + Dispatch<wl_registry::WlRegistry, GlobalListContents>
     + Dispatch<WlOutput, u32>
     + Dispatch<ZxdgOutputV1, u32>
     + Dispatch<ZwlrLayerSurfaceV1, u32>
@@ -345,12 +347,10 @@ macro_rules! desk_dispatch {
             }
         }
         impl $crate::layers::Shell for $state {}
-        wayland_client::delegate_dispatch!($state: [
-            wayland_client::protocol::wl_registry::WlRegistry: wayland_client::globals::GlobalListContents,
-            wayland_client::protocol::wl_output::WlOutput: u32,
-            wayland_protocols::xdg::xdg_output::zv1::client::zxdg_output_v1::ZxdgOutputV1: u32,
-            wayland_protocols_wlr::layer_shell::v1::client::zwlr_layer_surface_v1::ZwlrLayerSurfaceV1: u32
-        ] => $crate::Desk);
+        wayland_client::delegate_dispatch!($state: [wayland_client::protocol::wl_registry::WlRegistry: wayland_client::globals::GlobalListContents] => $crate::Desk);
+        wayland_client::delegate_dispatch!($state: [wayland_client::protocol::wl_output::WlOutput: u32] => $crate::Desk);
+        wayland_client::delegate_dispatch!($state: [wayland_protocols::xdg::xdg_output::zv1::client::zxdg_output_v1::ZxdgOutputV1: u32] => $crate::Desk);
+        wayland_client::delegate_dispatch!($state: [wayland_protocols_wlr::layer_shell::v1::client::zwlr_layer_surface_v1::ZwlrLayerSurfaceV1: u32] => $crate::Desk);
         wayland_client::delegate_noop!($state: wayland_client::protocol::wl_compositor::WlCompositor);
         wayland_client::delegate_noop!($state: wayland_client::protocol::wl_subcompositor::WlSubcompositor);
         wayland_client::delegate_noop!($state: wayland_client::protocol::wl_region::WlRegion);
