@@ -10,18 +10,24 @@ license = "MIT OR Apache-2.0"
 repository = "https://github.com/Lantharos/Roof"
 
 [workspace.dependencies]
+async-channel = "2.5"
+async-executor = "1.14"
+async-io = "2.6"
 async-process = "2.6"
 adler = { path = "../adler/crates/adler" }
 gvdb = "0.10"
 roof-settings = { path = "crates/roof-settings" }
 roof-status = { path = "crates/roof-status" }
 rustix = { version = "1.1", features = ["event", "fs", "pipe", "process"] }
+fluent-bundle = "0.16"
 futures-lite = "2"
 kestrel-protocols = { git = "https://github.com/Lantharos/Kestrel", features = ["client"] }
 libc = "0.2"
 libpulse-binding = "2.30"
 serde = "1"
 serde_json = "1"
+toml = "1.2"
+v8 = "158.1"
 zbus = { version = "6.6", default-features = false, features = ["default-rt", "proxy", "service"] }
 png = "0.18"
 roxmltree = "0.21"

@@ -1,0 +1,27 @@
+[package]
+name = "roof-extensions"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+async-channel.workspace = true
+async-executor.workspace = true
+async-io.workspace = true
+fluent-bundle.workspace = true
+futures-lite.workspace = true
+unic-langid = "0.9"
+gvdb.workspace = true
+rustix.workspace = true
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
+toml.workspace = true
+v8.workspace = true
+zbus.workspace = true
+zgvariant.workspace = true
+zvariant = { version = "5.9", default-features = false, features = ["gvariant"] }
+
+[lints]
+workspace = true
