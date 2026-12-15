@@ -22,7 +22,9 @@ export function Backdrop() {
   createEffect(() => {
     const { width, height } = screen();
     const shown = desktop();
-    if (width && height && shown) post("backdrop", { width, height, dark: shown.dark, picture: shown.wallpaper, material: shown.lockMaterial });
+    if (!width || !height || !shown) return;
+    const { material, clockColor, places } = shown.lockLook;
+    post("backdrop", { width, height, dark: shown.dark, picture: shown.wallpaper, material, clockColor, clockPlace: places.clock });
   });
   return <Frost />;
 }

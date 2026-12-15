@@ -3,12 +3,14 @@ import { feed } from "@lantharos/adler";
 import type { Battery } from "../../../app/battery.ts";
 import type { LayoutName } from "../../../app/layouts.ts";
 import type { Notice } from "../../../app/osd.tsx";
+import type { LockLook } from "./monument/look.ts";
 
 export interface Desktop {
   dark: boolean;
   twelveHour: boolean;
+  showSeconds: boolean;
   wallpaper: string | null;
-  lockMaterial: string;
+  lockLook: LockLook;
   layoutNames: LayoutName[];
   keys: { nextLayout: string[]; previousLayout: string[] };
 }
@@ -20,7 +22,7 @@ export interface Account {
 
 export interface Backdrop {
   picture: string | null;
-  clock: string | null;
+  clock: string;
 }
 
 export type Reply =

@@ -35,6 +35,7 @@ impl Feed for DesktopFeed {
                 "pinned": settings.pinned,
                 "start": settings.start.as_deref().and_then(|layout| serde_json::from_str::<serde_json::Value>(layout).ok()),
                 "twelveHour": settings.twelve_hour,
+                "showSeconds": settings.show_seconds,
                 "dark": settings.dark,
                 "wallpaper": settings.wallpaper,
                 "weekStart": settings.week_start,
@@ -42,7 +43,7 @@ impl Feed for DesktopFeed {
                 "tileOrder": settings.tile_order,
                 "tilesRemoved": settings.tiles_removed,
                 "tilesCustomized": settings.tiles_customized,
-                "lockMaterial": settings.lock_material,
+                "lockLook": settings.lock_look.to_json(),
                 "enlargedApps": settings.enlarged_apps,
                 "keys": {
                     "start": settings.keys.start,

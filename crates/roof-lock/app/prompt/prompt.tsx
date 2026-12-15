@@ -7,8 +7,6 @@ import { Field } from "./field.tsx";
 import { fingerprint, fingerprintTold } from "./fingerprint.ts";
 import { shaker } from "./shake.ts";
 
-const DROP = 40;
-
 function Avatar() {
   return (
     <view class="size-[94px] items-center justify-center">
@@ -29,7 +27,7 @@ function Avatar() {
 export interface PromptProps {
   conversation: Conversation;
   awake: Accessor<boolean>;
-  bottom: Accessor<number>;
+  align: Accessor<"start" | "center" | "end">;
   wake: () => void;
   sleep: () => void;
   unlocked: () => void;
@@ -75,34 +73,28 @@ export function Prompt(props: PromptProps) {
     if (key.text && !key.ctrl && !key.alt && !key.logo && /^\P{C}+$/u.test(key.text)) type(key.text);
   });
 
-  const style = (): Style => ({
-    position: "absolute",
-    inset: [null, 0, props.bottom(), 0],
-    direction: "column",
-    align: "center",
-    opacity: props.awake() ? 1 : 0,
-    y: props.awake() ? 0 : DROP,
-    settle: "smooth",
-  });
+  const style = (): Style => ({ direction: "column", align: props.align() });
   return (
     <view style={style}>
       <Avatar />
       <view class="mt-5 mb-4 text-[26px] font-semibold text-ink">{() => account()?.name ?? ""}</view>
-      <Field
-        text={text}
-        hint={conversation.hint}
-        secret={conversation.secret}
-        revealed={revealed}
-        waiting={conversation.busy}
-        offset={offset}
-        reveal={() => setRevealed(!revealed())}
-        submit={submit}
-      />
-      <view class="mt-2.5 min-h-5 items-center">
-        {() => {
-          const told = conversation.told() ?? fingerprintTold();
-          return told && <view style={{ fontSize: 13, fontWeight: 500, color: told.warning ? palette.ink : palette["ink-80"] }}>{told.text}</view>;
-        }}
+      <view class="flex-col items-center">
+        <Field
+          text={text}
+          hint={conversation.hint}
+          secret={conversation.secret}
+          revealed={revealed}
+          waiting={conversation.busy}
+          offset={offset}
+          reveal={() => setRevealed(!revealed())}
+          submit={submit}
+        />
+        <view class="mt-2.5 min-h-5 items-center">
+          {() => {
+            const told = conversation.told() ?? fingerprintTold();
+            return told && <view style={{ fontSize: 13, fontWeight: 500, color: told.warning ? palette.ink : palette["ink-80"] }}>{told.text}</view>;
+          }}
+        </view>
       </view>
     </view>
   );

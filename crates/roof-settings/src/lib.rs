@@ -3,6 +3,7 @@ mod account;
 mod feed;
 mod keys;
 mod layouts;
+mod lock_look;
 mod locking;
 mod media_keys;
 mod notices;
@@ -15,6 +16,7 @@ pub use account::{Account, Person};
 pub use feed::DesktopFeed;
 pub use keys::Keys;
 pub use layouts::LayoutName;
+pub use lock_look::LockLook;
 pub use locking::Locking;
 pub use media_keys::{Binding, CustomShortcut, MediaKeys};
 pub use notices::LockScreenNotice;
@@ -31,13 +33,13 @@ use rustix::fs::inotify::{self, CreateFlags, WatchFlags};
 
 const COLOR_SCHEME: &str = "/org/gnome/desktop/interface/color-scheme";
 const CLOCK_FORMAT: &str = "/org/gnome/desktop/interface/clock-format";
+const CLOCK_SECONDS: &str = "/org/gnome/desktop/interface/clock-show-seconds";
 const PICTURE: &str = "/org/gnome/desktop/background/picture-uri";
 const PICTURE_DARK: &str = "/org/gnome/desktop/background/picture-uri-dark";
 const PINNED: &str = "/com/lantharos/kestrel/favorite-apps";
 const START: &str = "/com/lantharos/kestrel/gust-layout";
 const WEEK_START: &str = "/com/lantharos/kestrel/week-start";
 const SHOW_BANNERS: &str = "/org/gnome/desktop/notifications/show-banners";
-const LOCK_MATERIAL: &str = "/com/lantharos/kestrel/lock-screen-material";
 const TILE_ORDER: &str = "/com/lantharos/kestrel/quick-tile-order";
 const TILES_REMOVED: &str = "/com/lantharos/kestrel/quick-tiles-removed";
 const INPUT_SOURCES: &str = "/org/gnome/desktop/input-sources/sources";
@@ -47,19 +49,20 @@ const DEFAULT_REMOVED: [&str; 3] = ["screenshot", "settings", "lock"];
 const ENLARGED_APPS: &str = "/com/lantharos/kestrel/x11-upscaled-apps";
 const DEFAULT_ENLARGED: [&str; 4] = ["XCalc", "XClock", "XEyes", "Xmessage"];
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Settings {
     pub wallpaper: Option<PathBuf>,
     pub pinned: Vec<String>,
     pub start: Option<String>,
     pub twelve_hour: bool,
+    pub show_seconds: bool,
     pub dark: bool,
     pub week_start: Option<String>,
     pub show_banners: bool,
     pub tile_order: Vec<String>,
     pub tiles_removed: Vec<String>,
     pub tiles_customized: bool,
-    pub lock_material: String,
+    pub lock_look: LockLook,
     pub keys: Keys,
     pub layouts: Vec<String>,
     pub layout_names: Vec<LayoutName>,
@@ -125,6 +128,7 @@ impl Watcher {
             pinned: table.get::<Vec<String>>(PINNED).unwrap_or_default(),
             start: string(START),
             twelve_hour: string(CLOCK_FORMAT).as_deref() == Some("12h"),
+            show_seconds: table.get::<bool>(CLOCK_SECONDS).unwrap_or(false),
             dark,
             week_start: string(WEEK_START).filter(|start| start != "automatic"),
             show_banners: table.get::<bool>(SHOW_BANNERS).unwrap_or(true),
@@ -134,7 +138,11 @@ impl Watcher {
             tiles_removed: table
                 .get::<Vec<String>>(TILES_REMOVED)
                 .unwrap_or_else(|_| default_removed()),
-            lock_material: string(LOCK_MATERIAL).unwrap_or_else(default_material),
+            lock_look: LockLook::read(
+                string,
+                |key| table.get::<f64>(key).ok(),
+                |key| table.get::<Vec<String>>(key).ok(),
+            ),
             keys: Keys::read(string, |key| table.get::<Vec<String>>(key).ok()),
             layout_names: layouts::named(&chosen),
             layouts: chosen,
@@ -154,16 +162,11 @@ impl Settings {
         Self {
             show_banners: true,
             tiles_removed: default_removed(),
-            lock_material: default_material(),
             enlarged_apps: default_enlarged(),
             keys: Keys::read(|_| None, |_| None),
             ..Self::default()
         }
     }
-}
-
-fn default_material() -> String {
-    "frosted".into()
 }
 
 fn default_removed() -> Vec<String> {
