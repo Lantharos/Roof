@@ -1,3 +1,4 @@
+mod dimmer;
 mod guard;
 mod idle;
 mod locker;

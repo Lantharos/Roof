@@ -423,7 +423,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
 dependencies = [
  "libc",
- "windows-sys 0.59.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -960,7 +960,7 @@ dependencies = [
 [[package]]
 name = "kestrel-protocols"
 version = "0.1.0"
-source = "git+https://github.com/Lantharos/Kestrel#e5d74da84ae25b2bdb51f4fa5aede64986c70de1"
+source = "git+https://github.com/Lantharos/Kestrel#7485f8e0bf4869a078c06648737f4a8d741d0989"
 dependencies = [
  "bitflags",
  "wayland-backend",
@@ -1554,6 +1554,13 @@ name = "roof"
 version = "0.1.0"
 
 [[package]]
+name = "roof-dim"
+version = "0.1.0"
+dependencies = [
+ "adler",
+]
+
+[[package]]
 name = "roof-guard"
 version = "0.1.0"
 dependencies = [
@@ -1573,6 +1580,7 @@ dependencies = [
  "futures-lite",
  "png",
  "roof-settings",
+ "roof-status",
  "rustix 1.1.6",
  "serde_json",
  "zbus",
@@ -1602,6 +1610,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "roof-status"
+version = "0.1.0"
+dependencies = [
+ "adler",
+ "futures-lite",
+ "rustix 1.1.6",
+ "serde_json",
+ "zbus",
+]
+
+[[package]]
 name = "roof-taskbar"
 version = "0.1.0"
 dependencies = [
@@ -1610,6 +1629,7 @@ dependencies = [
  "libpulse-binding",
  "png",
  "roof-settings",
+ "roof-status",
  "rustix 1.1.6",
  "serde",
  "serde_json",
@@ -1668,7 +1688,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys 0.12.1",
- "windows-sys 0.59.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -1923,7 +1943,7 @@ dependencies = [
  "getrandom",
  "once_cell",
  "rustix 1.1.6",
- "windows-sys 0.59.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

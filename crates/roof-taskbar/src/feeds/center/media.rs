@@ -1,4 +1,6 @@
 use std::collections::HashMap;
+use std::sync::mpsc::Sender;
+use std::sync::{Arc, Mutex};
 
 use futures_lite::{StreamExt, stream};
 use serde_json::{Value, json};
@@ -6,7 +8,8 @@ use zbus::OwnedVariant;
 use zbus::message::Type;
 use zbus::{Connection, MatchRule, MessageStream};
 
-use super::super::notifier::Notifier;
+use super::Command;
+use roof_status::Notifier;
 
 const PREFIX: &str = "org.mpris.MediaPlayer2.";
 const PATH: &str = "/org/mpris/MediaPlayer2";
@@ -17,7 +20,16 @@ const BUS: &str = "org.freedesktop.DBus";
 
 type Properties = HashMap<String, OwnedVariant>;
 
-pub(super) async fn follow(connection: Connection, notifier: Notifier) -> zbus::Result<()> {
+pub(super) struct Shown {
+    pub(super) media: Arc<Mutex<String>>,
+    pub(super) commands: Sender<Command>,
+}
+
+pub(super) async fn follow(
+    connection: Connection,
+    notifier: Notifier,
+    shown: Shown,
+) -> zbus::Result<()> {
     let owners = MatchRule::builder()
         .msg_type(Type::Signal)
         .sender(BUS)
@@ -34,7 +46,17 @@ pub(super) async fn follow(connection: Connection, notifier: Notifier) -> zbus::
         MessageStream::for_match_rule(changes, &connection, None).await?,
     );
     loop {
-        notifier.publish("media", chosen(&connection).await.to_string());
+        let player = chosen(&connection).await.to_string();
+        let changed = {
+            let mut media = shown.media.lock().expect("never poisoned");
+            let changed = *media != player;
+            media.clone_from(&player);
+            changed
+        };
+        if changed {
+            let _ = shown.commands.send(Command::Changed);
+        }
+        notifier.publish("media", player);
         if messages.next().await.is_none() {
             return Ok(());
         }

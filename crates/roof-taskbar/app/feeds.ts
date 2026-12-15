@@ -1,5 +1,7 @@
 import { feed } from "@lantharos/adler";
 
+import type { Battery } from "../../../app/battery.ts";
+
 export interface Folder {
   name: string;
   apps: string[];
@@ -38,12 +40,6 @@ export interface Account {
 export interface Network {
   kind: "wireless" | "wired" | "connecting" | "offline";
   strength?: number;
-}
-
-export interface Battery {
-  present: boolean;
-  percent: number;
-  charging: boolean;
 }
 
 export interface Sound {

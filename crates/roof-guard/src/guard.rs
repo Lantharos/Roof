@@ -1,16 +1,19 @@
 use std::env;
 use std::sync::Arc;
+use std::time::Instant;
 
 use roof_settings::{Locking, Watcher};
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use zbus::Connection;
 
+use crate::dimmer::Dimmer;
 use crate::idle::{Error, Idle};
 use crate::locker::{Ended, Locker};
 use crate::requests::{self, Inbox, Request};
 use crate::screensaver::{self, Shield};
 
 const LOCKER: &str = "roof-lock";
+const DIMMER: &str = "roof-dim";
 
 pub(crate) struct Guard {
     bus: Connection,
@@ -20,6 +23,8 @@ pub(crate) struct Guard {
     locking: Locking,
     idle: Idle,
     locker: Locker,
+    dimmer: Dimmer,
+    lock_at: Option<Instant>,
 }
 
 struct Woke {
@@ -31,10 +36,8 @@ struct Woke {
 
 impl Guard {
     pub(crate) fn start() -> Result<Self, Error> {
-        let program = env::current_exe()?
-            .parent()
-            .expect("an executable lives in a folder")
-            .join(LOCKER);
+        let here = env::current_exe()?;
+        let here = here.parent().expect("an executable lives in a folder");
         let (requests, inbox) = requests::channel()?;
         let shield = Arc::new(Shield::default());
         let bus = zbus::block_on(screensaver::serve(requests.clone(), shield.clone()))?;
@@ -50,7 +53,9 @@ impl Guard {
             settings,
             locking,
             idle,
-            locker: Locker::new(program),
+            locker: Locker::new(here.join(LOCKER)),
+            dimmer: Dimmer::new(here.join(DIMMER)),
+            lock_at: None,
         })
     }
 
@@ -62,8 +67,14 @@ impl Guard {
             if woke.settings {
                 self.reread_settings();
             }
-            if self.idle.idled()? {
-                self.locker.lock()?;
+            match self.idle.changed()? {
+                Some(true) if !self.locker.engaged() => self.dim()?,
+                Some(false) => self.brighten()?,
+                _ => {}
+            }
+            if self.lock_at.is_some_and(|at| at <= Instant::now()) {
+                self.lock_at = None;
+                self.locker.lock(true)?;
             }
             if woke.requests {
                 self.answer_requests()?;
@@ -89,9 +100,13 @@ impl Guard {
             .flatten()
             .map(|fd| PollFd::from_borrowed_fd(*fd, PollFlags::IN))
             .collect();
-        let timeout = self
-            .locker
-            .respawn_in()
+        let lock_in = self
+            .lock_at
+            .map(|at| at.saturating_duration_since(Instant::now()));
+        let timeout = [self.locker.respawn_in(), lock_in]
+            .into_iter()
+            .flatten()
+            .min()
             .map(|wait| Timespec::try_from(wait).expect("a short wait"));
         poll(&mut fds, timeout.as_ref())?;
         let mut fired = fds.iter().map(|fd| !fd.revents().is_empty());
@@ -109,8 +124,8 @@ impl Guard {
     }
 
     fn follow_locker(&mut self, woke: &Woke) -> Result<(), Error> {
-        if woke.ready {
-            self.locker.hear_ready();
+        if woke.ready && self.locker.hear_ready() {
+            self.dimmer.stop()?;
         }
         if woke.exited && matches!(self.locker.reap()?, Ended::Crashed) {
             eprintln!("roof-guard: the lock screen stopped, so it's starting again");
@@ -130,15 +145,31 @@ impl Guard {
     fn answer_requests(&mut self) -> Result<(), Error> {
         for request in self.inbox.drain() {
             match request {
-                Request::Lock => self.locker.lock()?,
+                Request::Lock => self.locker.lock(false)?,
                 Request::Sleeping(inhibitor) if self.locking.enabled => {
-                    self.locker.lock()?;
+                    self.locker.lock(false)?;
                     if let Some(inhibitor) = inhibitor {
                         self.locker.hold_sleep_until_locked(inhibitor);
                     }
                 }
                 Request::Sleeping(_) => {}
             }
+        }
+        Ok(())
+    }
+
+    fn dim(&mut self) -> Result<(), Error> {
+        self.dimmer.start()?;
+        if self.locking.enabled {
+            self.lock_at = Some(Instant::now() + self.locking.grace);
+        }
+        Ok(())
+    }
+
+    fn brighten(&mut self) -> Result<(), Error> {
+        self.lock_at = None;
+        if !self.locker.engaged() {
+            self.dimmer.stop()?;
         }
         Ok(())
     }

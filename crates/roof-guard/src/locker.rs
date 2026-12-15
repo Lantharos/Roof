@@ -8,6 +8,7 @@ use rustix::io::{FdFlags, fcntl_setfd};
 use rustix::process::{Pid, PidfdFlags, pidfd_open};
 
 const READY_FD: &str = "LOCK_READY_FD";
+const DARK: &str = "ROOF_LOCK_DARK";
 const STEADY: Duration = Duration::from_secs(5);
 const RETRY: Duration = Duration::from_secs(1);
 
@@ -44,16 +45,19 @@ impl Locker {
         self.running.is_some() || self.respawn_at.is_some()
     }
 
-    pub(crate) fn lock(&mut self) -> io::Result<()> {
+    pub(crate) fn lock(&mut self, dark: bool) -> io::Result<()> {
         if self.running.is_some() {
             return Ok(());
         }
         self.respawn_at = None;
         let (ready, announce) = rustix::pipe::pipe()?;
         fcntl_setfd(&ready, FdFlags::CLOEXEC)?;
-        let child = Command::new(&self.program)
-            .env(READY_FD, announce.as_raw_fd().to_string())
-            .spawn()?;
+        let mut command = Command::new(&self.program);
+        command.env(READY_FD, announce.as_raw_fd().to_string());
+        if dark {
+            command.env(DARK, "1");
+        }
+        let child = command.spawn()?;
         drop(announce);
         let pid = Pid::from_child(&child);
         self.running = Some(Running {
@@ -83,18 +87,20 @@ impl Locker {
         self.running.as_ref().map(|running| running.exited.as_fd())
     }
 
-    pub(crate) fn hear_ready(&mut self) {
+    pub(crate) fn hear_ready(&mut self) -> bool {
         let Some(ready) = self
             .running
             .as_mut()
             .and_then(|running| running.ready.take())
         else {
-            return;
+            return false;
         };
         let mut announced = [0u8; 1];
-        if rustix::io::read(&ready, &mut announced).is_ok_and(|read| read > 0) {
+        let locked = rustix::io::read(&ready, &mut announced).is_ok_and(|read| read > 0);
+        if locked {
             self.sleep = None;
         }
+        locked
     }
 
     pub(crate) fn reap(&mut self) -> io::Result<Ended> {
@@ -119,7 +125,7 @@ impl Locker {
 
     pub(crate) fn respawn_if_due(&mut self) -> io::Result<()> {
         if self.respawn_in() == Some(Duration::ZERO) {
-            self.lock()?;
+            self.lock(false)?;
         }
         Ok(())
     }

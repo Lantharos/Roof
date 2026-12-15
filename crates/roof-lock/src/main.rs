@@ -1,12 +1,17 @@
 mod backdrop;
+mod fingerprint;
+mod notices;
 mod outbox;
 mod session;
 mod unlock;
 
 use adler::{AppOptions, Role, run_script};
 use roof_settings::{AccessibilityFeed, Account, DesktopFeed, Person};
+use roof_status::battery::BatteryFeed;
 
 use backdrop::Backdrop;
+use fingerprint::Fingerprint;
+use notices::Notices;
 use session::Session;
 use unlock::Unlock;
 
@@ -25,8 +30,14 @@ fn main() -> Result<(), adler::Error> {
             Box::new(Account),
             Box::new(AccessibilityFeed::new()?),
             Box::new(Backdrop::start()?),
+            Box::new(Fingerprint::start(
+                person.user.clone(),
+                rustix::process::getuid().as_raw(),
+            )?),
             Box::new(Unlock::start(person.user)?),
             Box::new(Session::start()?),
+            Box::new(Notices::start()?),
+            Box::new(BatteryFeed::start()?),
         ],
     )?;
     session::unlocked();

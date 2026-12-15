@@ -1,18 +1,21 @@
 import { createEffect, createSignal, onScroll, quit, render, screen } from "@lantharos/adler";
 
 import { followScheme } from "../../../app/scheme.ts";
-import { Backdrop } from "./backdrop.tsx";
+import { Backdrop, Covers } from "./backdrop.tsx";
 import { Clock } from "./clock.tsx";
 import { Controls } from "./controls/controls.tsx";
 import { desktop, session } from "./feeds.ts";
 import { layoutFor } from "./layout.ts";
+import { Notices } from "./notices.tsx";
 import { conversation } from "./prompt/conversation.ts";
+import { LiftedInterface, lift } from "./lift.tsx";
 import { Prompt } from "./prompt/prompt.tsx";
+import { Shade, shade } from "./shade.tsx";
 
 followScheme(desktop);
 
 const [awake, setAwake] = createSignal(false);
-const talk = conversation(quit);
+const talk = conversation(lift);
 const layout = () => layoutFor(screen().height);
 
 const wake = () => {
@@ -27,15 +30,21 @@ const sleep = () => {
 createEffect(() => {
   if (session()?.unlocked) quit();
 });
+shade(sleep);
 onScroll((delta) => (delta > 0 ? wake() : sleep()));
 
 render(() => (
   <view class="w-full h-full relative" onClick={wake}>
     <Backdrop />
-    <view class="absolute inset-0 starting:opacity-0 starting:scale-[1.03] delay-[196ms] ease-smooth">
-      <Clock layout={layout} awake={awake} />
-      <Prompt conversation={talk} awake={awake} bottom={() => layout().margin} wake={wake} sleep={sleep} />
-      <Controls />
-    </view>
+    <Covers />
+    <LiftedInterface>
+      <view class="absolute inset-0 starting:opacity-0 starting:scale-[1.03] delay-[196ms] ease-smooth">
+        <Clock layout={layout} awake={awake} />
+        <Prompt conversation={talk} awake={awake} bottom={() => layout().margin} wake={wake} sleep={sleep} unlocked={lift} />
+        <Notices margin={() => layout().margin} />
+        <Controls />
+      </view>
+    </LiftedInterface>
+    <Shade />
   </view>
 ));

@@ -14,6 +14,7 @@ const SHORTEST_GRACE: u32 = 10;
 pub struct Locking {
     pub enabled: bool,
     pub idle: Option<Duration>,
+    pub grace: Duration,
 }
 
 impl Watcher {
@@ -42,7 +43,8 @@ impl Locking {
     fn new(enabled: bool, idle: u32, grace: u32) -> Self {
         Self {
             enabled,
-            idle: (enabled && idle > 0).then(|| Duration::from_secs(u64::from(idle + grace))),
+            idle: (idle > 0).then(|| Duration::from_secs(u64::from(idle))),
+            grace: Duration::from_secs(u64::from(grace)),
         }
     }
 }

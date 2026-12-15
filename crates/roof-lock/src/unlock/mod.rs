@@ -1,5 +1,6 @@
-use std::env;
-use std::io::{self, Read, Write};
+mod channel;
+
+use std::io;
 use std::os::fd::BorrowedFd;
 use std::os::unix::net::UnixStream;
 use std::sync::mpsc::{self, Receiver, Sender};
@@ -9,10 +10,8 @@ use adler::{Feed, Update};
 use serde_json::{Value, json};
 
 use crate::outbox::{self, Inbox, Outbox};
-
-const SOCKET: &str = "/run/kestrel/authenticate";
-const DEVELOPMENT_SOCKET: &str = "KESTREL_AUTHENTICATE_SOCK";
-const LIMIT: usize = 64 * 1024;
+use channel::forget;
+pub(crate) use channel::{connect, request};
 
 enum Command {
     Begin,
@@ -64,13 +63,6 @@ impl Feed for Unlock {
         let _ = self.commands.send(command);
         false
     }
-}
-
-fn socket() -> String {
-    env::var(DEVELOPMENT_SOCKET)
-        .ok()
-        .filter(|_| cfg!(debug_assertions))
-        .unwrap_or_else(|| SOCKET.into())
 }
 
 struct Conversation {
@@ -169,36 +161,15 @@ impl Conversation {
         }
     }
 
-    fn request(&mut self, mut payload: Vec<u8>) -> io::Result<Value> {
+    fn request(&mut self, payload: Vec<u8>) -> io::Result<Value> {
         let stream = match &mut self.stream {
             Some(stream) => stream,
-            None => self.stream.insert(UnixStream::connect(socket())?),
+            None => self.stream.insert(connect()?),
         };
-        let mut frame = Vec::with_capacity(4 + payload.len());
-        frame.extend_from_slice(&(payload.len() as u32).to_ne_bytes());
-        frame.extend_from_slice(&payload);
-        forget(&mut payload);
-        let written = stream.write_all(&frame);
-        forget(&mut frame);
-        written?;
-        let mut header = [0; 4];
-        stream.read_exact(&mut header)?;
-        let length = u32::from_ne_bytes(header) as usize;
-        if length > LIMIT {
-            return Err(io::Error::other("the authenticator sent too much"));
-        }
-        let mut body = vec![0; length];
-        stream.read_exact(&mut body)?;
-        Ok(serde_json::from_slice(&body)?)
+        request(stream, payload)
     }
 
     fn tell(&self, message: Value) {
         self.outbox.send("unlock", message.to_string());
-    }
-}
-
-fn forget(secret: &mut [u8]) {
-    for byte in secret.iter_mut() {
-        unsafe { std::ptr::write_volatile(byte, 0) };
     }
 }

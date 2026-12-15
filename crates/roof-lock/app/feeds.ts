@@ -1,9 +1,12 @@
 import { feed } from "@lantharos/adler";
 
+import type { Battery } from "../../../app/battery.ts";
+
 export interface Desktop {
   dark: boolean;
   twelveHour: boolean;
   wallpaper: string | null;
+  lockMaterial: string;
 }
 
 export interface Account {
@@ -23,6 +26,7 @@ export type Reply =
   | { kind: "success" };
 
 export const desktop = feed<Desktop>("desktop");
+export const battery = feed<Battery>("battery");
 export const account = feed<Account>("account");
 export const backdrop = feed<Backdrop>("backdrop");
 export const reply = feed<Reply>("unlock");

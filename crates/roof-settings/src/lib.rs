@@ -3,6 +3,7 @@ mod account;
 mod feed;
 mod keys;
 mod locking;
+mod notices;
 mod uri;
 
 pub use accessibility::AccessibilityFeed;
@@ -10,6 +11,7 @@ pub use account::{Account, Person};
 pub use feed::DesktopFeed;
 pub use keys::Keys;
 pub use locking::Locking;
+pub use notices::LockScreenNotice;
 
 use std::env;
 use std::fs;
@@ -27,6 +29,7 @@ const PINNED: &str = "/com/lantharos/kestrel/favorite-apps";
 const START: &str = "/com/lantharos/kestrel/gust-layout";
 const WEEK_START: &str = "/com/lantharos/kestrel/week-start";
 const SHOW_BANNERS: &str = "/org/gnome/desktop/notifications/show-banners";
+const LOCK_MATERIAL: &str = "/com/lantharos/kestrel/lock-screen-material";
 const TILE_ORDER: &str = "/com/lantharos/kestrel/quick-tile-order";
 const TILES_REMOVED: &str = "/com/lantharos/kestrel/quick-tiles-removed";
 const DEFAULT_REMOVED: [&str; 3] = ["screenshot", "settings", "lock"];
@@ -43,6 +46,7 @@ pub struct Settings {
     pub tile_order: Vec<String>,
     pub tiles_removed: Vec<String>,
     pub tiles_customized: bool,
+    pub lock_material: String,
     pub keys: Keys,
 }
 
@@ -104,6 +108,7 @@ impl Watcher {
             tiles_removed: table
                 .get::<Vec<String>>(TILES_REMOVED)
                 .unwrap_or_else(|_| default_removed()),
+            lock_material: string(LOCK_MATERIAL).unwrap_or_else(default_material),
             keys: Keys::read(string, |key| table.get::<Vec<String>>(key).ok()),
         }
     }
@@ -114,10 +119,15 @@ impl Settings {
         Self {
             show_banners: true,
             tiles_removed: default_removed(),
+            lock_material: default_material(),
             keys: Keys::read(|_| None, |_| None),
             ..Self::default()
         }
     }
+}
+
+fn default_material() -> String {
+    "frosted".into()
 }
 
 fn default_removed() -> Vec<String> {

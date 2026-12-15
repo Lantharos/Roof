@@ -16,9 +16,9 @@ use serde_json::{Value, json};
 use zbus::message::Type;
 use zbus::{Connection, MatchRule, MessageStream, connection};
 
-use super::notifier::Notifier;
 use item::ITEM;
 use items::Items;
+use roof_status::Notifier;
 use watcher::{ITEM_PATH, Watcher};
 
 const WATCHER: &str = "org.kde.StatusNotifierWatcher";

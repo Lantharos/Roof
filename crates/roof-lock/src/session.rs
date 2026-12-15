@@ -8,12 +8,15 @@ use serde_json::{Value, json};
 use zbus::message::Type;
 use zbus::{Connection, MatchRule, MessageStream, OwnedObjectPath};
 
+use roof_settings::Watcher;
+
 use crate::outbox::{self, Inbox, Outbox};
 
 const LOGIN: &str = "org.freedesktop.login1";
 const LOGIN_PATH: &str = "/org/freedesktop/login1";
 const MANAGER: &str = "org.freedesktop.login1.Manager";
 const SESSION: &str = "org.freedesktop.login1.Session";
+const DARK: &str = "ROOF_LOCK_DARK";
 
 #[derive(Clone, Copy)]
 enum Power {
@@ -39,6 +42,15 @@ pub(crate) struct Session {
 impl Session {
     pub(crate) fn start() -> Result<Self, adler::Error> {
         let (outbox, inbox) = outbox::channel()?;
+        let idle = Watcher::new()?.locking().idle;
+        outbox.send(
+            "shade",
+            json!({
+                "dark": env::var_os(DARK).is_some(),
+                "idle": idle.map(|idle| idle.as_millis() as u64),
+            })
+            .to_string(),
+        );
         thread::Builder::new()
             .name("roof-lock-session".into())
             .spawn(move || {
@@ -96,10 +108,31 @@ impl Feed for Session {
 
 async fn follow(outbox: &Outbox) -> zbus::Result<()> {
     let bus = Connection::system().await?;
-    let Some(session) = own_session(&bus).await? else {
+    let resumes = MatchRule::builder()
+        .msg_type(Type::Signal)
+        .sender(LOGIN)
+        .interface(MANAGER)
+        .member("PrepareForSleep")
+        .build()?;
+    let mut resumes = MessageStream::for_match_rule(resumes, &bus, None).await?;
+    let woken = outbox.clone();
+    let wakes = async move {
+        while let Some(message) = resumes.next().await {
+            if matches!(message?.body().deserialize::<bool>(), Ok(false)) {
+                woken.send("wake", "true".into());
+            }
+        }
+        zbus::Result::Ok(())
+    };
+    let (woke, unlocked) = futures_lite::future::zip(wakes, follow_unlock(outbox, &bus)).await;
+    woke.and(unlocked)
+}
+
+async fn follow_unlock(outbox: &Outbox, bus: &Connection) -> zbus::Result<()> {
+    let Some(session) = own_session(bus).await? else {
         return Ok(());
     };
-    set_locked_hint(&bus, &session, true).await?;
+    set_locked_hint(bus, &session, true).await?;
     let rule = MatchRule::builder()
         .msg_type(Type::Signal)
         .sender(LOGIN)
@@ -107,7 +140,7 @@ async fn follow(outbox: &Outbox) -> zbus::Result<()> {
         .member("Unlock")
         .path(session.as_ref())
         .build()?;
-    let mut unlocks = MessageStream::for_match_rule(rule, &bus, None).await?;
+    let mut unlocks = MessageStream::for_match_rule(rule, bus, None).await?;
     if unlocks.next().await.is_some() {
         outbox.send("session", json!({ "unlocked": true }).to_string());
     }

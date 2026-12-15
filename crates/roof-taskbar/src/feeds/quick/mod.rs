@@ -14,9 +14,9 @@ use adler::{Feed, Update};
 use serde_json::Value;
 use zbus::Connection;
 
-use super::bus::watch;
-use super::notifier::Notifier;
 use audio::Sound;
+use roof_status::Notifier;
+use roof_status::bus::watch;
 
 enum Command {
     Wifi(bool),

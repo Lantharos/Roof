@@ -5,7 +5,7 @@ import { createPanel } from "../surfaces/panel.ts";
 import { Scroller } from "../surfaces/scroller.tsx";
 import { Group } from "../notifications/group.tsx";
 import { blockBanners } from "../notifications/queue.ts";
-import { dismiss, groups, shownNotices } from "../notifications/store.ts";
+import { dismiss, groups, locked, notices, see, shownNotices } from "../notifications/store.ts";
 import { Calendar } from "./calendar/calendar.tsx";
 import { Media } from "./media.tsx";
 
@@ -18,7 +18,10 @@ const calendar = tw("flex-col shrink-0 starting:opacity-0 starting:translate-y-3
 
 export const center = createPanel();
 
-createEffect(() => blockBanners(center.shown() && !center.leaving()));
+createEffect(() => blockBanners((center.shown() && !center.leaving()) || locked() === true));
+createEffect(() => {
+  if (center.shown()) see((notices() ?? []).map((notice) => notice.id));
+});
 
 function Notifications() {
   return () =>

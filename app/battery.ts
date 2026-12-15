@@ -1,7 +1,12 @@
 import { tone, type Color } from "@lantharos/adler";
 
-import { palette } from "../../../app/palette.ts";
-import type { Battery } from "./feeds.ts";
+import { palette } from "./palette.ts";
+
+export interface Battery {
+  present: boolean;
+  percent: number;
+  charging: boolean;
+}
 
 const SIZE = 16;
 const LOW = 20;

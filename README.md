@@ -7,10 +7,12 @@ Roof is the shell of [Luft](https://luft.computer): the wallpaper, the taskbar a
 | `roof` | Starts every part of the shell |
 | `roof-wallpaper` | The wallpaper picked in Settings, for light and dark style |
 | `roof-taskbar` | Pinned and open apps, Start, tray apps, quick settings, notifications, the calendar, window title bars and the shortcuts that open them, written in TSX |
-| `roof-lock` | The lock screen, with the clock, the unlock prompt and the power and accessibility menus |
-| `roof-guard` | Locks the session after the idle time picked in Settings, before sleeping, and when asked through `org.gnome.ScreenSaver`, and restarts the lock screen if it stops |
+| `roof-lock` | The lock screen on every display, with the clock, the unlock prompt, fingerprint unlocking, notifications and media controls, the battery, the glass picked in Settings and the power and accessibility menus |
+| `roof-guard` | Dims the screen after the idle time picked in Settings and locks it once dark, locks before sleeping and when asked through `org.gnome.ScreenSaver`, and restarts the lock screen if it stops |
+| `roof-dim` | The fade to black before the session locks itself |
 | `roof-session` | The dialog that confirms signing out, restarting or powering off |
 | `roof-settings` | Reads the settings the shell follows, such as the light or dark style |
+| `roof-status` | Follows system state several parts show, such as the battery |
 
 ## Try it
 

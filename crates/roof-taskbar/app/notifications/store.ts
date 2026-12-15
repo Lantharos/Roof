@@ -34,6 +34,7 @@ export const CRITICAL = 2;
 export const LOW = 0;
 
 export const notices = feed<Notice[]>("notifications");
+export const locked = feed<boolean>("locked");
 
 export const shownNotices = createMemo(() => (notices() ?? []).filter((notice) => !notice.transient));
 
@@ -59,6 +60,10 @@ export const sourceOf = source;
 export function dismiss(ids: number[]) {
   if (ids.length === 0) return;
   post("notifications", { action: "dismiss", ids });
+}
+
+export function see(ids: number[]) {
+  if (ids.length) post("notifications", { action: "seen", ids });
 }
 
 export function expire(id: number) {

@@ -1,5 +1,4 @@
 mod airplane;
-mod battery;
 mod bluetooth;
 mod network;
 mod sound;
@@ -8,7 +7,8 @@ use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
 
 use adler::{Feed, Update};
 
-pub(crate) use super::notifier::Notifier;
+pub(crate) use roof_status::Notifier;
+use roof_status::{battery, bus};
 
 pub(crate) struct Status {
     notifier: Notifier,
@@ -18,9 +18,9 @@ pub(crate) struct Status {
 impl Status {
     pub(crate) fn start() -> Result<Self, adler::Error> {
         let (notifier, woken) = Notifier::new()?;
-        super::bus::watch("network", notifier.clone(), network::watch);
-        super::bus::watch("battery", notifier.clone(), battery::watch);
-        super::bus::watch("bluetooth", notifier.clone(), bluetooth::watch);
+        bus::watch("network", notifier.clone(), network::watch);
+        bus::watch("battery", notifier.clone(), battery::watch);
+        bus::watch("bluetooth", notifier.clone(), bluetooth::watch);
         airplane::watch(notifier.clone());
         sound::watch(notifier.clone());
         Ok(Self { notifier, woken })

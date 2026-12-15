@@ -4,6 +4,7 @@ import { palette } from "../../../../app/palette.ts";
 import { account } from "../feeds.ts";
 import type { Conversation } from "./conversation.ts";
 import { Field } from "./field.tsx";
+import { fingerprint, fingerprintTold } from "./fingerprint.ts";
 import { shaker } from "./shake.ts";
 
 const DROP = 40;
@@ -31,6 +32,7 @@ export interface PromptProps {
   bottom: Accessor<number>;
   wake: () => void;
   sleep: () => void;
+  unlocked: () => void;
 }
 
 const MODIFIERS = ["Shift_L", "Shift_R", "Control_L", "Control_R", "Alt_L", "Alt_R", "Super_L", "Super_R", "Caps_Lock", "Num_Lock", "ISO_Level3_Shift"];
@@ -42,6 +44,7 @@ export function Prompt(props: PromptProps) {
   const [revealed, setRevealed] = createSignal(false);
   const { offset, shake } = shaker();
   conversation.failures(shake);
+  fingerprint(props.unlocked, shake);
 
   const submit = () => {
     conversation.submit(text());
@@ -97,7 +100,7 @@ export function Prompt(props: PromptProps) {
       />
       <view class="mt-2.5 min-h-5 items-center">
         {() => {
-          const told = conversation.told();
+          const told = conversation.told() ?? fingerprintTold();
           return told && <view style={{ fontSize: 13, fontWeight: 500, color: told.warning ? palette.ink : palette["ink-80"] }}>{told.text}</view>;
         }}
       </view>

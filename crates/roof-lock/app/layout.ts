@@ -4,9 +4,9 @@ const LARGE_DISPLAY = 1300;
 const CLOCK_SHARE = 0.3;
 const CLOCK_SIZE = 0.6;
 const SMALLEST_CLOCK = 40;
-const DATE_HEIGHT = 24;
+const DATE_HEIGHT = 27;
 const DATE_GAP = 22;
-const INK_TOP = 0.25;
+const INK_TOP = 0.234;
 const LINE = 1.21;
 
 export interface Layout {

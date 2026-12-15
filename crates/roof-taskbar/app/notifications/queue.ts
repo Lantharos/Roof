@@ -1,7 +1,7 @@
 import { after, batch, createEffect, createSignal, untrack } from "@lantharos/adler";
 
 import { desktop } from "../feeds.ts";
-import { CRITICAL, expire, LOW, notices, type Notice } from "./store.ts";
+import { CRITICAL, expire, LOW, notices, see, type Notice } from "./store.ts";
 
 const NOTIFICATION_TIMEOUT = 4000;
 const MAX_BANNERS = 4;
@@ -59,6 +59,7 @@ function showWaiting() {
     const id = waiting.shift()!;
     if (!noticeOf(id)) continue;
     setBanners([...untrack(banners), { id, leaving: false }]);
+    see([id]);
     startTimer(id);
   }
 }

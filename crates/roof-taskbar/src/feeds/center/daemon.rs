@@ -1,15 +1,17 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
 
 use zbus::message::Header;
 use zbus::{Connection, interface};
 use zbus::{OwnedVariant, Variant};
 
-use super::super::notifier::Notifier;
 use super::super::picture;
+use super::Command;
 use super::markup;
 use super::store::{Entry, Reply, Store};
+use roof_status::Notifier;
 
 pub(super) const PATH: &str = "/org/freedesktop/Notifications";
 pub(super) const INTERFACE: &str = "org.freedesktop.Notifications";
@@ -27,11 +29,13 @@ type ImageData = (i32, i32, i32, bool, i32, i32, Vec<u8>);
 pub(super) struct Notifications {
     pub(super) store: Arc<Mutex<Store>>,
     pub(super) notifier: Notifier,
+    pub(super) commands: Sender<Command>,
 }
 
 impl Notifications {
     pub(super) fn publish(&self, store: &Store) {
         self.notifier.publish("notifications", store.json());
+        let _ = self.commands.send(Command::Changed);
     }
 
     pub(super) async fn close(&self, connection: &Connection, id: u32, reason: Closed) {

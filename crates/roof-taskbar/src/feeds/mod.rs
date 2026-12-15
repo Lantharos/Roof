@@ -1,6 +1,4 @@
-mod bus;
 mod center;
-mod notifier;
 mod picture;
 mod quick;
 mod status;

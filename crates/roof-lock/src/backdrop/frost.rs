@@ -1,26 +1,9 @@
 use adler::Image;
 
-pub(crate) const SHRINK: u32 = 4;
-const SIGMA: f32 = 45.0 / SHRINK as f32;
+use super::flutes::fluted;
+use super::glass::Glass;
+
 const BOX_PASSES: usize = 3;
-
-pub(crate) struct Glass {
-    pub(crate) brightness: f32,
-    pub(crate) saturation: f32,
-    pub(crate) wash: Option<([f32; 3], f32)>,
-}
-
-pub(crate) const DARK: Glass = Glass {
-    brightness: 0.65,
-    saturation: 1.0,
-    wash: None,
-};
-
-pub(crate) const LIGHT: Glass = Glass {
-    brightness: 1.0,
-    saturation: 1.5,
-    wash: Some(([250.0 / 255.0, 250.0 / 255.0, 252.0 / 255.0], 0.3)),
-};
 
 pub(crate) struct Pixels {
     pub(crate) width: usize,
@@ -28,10 +11,10 @@ pub(crate) struct Pixels {
     pub(crate) rgb: Vec<[f32; 3]>,
 }
 
-pub(crate) fn covering(image: &Image, (width, height): (u32, u32)) -> Pixels {
+pub(crate) fn covering(image: &Image, (width, height): (u32, u32), shrink: u32) -> Pixels {
     let (width, height) = (
-        width.div_ceil(SHRINK).max(1) as usize,
-        height.div_ceil(SHRINK).max(1) as usize,
+        width.div_ceil(shrink).max(1) as usize,
+        height.div_ceil(shrink).max(1) as usize,
     );
     let (source_width, source_height) = (image.width as f32, image.height as f32);
     let scale = (source_width / width as f32).min(source_height / height as f32);
@@ -75,11 +58,16 @@ fn average(
     sum.map(|total| total / count)
 }
 
-pub(crate) fn frosted(mut pixels: Pixels, glass: &Glass) -> (u32, u32, Vec<u8>) {
-    let radius = box_radius();
-    for _ in 0..BOX_PASSES {
-        blur_rows(&mut pixels, radius);
-        blur_columns(&mut pixels, radius);
+pub(crate) fn frosted(mut pixels: Pixels, glass: &Glass, dark: bool) -> (u32, u32, Vec<u8>) {
+    let radius = box_radius(glass.radius / 2.0 / glass.shrink as f32);
+    if radius > 0 {
+        for _ in 0..BOX_PASSES {
+            blur_rows(&mut pixels, radius);
+            blur_columns(&mut pixels, radius);
+        }
+    }
+    if glass.fluted {
+        pixels.rgb = fluted(&pixels, dark);
     }
     let rgba = pixels
         .rgb
@@ -105,9 +93,9 @@ fn finish(color: [f32; 3], glass: &Glass) -> [f32; 3] {
     color
 }
 
-fn box_radius() -> usize {
+fn box_radius(sigma: f32) -> usize {
     let passes = BOX_PASSES as f32;
-    (((12.0 * SIGMA * SIGMA / passes + 1.0).sqrt() - 1.0) / 2.0).round() as usize
+    (((12.0 * sigma * sigma / passes + 1.0).sqrt() - 1.0) / 2.0).round() as usize
 }
 
 fn blur_rows(pixels: &mut Pixels, radius: usize) {

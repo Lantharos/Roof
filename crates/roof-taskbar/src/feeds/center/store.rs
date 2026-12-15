@@ -29,6 +29,7 @@ struct Stored {
     entry: Entry,
     time: u64,
     revision: u32,
+    seen: bool,
 }
 
 #[derive(Default)]
@@ -46,6 +47,7 @@ impl Store {
             stored.entry = entry;
             stored.time = time;
             stored.revision += 1;
+            stored.seen = false;
             return replaces;
         }
         self.next += 1;
@@ -53,6 +55,7 @@ impl Store {
             entry,
             time,
             revision: 0,
+            seen: false,
         };
         self.entries.insert(self.next, stored);
         self.next
@@ -64,6 +67,43 @@ impl Store {
 
     pub(super) fn remove(&mut self, id: u32) -> Option<Entry> {
         self.entries.remove(&id).map(|stored| stored.entry)
+    }
+
+    pub(super) fn see(&mut self, ids: &[u32]) -> bool {
+        let mut changed = false;
+        for id in ids {
+            if let Some(stored) = self.entries.get_mut(id)
+                && !stored.seen
+            {
+                stored.seen = true;
+                changed = true;
+            }
+        }
+        changed
+    }
+
+    pub(super) fn unseen_json(&self) -> String {
+        let mut unseen: Vec<(&u32, &Stored)> = self
+            .entries
+            .iter()
+            .filter(|(_, stored)| !stored.seen)
+            .collect();
+        unseen.sort_by_key(|(_, stored)| std::cmp::Reverse(stored.time));
+        let entries: Vec<Value> = unseen
+            .into_iter()
+            .map(|(id, stored)| {
+                json!({
+                    "id": id,
+                    "app": stored.entry.app,
+                    "name": stored.entry.name,
+                    "icon": stored.entry.icon,
+                    "title": stored.entry.title,
+                    "body": stored.entry.body,
+                    "urgency": stored.entry.urgency,
+                })
+            })
+            .collect();
+        Value::Array(entries).to_string()
     }
 
     pub(super) fn json(&self) -> String {

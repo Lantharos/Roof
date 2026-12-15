@@ -2,7 +2,7 @@
   "name": "roof-workspace",
   "private": true,
   "scripts": {
-    "check": "tsc --noEmit -p crates/roof-taskbar && tsc --noEmit -p crates/roof-session && tsc --noEmit -p crates/roof-lock"
+    "check": "tsc --noEmit -p crates/roof-taskbar && tsc --noEmit -p crates/roof-session && tsc --noEmit -p crates/roof-lock && tsc --noEmit -p crates/roof-dim"
   },
   "devDependencies": {
     "@types/bun": "latest",

@@ -5,15 +5,15 @@ use zbus::OwnedVariant;
 use zbus::message::Type;
 use zbus::{Connection, MatchRule, MessageStream};
 
-use super::notifier::Notifier;
+use crate::Notifier;
 
 #[derive(Clone, Copy)]
-pub(crate) enum Bus {
+pub enum Bus {
     System,
     Session,
 }
 
-pub(crate) fn watch<F, Fut>(name: &'static str, notifier: Notifier, watcher: F)
+pub fn watch<F, Fut>(name: &'static str, notifier: Notifier, watcher: F)
 where
     F: FnOnce(Connection, Notifier) -> Fut + Send + 'static,
     Fut: Future<Output = zbus::Result<()>>,
@@ -21,7 +21,7 @@ where
     watch_on(Bus::System, name, notifier, watcher);
 }
 
-pub(crate) fn watch_on<F, Fut>(bus: Bus, name: &'static str, notifier: Notifier, watcher: F)
+pub fn watch_on<F, Fut>(bus: Bus, name: &'static str, notifier: Notifier, watcher: F)
 where
     F: FnOnce(Connection, Notifier) -> Fut + Send + 'static,
     Fut: Future<Output = zbus::Result<()>>,
@@ -37,16 +37,13 @@ where
                 watcher(connection, notifier).await
             });
             if let Err(error) = watched {
-                eprintln!("roof-taskbar: no {name} status: {error}");
+                eprintln!("roof: no {name} status: {error}");
             }
         })
         .expect("threads start");
 }
 
-pub(crate) async fn changes(
-    connection: &Connection,
-    sender: &'static str,
-) -> zbus::Result<MessageStream> {
+pub async fn changes(connection: &Connection, sender: &'static str) -> zbus::Result<MessageStream> {
     let rule = MatchRule::builder()
         .msg_type(Type::Signal)
         .sender(sender)
@@ -56,7 +53,7 @@ pub(crate) async fn changes(
     MessageStream::for_match_rule(rule, connection, None).await
 }
 
-pub(crate) async fn property<T>(
+pub async fn property<T>(
     connection: &Connection,
     destination: &str,
     path: &str,

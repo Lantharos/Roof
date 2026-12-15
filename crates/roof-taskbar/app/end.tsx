@@ -1,7 +1,7 @@
 import { after, controlToplevel, createSignal, every, onCleanup, symbol, toplevels, tw } from "@lantharos/adler";
 
 import { palette } from "../../../app/palette.ts";
-import { batterySvg, BATTERY_WIDTH } from "./battery.ts";
+import { batterySvg, BATTERY_WIDTH } from "../../../app/battery.ts";
 import { closeStart } from "./start/state.ts";
 import { center, NotificationCenter } from "./center/center.tsx";
 import { Banners } from "./notifications/banners.tsx";

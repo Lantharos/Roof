@@ -6,8 +6,8 @@ use futures_lite::StreamExt;
 use serde_json::{Value, json};
 use zbus::{Connection, OwnedObjectPath, OwnedVariant};
 
-use super::super::bus::{changes, property};
-use super::super::notifier::Notifier;
+use roof_status::Notifier;
+use roof_status::bus::{changes, property};
 
 const MANAGER: &str = "org.freedesktop.NetworkManager";
 const ROOT: &str = "/org/freedesktop/NetworkManager";

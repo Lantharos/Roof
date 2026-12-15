@@ -1,25 +1,32 @@
 mod calendar;
 mod daemon;
+mod lock;
 mod markup;
 mod media;
+mod screensaver;
 mod store;
 
+use std::env;
 use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
 use std::sync::mpsc::{self, Receiver, Sender};
+use std::sync::{Arc, Mutex};
 use std::thread;
 
 use adler::{Feed, Update};
 use serde_json::Value;
 use zbus::Connection;
 
-use super::bus::{Bus, watch_on};
-use super::notifier::Notifier;
 use daemon::{Closed, Notifications, PATH, signal};
+use lock::{LOCK_INTERFACE, LOCK_PATH, LockScreen};
+use roof_status::Notifier;
+use roof_status::bus::{Bus, watch_on};
 
 const NAME: &str = "org.freedesktop.Notifications";
 
 enum Command {
     Dismiss(Vec<u32>),
+    Seen(Vec<u32>),
+    Changed,
     Expire(u32),
     Invoke(u32, String),
     Activate(u32),
@@ -40,16 +47,38 @@ impl Center {
         let notifications = Notifications {
             store: Default::default(),
             notifier: notifier.clone(),
+            commands: commands.clone(),
+        };
+        let lock = LockScreen {
+            store: notifications.store.clone(),
+            media: Arc::new(Mutex::new("null".into())),
+            commands: commands.clone(),
+            locker: env::current_exe()?.with_file_name("roof-lock"),
+        };
+        let shown = media::Shown {
+            media: lock.media.clone(),
+            commands: commands.clone(),
         };
         thread::Builder::new()
             .name("roof-notifications".into())
             .spawn(move || {
-                if let Err(error) = zbus::block_on(serve(notifications, received)) {
+                if let Err(error) = zbus::block_on(serve(notifications, lock, received)) {
                     eprintln!("roof: notifications stopped: {error}");
                 }
             })?;
         calendar::watch(notifier.clone());
-        watch_on(Bus::Session, "media", notifier.clone(), media::follow);
+        watch_on(
+            Bus::Session,
+            "media",
+            notifier.clone(),
+            move |bus, notifier| media::follow(bus, notifier, shown),
+        );
+        watch_on(
+            Bus::Session,
+            "screensaver",
+            notifier.clone(),
+            screensaver::follow,
+        );
         Ok(Self {
             notifier,
             woken,
@@ -91,6 +120,13 @@ fn notification_command(request: &Value) -> Option<Command> {
                 .filter_map(|id| Some(id.as_u64()? as u32))
                 .collect(),
         ),
+        "seen" => Command::Seen(
+            request["ids"]
+                .as_array()?
+                .iter()
+                .filter_map(|id| Some(id.as_u64()? as u32))
+                .collect(),
+        ),
         "expire" => Command::Expire(id),
         "invoke" => Command::Invoke(id, text("key")),
         "activate" => Command::Activate(id),
@@ -110,12 +146,17 @@ fn media_command(request: &Value) -> Option<Command> {
     Some(Command::Media(request["bus"].as_str()?.to_owned(), method))
 }
 
-async fn serve(notifications: Notifications, commands: Receiver<Command>) -> zbus::Result<()> {
+async fn serve(
+    notifications: Notifications,
+    lock: LockScreen,
+    commands: Receiver<Command>,
+) -> zbus::Result<()> {
     let connection = Connection::session().await?;
     connection
         .object_server()
         .at(PATH, notifications.clone())
         .await?;
+    connection.object_server().at(LOCK_PATH, lock).await?;
     connection.request_name(NAME).await?;
     let worker = connection.clone();
     thread::Builder::new()
@@ -136,6 +177,18 @@ async fn run(connection: &Connection, notifications: &Notifications, command: Co
             }
             return;
         }
+        Command::Seen(ids) => {
+            if notifications
+                .store
+                .lock()
+                .expect("never poisoned")
+                .see(&ids)
+            {
+                announce(connection).await;
+            }
+            return;
+        }
+        Command::Changed => return announce(connection).await,
         Command::Expire(id) => return notifications.close(connection, id, Closed::Expired).await,
         Command::Media(bus, method) => return media::control(connection, &bus, method).await,
         Command::Invoke(id, key) => (id, Some(("ActionInvoked", key))),
@@ -159,4 +212,10 @@ async fn run(connection: &Connection, notifications: &Notifications, command: Co
     if !resident {
         notifications.close(connection, id, Closed::Dismissed).await;
     }
+}
+
+async fn announce(connection: &Connection) {
+    let _ = connection
+        .emit_signal(None::<()>, LOCK_PATH, LOCK_INTERFACE, "Changed", &())
+        .await;
 }

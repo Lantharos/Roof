@@ -13,7 +13,7 @@ pub(crate) type Error = Box<dyn std::error::Error + Send + Sync>;
 
 #[derive(Default)]
 struct Seen {
-    idled: bool,
+    idled: Option<bool>,
 }
 
 pub(crate) struct Idle {
@@ -59,9 +59,9 @@ impl Idle {
         }
     }
 
-    pub(crate) fn idled(&mut self) -> Result<bool, Error> {
+    pub(crate) fn changed(&mut self) -> Result<Option<bool>, Error> {
         self.queue.dispatch_pending(&mut self.seen)?;
-        Ok(std::mem::take(&mut self.seen.idled))
+        Ok(self.seen.idled.take())
     }
 }
 
@@ -74,8 +74,10 @@ impl Dispatch<ExtIdleNotificationV1, ()> for Seen {
         _: &Connection,
         _: &QueueHandle<Self>,
     ) {
-        if let ext_idle_notification_v1::Event::Idled = event {
-            seen.idled = true;
+        match event {
+            ext_idle_notification_v1::Event::Idled => seen.idled = Some(true),
+            ext_idle_notification_v1::Event::Resumed => seen.idled = Some(false),
+            _ => {}
         }
     }
 }

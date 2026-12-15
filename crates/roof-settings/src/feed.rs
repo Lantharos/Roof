@@ -42,6 +42,7 @@ impl Feed for DesktopFeed {
                 "tileOrder": settings.tile_order,
                 "tilesRemoved": settings.tiles_removed,
                 "tilesCustomized": settings.tiles_customized,
+                "lockMaterial": settings.lock_material,
                 "keys": {
                     "start": settings.keys.start,
                     "notifications": settings.keys.notifications,

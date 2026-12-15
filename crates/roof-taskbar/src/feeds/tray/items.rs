@@ -4,7 +4,7 @@ use serde_json::Value;
 use zbus::Connection;
 
 use super::item::{self, Item};
-use crate::feeds::notifier::Notifier;
+use roof_status::Notifier;
 
 const MOST_PER_APP: usize = 8;
 

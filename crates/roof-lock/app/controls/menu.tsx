@@ -4,8 +4,8 @@ import type { MenuAction, MenuEntry } from "../../../../app/menu/entries.ts";
 import { Page } from "../../../../app/menu/page.tsx";
 
 const CLOSE_MS = 120;
-const shown = tw("absolute bottom-11 right-0 min-w-[176px] flex-col p-1.5 rounded-[18px] bg-bubble border border-ink/10 starting:opacity-0 starting:translate-y-1.5");
-const closing = tw("absolute bottom-11 right-0 min-w-[176px] flex-col p-1.5 rounded-[18px] bg-bubble border border-ink/10 opacity-0 translate-y-1.5");
+const shown = tw("absolute bottom-13 right-0 min-w-[176px] flex-col p-1.5 rounded-[18px] bg-bubble border border-ink/10 starting:opacity-0 starting:translate-y-1.5");
+const closing = tw("absolute bottom-13 right-0 min-w-[176px] flex-col p-1.5 rounded-[18px] bg-bubble border border-ink/10 opacity-0 translate-y-1.5");
 const page = tw("flex-col gap-0.5");
 
 export function LockMenu(props: { entries: () => MenuEntry[]; onClose: () => void }) {

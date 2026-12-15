@@ -1,4 +1,6 @@
+mod flutes;
 mod frost;
+mod glass;
 mod tint;
 
 use std::env;
@@ -23,6 +25,7 @@ const MOST_SAMPLES: usize = 4096;
 struct Wanted {
     picture: Option<PathBuf>,
     dark: bool,
+    material: String,
     size: (u32, u32),
 }
 
@@ -62,6 +65,7 @@ impl Feed for Backdrop {
         let _ = self.wanted.send(Wanted {
             picture: request["picture"].as_str().map(PathBuf::from),
             dark: request["dark"].as_bool().unwrap_or(true),
+            material: request["material"].as_str().unwrap_or_default().into(),
             size: (length("width"), length("height")),
         });
         false
@@ -100,16 +104,12 @@ fn frosted(picture: &Path, wanted: &Wanted) -> Option<(PathBuf, String)> {
     let image = Image::open(picture, SVG_SIZE)
         .inspect_err(|error| eprintln!("roof-lock: couldn't open {}: {error}", picture.display()))
         .ok()?;
-    let pixels = frost::covering(&image, wanted.size);
+    let glass = glass::glass_for(&wanted.material, wanted.dark);
+    let pixels = frost::covering(&image, wanted.size, glass.shrink);
     let stride = (pixels.rgb.len() / MOST_SAMPLES).max(1);
     let samples: Vec<[f32; 3]> = pixels.rgb.iter().step_by(stride).copied().collect();
     let color = tint::clock_color(&samples, wanted.dark);
-    let glass = if wanted.dark {
-        &frost::DARK
-    } else {
-        &frost::LIGHT
-    };
-    let (width, height, rgba) = frost::frosted(pixels, glass);
+    let (width, height, rgba) = frost::frosted(pixels, &glass, wanted.dark);
     write_png(&stored, width, height, &rgba)?;
     fs::write(&clock, &color).ok()?;
     Some((stored, color))
