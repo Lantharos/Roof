@@ -1,16 +1,16 @@
 use std::env;
 
-use roof_settings::{Person, Snapshot};
+use roof_settings::Person;
 use serde_json::{Value, json};
 use zbus::{Connection, OwnedObjectPath, OwnedVariant};
 
-use super::{Asked, Kind};
+use super::Ending;
 
 const UPDATER: &str = "com.lantharos.Updater1";
 const UPDATER_PATH: &str = "/com/lantharos/Updater1";
 const VERSION_LABEL: &str = "org.opencontainers.image.version";
-pub(super) const SESSION_MANAGER: &str = "org.gnome.SessionManager";
-pub(super) const SESSION_MANAGER_PATH: &str = "/org/gnome/SessionManager";
+const SESSION_MANAGER: &str = "org.gnome.SessionManager";
+const SESSION_MANAGER_PATH: &str = "/org/gnome/SessionManager";
 const INHIBITOR: &str = "org.gnome.SessionManager.Inhibitor";
 const BLOCKS_LOGOUT: u32 = 1;
 pub(super) const LOGIN: &str = "org.freedesktop.login1";
@@ -24,8 +24,6 @@ const POWER_DEVICE: &str = "org.freedesktop.UPower.Device";
 const CHARGING: u32 = 1;
 const FULLY_CHARGED: u32 = 4;
 const LOW_BATTERY: f64 = 30.0;
-const UNAVAILABLE: u32 = 0;
-const LOGOUT_DISABLED: &str = "/org/gnome/desktop/lockdown/disable-log-out";
 
 type LoginSession = (String, u32, String, String, OwnedObjectPath);
 
@@ -80,54 +78,26 @@ async fn property<T: TryFrom<OwnedVariant>>(
     T::try_from(value).ok()
 }
 
-pub(super) async fn snapshot(buses: &Buses, asked: &Asked) -> String {
+pub(super) async fn snapshot(buses: &Buses, ending: Ending) -> String {
     let mut found = json!({
-        "kind": asked.kind.name(),
-        "seconds": asked.seconds,
+        "ending": ending.name(),
         "user": Person::current().map(|person| person.name),
         "update": null,
         "apps": [],
         "people": [],
         "batteryLow": false,
         "bootOptions": false,
-        "actions": null,
     });
     if let Some(bus) = &buses.system {
         found["update"] = staged_update(bus).await;
-        if asked.kind.lists_people() {
-            found["people"] = other_people(bus).await.into();
-        }
+        found["people"] = other_people(bus).await.into();
         found["batteryLow"] = battery_low(bus).await.into();
         found["bootOptions"] = boot_options(bus).await.into();
     }
     if let Some(bus) = &buses.session {
-        found["apps"] = busy_apps(bus, &asked.inhibitors).await.into();
-        if asked.kind == Kind::Power {
-            found["actions"] = power_actions(bus).await;
-        }
+        found["apps"] = busy_apps(bus).await.into();
     }
     found.to_string()
-}
-
-async fn power_actions(bus: &Connection) -> Value {
-    let available = async |method: &str| {
-        let answer: Option<(u32,)> = call(
-            bus,
-            SESSION_MANAGER,
-            SESSION_MANAGER_PATH,
-            SESSION_MANAGER,
-            method,
-            &(),
-        )
-        .await;
-        answer.is_some_and(|(availability,)| availability != UNAVAILABLE)
-    };
-    json!({
-        "powerOff": available("CanShutdown").await,
-        "restart": available("CanReboot").await,
-        "suspend": available("CanSuspend").await,
-        "logout": !Snapshot::current().flag(LOGOUT_DISABLED, false),
-    })
 }
 
 async fn staged_update(bus: &Connection) -> Value {
@@ -156,7 +126,19 @@ async fn staged_update(bus: &Connection) -> Value {
     json!({ "version": version, "scheduled": !download_only, "prepared": download_only })
 }
 
-async fn busy_apps(bus: &Connection, inhibitors: &[OwnedObjectPath]) -> Vec<Value> {
+async fn busy_apps(bus: &Connection) -> Vec<Value> {
+    let Some((inhibitors,)): Option<(Vec<OwnedObjectPath>,)> = call(
+        bus,
+        SESSION_MANAGER,
+        SESSION_MANAGER_PATH,
+        SESSION_MANAGER,
+        "GetInhibitors",
+        &(),
+    )
+    .await
+    else {
+        return Vec::new();
+    };
     let mut apps = Vec::new();
     for inhibitor in inhibitors {
         let path = inhibitor.as_str();
@@ -170,7 +152,7 @@ async fn busy_apps(bus: &Connection, inhibitors: &[OwnedObjectPath]) -> Vec<Valu
         let reason: Option<(String,)> =
             call(bus, SESSION_MANAGER, path, INHIBITOR, "GetReason", &()).await;
         if let (Some((id,)), Some((reason,))) = (id, reason) {
-            apps.push(json!({ "id": id.trim_end_matches(".desktop"), "reason": reason }));
+            apps.push(json!({ "id": id, "reason": reason }));
         }
     }
     apps

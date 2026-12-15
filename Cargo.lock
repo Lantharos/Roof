@@ -1821,8 +1821,10 @@ name = "roof-prompt"
 version = "0.1.0"
 dependencies = [
  "adler",
+ "image",
  "png",
  "roof-settings",
+ "rustix 1.1.6",
  "serde_json",
 ]
 
@@ -1832,7 +1834,6 @@ version = "0.1.0"
 dependencies = [
  "adler",
  "roof-settings",
- "roof-status",
  "rustix 1.1.6",
  "serde",
  "serde_json",

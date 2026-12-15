@@ -1,4 +1,4 @@
-import { cursor, createSignal, For, onCleanup, onKey, outputs, post, tw, type Output } from "@lantharos/adler";
+import { crosshair, createSignal, For, onCleanup, onKey, outputs, post, tw, type Output } from "@lantharos/adler";
 
 import { loupe } from "./feeds.ts";
 
@@ -17,8 +17,8 @@ interface Pointer {
 
 export function Pick() {
   const [pointer, setPointer] = createSignal<Pointer | undefined>(undefined);
-  cursor("crosshair");
-  onCleanup(() => cursor("default"));
+  crosshair(true);
+  onCleanup(() => crosshair(false));
   onKey((key) => {
     if (key.key === "Escape") post("answer", {});
   });

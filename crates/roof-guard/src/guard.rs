@@ -17,7 +17,6 @@ use crate::wayland::{Desk, Error};
 const LOCKER: &str = "roof-lock";
 const DIMMER: &str = "roof-dim";
 const PROMPT: &str = "roof-prompt";
-const SESSION: &str = "roof-session";
 
 pub(crate) struct Guard {
     bus: Connection,
@@ -28,7 +27,6 @@ pub(crate) struct Guard {
     desk: Desk,
     locker: Locker,
     dimmer: Dimmer,
-    farewell: Dimmer,
     prompts: Prompts,
     lock_at: Option<Instant>,
 }
@@ -48,13 +46,7 @@ impl Guard {
         let (requests, inbox) = requests::channel()?;
         let shield = Arc::new(Shield::default());
         let bus = zbus::block_on(screensaver::serve(requests.clone(), shield.clone()))?;
-        zbus::block_on(crate::service::serve(
-            &bus,
-            here.join(PROMPT),
-            here.join(SESSION),
-            shield.clone(),
-        ))?;
-        crate::farewell::follow(bus.clone(), requests.clone())?;
+        zbus::block_on(crate::service::serve(&bus, here.join(PROMPT)))?;
         crate::login::follow(requests)?;
         let settings = Watcher::new()?;
         let locking = settings.locking();
@@ -69,8 +61,7 @@ impl Guard {
             locking,
             desk,
             locker: Locker::new(here.join(LOCKER)),
-            dimmer: Dimmer::new(here.join(DIMMER), &[]),
-            farewell: Dimmer::new(here.join(DIMMER), &["farewell"]),
+            dimmer: Dimmer::new(here.join(DIMMER)),
             lock_at: None,
         })
     }
@@ -183,12 +174,6 @@ impl Guard {
                     }
                 }
                 Request::Sleeping(_) => {}
-                Request::Farewell(true) => {
-                    self.farewell.start()?;
-                }
-                Request::Farewell(false) => {
-                    self.farewell.stop()?;
-                }
             }
         }
         Ok(())

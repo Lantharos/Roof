@@ -1,11 +1,22 @@
 mod pick;
+mod preview;
 mod prompt;
+mod updates;
 
-use adler::{AppOptions, Edges, KeyboardMode, Layer, LayerOptions, Role, run_script};
-use roof_settings::DesktopFeed;
+use adler::{AppOptions, Edges, Feed, KeyboardMode, Layer, LayerOptions, Role, run_script};
+use roof_settings::{Account, DesktopFeed};
 
 fn main() -> Result<(), adler::Error> {
     let prompt = prompt::Prompt::from_args().ok_or("roof-prompt needs a kind and its details")?;
+    let mut feeds: Vec<Box<dyn Feed>> = vec![Box::new(DesktopFeed::new()?)];
+    match prompt.kind() {
+        "account" => feeds.push(Box::new(Account)),
+        "apps" => feeds.push(Box::new(updates::Updates::listen()?)),
+        "wallpaper" => feeds.push(Box::new(preview::Preview::start(prompt.picture())?)),
+        _ => {}
+    }
+    let lists_windows = prompt.lists_windows();
+    feeds.push(Box::new(prompt));
     run_script(
         AppOptions {
             role: Role::Layer(LayerOptions {
@@ -17,9 +28,9 @@ fn main() -> Result<(), adler::Error> {
             }),
             width: 0,
             height: 0,
-            list_toplevels: prompt.lists_windows(),
+            list_toplevels: lists_windows,
         },
         include_str!(concat!(env!("OUT_DIR"), "/main.js")),
-        vec![Box::new(DesktopFeed::new()?), Box::new(prompt)],
+        feeds,
     )
 }

@@ -1,36 +1,29 @@
 mod act;
 mod gather;
 
-use std::env;
-use std::io::Write;
-use std::os::fd::BorrowedFd;
+use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
 use std::sync::mpsc::{self, Sender};
+use std::sync::{Arc, Mutex};
 use std::thread;
 
 use adler::{Feed, Update};
-use roof_status::outbox::{self, Inbox};
-use serde_json::Value;
-use zbus::OwnedObjectPath;
+use rustix::pipe::{PipeFlags, pipe_with};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Kind {
+pub(crate) enum Ending {
     Logout,
     Shutdown,
     Restart,
-    UpdateRestart,
-    Power,
 }
 
-impl Kind {
-    fn named(name: &str) -> Option<Self> {
-        Some(match name {
-            "logout" => Self::Logout,
-            "shutdown" => Self::Shutdown,
-            "restart" => Self::Restart,
-            "update-restart" => Self::UpdateRestart,
-            "power" => Self::Power,
-            _ => return None,
-        })
+impl Ending {
+    pub(crate) fn named(name: &str) -> Option<Self> {
+        match name {
+            "logout" => Some(Self::Logout),
+            "shutdown" => Some(Self::Shutdown),
+            "restart" => Some(Self::Restart),
+            _ => None,
+        }
     }
 
     fn name(self) -> &'static str {
@@ -38,103 +31,94 @@ impl Kind {
             Self::Logout => "logout",
             Self::Shutdown => "shutdown",
             Self::Restart => "restart",
-            Self::UpdateRestart => "update-restart",
-            Self::Power => "power",
         }
     }
+}
 
-    fn lists_people(self) -> bool {
-        self != Self::Logout
+pub(crate) struct Choice {
+    ending: Ending,
+    install: bool,
+    boot_options: bool,
+}
+
+#[derive(Clone)]
+struct Outbox {
+    updates: Arc<Mutex<Vec<Update>>>,
+    wake: Arc<OwnedFd>,
+}
+
+impl Outbox {
+    fn send(&self, topic: &'static str, json: String) {
+        self.updates
+            .lock()
+            .expect("never poisoned")
+            .push(Update { topic, json });
+        let _ = rustix::io::write(&*self.wake, &[1]);
     }
-}
-
-pub(crate) struct Asked {
-    kind: Kind,
-    seconds: u32,
-    inhibitors: Vec<OwnedObjectPath>,
-}
-
-impl Asked {
-    pub(crate) fn from_args() -> Option<Self> {
-        let mut args = env::args().skip(1);
-        let kind = Kind::named(&args.next()?)?;
-        let seconds = args.next()?.parse().ok()?;
-        let inhibitors = args
-            .map(|path| OwnedObjectPath::try_from(path).ok())
-            .collect::<Option<_>>()?;
-        Some(Self {
-            kind,
-            seconds,
-            inhibitors,
-        })
-    }
-}
-
-pub(crate) enum Choice {
-    Confirm {
-        signal: String,
-        install: bool,
-        boot_options: bool,
-    },
-    Suspend,
 }
 
 pub(crate) struct Session {
-    inbox: Inbox,
+    outbox: Outbox,
+    woken: OwnedFd,
     choices: Sender<Choice>,
 }
 
 impl Session {
-    pub(crate) fn start(asked: Asked) -> Result<Self, adler::Error> {
-        let (outbox, inbox) = outbox::channel()?;
+    pub(crate) fn start(ending: Ending) -> Result<Self, adler::Error> {
+        let (woken, wake) = pipe_with(PipeFlags::NONBLOCK | PipeFlags::CLOEXEC)?;
+        let outbox = Outbox {
+            updates: Arc::default(),
+            wake: Arc::new(wake),
+        };
         let (choices, chosen) = mpsc::channel();
+        let worker = outbox.clone();
         thread::Builder::new()
             .name("roof-session".into())
             .spawn(move || {
                 zbus::block_on(async {
                     let buses = gather::Buses::connect().await;
-                    outbox.send("session", gather::snapshot(&buses, &asked).await);
+                    worker.send("session", gather::snapshot(&buses, ending).await);
                     let _awake = act::keep_awake(&buses).await;
-                    if let Ok(choice) = chosen.recv() {
-                        answer(&act::carry_out(&buses, choice).await);
+                    while let Ok(choice) = chosen.recv() {
+                        act::end(&buses, choice).await;
+                        worker.send("finished", "true".into());
                     }
                 });
             })?;
-        Ok(Self { inbox, choices })
+        Ok(Self {
+            outbox,
+            woken,
+            choices,
+        })
     }
 }
 
 impl Feed for Session {
     fn fd(&self) -> Option<BorrowedFd<'_>> {
-        Some(self.inbox.fd())
+        Some(self.woken.as_fd())
     }
 
     fn read(&mut self) -> Vec<Update> {
-        self.inbox.drain()
+        let mut buffer = [0u8; 64];
+        while rustix::io::read(&self.woken, &mut buffer).is_ok_and(|read| read > 0) {}
+        std::mem::take(&mut *self.outbox.updates.lock().expect("never poisoned"))
     }
 
     fn receive(&mut self, topic: &str, json: &str) -> bool {
-        let Ok(said) = serde_json::from_str::<Value>(json) else {
+        if topic != "session" {
+            return false;
+        }
+        let Ok(choice) = serde_json::from_str::<serde_json::Value>(json) else {
             return false;
         };
-        let choice = match (topic, said["signal"].as_str()) {
-            ("suspend", _) => Choice::Suspend,
-            ("answer", Some("Canceled")) => answer("Canceled"),
-            ("answer", Some(signal)) => Choice::Confirm {
-                signal: signal.to_owned(),
-                install: said["install"].as_bool().unwrap_or(false),
-                boot_options: said["bootOptions"].as_bool().unwrap_or(false),
-            },
-            _ => return false,
+        let Some(ending) = choice["ending"].as_str().and_then(Ending::named) else {
+            return false;
         };
-        let _ = self.choices.send(choice);
+        let _ = self.choices.send(Choice {
+            ending,
+            install: choice["install"].as_bool().unwrap_or(false),
+            boot_options: choice["bootOptions"].as_bool().unwrap_or(false),
+        });
         false
     }
-}
-
-fn answer(signal: &str) -> ! {
-    let mut stdout = std::io::stdout().lock();
-    let _ = writeln!(stdout, "{signal}");
-    let _ = stdout.flush();
-    std::process::exit(0);
 }

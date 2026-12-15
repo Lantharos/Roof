@@ -1,0 +1,155 @@
+use std::sync::Arc;
+
+use serde_json::{Value, json};
+use zbus::message::Header;
+use zbus::{fdo, interface};
+
+use super::callers::refuse_sandboxed;
+use super::showing::Showing;
+
+pub(crate) const PATH: &str = "/com/lantharos/Roof/Dialogs";
+const REFUSAL: &str = "Sandboxed apps can't open portal dialogs";
+
+pub(crate) struct Dialogs(pub(crate) Arc<Showing>);
+
+impl Dialogs {
+    async fn show(
+        &self,
+        request: &str,
+        asked: Value,
+        header: &Header<'_>,
+        connection: &zbus::Connection,
+    ) -> fdo::Result<Value> {
+        refuse_sandboxed(header, connection, REFUSAL).await?;
+        self.0.show(request, &["dialog", &asked.to_string()]).await
+    }
+
+    async fn confirm(
+        &self,
+        request: &str,
+        asked: Value,
+        header: &Header<'_>,
+        connection: &zbus::Connection,
+    ) -> fdo::Result<bool> {
+        Ok(self.show(request, asked, header, connection).await?["confirmed"] == true)
+    }
+}
+
+fn text(said: &Value, key: &str) -> String {
+    said[key].as_str().unwrap_or_default().to_owned()
+}
+
+#[interface(name = "com.lantharos.Roof.Dialogs")]
+impl Dialogs {
+    async fn share_account(
+        &self,
+        request: String,
+        app_id: String,
+        reason: String,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] connection: &zbus::Connection,
+    ) -> fdo::Result<bool> {
+        let asked = json!({ "kind": "account", "appId": app_id, "reason": reason });
+        self.confirm(&request, asked, &header, connection).await
+    }
+
+    async fn choose_application(
+        &self,
+        request: String,
+        choices: Vec<String>,
+        details: (String, String, String),
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] connection: &zbus::Connection,
+    ) -> fdo::Result<String> {
+        let (last_choice, name, kind) = details;
+        let asked = json!({
+            "kind": "apps",
+            "choices": choices,
+            "lastChoice": last_choice,
+            "name": name,
+            "type": kind,
+        });
+        let said = self.show(&request, asked, &header, connection).await?;
+        Ok(text(&said, "choice"))
+    }
+
+    async fn update_choices(
+        &self,
+        request: String,
+        choices: Vec<String>,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] connection: &zbus::Connection,
+    ) -> fdo::Result<()> {
+        refuse_sandboxed(&header, connection, REFUSAL).await?;
+        self.0.update(&request, &json!(choices));
+        Ok(())
+    }
+
+    async fn choose_devices(
+        &self,
+        request: String,
+        app_id: String,
+        devices: Vec<(String, String, String, String)>,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] connection: &zbus::Connection,
+    ) -> fdo::Result<Vec<String>> {
+        let devices: Vec<Value> = devices
+            .into_iter()
+            .map(|(id, model, vendor, serial)| {
+                json!({ "id": id, "model": model, "vendor": vendor, "serial": serial })
+            })
+            .collect();
+        let asked = json!({ "kind": "usb", "appId": app_id, "devices": devices });
+        let said = self.show(&request, asked, &header, connection).await?;
+        Ok(said["devices"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|id| Some(id.as_str()?.to_owned()))
+            .collect())
+    }
+
+    async fn confirm_wallpaper(
+        &self,
+        request: String,
+        app_id: String,
+        picture: String,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] connection: &zbus::Connection,
+    ) -> fdo::Result<bool> {
+        let asked = json!({ "kind": "wallpaper", "appId": app_id, "picture": picture });
+        self.confirm(&request, asked, &header, connection).await
+    }
+
+    async fn choose_print(
+        &self,
+        request: String,
+        details: String,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] connection: &zbus::Connection,
+    ) -> fdo::Result<String> {
+        let details: Value = serde_json::from_str(&details)
+            .map_err(|error| fdo::Error::InvalidArgs(error.to_string()))?;
+        let asked = json!({ "kind": "print", "details": details });
+        let said = self.show(&request, asked, &header, connection).await?;
+        Ok(match said.get("choices") {
+            Some(choices) => choices.to_string(),
+            None => String::new(),
+        })
+    }
+
+    async fn turn_pages(
+        &self,
+        request: String,
+        printer: String,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] connection: &zbus::Connection,
+    ) -> fdo::Result<bool> {
+        let asked = json!({ "kind": "turn-pages", "printer": printer });
+        self.confirm(&request, asked, &header, connection).await
+    }
+
+    fn cancel(&self, request: String) {
+        self.0.cancel(&request);
+    }
+}

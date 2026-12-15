@@ -1,5 +1,4 @@
 mod dimmer;
-mod farewell;
 mod guard;
 mod locker;
 mod login;

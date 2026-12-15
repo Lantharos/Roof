@@ -11,6 +11,8 @@ const DISPLAYS: u32 = 1;
 const WINDOWS: u32 = 2;
 
 pub(crate) struct Prompt {
+    kind: String,
+    picture: String,
     shown: Option<String>,
     lists_windows: bool,
     screenshot: Option<Screenshot>,
@@ -45,6 +47,7 @@ impl Prompt {
                     "icon": next(),
                 })
             }
+            "dialog" => serde_json::from_str(&args.next()?).ok()?,
             "capture" => {
                 let purpose = args.next()?;
                 let app_id = args.next().unwrap_or_default();
@@ -61,11 +64,21 @@ impl Prompt {
             _ => return None,
         };
         Some(Self {
+            kind: shown["kind"].as_str()?.to_owned(),
+            picture: shown["picture"].as_str().unwrap_or_default().to_owned(),
             lists_windows: shown["windows"] == true,
             shown: Some(shown.to_string()),
             screenshot,
             loupe: None,
         })
+    }
+
+    pub(crate) fn kind(&self) -> &str {
+        &self.kind
+    }
+
+    pub(crate) fn picture(&self) -> &str {
+        &self.picture
     }
 
     pub(crate) fn lists_windows(&self) -> bool {

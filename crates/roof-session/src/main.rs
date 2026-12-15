@@ -1,12 +1,16 @@
 mod session;
 
+use std::env;
+
 use adler::{AppOptions, Edges, KeyboardMode, Layer, LayerOptions, Role, run_script};
 use roof_settings::DesktopFeed;
-use session::{Asked, Session};
+use session::{Ending, Session};
 
 fn main() -> Result<(), adler::Error> {
-    let asked = Asked::from_args()
-        .ok_or("roof-session needs logout, shutdown, restart, update-restart or power, and the seconds to wait")?;
+    let ending = env::args()
+        .nth(1)
+        .and_then(|name| Ending::named(&name))
+        .ok_or("roof-session needs logout, shutdown or restart")?;
     run_script(
         AppOptions {
             role: Role::Layer(LayerOptions {
@@ -23,7 +27,7 @@ fn main() -> Result<(), adler::Error> {
         include_str!(concat!(env!("OUT_DIR"), "/main.js")),
         vec![
             Box::new(DesktopFeed::new()?),
-            Box::new(Session::start(asked)?),
+            Box::new(Session::start(ending)?),
         ],
     )
 }

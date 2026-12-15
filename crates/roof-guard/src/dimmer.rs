@@ -4,15 +4,13 @@ use std::process::{Child, Command};
 
 pub(crate) struct Dimmer {
     program: PathBuf,
-    args: &'static [&'static str],
     running: Option<Child>,
 }
 
 impl Dimmer {
-    pub(crate) fn new(program: PathBuf, args: &'static [&'static str]) -> Self {
+    pub(crate) fn new(program: PathBuf) -> Self {
         Self {
             program,
-            args,
             running: None,
         }
     }
@@ -21,7 +19,7 @@ impl Dimmer {
         if self.running.is_some() {
             return Ok(false);
         }
-        self.running = Some(Command::new(&self.program).args(self.args).spawn()?);
+        self.running = Some(Command::new(&self.program).spawn()?);
         Ok(true)
     }
 

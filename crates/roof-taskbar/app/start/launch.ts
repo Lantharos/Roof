@@ -18,14 +18,12 @@ export function lockScreen() {
   spawn(...LOCK);
 }
 
-const SESSION_MANAGER = ["busctl", "--user", "call", "org.gnome.SessionManager", "/org/gnome/SessionManager", "org.gnome.SessionManager"];
-
 const COMMANDS: Record<SessionAction, string[]> = {
   lock: LOCK,
-  suspend: [...SESSION_MANAGER, "Suspend"],
-  logout: [...SESSION_MANAGER, "Logout", "u", "0"],
-  restart: [...SESSION_MANAGER, "Reboot"],
-  poweroff: [...SESSION_MANAGER, "Shutdown"],
+  suspend: ["systemctl", "suspend"],
+  logout: ["roof-session", "logout"],
+  restart: ["roof-session", "restart"],
+  poweroff: ["roof-session", "shutdown"],
 };
 
 export function run(action: SessionAction) {

@@ -1,10 +1,15 @@
 import { render, tw } from "@lantharos/adler";
 
 import { followScheme } from "../../../app/scheme.ts";
-import { desktop, prompt } from "./feeds.ts";
+import { desktop, prompt, type Prompt } from "./feeds.ts";
 import { Access } from "./access.tsx";
 import { Capture } from "./capture.tsx";
 import { Pick } from "./pick.tsx";
+import { Account } from "./portal/account.tsx";
+import { Apps } from "./portal/apps.tsx";
+import { Usb } from "./portal/usb.tsx";
+import { Wallpaper } from "./portal/wallpaper.tsx";
+import { Print, TurnPages } from "./print/print.tsx";
 import { Shortcuts } from "./shortcuts.tsx";
 
 followScheme(desktop);
@@ -12,14 +17,37 @@ followScheme(desktop);
 const dimmed = tw("w-full h-full items-center justify-center bg-lightbox starting:opacity-0");
 const picking = tw("w-full h-full");
 
+function Shown(props: { prompt: Prompt }) {
+  const { prompt: shown } = props;
+  switch (shown.kind) {
+    case "pick":
+      return <Pick />;
+    case "shortcuts":
+      return <Shortcuts prompt={shown} />;
+    case "access":
+      return <Access prompt={shown} />;
+    case "capture":
+      return <Capture prompt={shown} />;
+    case "account":
+      return <Account prompt={shown} />;
+    case "apps":
+      return <Apps prompt={shown} />;
+    case "usb":
+      return <Usb prompt={shown} />;
+    case "wallpaper":
+      return <Wallpaper prompt={shown} />;
+    case "print":
+      return <Print prompt={shown} />;
+    case "turn-pages":
+      return <TurnPages printer={shown.printer} />;
+  }
+}
+
 render(() => (
   <view style={() => (prompt()?.kind === "pick" ? picking : dimmed)}>
     {() => {
       const shown = prompt();
-      if (shown?.kind === "pick") return <Pick />;
-      if (shown?.kind === "shortcuts") return <Shortcuts prompt={shown} />;
-      if (shown?.kind === "access") return <Access prompt={shown} />;
-      return shown?.kind === "capture" && <Capture prompt={shown} />;
+      return shown && <Shown prompt={shown} />;
     }}
   </view>
 ));

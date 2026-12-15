@@ -1,15 +1,6 @@
 import { feed } from "@lantharos/adler";
 
-export type Kind = "logout" | "shutdown" | "restart" | "update-restart" | "power";
-
-export type Signal = "ConfirmedLogout" | "ConfirmedShutdown" | "ConfirmedReboot";
-
-export interface PowerActions {
-  powerOff: boolean;
-  restart: boolean;
-  suspend: boolean;
-  logout: boolean;
-}
+export type Ending = "logout" | "shutdown" | "restart";
 
 export interface StagedUpdate {
   version: string | null;
@@ -30,15 +21,13 @@ export interface Person {
 }
 
 export interface Session {
-  kind: Kind;
-  seconds: number;
+  ending: Ending;
   user: string | null;
   update: StagedUpdate | null;
   apps: BusyApp[];
   people: Person[];
   batteryLow: boolean;
   bootOptions: boolean;
-  actions: PowerActions | null;
 }
 
 export interface Desktop {
@@ -46,4 +35,5 @@ export interface Desktop {
 }
 
 export const session = feed<Session>("session");
+export const finished = feed<boolean>("finished");
 export const desktop = feed<Desktop>("desktop");

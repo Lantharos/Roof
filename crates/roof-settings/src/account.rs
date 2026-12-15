@@ -78,6 +78,7 @@ impl Feed for Account {
             return Vec::new();
         };
         let json = json!({
+            "user": person.user,
             "name": person.name,
             "icon": person.icon.map(|icon| icon.to_string_lossy().into_owned()),
         });
