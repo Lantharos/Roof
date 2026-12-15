@@ -2,7 +2,7 @@ import { symbol, tw } from "@lantharos/adler";
 
 import { palette } from "../../../../app/palette.ts";
 import type { Row } from "./apps.ts";
-import { open } from "./launch.ts";
+import { entryFile, open } from "./launch.ts";
 import { highlighted, scrolled } from "./state.ts";
 
 export const GROUP_HEIGHT = 30;
@@ -40,7 +40,7 @@ export function List(props: { rows: () => Row[]; room: number; pinned: (id: stri
           }
           const index = appIndex++;
           return (
-            <view style={() => (highlighted() === index ? lit : row)} onClick={() => open(entry.app)}>
+            <view style={() => (highlighted() === index ? lit : row)} onClick={() => open(entry.app)} givesFiles={entryFile(entry.app)}>
               {entry.app.icon ? (
                 <image class="size-8" src={entry.app.icon} fit="contain" />
               ) : (

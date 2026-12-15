@@ -3,7 +3,7 @@ import { symbol, tw, type AppInfo } from "@lantharos/adler";
 import { palette } from "../../../../app/palette.ts";
 import { cells, type Cell } from "./apps.ts";
 import { desktop } from "../feeds.ts";
-import { open } from "./launch.ts";
+import { entryFile, open } from "./launch.ts";
 import { folder, highlighted, setFolder, setHighlighted } from "./state.ts";
 
 export const COLUMNS = 6;
@@ -45,7 +45,7 @@ export function activateCell(target: Cell) {
 function CellView(props: { target: Cell; index: number }) {
   const { target, index } = props;
   return (
-    <view style={() => (highlighted() === index ? lit : cell)} onClick={() => activateCell(target)}>
+    <view style={() => (highlighted() === index ? lit : cell)} onClick={() => activateCell(target)} givesFiles={target.kind === "app" ? entryFile(target.app) : undefined}>
       {target.kind === "app" ? <Icon app={target.app} /> : <FolderPreview apps={target.apps} />}
       <Label text={target.kind === "app" ? target.app.name : target.folder.name} />
     </view>
