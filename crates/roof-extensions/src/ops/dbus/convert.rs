@@ -1,5 +1,6 @@
 use serde_json::{Map, Number, Value};
-use zbus::zvariant::{Array, Dict, ObjectPath, Signature, StructureBuilder, Variant};
+use zbus::wire::StructureBuilder;
+use zbus::{Array, Dict, ObjectPath, Signature, Variant};
 
 pub fn arguments(signature: &str, values: &[Value]) -> Result<StructureBuilder<'static>, String> {
     let parsed = Signature::try_from(format!("({signature})").as_str())

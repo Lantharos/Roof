@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Write};
+use std::os::unix::process::ExitStatusExt;
 use std::process::{Command, Stdio};
 use std::sync::mpsc;
 use std::thread;
@@ -64,7 +65,10 @@ impl Processes {
                 let Ok(line) = line else { break };
                 events.send(Message::Event(id, json!({ "line": line }).to_string()));
             }
-            let status = child.wait().ok().and_then(|status| status.code());
+            let status = child
+                .wait()
+                .ok()
+                .and_then(|status| status.code().or_else(|| status.signal().map(|signal| 128 + signal)));
             events.send(Message::Event(id, json!({ "exit": status }).to_string()));
         });
         self.running.insert(

@@ -16,6 +16,6 @@ export function language(): string {
   return tag === 'C' || tag === 'POSIX' ? 'en' : tag!.replace('_', '-');
 }
 
-export function developmentPath(name: string): string | null {
-  return env(name) || null;
-}
+const fromBuild = sync<boolean>('development');
+
+export const developmentPath = (name: string) => fromBuild ? env(name) || null : null;

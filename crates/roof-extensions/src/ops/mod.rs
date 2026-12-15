@@ -1,23 +1,26 @@
+mod clock;
 pub mod dbus;
 pub mod dconf;
 mod files;
 mod process;
 mod translations;
+mod watch;
 
 use std::env;
 use std::sync::Arc;
 use std::thread;
-use std::time::Instant;
 
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use crate::inbox::Outbox;
 use crate::service::{self, Answers};
+use clock::ClockWatch;
 use dbus::Buses;
 use dconf::Dconf;
 use process::Processes;
 use translations::Translations;
+use watch::FileWatches;
 
 pub struct Ops {
     outbox: Outbox,
@@ -25,9 +28,9 @@ pub struct Ops {
     processes: Processes,
     translations: Translations,
     answers: Arc<Answers>,
-    pub dconf: Dconf,
-    dconf_watch: Option<u64>,
-    started: Instant,
+    dconf: Dconf,
+    pub files: FileWatches,
+    pub clock: Option<ClockWatch>,
 }
 
 fn parse<T: DeserializeOwned>(json: &str) -> Result<T, String> {
@@ -39,22 +42,17 @@ fn done(result: Result<(), String>) -> Result<String, String> {
 }
 
 impl Ops {
-    pub fn new(outbox: Outbox, buses: Buses, answers: Arc<Answers>, dconf: Dconf) -> Self {
+    pub fn new(outbox: Outbox, buses: Buses, answers: Arc<Answers>) -> Self {
         Self {
             outbox,
             buses,
             processes: Processes::default(),
             translations: Translations::default(),
             answers,
-            dconf,
-            dconf_watch: None,
-            started: Instant::now(),
+            dconf: Dconf::new(),
+            files: FileWatches::new().expect("inotify works"),
+            clock: None,
         }
-    }
-
-    pub fn dconf_changed(&mut self) -> Option<u64> {
-        self.dconf.drain();
-        self.dconf_watch
     }
 
     pub fn sync(&mut self, op: &str, json: &str) -> Result<String, String> {
@@ -72,6 +70,11 @@ impl Ops {
                 Value::from(files::system_only(&path, file))
             }
             "resolve" => files::resolve(&parse::<String>(json)?),
+            "link" => std::fs::read_link(parse::<String>(json)?)
+                .ok()
+                .and_then(|target| target.into_os_string().into_string().ok())
+                .map_or(Value::Null, Value::from),
+            "mime" => files::mime(&parse::<String>(json)?),
             "makeFolder" => return done(files::make_folder(&parse::<String>(json)?)),
             "remove" => return done(files::remove(&parse::<String>(json)?)),
             "copy" => {
@@ -84,7 +87,13 @@ impl Ops {
             }
             "env" => env::var(parse::<String>(json)?).map_or(Value::Null, Value::from),
             "uid" => Value::from(rustix::process::getuid().as_raw()),
-            "now" => Value::from(self.started.elapsed().as_micros() as f64),
+            "now" => {
+                let now = rustix::time::clock_gettime(rustix::time::ClockId::Monotonic);
+                Value::from(now.tv_sec as f64 * 1e6 + now.tv_nsec as f64 / 1e3)
+            }
+            "development" => Value::from(
+                env::current_exe().is_ok_and(|running| !running.starts_with("/usr/")),
+            ),
             "wall" => Value::from(
                 std::time::SystemTime::now()
                     .duration_since(std::time::UNIX_EPOCH)
@@ -132,7 +141,10 @@ impl Ops {
             "closeInput" => self.processes.close(id),
             "stop" => self.processes.stop(id),
             "exited" => self.processes.exited(id),
-            "watchDconf" => self.dconf_watch = Some(id),
+            "watchDconf" => self.files.watch(id, &self.dconf.database.clone())?,
+            "watchFile" => self.files.watch(id, std::path::Path::new(&parse::<String>(json)?))?,
+            "unwatchFile" => self.files.unwatch(id),
+            "watchClock" => self.clock = Some(ClockWatch::new(id).map_err(|error| error.to_string())?),
             "writeDconf" => {
                 let (key, value): (String, Value) = parse(json)?;
                 let change = dconf::change(&key, &value)?;

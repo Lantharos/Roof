@@ -14,7 +14,7 @@ fluent-bundle.workspace = true
 futures-lite.workspace = true
 unic-langid = "0.9"
 gvdb.workspace = true
-rustix.workspace = true
+rustix = { workspace = true, features = ["time"] }
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 toml.workspace = true

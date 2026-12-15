@@ -11,7 +11,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use zbus::message::Type;
 use zbus::proxy::MethodFlags;
-use zbus::zvariant::Structure;
+use zbus::Structure;
 use zbus::{Connection, MatchRule, Message, MessageStream, Proxy};
 
 use crate::inbox::{Message as Sent, Outbox};

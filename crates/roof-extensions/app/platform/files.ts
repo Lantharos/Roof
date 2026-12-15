@@ -1,4 +1,4 @@
-import { request, sync } from './native.ts';
+import { command, endStream, request, stream, sync } from './native.ts';
 
 export type Kind = 'folder' | 'file' | 'link' | 'other';
 
@@ -18,3 +18,11 @@ export const writeText = (path: string, text: string) => request<null>('write', 
 export const join = (...parts: string[]) => parts.join('/').replace(/\/+/g, '/');
 export const parent = (path: string) => path.replace(/\/[^/]*\/?$/, '') || '/';
 export const baseName = (path: string) => path.replace(/\/$/, '').split('/').at(-1) ?? '';
+
+export function watchFile(path: string, changed: () => void): () => void {
+  const id = stream('watchFile', path, changed);
+  return () => {
+    endStream(id);
+    command('unwatchFile', id);
+  };
+}

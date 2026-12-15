@@ -1,0 +1,38 @@
+import { join, makeFolder, parent, readText, writeNow } from '../../platform/files.ts';
+import { getenv, monotonicMs, stateDir } from '../../platform/system.ts';
+import { afterCrash, type Record } from './count.ts';
+
+const CRASHES_BEFORE_OFF = 2;
+const restartedAfterCrash = getenv('ROOF_EXTENSIONS_RESTARTED') !== null;
+
+export class CrashGuard {
+  private readonly file = join(stateDir, 'roof', 'extensions-running.json');
+  private readonly record: Record;
+  readonly culprits: string[];
+
+  constructor() {
+    const now = monotonicMs() * 1000;
+    this.record = restartedAfterCrash ? this.afterCrash(now) : { started: now, running: [], crashes: {}, turnedOff: [] };
+    this.culprits = Object.entries(this.record.crashes).filter(([, crashes]) => crashes >= CRASHES_BEFORE_OFF).map(([id]) => id);
+    for (const id of this.culprits) delete this.record.crashes[id];
+    this.record.turnedOff = [...new Set([...this.record.turnedOff, ...this.culprits])];
+  }
+
+  get turnedOffLately(): readonly string[] {
+    return this.record.turnedOff;
+  }
+
+  private afterCrash(now: number): Record {
+    try {
+      return afterCrash(JSON.parse(readText(this.file) ?? '') as Record, now);
+    } catch {
+      return { started: now, running: [], crashes: {}, turnedOff: [] };
+    }
+  }
+
+  running(ids: string[]): void {
+    this.record.running = [...ids].sort();
+    makeFolder(parent(this.file));
+    writeNow(this.file, JSON.stringify(this.record));
+  }
+}

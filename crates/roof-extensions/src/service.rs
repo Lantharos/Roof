@@ -8,14 +8,14 @@ use serde_json::{Value, json};
 use zbus::message::Header;
 use zbus::names::BusName;
 use zbus::object_server::SignalEmitter;
-use zbus::zvariant::{OwnedValue, Signature, Variant};
+use zbus::{OwnedVariant as OwnedValue, Signature, Variant};
 use zbus::{Connection, fdo, interface};
 
 use crate::inbox::{Message, Outbox};
 use crate::ops::dbus::convert;
 
-pub const NAME: &str = "com.lantharos.Kestrel";
-pub const PATH: &str = "/com/lantharos/Kestrel/Extensions";
+pub const NAME: &str = "com.lantharos.Roof.Extensions";
+pub const PATH: &str = "/com/lantharos/Roof/Extensions";
 
 #[derive(Default)]
 pub struct Answers {
@@ -78,7 +78,7 @@ impl Extensions {
     }
 }
 
-#[interface(name = "com.lantharos.Kestrel.Extensions")]
+#[interface(name = "com.lantharos.Roof.Extensions")]
 impl Extensions {
     async fn list(
         &self,

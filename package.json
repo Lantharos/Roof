@@ -2,16 +2,18 @@
   "name": "roof-workspace",
   "private": true,
   "scripts": {
-    "check": "tsc --noEmit -p crates/roof-taskbar && tsc --noEmit -p crates/roof-session && tsc --noEmit -p crates/roof-lock && tsc --noEmit -p crates/roof-dim && tsc --noEmit -p crates/roof-switcher && tsc --noEmit -p crates/roof-windows && tsc --noEmit -p crates/roof-prompt && tsc --noEmit -p crates/roof-keyboard && tsc --noEmit -p crates/roof-osd"
+    "check": "tsc --noEmit -p crates/roof-taskbar && tsc --noEmit -p crates/roof-session && tsc --noEmit -p crates/roof-lock && tsc --noEmit -p crates/roof-dim && tsc --noEmit -p crates/roof-switcher && tsc --noEmit -p crates/roof-windows && tsc --noEmit -p crates/roof-prompt && tsc --noEmit -p crates/roof-keyboard && tsc --noEmit -p crates/roof-osd && tsc --noEmit -p crates/roof-extensions"
   },
   "devDependencies": {
     "@types/bun": "latest",
     "typescript": "latest"
   },
   "dependencies": {
-    "@lantharos/adler": "workspace:*"
+    "@lantharos/adler": "workspace:*",
+    "@luft/extension-api": "workspace:*"
   },
   "workspaces": [
-    "../adler/packages/adler"
+    "../adler/packages/adler",
+    "../luft/packages/extension-api"
   ]
 }

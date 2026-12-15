@@ -15,7 +15,6 @@ use engine::Engine;
 use inbox::Message;
 use ops::Ops;
 use ops::dbus::Buses;
-use ops::dconf::Dconf;
 use service::{Answers, Extensions};
 
 pub type Error = Box<dyn std::error::Error + Send + Sync>;
@@ -23,6 +22,12 @@ pub type Error = Box<dyn std::error::Error + Send + Sync>;
 const RUNTIME: &str = include_str!(concat!(env!("OUT_DIR"), "/runtime.js"));
 const API_VERSIONS: [u32; 1] = [1];
 const SANDBOX_LEAVES_OUT: [&str; 6] = ["wallpaper", "screen-effects", "audio-levels", "typing", "file-actions", "listen"];
+
+fn report(handled: Result<(), Error>) {
+    if let Err(error) = handled {
+        eprintln!("roof-extensions: {error}");
+    }
+}
 
 fn main() -> Result<(), Error> {
     let (outbox, inbox) = inbox::channel()?;
@@ -44,7 +49,7 @@ fn main() -> Result<(), Error> {
             .build(),
     )?;
     let buses = Buses::new(executor, session.clone());
-    let ops = Ops::new(outbox, buses, answers, Dconf::new()?);
+    let ops = Ops::new(outbox, buses, answers);
     let mut engine = Engine::new(RUNTIME, ops)?;
     zbus::block_on(session.request_name(service::NAME))?;
     loop {
@@ -52,22 +57,34 @@ fn main() -> Result<(), Error> {
             .next_deadline()
             .map(|deadline| deadline.saturating_duration_since(Instant::now()))
             .map(|left| Timespec::try_from(left).expect("timers are near"));
-        let (woken, changed) = {
-            let mut fds = [
+        let (woken, changed, jumped) = {
+            let ops = engine.ops();
+            let mut fds = vec![
                 PollFd::new(&inbox.fd(), PollFlags::IN),
-                PollFd::new(&engine.ops().dconf.fd(), PollFlags::IN),
+                PollFd::new(&ops.files.fd(), PollFlags::IN),
             ];
+            if let Some(clock) = &ops.clock {
+                fds.push(PollFd::new(&clock.fd(), PollFlags::IN));
+            }
             poll(&mut fds, timeout.as_ref())?;
-            (!fds[0].revents().is_empty(), !fds[1].revents().is_empty())
+            let ready = |index: usize| fds.get(index).is_some_and(|fd| !fd.revents().is_empty());
+            (ready(0), ready(1), ready(2))
         };
-        if changed && let Some(id) = engine.ops().dconf_changed() {
-            engine.receive(Message::Event(id, "null".into()))?;
+        let mut messages = Vec::new();
+        if jumped && let Some(clock) = &engine.ops().clock {
+            clock.jumped();
+            messages.push(Message::Event(clock.id, "null".into()));
+        }
+        if changed {
+            let changed = engine.ops().files.changed();
+            messages.extend(changed.into_iter().map(|id| Message::Event(id, "null".into())));
         }
         if woken {
-            for message in inbox.drain() {
-                engine.receive(message)?;
-            }
+            messages.extend(inbox.drain());
         }
-        engine.fire_due()?;
+        for message in messages {
+            report(engine.receive(message));
+        }
+        report(engine.fire_due());
     }
 }

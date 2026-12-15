@@ -5,6 +5,7 @@ interface Natives {
   timer(id: number, milliseconds: number): void;
   cancelTimer(id: number): void;
   load(source: string, name: string): [Promise<unknown>, Record<string, unknown>];
+  zoneChanged(): void;
   receive?(kind: string, id: number, json: string): void;
   fire?(ids: number[]): void;
 }

@@ -146,3 +146,18 @@ pub fn write_whole(path: &str, contents: &[u8]) -> Result<(), String> {
     }
     written.map_err(|error| error.to_string())
 }
+
+pub fn mime(path: &str) -> Value {
+    let Ok(metadata) = fs::symlink_metadata(path) else {
+        return Value::Null;
+    };
+    let mut head = [0u8; 4];
+    let read = File::open(path).and_then(|mut file| std::io::Read::read(&mut file, &mut head)).unwrap_or(0);
+    json!({
+        "folder": metadata.is_dir(),
+        "file": metadata.is_file(),
+        "executable": metadata.mode() & 0o111 != 0,
+        "elf": read == 4 && head == *b"\x7fELF",
+        "script": read >= 2 && head[..2] == *b"#!",
+    })
+}

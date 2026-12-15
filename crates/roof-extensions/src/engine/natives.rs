@@ -10,6 +10,7 @@ pub(super) fn install(scope: &mut v8::PinScope, context: v8::Local<v8::Context>)
         ("timer", v8::Function::new(scope, timer)),
         ("cancelTimer", v8::Function::new(scope, cancel_timer)),
         ("load", v8::Function::new(scope, load)),
+        ("zoneChanged", v8::Function::new(scope, zone_changed)),
     ];
     for (name, function) in natives {
         let name = v8::String::new(scope, name).expect("short");
@@ -87,6 +88,10 @@ fn cancel_timer(
         .get_slot_mut::<Timers>()
         .expect("set at startup")
         .cancel(id);
+}
+
+fn zone_changed(scope: &mut v8::PinScope, _: v8::FunctionCallbackArguments, _: v8::ReturnValue) {
+    scope.date_time_configuration_change_notification(v8::TimeZoneDetection::Redetect);
 }
 
 fn load<'s>(

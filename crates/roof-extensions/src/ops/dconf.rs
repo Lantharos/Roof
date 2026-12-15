@@ -1,46 +1,26 @@
 use std::collections::HashMap;
 use std::env;
-use std::fs;
-use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
 use std::path::{Path, PathBuf};
 
 use gvdb::read::File;
-use rustix::fs::inotify::{self, CreateFlags, WatchFlags};
 use serde_json::{Map, Number, Value};
 use zgvariant::serialized::Context;
 use zgvariant::{Endian, Variant, to_bytes};
 use zvariant::Value as Stored;
 
 pub struct Dconf {
-    database: PathBuf,
-    inotify: OwnedFd,
+    pub database: PathBuf,
 }
 
 impl Dconf {
-    pub fn new() -> rustix::io::Result<Self> {
+    pub fn new() -> Self {
         let config = env::var_os("XDG_CONFIG_HOME")
             .map(PathBuf::from)
             .or_else(|| env::var_os("HOME").map(|home| Path::new(&home).join(".config")))
             .unwrap_or_default();
-        let database = config.join("dconf/user");
-        let folder = database.parent().expect("the database lives in a folder");
-        let _ = fs::create_dir_all(folder);
-        let inotify = inotify::init(CreateFlags::NONBLOCK | CreateFlags::CLOEXEC)?;
-        inotify::add_watch(
-            &inotify,
-            folder,
-            WatchFlags::CLOSE_WRITE | WatchFlags::MOVED_TO | WatchFlags::CREATE,
-        )?;
-        Ok(Self { database, inotify })
-    }
-
-    pub fn fd(&self) -> BorrowedFd<'_> {
-        self.inotify.as_fd()
-    }
-
-    pub fn drain(&self) {
-        let mut buffer = [0u8; 4096];
-        while rustix::io::read(&self.inotify, &mut buffer).is_ok_and(|read| read > 0) {}
+        Self {
+            database: config.join("dconf/user"),
+        }
     }
 
     pub fn read(&self, keys: &[String]) -> Value {
