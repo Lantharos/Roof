@@ -1,4 +1,4 @@
-import { controlToplevel, launch, symbol, tw, type Style } from "@lantharos/adler";
+import { controlToplevel, createSignal, launch, symbol, tw, type Files, type Style } from "@lantharos/adler";
 
 import { palette } from "../../../app/palette.ts";
 import { desktop } from "./feeds.ts";
@@ -15,6 +15,7 @@ const MOST_DOTS = 4;
 const button = tw("group size-10 flex-col items-center pt-1.5 gap-0.5 rounded-xl hover:bg-hover active:bg-pressed");
 const icon = tw("size-7 group-hover:-translate-y-1 group-active:squeeze");
 const plate = { ...tw("absolute inset-0 rounded-xl bg-plate"), layoutId: "plate" };
+const dropping = tw("absolute inset-0 rounded-xl bg-hover");
 const attention = tw("absolute inset-0 rounded-xl bg-attention starting:opacity-0");
 const startButton = tw("group size-10 items-center justify-center rounded-xl hover:bg-hover active:bg-pressed");
 const startButtonOpen = tw("group size-10 items-center justify-center rounded-xl bg-pressed hover:bg-pressed active:bg-pressed");
@@ -35,6 +36,17 @@ function activate(group: Group) {
   controlToplevel(windows[(current + 1) % windows.length]!.id, "activate");
 }
 
+function openFiles(group: Group, hover: (over: boolean) => void): Files | undefined {
+  if (!group.app.opensFiles) return undefined;
+  return {
+    hover,
+    drop: (uris) => {
+      closeStart();
+      launch(group.app.id, uris);
+    },
+  };
+}
+
 function Dots(props: { group: Group; focused: boolean }) {
   const count = Math.min(MOST_DOTS, props.group.windows.length);
   const width = props.focused ? Math.min(DOT * 3, Math.floor((BUTTON - 8 - (count - 1) * DOT_GAP) / Math.max(1, count))) : DOT;
@@ -53,8 +65,10 @@ function AppButton(props: { group: Group }) {
   const focused = group.windows.some((window) => window.activated);
   const urgent = group.windows.some((window) => window.urgent);
   const source = group.app.icon || group.windows.find((window) => window.windowIcon)?.windowIcon;
+  const [over, setOver] = createSignal(false);
   return (
-    <view style={button} represents={group.windows.map((window) => window.id)} onClick={() => activate(group)}>
+    <view style={button} represents={group.windows.map((window) => window.id)} onClick={() => activate(group)} onFiles={openFiles(group, setOver)}>
+      {() => over() && <view style={dropping} />}
       {urgent && <view style={attention} />}
       {focused && <view style={plate} />}
       {source ? (
