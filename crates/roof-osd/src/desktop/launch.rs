@@ -8,6 +8,7 @@ use serde_json::json;
 use super::entries;
 
 const TERMINAL: &str = "com.lantharos.terminal";
+const NEW_WINDOW: &[&str] = &["home", "terminal"];
 
 #[derive(Clone)]
 pub(crate) struct Launcher {
@@ -27,8 +28,8 @@ impl Launcher {
         self.send(json!({ "command": argv, "uris": [] }));
     }
 
-    fn app(&self, app: &str, uris: &[String]) {
-        self.send(json!({ "app": app, "uris": uris }));
+    fn app(&self, app: &str, uris: &[String], focus: bool) {
+        self.send(json!({ "app": app, "uris": uris, "focus": focus }));
     }
 
     fn send(&self, mut asked: serde_json::Value) {
@@ -56,8 +57,9 @@ impl Launcher {
             "calculator" => (entries::first_in("Calculator"), Vec::new()),
             _ => (None, Vec::new()),
         };
+        let focus = !NEW_WINDOW.contains(&launcher);
         if let Some(app) = app {
-            self.app(&app, &uris);
+            self.app(&app, &uris, focus);
         }
     }
 }

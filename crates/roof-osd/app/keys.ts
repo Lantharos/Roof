@@ -1,6 +1,7 @@
-import { createEffect, createMemo, launch, lockKeys, onCleanup, outputs, post, shortcut, spawn, untrack } from "@lantharos/adler";
+import { controlToplevel, createEffect, createMemo, launch, lockKeys, onCleanup, outputs, post, shortcut, spawn, untrack } from "@lantharos/adler";
 
-import { keys, launches, type Key } from "./feeds.ts";
+import { followRecent, recentWindows } from "../../../app/windows.ts";
+import { keys, launches, type Key, type Launch } from "./feeds.ts";
 
 function bind(key: Key) {
   const options = { repeats: key.repeats, lockScreen: key.lockScreen, unmaskable: key.unmaskable };
@@ -19,10 +20,17 @@ export function followKeys() {
     if (locks) untrack(() => post("lockKeys", locks));
   });
   createEffect(() => post("outputs", outputs().map((output) => output.name)));
+  followRecent();
   createEffect(() => {
     const asked = launches();
-    if (!asked) return;
-    if (asked.command) spawn(...asked.command);
-    else if (asked.app) launch(asked.app, asked.uris);
+    if (asked) untrack(() => open(asked));
   });
+}
+
+function open(asked: Launch) {
+  if (asked.command) return spawn(...asked.command);
+  if (!asked.app) return;
+  const running = asked.focus && recentWindows().find((window) => window.appId === asked.app);
+  if (running) controlToplevel(running.id, "activate");
+  else launch(asked.app, asked.uris);
 }

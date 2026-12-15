@@ -2,9 +2,9 @@ import { after, controlToplevel, createEffect, createMemo, createSignal, For, hi
 
 import { holdsAny, modifiersOf } from "../../../app/held.ts";
 import { followScheme } from "../../../app/scheme.ts";
+import { followRecent, recentWindows } from "../../../app/windows.ts";
 import { Card, type Size } from "./card.tsx";
 import { desktop } from "./feeds.ts";
-import { followRecent, recentWindows } from "./recent.ts";
 
 const PREVIEW: Size = { width: 224, height: 140 };
 const CARD_CHROME = 24;

@@ -14,6 +14,7 @@ export interface Launch {
   serial: number;
   app?: string;
   uris: string[];
+  focus?: boolean;
   command?: string[];
 }
 

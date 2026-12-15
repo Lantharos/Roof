@@ -38,7 +38,7 @@ fn main() -> Result<(), adler::Error> {
             }),
             width: ROOM.0,
             height: ROOM.1,
-            list_toplevels: false,
+            list_toplevels: true,
         },
         include_str!(concat!(env!("OUT_DIR"), "/main.js")),
         vec![
