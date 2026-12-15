@@ -8,9 +8,6 @@ const SIDE = CELL * (REACH * 2 + 1);
 const GAP = 24;
 const CENTER = (REACH * 2 + 1) * REACH + REACH;
 const stack = tw("flex-col items-center gap-2");
-const grid = tw("rounded-2xl");
-const swatch = tw("size-3 rounded-full");
-const hex = tw("text-xs font-medium text-ink");
 
 interface Pointer {
   output: Output;
@@ -60,7 +57,7 @@ function Loupe(props: { pointer: Pointer }) {
   return (
     <view style={place}>
       <view class="p-1.5 rounded-[22px] glass bg-glass-deep">
-        <view style={{ ...grid, clip: true, width: SIDE, height: SIDE, wrap: true, direction: "row" }}>
+        <view class="rounded-2xl" style={{ clip: true, width: SIDE, height: SIDE, wrap: true, direction: "row" }}>
           {Array.from({ length: (REACH * 2 + 1) ** 2 }, (_, index) => (
             <view
               style={() => ({
@@ -75,8 +72,8 @@ function Loupe(props: { pointer: Pointer }) {
         </view>
       </view>
       <view class="h-7 px-3 flex items-center gap-2 rounded-full glass bg-glass-deep">
-        <view style={() => ({ ...swatch, background: loupe()?.color ?? "#00000000" })} />
-        <view style={{ ...hex, tabular: true }}>
+        <view class="size-3 rounded-full" style={() => ({ background: loupe()?.color ?? "#00000000" })} />
+        <view class="text-xs font-medium text-ink" style={{ tabular: true }}>
           {() => loupe()?.color ?? ""}
         </view>
       </view>
