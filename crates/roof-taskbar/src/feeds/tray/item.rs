@@ -11,11 +11,13 @@ const IBUS_PANEL: &str = "ibus-ui-gtk3";
 
 type ToolTip = (String, Vec<Pixmap>, String, String);
 
+#[derive(Clone)]
 pub(super) struct Item {
     pub(super) bus: String,
     pub(super) path: String,
     pub(super) shown: Option<Value>,
     pub(super) menu: Option<String>,
+    pub(super) only_menu: bool,
 }
 
 impl Item {
@@ -90,12 +92,23 @@ pub(super) async fn fetch(connection: &Connection, bus: &str, path: &str) -> Opt
         path: path.to_owned(),
         shown,
         menu,
+        only_menu,
     })
 }
 
-pub(super) async fn activate(connection: &Connection, item: (&str, &str)) {
-    let (bus, path) = item;
+pub(super) async fn activate(connection: &Connection, item: &Item) {
+    let method = if item.only_menu && item.menu.is_none() {
+        "ContextMenu"
+    } else {
+        "Activate"
+    };
     let _ = connection
-        .call_method(Some(bus), path, Some(ITEM), "Activate", &(0i32, 0i32))
+        .call_method(
+            Some(item.bus.as_str()),
+            item.path.as_str(),
+            Some(ITEM),
+            method,
+            &(0i32, 0i32),
+        )
         .await;
 }

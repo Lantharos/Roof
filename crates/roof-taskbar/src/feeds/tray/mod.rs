@@ -1,3 +1,4 @@
+mod commands;
 mod icon;
 mod item;
 mod items;
@@ -5,32 +6,26 @@ mod menu;
 mod watcher;
 
 use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
-use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
 use std::time::Duration;
 
 use adler::{Feed, Update};
+use async_channel::{Receiver, Sender};
 use futures_lite::StreamExt;
 use futures_lite::stream;
-use serde_json::{Value, json};
+use serde_json::Value;
 use zbus::message::Type;
 use zbus::{Connection, MatchRule, MessageStream, connection};
 
+use commands::Command;
 use item::ITEM;
 use items::Items;
 use roof_status::Notifier;
-use watcher::{ITEM_PATH, Watcher};
+use watcher::{ITEM_PATH, WATCHER, WATCHER_PATH, Watcher};
 
-const WATCHER: &str = "org.kde.StatusNotifierWatcher";
 const BUS: &str = "org.freedesktop.DBus";
+const PROPERTIES: &str = "org.freedesktop.DBus.Properties";
 const PROBE_TIMEOUT: Duration = Duration::from_secs(1);
-
-pub(super) enum Command {
-    Refresh(String, String),
-    Activate(String),
-    Menu(String),
-    Choose(String, i32),
-}
 
 pub(crate) struct Tray {
     notifier: Notifier,
@@ -41,7 +36,7 @@ pub(crate) struct Tray {
 impl Tray {
     pub(crate) fn start() -> Result<Self, adler::Error> {
         let (notifier, woken) = Notifier::new()?;
-        let (commands, received) = mpsc::channel();
+        let (commands, received) = async_channel::unbounded();
         let items = Items::new(notifier.clone());
         let menus = notifier.clone();
         let registered = commands.clone();
@@ -76,14 +71,17 @@ impl Feed for Tray {
         let Ok(request) = serde_json::from_str::<Value>(json) else {
             return false;
         };
-        let id = request["id"].as_str().unwrap_or_default().to_owned();
+        let id = || request["id"].as_str().unwrap_or_default().to_owned();
+        let entry = || request["entry"].as_i64().unwrap_or_default() as i32;
         let command = match request["action"].as_str() {
-            Some("activate") => Command::Activate(id),
-            Some("menu") => Command::Menu(id),
-            Some("choose") => Command::Choose(id, request["entry"].as_i64().unwrap_or(0) as i32),
+            Some("activate") => Command::Activate(id()),
+            Some("menu") => Command::Menu(id()),
+            Some("closeMenu") => Command::CloseMenu,
+            Some("submenu") => Command::Submenu(entry(), request["opened"] == true),
+            Some("choose") => Command::Choose(entry()),
             _ => return false,
         };
-        let _ = self.commands.send(command);
+        let _ = self.commands.try_send(command);
         false
     }
 }
@@ -99,56 +97,34 @@ async fn host(
         items: items.clone(),
         commands: registered,
     };
-    connection
-        .object_server()
-        .at("/StatusNotifierWatcher", watcher)
-        .await?;
+    connection.object_server().at(WATCHER_PATH, watcher).await?;
     connection.request_name(WATCHER).await?;
+    connection
+        .emit_signal(
+            None::<()>,
+            WATCHER_PATH,
+            WATCHER,
+            "StatusNotifierHostRegistered",
+            &(),
+        )
+        .await?;
     let worker = (connection.clone(), items.clone());
     thread::Builder::new()
         .name("roof-tray-menus".into())
-        .spawn(move || {
-            for command in commands {
-                zbus::block_on(run(&worker.0, &worker.1, &menus, command));
-            }
-        })?;
-    let found = items.clone();
+        .spawn(move || zbus::block_on(commands::serve(worker.0, worker.1, menus, commands)))?;
+    let found = (connection.clone(), items.clone());
     thread::Builder::new()
         .name("roof-tray-discovery".into())
-        .spawn(move || zbus::block_on(discover(found)))?;
+        .spawn(move || zbus::block_on(discover(found.0, found.1)))?;
     follow(&connection, &items).await
 }
 
-async fn run(connection: &Connection, items: &Items, menus: &Notifier, command: Command) {
-    let id = match &command {
-        Command::Refresh(bus, path) => return items.refresh(connection, bus, path).await,
-        Command::Activate(id) | Command::Menu(id) | Command::Choose(id, _) => id,
-    };
-    let Some((bus, path, menu)) = items.address(id) else {
-        return;
-    };
-    match (command, menu) {
-        (Command::Activate(_), _) => item::activate(connection, (&bus, &path)).await,
-        (Command::Menu(id), Some(menu)) => {
-            let entries = menu::load(connection, &bus, &menu).await;
-            menus.publish(
-                "trayMenu",
-                json!({ "id": id, "entries": entries }).to_string(),
-            );
-        }
-        (Command::Choose(_, entry), Some(menu)) => {
-            menu::choose(connection, &bus, &menu, entry).await
-        }
-        _ => {}
-    }
-}
-
-async fn discover(items: Items) -> zbus::Result<()> {
-    let connection = connection::Builder::session()
+async fn discover(connection: Connection, items: Items) -> zbus::Result<()> {
+    let probe = connection::Builder::session()
         .method_timeout(PROBE_TIMEOUT)
         .build()
         .await?;
-    let reply = connection
+    let reply = probe
         .call_method(
             Some(BUS),
             "/org/freedesktop/DBus",
@@ -159,7 +135,18 @@ async fn discover(items: Items) -> zbus::Result<()> {
         .await?;
     let names: Vec<String> = reply.body().deserialize()?;
     for name in names.iter().filter(|name| name.starts_with(':')) {
-        items.refresh(&connection, name, ITEM_PATH).await;
+        let found = probe
+            .call_method(
+                Some(name.as_str()),
+                ITEM_PATH,
+                Some(PROPERTIES),
+                "Get",
+                &(ITEM, "Id"),
+            )
+            .await;
+        if found.is_ok() {
+            items.refresh(&connection, name, ITEM_PATH).await;
+        }
     }
     Ok(())
 }
@@ -196,7 +183,7 @@ async fn follow(connection: &Connection, items: &Items) -> zbus::Result<()> {
             if let Ok((name, _, owner)) = message.body().deserialize::<(String, String, String)>()
                 && owner.is_empty()
             {
-                items.forget(&name);
+                items.forget(connection, &name).await;
             }
             continue;
         }

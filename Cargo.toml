@@ -10,6 +10,7 @@ license = "MIT OR Apache-2.0"
 repository = "https://github.com/Lantharos/Roof"
 
 [workspace.dependencies]
+async-channel = "2.5"
 async-process = "2.6"
 adler = { path = "../adler/crates/adler" }
 gvdb = "0.10"

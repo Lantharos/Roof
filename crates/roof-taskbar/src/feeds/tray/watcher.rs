@@ -1,12 +1,13 @@
-use std::sync::mpsc::Sender;
-
+use async_channel::Sender;
 use zbus::message::Header;
 use zbus::{Connection, fdo};
 
-use super::Command;
+use super::commands::Command;
 use super::items::Items;
 
 pub(super) const ITEM_PATH: &str = "/StatusNotifierItem";
+pub(super) const WATCHER: &str = "org.kde.StatusNotifierWatcher";
+pub(super) const WATCHER_PATH: &str = "/StatusNotifierWatcher";
 
 pub(super) struct Watcher {
     pub(super) items: Items,
@@ -36,7 +37,7 @@ impl Watcher {
                 "the app has too many tray items".into(),
             ));
         }
-        let _ = self.commands.send(Command::Refresh(bus, path));
+        let _ = self.commands.try_send(Command::Refresh(bus, path));
         Ok(())
     }
 
