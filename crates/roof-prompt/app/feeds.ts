@@ -6,7 +6,27 @@ export interface ShortcutsPrompt {
   title: string;
 }
 
-export type Prompt = ShortcutsPrompt;
+export interface CapturePrompt {
+  kind: "capture";
+  screenshot: boolean;
+  appId: string;
+  displays: boolean;
+  windows: boolean;
+  multiple: boolean;
+}
+
+export interface AccessPrompt {
+  kind: "access";
+  appId: string;
+  title: string;
+  subtitle: string;
+  body: string;
+  grant: string;
+  deny: string;
+  icon: string;
+}
+
+export type Prompt = ShortcutsPrompt | CapturePrompt | AccessPrompt;
 
 export interface Desktop {
   dark: boolean;

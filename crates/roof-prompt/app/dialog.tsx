@@ -3,17 +3,21 @@ import { onKey, symbol, tw, type Child } from "@lantharos/adler";
 import { palette } from "../../../app/palette.ts";
 
 const button = tw("h-[41px] grow items-center justify-center rounded-full bg-button hover:bg-button-hover active:bg-button-pressed");
+const unusable = tw("h-[41px] grow items-center justify-center rounded-full bg-button opacity-50");
 
 export interface Choice {
   label: string;
   pick: () => void;
+  enabled?: () => boolean;
 }
+
+const usable = (choice: Choice) => choice.enabled?.() ?? true;
 
 export function Dialog(props: { icon: string; title: string; description: string; choices: [Choice, Choice]; children?: Child }) {
   const [dismiss, confirm] = props.choices;
   onKey((key) => {
     if (key.key === "Escape") dismiss.pick();
-    if (key.key === "Return") confirm.pick();
+    if (key.key === "Return" && usable(confirm)) confirm.pick();
   });
   return (
     <view class="w-[392px] flex-col gap-6 p-6 rounded-3xl glass bg-glass-deep starting:opacity-0">
@@ -27,7 +31,7 @@ export function Dialog(props: { icon: string; title: string; description: string
       {props.children}
       <view class="flex gap-3">
         {props.choices.map((choice) => (
-          <view style={button} onClick={choice.pick}>
+          <view style={() => (usable(choice) ? button : unusable)} onClick={() => usable(choice) && choice.pick()}>
             <view class="text-sm font-medium text-ink">{choice.label}</view>
           </view>
         ))}

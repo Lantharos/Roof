@@ -16,7 +16,7 @@ fn main() -> Result<(), adler::Error> {
             }),
             width: 0,
             height: 0,
-            list_toplevels: false,
+            list_toplevels: prompt.lists_windows(),
         },
         include_str!(concat!(env!("OUT_DIR"), "/main.js")),
         vec![Box::new(DesktopFeed::new()?), Box::new(prompt)],

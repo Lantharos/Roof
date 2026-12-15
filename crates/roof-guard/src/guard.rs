@@ -45,7 +45,7 @@ impl Guard {
         let (requests, inbox) = requests::channel()?;
         let shield = Arc::new(Shield::default());
         let bus = zbus::block_on(screensaver::serve(requests.clone(), shield.clone()))?;
-        zbus::block_on(crate::activation::serve(&bus))?;
+        zbus::block_on(crate::service::serve(&bus, here.join(PROMPT)))?;
         crate::login::follow(requests)?;
         let settings = Watcher::new()?;
         let locking = settings.locking();

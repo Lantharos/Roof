@@ -8,10 +8,10 @@ Roof is the shell of [Luft](https://luft.computer): the wallpaper, the taskbar a
 | `roof-wallpaper` | The wallpaper picked in Settings, for light and dark style |
 | `roof-taskbar` | Pinned and open apps that open files dropped on them, Start, tray apps, quick settings, notifications, the calendar, window title bars and the shortcuts that open them, written in TSX |
 | `roof-lock` | The lock screen on every display, with the clock, the unlock prompt, fingerprint unlocking, notifications and media controls, the battery, the glass picked in Settings and the power and accessibility menus |
-| `roof-guard` | Dims the screen after the idle time picked in Settings and locks it once dark, locks before sleeping and when asked through `org.gnome.ScreenSaver`, and restarts the lock screen if it stops. Asks before an app takes every shortcut, and hands activation tokens to processes the app in front started through `com.lantharos.Roof.Activation` |
+| `roof-guard` | Dims the screen after the idle time picked in Settings and locks it once dark, locks before sleeping and when asked through `org.gnome.ScreenSaver`, and restarts the lock screen if it stops. Asks before an app takes every shortcut, hands activation tokens to processes the app in front started through `com.lantharos.Roof.Activation`, and opens the screen picker and permission dialogs for luft-portal through `com.lantharos.Roof.Capture` and `com.lantharos.Roof.Access` |
 | `roof-dim` | The fade to black before the session locks itself |
 | `roof-session` | The dialog that confirms signing out, restarting or powering off |
-| `roof-prompt` | The dialogs that ask the person to allow something |
+| `roof-prompt` | The dialogs that ask the person to allow something or pick a display or window to share |
 | `roof-settings` | Reads the settings the shell follows, such as the light or dark style |
 | `roof-status` | Follows system state several parts show, such as the battery |
 

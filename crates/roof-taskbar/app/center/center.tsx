@@ -2,7 +2,7 @@ import { createEffect, For, tw } from "@lantharos/adler";
 
 import { PanelFrame } from "../surfaces/frame.tsx";
 import { createPanel } from "../surfaces/panel.ts";
-import { Scroller } from "../surfaces/scroller.tsx";
+import { Scroller } from "../../../../app/scroller.tsx";
 import { Group } from "../notifications/group.tsx";
 import { blockBanners } from "../notifications/queue.ts";
 import { dismiss, groups, locked, notices, see, shownNotices } from "../notifications/store.ts";

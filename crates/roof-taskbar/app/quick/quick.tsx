@@ -1,10 +1,10 @@
 import { createEffect, createMemo, createSignal, tw } from "@lantharos/adler";
 
 import type { MenuEntry } from "../../../../app/menu/entries.ts";
+import { Scroller } from "../../../../app/scroller.tsx";
 import { desktop } from "../feeds.ts";
 import { PanelFrame } from "../surfaces/frame.tsx";
 import { createPanel } from "../surfaces/panel.ts";
-import { Scroller } from "../surfaces/scroller.tsx";
 import { MenuAnchor, type MenuAt } from "./anchor.tsx";
 import { Grid } from "./grid.tsx";
 import { ordered, removed, removeTile, resetTiles, restoreTile, saveOrder } from "./layout.ts";

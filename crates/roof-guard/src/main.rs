@@ -1,4 +1,3 @@
-mod activation;
 mod dimmer;
 mod guard;
 mod locker;
@@ -6,6 +5,7 @@ mod login;
 mod prompts;
 mod requests;
 mod screensaver;
+mod service;
 mod wayland;
 
 use wayland::Error;
