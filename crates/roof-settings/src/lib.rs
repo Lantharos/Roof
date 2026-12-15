@@ -18,7 +18,7 @@ pub use layouts::LayoutName;
 pub use locking::Locking;
 pub use media_keys::{Binding, CustomShortcut, MediaKeys};
 pub use notices::LockScreenNotice;
-pub use recent::remember_layouts;
+pub use recent::remember_sources;
 pub use snapshot::Snapshot;
 
 use std::env;
@@ -63,7 +63,7 @@ pub struct Settings {
     pub keys: Keys,
     pub layouts: Vec<String>,
     pub layout_names: Vec<LayoutName>,
-    pub recent_layouts: Vec<String>,
+    pub recent_sources: Vec<(String, String)>,
     pub screen_keyboard: bool,
     pub enlarged_apps: Vec<String>,
 }
@@ -138,7 +138,9 @@ impl Watcher {
             keys: Keys::read(string, |key| table.get::<Vec<String>>(key).ok()),
             layout_names: layouts::named(&chosen),
             layouts: chosen,
-            recent_layouts: xkb(RECENT_SOURCES),
+            recent_sources: table
+                .get::<Vec<(String, String)>>(RECENT_SOURCES)
+                .unwrap_or_default(),
             screen_keyboard: table.get::<bool>(SCREEN_KEYBOARD).unwrap_or(false),
             enlarged_apps: table
                 .get::<Vec<String>>(ENLARGED_APPS)

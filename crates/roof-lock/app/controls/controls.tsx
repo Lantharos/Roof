@@ -45,7 +45,7 @@ export function Controls() {
   const [open, setOpen] = createSignal<Control | null>(null);
   const power: Control = { face: glyph("system-shutdown"), entries: powerEntries };
   const controls: Control[] = [
-    { face: LayoutLabel, entries: () => layoutEntries(layoutNames()), shown: hasLayouts() },
+    { face: LayoutLabel, entries: () => layoutEntries(layoutNames(), true), shown: hasLayouts() },
     { face: glyph("preferences-desktop-accessibility"), entries: accessibilityEntries },
     power,
   ];

@@ -63,7 +63,7 @@ impl Feed for DesktopFeed {
                     "name": named.name,
                     "short": named.short,
                 })).collect::<Vec<_>>(),
-                "recentLayouts": settings.recent_layouts,
+                "recentSources": settings.recent_sources,
                 "screenKeyboard": settings.screen_keyboard,
             })
             .to_string(),

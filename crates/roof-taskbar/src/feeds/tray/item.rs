@@ -7,6 +7,7 @@ use super::icon::{self, Pixmap};
 
 pub(super) const ITEM: &str = "org.kde.StatusNotifierItem";
 const PROPERTIES: &str = "org.freedesktop.DBus.Properties";
+const IBUS_PANEL: &str = "ibus-ui-gtk3";
 
 type ToolTip = (String, Vec<Pixmap>, String, String);
 
@@ -62,7 +63,8 @@ pub(super) async fn fetch(connection: &Connection, bus: &str, path: &str) -> Opt
         .and_then(|value| ToolTip::try_from(value).ok())
         .map(|(_, _, title, _)| title)
         .unwrap_or_default();
-    let title = [tooltip, text(take("Title")), text(take("Id"))]
+    let identity = text(take("Id"));
+    let title = [tooltip, text(take("Title")), identity.clone()]
         .into_iter()
         .find(|title| !title.is_empty())
         .unwrap_or_default();
@@ -74,7 +76,7 @@ pub(super) async fn fetch(connection: &Connection, bus: &str, path: &str) -> Opt
         .and_then(|value| bool::try_from(value).ok())
         .unwrap_or(false);
     let id = format!("{bus}{path}");
-    let shown = (!glyph.is_null() && status != "Passive").then(|| {
+    let shown = (!glyph.is_null() && status != "Passive" && identity != IBUS_PANEL).then(|| {
         json!({
             "id": id,
             "title": title,

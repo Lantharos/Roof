@@ -8,7 +8,6 @@ const RULES: [&str; 2] = [
     "/usr/share/X11/xkb/rules/evdev.xml",
     "/usr/share/X11/xkb/rules/evdev.extras.xml",
 ];
-const SUBSCRIPT_ONE: u32 = 0x2081;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LayoutName {
@@ -24,7 +23,7 @@ struct Described {
 
 pub(crate) fn named(layouts: &[String]) -> Vec<LayoutName> {
     let registry = registry();
-    let mut named: Vec<LayoutName> = layouts
+    layouts
         .iter()
         .map(|layout| {
             let (name, short) = registry.get(layout).map_or_else(
@@ -42,20 +41,7 @@ pub(crate) fn named(layouts: &[String]) -> Vec<LayoutName> {
                 short: short.to_uppercase(),
             }
         })
-        .collect();
-    let shorts: Vec<String> = named.iter().map(|layout| layout.short.clone()).collect();
-    for (index, layout) in named.iter_mut().enumerate() {
-        let same: Vec<usize> = (0..shorts.len())
-            .filter(|&other| shorts[other] == shorts[index])
-            .collect();
-        if same.len() > 1 {
-            let position = same.iter().position(|&other| other == index).unwrap_or(0) as u32;
-            layout
-                .short
-                .extend(char::from_u32(SUBSCRIPT_ONE + position));
-        }
-    }
-    named
+        .collect()
 }
 
 fn registry() -> &'static HashMap<String, Described> {

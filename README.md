@@ -11,7 +11,7 @@ Roof is the shell of [Luft](https://luft.computer): the wallpaper, the taskbar a
 | `roof-lock` | The lock screen on every display, with the clock, the unlock prompt, fingerprint unlocking, notifications, media controls and what the keys change, the battery, the glass picked in Settings and the keyboard layout, power and accessibility menus |
 | `roof-guard` | Dims the screen after the idle time picked in Settings and locks it once dark, telling the brightness keys through `com.lantharos.Roof.Idle`, locks before sleeping and when asked through `org.gnome.ScreenSaver`, and restarts the lock screen if it stops. Asks before an app takes every shortcut, hands activation tokens to processes the app in front started through `com.lantharos.Roof.Activation`, and opens the screen picker, the colour picker and permission dialogs for luft-portal through `com.lantharos.Roof.Capture` and `com.lantharos.Roof.Access` |
 | `roof-osd` | The media, brightness, power, accessibility, launcher and custom keys picked in Settings, and the pop-up that shows what they changed, over the lock screen too |
-| `roof-switcher` | The keyboard layout switcher, which lists the layouts picked in Settings, most recently used first, while the switch shortcut is held |
+| `roof-switcher` | The keyboard layout switcher, which lists the layouts and input methods picked in Settings, most recently used first, while the switch shortcut is held |
 | `roof-windows` | The window switcher on Alt+Tab, with a live picture of each window, most recently used first, and Alt+Above Tab for the windows of the app in front |
 | `roof-dim` | The fade to black before the session locks itself |
 | `roof-session` | The dialog that confirms signing out, restarting or powering off |

@@ -1,5 +1,6 @@
 import { createEffect, createSignal, inputSources, post, untrack } from "@lantharos/adler";
 
+import { sourceKey } from "../../../app/layouts.ts";
 import { desktop } from "./feeds.ts";
 
 const [order, setOrder] = createSignal<string[]>([]);
@@ -10,16 +11,20 @@ export function followRecent() {
   let seeded = false;
   createEffect(() => {
     const sources = inputSources();
-    const saved = desktop()?.recentLayouts;
+    const saved = desktop()?.recentSources;
     if (!sources || !saved) return;
     untrack(() => {
-      const known = (seeded ? order() : saved).filter((layout) => sources.layouts.includes(layout));
-      const rest = sources.layouts.filter((layout) => !known.includes(layout));
-      const active = sources.layouts[sources.current]!;
-      const next = [active, ...[...known, ...rest].filter((layout) => layout !== active)];
+      const chosen = sources.sources.map((source) => sourceKey(source.type, source.id));
+      const savedKeys = saved.map(([type, id]) => sourceKey(type, id));
+      const known = (seeded ? order() : savedKeys).filter((key) => chosen.includes(key));
+      const rest = chosen.filter((key) => !known.includes(key));
+      const active = chosen[sources.current]!;
+      const next = [active, ...[...known, ...rest].filter((key) => key !== active)];
       seeded = true;
       setOrder(next);
-      if (JSON.stringify(next) !== JSON.stringify(saved)) post("recent", next);
+      if (JSON.stringify(next) !== JSON.stringify(savedKeys)) {
+        post("recent", next.map((key) => sources.sources[chosen.indexOf(key)]!).map((source) => [source.type, source.id]));
+      }
     });
   });
 }

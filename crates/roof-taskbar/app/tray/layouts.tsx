@@ -1,6 +1,7 @@
 import { app, createSignal, launch, tw } from "@lantharos/adler";
 
-import { current, cycle, layoutEntries, switchable } from "../../../../app/layouts.ts";
+import { current, cycle, layoutEntries, listed, switchable } from "../../../../app/layouts.ts";
+import type { LayoutName } from "../../../../app/layouts.ts";
 import type { MenuEntry } from "../../../../app/menu/entries.ts";
 import { Menu } from "../../../../app/menu/menu.tsx";
 import { WHEEL_NOTCH, wheelSteps } from "../../../../app/wheel.ts";
@@ -19,6 +20,11 @@ function extras(layout: string | undefined): MenuEntry[] {
   ];
 }
 
+function shownLayout(names: LayoutName[] | undefined): string | undefined {
+  const active = current(names);
+  return active?.type === "xkb" ? active.id : listed(names, true)[0]?.id;
+}
+
 export function Layouts() {
   const [open, setOpen] = createSignal(false);
   const names = () => desktop()?.layoutNames;
@@ -28,7 +34,7 @@ export function Layouts() {
     shown() && (
       <view style={() => (open() ? openButton : button)} onClick={() => setOpen(!open())} onScroll={scrolled}>
         <view class="text-xs font-medium text-ink group-active:squeeze">{() => current(names())?.short ?? ""}</view>
-        {() => open() && <Menu entries={() => [...layoutEntries(names()), "separator", ...extras(current(names())?.layout)]} onClose={() => setOpen(false)} />}
+        {() => open() && <Menu entries={() => [...layoutEntries(names()), "separator", ...extras(shownLayout(names()))]} onClose={() => setOpen(false)} />}
       </view>
     );
 }

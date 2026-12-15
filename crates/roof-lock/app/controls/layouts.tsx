@@ -6,7 +6,7 @@ import { desktop } from "../feeds.ts";
 export const layoutNames = () => desktop()?.layoutNames;
 
 export function hasLayouts(): Accessor<boolean> {
-  return switchable(layoutNames);
+  return switchable(layoutNames, true);
 }
 
 export function LayoutLabel() {
@@ -18,7 +18,7 @@ export function bindLayoutKeys() {
   createEffect(() => {
     const [next, previous] = JSON.parse(keys()) as [string[], string[]];
     for (const [accelerators, step] of [[next, 1], [previous, -1]] as const) {
-      for (const accelerator of accelerators) onCleanup(shortcut(accelerator, { pressed: () => cycle(step) }, { lockScreen: true }));
+      for (const accelerator of accelerators) onCleanup(shortcut(accelerator, { pressed: () => cycle(step, true) }, { lockScreen: true }));
     }
   });
 }

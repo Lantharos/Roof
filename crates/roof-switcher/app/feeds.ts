@@ -5,7 +5,7 @@ import type { LayoutName } from "../../../app/layouts.ts";
 export interface Desktop {
   dark: boolean;
   layoutNames: LayoutName[];
-  recentLayouts: string[];
+  recentSources: [string, string][];
   keys: { nextLayout: string[]; previousLayout: string[] };
 }
 

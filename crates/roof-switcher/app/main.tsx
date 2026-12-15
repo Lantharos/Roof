@@ -1,6 +1,6 @@
 import { activateInputSource, after, createEffect, createMemo, createSignal, For, hideLayer, onCleanup, onKey, onModifiers, render, shortcut, showLayer, tw } from "@lantharos/adler";
 
-import { listed, type Layout } from "../../../app/layouts.ts";
+import { listed, type Source } from "../../../app/layouts.ts";
 import { followScheme } from "../../../app/scheme.ts";
 import { desktop } from "./feeds.ts";
 import { holdsAny, modifiersOf } from "../../../app/held.ts";
@@ -16,7 +16,7 @@ followScheme(desktop);
 followRecent();
 hideLayer();
 
-const [items, setItems] = createSignal<Layout[]>([]);
+const [items, setItems] = createSignal<Source[]>([]);
 const [selected, setSelected] = createSignal(0);
 const [visible, setVisible] = createSignal(false);
 let open = false;
@@ -31,13 +31,13 @@ function close() {
 }
 
 function finish() {
-  const layout = items()[selected()];
+  const source = items()[selected()];
   close();
-  if (layout) activateInputSource(layout.index);
+  if (source) activateInputSource(source.index);
 }
 
-function choose(layout: Layout) {
-  setSelected(items().indexOf(layout));
+function choose(source: Source) {
+  setSelected(items().indexOf(source));
   finish();
 }
 
@@ -49,7 +49,7 @@ function move(step: number) {
 function start(step: number, accelerator: string) {
   if (open) return move(step);
   const available = listed(desktop()?.layoutNames);
-  const ordered = recent().flatMap((name) => available.filter((layout) => layout.layout === name));
+  const ordered = recent().flatMap((key) => available.filter((source) => source.key === key));
   if (ordered.length < 2) return;
   setItems(ordered);
   setSelected(step > 0 ? 1 : ordered.length - 1);
@@ -85,11 +85,11 @@ render(() => (
     {() =>
       visible() && (
         <view style={box}>
-          <For each={items} by={(layout) => layout.layout}>
-            {(layout) => (
-              <view style={() => (items()[selected()]?.layout === layout().layout ? chosen : item)} onClick={() => choose(layout())}>
-                <view class="text-[26px] font-semibold text-ink">{() => layout().short}</view>
-                <view class="text-[13px] font-medium text-ink">{() => layout().name}</view>
+          <For each={items} by={(source) => source.key}>
+            {(source) => (
+              <view style={() => (items()[selected()]?.key === source().key ? chosen : item)} onClick={() => choose(source())}>
+                <view class="text-[26px] font-semibold text-ink">{() => source().short}</view>
+                <view class="text-[13px] font-medium text-ink">{() => source().name}</view>
               </view>
             )}
           </For>

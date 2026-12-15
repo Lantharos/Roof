@@ -6,10 +6,13 @@ use zgvariant::{Endian, Variant, to_bytes};
 
 const RECENT_SOURCES: &str = "/org/gnome/desktop/input-sources/mru-sources";
 
-pub async fn remember_layouts(connection: &Connection, recent: &[String]) -> zbus::Result<()> {
+pub async fn remember_sources(
+    connection: &Connection,
+    recent: &[(String, String)],
+) -> zbus::Result<()> {
     let sources: Vec<(&str, &str)> = recent
         .iter()
-        .map(|layout| ("xkb", layout.as_str()))
+        .map(|(kind, id)| (kind.as_str(), id.as_str()))
         .collect();
     let change = HashMap::from([(RECENT_SOURCES, Some(Variant::from(sources)))]);
     let bytes = to_bytes(Context::new(Endian::Little, 0), &change)
