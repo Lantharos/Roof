@@ -423,7 +423,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
 dependencies = [
  "libc",
- "windows-sys 0.61.2",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -960,7 +960,7 @@ dependencies = [
 [[package]]
 name = "kestrel-protocols"
 version = "0.1.0"
-source = "git+https://github.com/Lantharos/Kestrel#7485f8e0bf4869a078c06648737f4a8d741d0989"
+source = "git+https://github.com/Lantharos/Kestrel#80f479cfd7b549458e0dc0771b2810f10ca9803c"
 dependencies = [
  "bitflags",
  "wayland-backend",
@@ -1565,8 +1565,10 @@ name = "roof-guard"
 version = "0.1.0"
 dependencies = [
  "futures-lite",
+ "kestrel-protocols",
  "roof-settings",
  "rustix 1.1.6",
+ "serde_json",
  "wayland-client",
  "wayland-protocols",
  "zbus",
@@ -1584,6 +1586,15 @@ dependencies = [
  "rustix 1.1.6",
  "serde_json",
  "zbus",
+]
+
+[[package]]
+name = "roof-prompt"
+version = "0.1.0"
+dependencies = [
+ "adler",
+ "roof-settings",
+ "serde_json",
 ]
 
 [[package]]
@@ -1688,7 +1699,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys 0.12.1",
- "windows-sys 0.61.2",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -1943,7 +1954,7 @@ dependencies = [
  "getrandom",
  "once_cell",
  "rustix 1.1.6",
- "windows-sys 0.61.2",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]

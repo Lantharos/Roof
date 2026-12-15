@@ -1,12 +1,14 @@
+mod activation;
 mod dimmer;
 mod guard;
-mod idle;
 mod locker;
 mod login;
+mod prompts;
 mod requests;
 mod screensaver;
+mod wayland;
 
-use idle::Error;
+use wayland::Error;
 
 fn main() -> Result<(), Error> {
     guard::Guard::start()?.run()

@@ -8,8 +8,10 @@ repository.workspace = true
 
 [dependencies]
 futures-lite.workspace = true
+kestrel-protocols.workspace = true
 roof-settings.workspace = true
 rustix.workspace = true
+serde_json.workspace = true
 wayland-client.workspace = true
 wayland-protocols.workspace = true
 zbus.workspace = true

@@ -7,13 +7,15 @@ use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use zbus::Connection;
 
 use crate::dimmer::Dimmer;
-use crate::idle::{Error, Idle};
 use crate::locker::{Ended, Locker};
+use crate::prompts::Prompts;
 use crate::requests::{self, Inbox, Request};
 use crate::screensaver::{self, Shield};
+use crate::wayland::{Desk, Error};
 
 const LOCKER: &str = "roof-lock";
 const DIMMER: &str = "roof-dim";
+const PROMPT: &str = "roof-prompt";
 
 pub(crate) struct Guard {
     bus: Connection,
@@ -21,9 +23,10 @@ pub(crate) struct Guard {
     inbox: Inbox,
     settings: Watcher,
     locking: Locking,
-    idle: Idle,
+    desk: Desk,
     locker: Locker,
     dimmer: Dimmer,
+    prompts: Prompts,
     lock_at: Option<Instant>,
 }
 
@@ -32,6 +35,7 @@ struct Woke {
     settings: bool,
     ready: bool,
     exited: bool,
+    prompted: bool,
 }
 
 impl Guard {
@@ -41,18 +45,20 @@ impl Guard {
         let (requests, inbox) = requests::channel()?;
         let shield = Arc::new(Shield::default());
         let bus = zbus::block_on(screensaver::serve(requests.clone(), shield.clone()))?;
+        zbus::block_on(crate::activation::serve(&bus))?;
         crate::login::follow(requests)?;
         let settings = Watcher::new()?;
         let locking = settings.locking();
-        let mut idle = Idle::connect()?;
-        idle.watch(locking.idle);
+        let mut desk = Desk::connect()?;
+        desk.watch(locking.idle);
         Ok(Self {
+            prompts: Prompts::new(here.join(PROMPT), bus.clone()),
             bus,
             shield,
             inbox,
             settings,
             locking,
-            idle,
+            desk,
             locker: Locker::new(here.join(LOCKER)),
             dimmer: Dimmer::new(here.join(DIMMER)),
             lock_at: None,
@@ -67,10 +73,20 @@ impl Guard {
             if woke.settings {
                 self.reread_settings();
             }
-            match self.idle.changed()? {
+            let heard = self.desk.heard()?;
+            match heard.idled {
                 Some(true) if !self.locker.engaged() => self.dim()?,
                 Some(false) => self.brighten()?,
                 _ => {}
+            }
+            for request in &heard.cancelled {
+                self.prompts.cancel(request);
+            }
+            for asked in heard.asked {
+                self.prompts.ask(asked)?;
+            }
+            if woke.prompted {
+                self.prompts.reap();
             }
             if self.lock_at.is_some_and(|at| at <= Instant::now()) {
                 self.lock_at = None;
@@ -87,7 +103,7 @@ impl Guard {
     }
 
     fn wait(&mut self) -> Result<Woke, Error> {
-        let wayland = self.idle.prepare()?;
+        let wayland = self.desk.prepare()?;
         let watched = [
             Some(wayland.connection_fd()),
             Some(self.inbox.fd()),
@@ -98,7 +114,9 @@ impl Guard {
         let mut fds: Vec<PollFd> = watched
             .iter()
             .flatten()
-            .map(|fd| PollFd::from_borrowed_fd(*fd, PollFlags::IN))
+            .copied()
+            .chain(self.prompts.exited_fds())
+            .map(|fd| PollFd::from_borrowed_fd(fd, PollFlags::IN))
             .collect();
         let lock_in = self
             .lock_at
@@ -112,6 +130,7 @@ impl Guard {
         let mut fired = fds.iter().map(|fd| !fd.revents().is_empty());
         let [wayland_woke, requests, settings, ready, exited] =
             watched.map(|fd| fd.is_some() && fired.next() == Some(true));
+        let prompted = fired.any(|woke| woke);
         if wayland_woke {
             wayland.read()?;
         }
@@ -120,6 +139,7 @@ impl Guard {
             settings,
             ready,
             exited,
+            prompted,
         })
     }
 
@@ -138,7 +158,7 @@ impl Guard {
         let locking = self.settings.locking();
         if locking != self.locking {
             self.locking = locking;
-            self.idle.watch(locking.idle);
+            self.desk.watch(locking.idle);
         }
     }
 
