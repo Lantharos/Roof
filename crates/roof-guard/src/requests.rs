@@ -7,6 +7,7 @@ use rustix::pipe::{PipeFlags, pipe_with};
 pub(crate) enum Request {
     Lock,
     Sleeping(Option<OwnedFd>),
+    Farewell(bool),
 }
 
 #[derive(Clone)]

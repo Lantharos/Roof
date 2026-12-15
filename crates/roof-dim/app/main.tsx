@@ -1,30 +1,47 @@
-import { For, outputs, render, type Style } from "@lantharos/adler";
+import { after, createEffect, cursor, feed, For, outputs, render, type Style } from "@lantharos/adler";
 
-const FADE_MS = 10_000;
+interface Fade {
+  ms: number;
+  hidePointer: boolean;
+}
 
-const shade: Style = {
+const fade = feed<Fade>("fade");
+
+const shade = (ms: number): Style => ({
   position: "absolute",
   inset: [0, 0, 0, 0],
   background: "#000000",
   opacity: 1,
   starting: { opacity: 0 },
   settle: "smooth",
-  settleDuration: FADE_MS,
-};
+  settleDuration: ms,
+});
 
-function Shade() {
-  return <view style={shade} />;
+function Shade(props: { ms: number }) {
+  return <view style={shade(props.ms)} />;
 }
+
+createEffect(() => {
+  const shown = fade();
+  if (shown?.hidePointer) after(shown.ms, () => cursor("hidden"));
+});
 
 render(() => (
   <view class="w-full h-full relative">
-    <Shade />
-    <For each={() => outputs().filter((output) => !output.main)} by={(output) => output.id}>
-      {(output) => (
-        <cover output={output().id} class="w-full h-full relative">
-          <Shade />
-        </cover>
-      )}
-    </For>
+    {() => {
+      const shown = fade();
+      return (
+        shown && [
+          <Shade ms={shown.ms} />,
+          <For each={() => outputs().filter((output) => !output.main)} by={(output) => output.id}>
+            {(output) => (
+              <cover output={output().id} class="w-full h-full relative">
+                <Shade ms={shown.ms} />
+              </cover>
+            )}
+          </For>,
+        ]
+      );
+    }}
   </view>
 ));

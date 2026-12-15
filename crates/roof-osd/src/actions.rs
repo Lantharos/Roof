@@ -11,7 +11,7 @@ use crate::idle;
 use crate::keys::Shared;
 use crate::notice::{Notice, Osd};
 use crate::sound::{self, Change, Volume};
-use crate::system::{self, Job, Radio};
+use crate::system::{self, Ending, Job, Radio};
 
 const LOCK_KEYS: [(&str, &str, &str); 2] = [
     ("capsLock", "caps-lock", "Caps Lock"),
@@ -90,9 +90,9 @@ impl Actions {
             "toggle-contrast" => return accessibility::toggle(accessibility::HIGH_CONTRAST),
             "magnifier-zoom-in" => return accessibility::zoom(true),
             "magnifier-zoom-out" => return accessibility::zoom(false),
-            "logout" => return self.launcher.command(&["roof-session", "logout"]),
-            "reboot" => return self.launcher.command(&["roof-session", "restart"]),
-            "shutdown" => return self.launcher.command(&["roof-session", "shutdown"]),
+            "logout" => Job::End(Ending::Logout),
+            "reboot" => Job::End(Ending::Restart),
+            "shutdown" => Job::End(Ending::PowerOff),
             "control-center" => return self.launcher.command(&["xdg-open", "kestrel-settings:"]),
             "play" | "pause" | "stop" | "previous" | "next" | "playback-rewind"
             | "playback-forward" | "playback-repeat" | "playback-random" => {
