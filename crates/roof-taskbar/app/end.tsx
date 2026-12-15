@@ -7,6 +7,7 @@ import { center, NotificationCenter } from "./center/center.tsx";
 import { Banners } from "./notifications/banners.tsx";
 import { quick, QuickSettings } from "./quick/quick.tsx";
 import type { Panel } from "./surfaces/panel.ts";
+import { Layouts } from "./tray/layouts.tsx";
 import { Tray } from "./tray/tray.tsx";
 import { airplane, battery, bluetooth, desktop, network, sound, type Network, type Sound } from "./feeds.ts";
 
@@ -106,6 +107,7 @@ export function End() {
   return (
     <view class="h-full flex items-center">
       <view class="h-full flex items-center">
+        <Layouts />
         <Tray />
         <Status />
         <Clock />

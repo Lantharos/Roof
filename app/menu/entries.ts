@@ -5,6 +5,7 @@ export interface MenuIcon {
 
 export interface MenuAction {
   label: string;
+  detail?: string;
   enabled?: boolean;
   checked?: boolean | null;
   icon?: MenuIcon | null;

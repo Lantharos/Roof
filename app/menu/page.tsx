@@ -27,6 +27,7 @@ export function Page(props: PageProps) {
     return (
       <Row
         label={entry.label}
+        detail={isGroup(entry) ? undefined : entry.detail}
         enabled={entry.enabled !== false}
         lit={() => props.lit() === at}
         leading={leading}

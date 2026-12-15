@@ -1,28 +1,31 @@
-import { createSignal, symbol, tw, type Accessor } from "@lantharos/adler";
+import { createSignal, symbol, tw, type Child } from "@lantharos/adler";
 
 import { batterySvg, BATTERY_WIDTH } from "../../../../app/battery.ts";
+import { layoutEntries } from "../../../../app/layouts.ts";
 import type { MenuEntry } from "../../../../app/menu/entries.ts";
 import { palette } from "../../../../app/palette.ts";
 import { battery } from "../feeds.ts";
 import { accessibilityEntries } from "./accessibility.ts";
+import { bindLayoutKeys, hasLayouts, LayoutLabel, layoutNames } from "./layouts.tsx";
 import { LockMenu } from "./menu.tsx";
 import { powerEntries } from "./power.ts";
+
+const EDGE = 34;
+const BOTTOM = 24;
+const BUTTON = 40;
+const GAP = 10;
+const MENU_GAP = 12;
 
 const button = tw("size-10 items-center justify-center rounded-[10px] hover:bg-fill-10 active:bg-fill-14");
 const opened = tw("size-10 items-center justify-center rounded-[10px] bg-fill-10 active:bg-fill-14");
 
-type Opened = "accessibility" | "power" | null;
-
-function Control(props: { name: Exclude<Opened, null>; icon: string; open: Accessor<Opened>; toggle: () => void; entries: () => MenuEntry[]; close: () => void }) {
-  return (
-    <view class="relative">
-      <view style={() => (props.open() === props.name ? opened : button)} onClick={props.toggle}>
-        <image class="size-4" src={symbol(props.icon)} fit="contain" tint={palette["menu-ink"]} />
-      </view>
-      {() => props.open() === props.name && <LockMenu entries={props.entries} onClose={props.close} />}
-    </view>
-  );
+interface Control {
+  face: () => Child;
+  entries: () => MenuEntry[];
+  shown?: () => boolean;
 }
+
+const glyph = (icon: string) => () => <image class="size-4" src={symbol(icon)} fit="contain" tint={palette["menu-ink"]} />;
 
 function Battery() {
   return () => {
@@ -38,14 +41,35 @@ function Battery() {
 }
 
 export function Controls() {
-  const [open, setOpen] = createSignal<Opened>(null);
-  const toggle = (name: Exclude<Opened, null>) => () => setOpen(open() === name ? null : name);
-  const close = () => setOpen(null);
+  bindLayoutKeys();
+  const [open, setOpen] = createSignal<Control | null>(null);
+  const controls: Control[] = [
+    { face: LayoutLabel, entries: () => layoutEntries(layoutNames()), shown: hasLayouts() },
+    { face: glyph("preferences-desktop-accessibility"), entries: accessibilityEntries },
+    { face: glyph("system-shutdown"), entries: powerEntries },
+  ];
+  const slot = (control: Control) => controls.length - 1 - controls.indexOf(control);
+  const toggle = (control: Control) => setOpen(open() === control ? null : control);
+  const menuFor = (control: Control) => (
+    <LockMenu entries={control.entries} onClose={() => setOpen(null)} right={EDGE + slot(control) * (BUTTON + GAP)} bottom={BOTTOM + BUTTON + MENU_GAP} />
+  );
   return (
-    <view class="absolute right-[34px] bottom-6 flex gap-2.5">
-      <Battery />
-      <Control name="accessibility" icon="preferences-desktop-accessibility" open={open} toggle={toggle("accessibility")} entries={accessibilityEntries} close={close} />
-      <Control name="power" icon="system-shutdown" open={open} toggle={toggle("power")} entries={powerEntries} close={close} />
+    <view class="absolute inset-0">
+      <view class="absolute right-[34px] bottom-6 flex gap-2.5">
+        <Battery />
+        {controls.map(
+          (control) => () =>
+            (control.shown?.() ?? true) && (
+              <view style={() => (open() === control ? opened : button)} onClick={() => toggle(control)}>
+                {control.face()}
+              </view>
+            ),
+        )}
+      </view>
+      {() => {
+        const control = open();
+        return control && menuFor(control);
+      }}
     </view>
   );
 }

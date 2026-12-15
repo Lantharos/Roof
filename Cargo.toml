@@ -24,8 +24,10 @@ serde = "1"
 serde_json = "1"
 zbus = { version = "6.6", default-features = false, features = ["default-rt", "proxy", "service"] }
 png = "0.18"
+roxmltree = "0.21"
 wayland-client = "0.31"
 wayland-protocols = { version = "0.32", features = ["client", "staging"] }
+zgvariant = "2.0"
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }

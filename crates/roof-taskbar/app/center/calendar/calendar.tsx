@@ -1,6 +1,7 @@
 import { after, createMemo, createSignal, For, tw, untrack } from "@lantharos/adler";
 
 import { palette } from "../../../../../app/palette.ts";
+import { wheelSteps } from "../../../../../app/wheel.ts";
 import { desktop } from "../../feeds.ts";
 import { Glyph } from "../../glyph.tsx";
 import { Agenda } from "./agenda.tsx";
@@ -10,7 +11,6 @@ import { marks } from "./events.ts";
 const ROWS = 6;
 const PITCH = 33;
 const SETTLE_MS = 400;
-const WHEEL_STEP = 15;
 
 const monthButton = tw("px-2 py-[7px] rounded-full hover:bg-fill-10 active:squeeze");
 const pageButton = tw("p-2 rounded-[10px] hover:bg-fill-10 active:bg-fill-24");
@@ -81,14 +81,7 @@ export function Calendar(props: { close: () => void }) {
     show(monthIndex(new Date()));
   };
 
-  let wheel = 0;
-  const scrolled = (delta: number) => {
-    wheel += delta;
-    const steps = Math.trunc(wheel / WHEEL_STEP);
-    if (steps === 0) return;
-    wheel -= steps * WHEEL_STEP;
-    show(shown() + steps);
-  };
+  const scrolled = wheelSteps((steps) => show(shown() + steps));
 
   const visibleWeeks = createMemo(() => {
     const [low, high] = span();

@@ -1105,7 +1105,7 @@ dependencies = [
 [[package]]
 name = "kestrel-protocols"
 version = "0.1.0"
-source = "git+https://github.com/Lantharos/Kestrel#47a6dcc99c51d5f81b6e91408e809c94fc8c2b57"
+source = "git+https://github.com/Lantharos/Kestrel#524b7e63eec9a223d4a031cdc824560ab1c56fbd"
 dependencies = [
  "bitflags",
  "wayland-backend",
@@ -1802,8 +1802,11 @@ dependencies = [
  "adler",
  "gvdb",
  "libc",
+ "roxmltree",
  "rustix 1.1.6",
  "serde_json",
+ "zbus",
+ "zgvariant",
 ]
 
 [[package]]
@@ -1813,6 +1816,16 @@ dependencies = [
  "adler",
  "futures-lite",
  "rustix 1.1.6",
+ "serde_json",
+ "zbus",
+]
+
+[[package]]
+name = "roof-switcher"
+version = "0.1.0"
+dependencies = [
+ "adler",
+ "roof-settings",
  "serde_json",
  "zbus",
 ]
@@ -2948,6 +2961,32 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.10",
+]
+
+[[package]]
+name = "zgvariant"
+version = "2.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5576e785f58266b3c26ef3b35d5914991981226733376d8ce34d185c0fccb240"
+dependencies = [
+ "endi",
+ "serde",
+ "winnow",
+ "zbus_utils",
+ "zcheapstr",
+ "zgvariant_derive",
+]
+
+[[package]]
+name = "zgvariant_derive"
+version = "2.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bd6ca94bb7097734710aa30f08cc9979045b220e743ca3a5d6cda1bed58396e9"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
+ "zbus_utils",
 ]
 
 [[package]]

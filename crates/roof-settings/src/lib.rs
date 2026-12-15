@@ -2,16 +2,20 @@ mod accessibility;
 mod account;
 mod feed;
 mod keys;
+mod layouts;
 mod locking;
 mod notices;
+mod recent;
 mod uri;
 
 pub use accessibility::AccessibilityFeed;
 pub use account::{Account, Person};
 pub use feed::DesktopFeed;
 pub use keys::Keys;
+pub use layouts::LayoutName;
 pub use locking::Locking;
 pub use notices::LockScreenNotice;
+pub use recent::remember_layouts;
 
 use std::env;
 use std::fs;
@@ -33,6 +37,7 @@ const LOCK_MATERIAL: &str = "/com/lantharos/kestrel/lock-screen-material";
 const TILE_ORDER: &str = "/com/lantharos/kestrel/quick-tile-order";
 const TILES_REMOVED: &str = "/com/lantharos/kestrel/quick-tiles-removed";
 const INPUT_SOURCES: &str = "/org/gnome/desktop/input-sources/sources";
+const RECENT_SOURCES: &str = "/org/gnome/desktop/input-sources/mru-sources";
 const SCREEN_KEYBOARD: &str = "/org/gnome/desktop/a11y/applications/screen-keyboard-enabled";
 const DEFAULT_REMOVED: [&str; 3] = ["screenshot", "settings", "lock"];
 
@@ -51,6 +56,8 @@ pub struct Settings {
     pub lock_material: String,
     pub keys: Keys,
     pub layouts: Vec<String>,
+    pub layout_names: Vec<LayoutName>,
+    pub recent_layouts: Vec<String>,
     pub screen_keyboard: bool,
 }
 
@@ -92,12 +99,22 @@ impl Watcher {
             return Settings::defaults();
         };
         let string = |key: &str| table.get::<String>(key).ok();
+        let xkb = |key: &str| -> Vec<String> {
+            table
+                .get::<Vec<(String, String)>>(key)
+                .unwrap_or_default()
+                .into_iter()
+                .filter(|(kind, _)| kind == "xkb")
+                .map(|(_, layout)| layout)
+                .collect()
+        };
         let dark = string(COLOR_SCHEME).as_deref() == Some("prefer-dark");
         let wallpaper = dark
             .then(|| string(PICTURE_DARK))
             .flatten()
             .or_else(|| string(PICTURE))
             .and_then(|picture| uri::to_path(&picture));
+        let chosen = xkb(INPUT_SOURCES);
         Settings {
             wallpaper,
             pinned: table.get::<Vec<String>>(PINNED).unwrap_or_default(),
@@ -114,13 +131,9 @@ impl Watcher {
                 .unwrap_or_else(|_| default_removed()),
             lock_material: string(LOCK_MATERIAL).unwrap_or_else(default_material),
             keys: Keys::read(string, |key| table.get::<Vec<String>>(key).ok()),
-            layouts: table
-                .get::<Vec<(String, String)>>(INPUT_SOURCES)
-                .unwrap_or_default()
-                .into_iter()
-                .filter(|(kind, _)| kind == "xkb")
-                .map(|(_, layout)| layout)
-                .collect(),
+            layout_names: layouts::named(&chosen),
+            layouts: chosen,
+            recent_layouts: xkb(RECENT_SOURCES),
             screen_keyboard: table.get::<bool>(SCREEN_KEYBOARD).unwrap_or(false),
         }
     }

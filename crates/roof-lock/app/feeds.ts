@@ -1,12 +1,15 @@
 import { feed } from "@lantharos/adler";
 
 import type { Battery } from "../../../app/battery.ts";
+import type { LayoutName } from "../../../app/layouts.ts";
 
 export interface Desktop {
   dark: boolean;
   twelveHour: boolean;
   wallpaper: string | null;
   lockMaterial: string;
+  layoutNames: LayoutName[];
+  keys: { nextLayout: string[]; previousLayout: string[] };
 }
 
 export interface Account {

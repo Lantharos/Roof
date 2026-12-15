@@ -9,6 +9,7 @@ const disabled = tw("flex items-center gap-2.5 px-2.5 py-[9px] rounded-xl opacit
 
 export interface RowProps {
   label: string;
+  detail?: string;
   enabled: boolean;
   lit: () => boolean;
   leading: (MenuIcon | null)[];
@@ -34,6 +35,7 @@ export function Row(props: RowProps) {
         <Slot icon={icon} />
       ))}
       <view class="grow text-[13px] font-medium text-menu-ink">{props.label}</view>
+      {props.detail && <view class="text-xs font-medium text-menu-ink/55">{props.detail}</view>}
       {props.trailing && <Slot icon={{ src: symbol(props.trailing), symbolic: true }} />}
     </view>
   );

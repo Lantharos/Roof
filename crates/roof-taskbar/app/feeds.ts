@@ -1,6 +1,7 @@
 import { feed } from "@lantharos/adler";
 
 import type { Battery } from "../../../app/battery.ts";
+import type { LayoutName } from "../../../app/layouts.ts";
 
 export interface Folder {
   name: string;
@@ -23,6 +24,7 @@ export interface Desktop {
   tilesRemoved: string[];
   tilesCustomized: boolean;
   keys: Keys;
+  layoutNames: LayoutName[];
 }
 
 export interface Keys {

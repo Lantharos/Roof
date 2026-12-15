@@ -48,8 +48,16 @@ impl Feed for DesktopFeed {
                     "notifications": settings.keys.notifications,
                     "quick": settings.keys.quick,
                     "lock": settings.keys.lock,
+                    "nextLayout": settings.keys.next_layout,
+                    "previousLayout": settings.keys.previous_layout,
                 },
                 "layouts": settings.layouts,
+                "layoutNames": settings.layout_names.iter().map(|named| json!({
+                    "layout": named.layout,
+                    "name": named.name,
+                    "short": named.short,
+                })).collect::<Vec<_>>(),
+                "recentLayouts": settings.recent_layouts,
                 "screenKeyboard": settings.screen_keyboard,
             })
             .to_string(),
