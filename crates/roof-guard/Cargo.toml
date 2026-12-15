@@ -8,8 +8,11 @@ repository.workspace = true
 
 [dependencies]
 async-process.workspace = true
+event-listener.workspace = true
 futures-lite.workspace = true
 kestrel-protocols.workspace = true
+luft-identity.workspace = true
+luft-shelter.workspace = true
 roof-settings.workspace = true
 rustix.workspace = true
 serde_json.workspace = true

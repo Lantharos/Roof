@@ -20,9 +20,10 @@ pub(crate) struct Prompt {
 }
 
 impl Prompt {
-    pub(crate) fn from_args() -> Option<Self> {
+    pub(crate) fn from_args() -> Option<(Self, Vec<Box<dyn Feed>>)> {
         let mut args = env::args().skip(1);
         let mut screenshot = None;
+        let mut companions = Vec::new();
         let shown = match args.next()?.as_str() {
             "pick" => {
                 let path = args.next()?;
@@ -61,16 +62,22 @@ impl Prompt {
                     "multiple": args.next().as_deref() == Some("multiple"),
                 })
             }
+            "polkit" => {
+                let (shown, feeds) = crate::polkit::read()?;
+                companions = feeds;
+                shown
+            }
             _ => return None,
         };
-        Some(Self {
+        let prompt = Self {
             kind: shown["kind"].as_str()?.to_owned(),
             picture: shown["picture"].as_str().unwrap_or_default().to_owned(),
             lists_windows: shown["windows"] == true,
             shown: Some(shown.to_string()),
             screenshot,
             loupe: None,
-        })
+        };
+        Some((prompt, companions))
     }
 
     pub(crate) fn kind(&self) -> &str {

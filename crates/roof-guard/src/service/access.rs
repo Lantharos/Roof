@@ -27,7 +27,7 @@ impl Access {
         let args = [
             "access", &app_id, &title, &subtitle, &body, &grant, &deny, &icon,
         ];
-        Ok(self.0.show(&request, &args).await?["allow"] == true)
+        Ok(self.0.show(&request, &args, None).await?["allow"] == true)
     }
 
     fn cancel(&self, request: String) {

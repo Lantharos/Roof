@@ -1,4 +1,5 @@
 mod pick;
+mod polkit;
 mod preview;
 mod prompt;
 mod updates;
@@ -7,7 +8,8 @@ use adler::{AppOptions, Edges, Feed, KeyboardMode, Layer, LayerOptions, Role, ru
 use roof_settings::{Account, DesktopFeed};
 
 fn main() -> Result<(), adler::Error> {
-    let prompt = prompt::Prompt::from_args().ok_or("roof-prompt needs a kind and its details")?;
+    let (prompt, companions) =
+        prompt::Prompt::from_args().ok_or("roof-prompt needs a kind and its details")?;
     let mut feeds: Vec<Box<dyn Feed>> = vec![Box::new(DesktopFeed::new()?)];
     match prompt.kind() {
         "account" => feeds.push(Box::new(Account)),
@@ -15,6 +17,7 @@ fn main() -> Result<(), adler::Error> {
         "wallpaper" => feeds.push(Box::new(preview::Preview::start(prompt.picture())?)),
         _ => {}
     }
+    feeds.extend(companions);
     let lists_windows = prompt.lists_windows();
     feeds.push(Box::new(prompt));
     run_script(

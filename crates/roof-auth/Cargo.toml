@@ -1,0 +1,18 @@
+[package]
+name = "roof-auth"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+adler.workspace = true
+futures-lite.workspace = true
+roof-status.workspace = true
+rustix.workspace = true
+serde_json.workspace = true
+zbus.workspace = true
+
+[lints]
+workspace = true

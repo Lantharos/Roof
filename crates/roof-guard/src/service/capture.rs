@@ -45,7 +45,7 @@ impl Capture {
         if multiple {
             args.push("multiple");
         }
-        Ok(chosen(&self.0.show(&request, &args).await?))
+        Ok(chosen(&self.0.show(&request, &args, None).await?))
     }
 
     async fn pick_color(
@@ -63,7 +63,7 @@ impl Capture {
             .collect();
         let said = self
             .0
-            .show(&request, &["pick", &screenshot, &layout])
+            .show(&request, &["pick", &screenshot, &layout], None)
             .await?;
         let channel = |index: usize| said["color"][index].as_f64();
         Ok(match (channel(0), channel(1), channel(2)) {

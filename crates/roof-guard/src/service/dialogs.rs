@@ -21,7 +21,9 @@ impl Dialogs {
         connection: &zbus::Connection,
     ) -> fdo::Result<Value> {
         refuse_sandboxed(header, connection, REFUSAL).await?;
-        self.0.show(request, &["dialog", &asked.to_string()]).await
+        self.0
+            .show(request, &["dialog", &asked.to_string()], None)
+            .await
     }
 
     async fn confirm(

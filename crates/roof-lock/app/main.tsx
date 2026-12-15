@@ -8,16 +8,16 @@ import { desktop, session } from "./feeds.ts";
 import { layoutFor } from "./layout.ts";
 import { Notices } from "./notices.tsx";
 import { followNotices, LockNotice } from "./osd.tsx";
-import { conversation } from "./prompt/conversation.ts";
+import { conversation } from "../../../app/sign-in/conversation.ts";
 import { LiftedInterface, lift } from "./lift.tsx";
-import { Prompt } from "./prompt/prompt.tsx";
+import { Prompt } from "./prompt.tsx";
 import { Shade, shade } from "./shade.tsx";
 
 followScheme(desktop);
 followNotices();
 
 const [awake, setAwake] = createSignal(false);
-const talk = conversation(lift);
+const talk = conversation("unlock", lift);
 const layout = () => layoutFor(screen().height);
 
 const wake = () => {

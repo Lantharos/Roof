@@ -73,7 +73,7 @@ function Printing(props: { details: PrintDetails; title: string }) {
   ];
   const back: Choice[] = [{ label: "Back", pick: () => setPicking(null) }];
   return (
-    <Dialog icon="printer" title={props.title} wide choices={() => (picking() ? back : formChoices)}>
+    <Dialog icon="printer" title={props.title} size="wide" choices={() => (picking() ? back : formChoices)}>
       {() => {
         const shown = picking();
         if (shown === "printer") {
@@ -138,7 +138,7 @@ export function Print(props: { prompt: PrintPrompt }) {
       icon="printer"
       title={title}
       description="No printers were found. You can add one in Settings."
-      wide
+      size="wide"
       choices={[
         { label: "Cancel", pick: () => post("answer", {}) },
         {

@@ -1,6 +1,8 @@
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
+use event_listener::Event;
+
 use zbus::object_server::SignalEmitter;
 use zbus::{Connection, connection, interface};
 
@@ -12,6 +14,7 @@ const PATH: &str = "/org/gnome/ScreenSaver";
 #[derive(Default)]
 pub(crate) struct Shield {
     since: Mutex<Option<Instant>>,
+    lifted: Event,
 }
 
 impl Shield {
@@ -21,6 +24,18 @@ impl Shield {
 
     pub(crate) fn locked(&self) -> bool {
         self.since().is_some()
+    }
+
+    /// Waits until the screen isn't locked, so nothing asks for attention
+    /// behind the lock screen.
+    pub(crate) async fn unlocked(&self) {
+        while self.locked() {
+            let lifted = self.lifted.listen();
+            if !self.locked() {
+                return;
+            }
+            lifted.await;
+        }
     }
 }
 
@@ -65,6 +80,9 @@ pub(crate) async fn serve(requests: Requests, shield: Arc<Shield>) -> zbus::Resu
 
 pub(crate) fn announce(connection: &Connection, shield: &Shield, active: bool) {
     *shield.since.lock().expect("never poisoned") = active.then(Instant::now);
+    if !active {
+        shield.lifted.notify(usize::MAX);
+    }
     let emitted = zbus::block_on(async {
         let screensaver = connection
             .object_server()

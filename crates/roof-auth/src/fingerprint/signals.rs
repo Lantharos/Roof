@@ -6,6 +6,7 @@ use zbus::message::Type;
 use zbus::{Connection, MatchRule, MessageStream, OwnedVariant};
 
 use super::{Event, Verified};
+use crate::ways::Ways;
 
 const FPRINTD: &str = "net.reactivated.Fprint";
 const DEVICE: &str = "net.reactivated.Fprint.Device";
@@ -13,24 +14,14 @@ const LOGIN: &str = "org.freedesktop.login1";
 const LOGIN_PATH: &str = "/org/freedesktop/login1";
 const MANAGER: &str = "org.freedesktop.login1.Manager";
 const PROPERTIES: &str = "org.freedesktop.DBus.Properties";
-const SIGN_IN: &str = "com.lantharos.SignIn1";
-const SIGN_IN_PATH: &str = "/com/lantharos/SignIn1";
-const WITHOUT_SERVICE: [&str; 2] = ["fingerprint", "password"];
 
-pub(super) async fn enrolled(bus: &Connection, uid: u32) -> (bool, bool) {
-    let asked = bus
-        .call_method(Some(SIGN_IN), SIGN_IN_PATH, Some(SIGN_IN), "Ways", &uid)
-        .await
-        .and_then(|reply| reply.body().deserialize::<Vec<String>>());
-    let ways = asked
-        .inspect_err(|error| {
-            eprintln!("roof-lock: couldn't ask how this account signs in: {error}")
-        })
-        .ok()
-        .filter(|ways| !ways.is_empty())
-        .unwrap_or_else(|| WITHOUT_SERVICE.map(String::from).to_vec());
-    let has = |way: &str| ways.iter().any(|known| known == way);
-    (has("fingerprint"), has("password"))
+pub(super) async fn account(bus: &Connection, user: String, uid: u32) -> Event {
+    let ways = Ways::of(bus, uid).await;
+    Event::Account {
+        user,
+        enrolled: ways.has("fingerprint"),
+        password: ways.has("password"),
+    }
 }
 
 pub(super) async fn lid_closed(bus: &Connection) -> bool {

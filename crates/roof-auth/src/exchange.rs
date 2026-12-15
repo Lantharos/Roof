@@ -1,0 +1,86 @@
+use std::io;
+use std::sync::{Arc, Mutex};
+
+use serde_json::{Value, json};
+
+pub enum Reply {
+    Question { text: String, secret: bool },
+    Message { text: String, error: bool },
+    Success,
+    Failed { refused: bool, why: String },
+}
+
+impl Reply {
+    pub(crate) fn json(&self) -> Value {
+        match self {
+            Self::Question { text, secret } => {
+                json!({ "kind": "question", "text": text, "secret": secret })
+            }
+            Self::Message { text, error } => {
+                json!({ "kind": "message", "text": text, "error": error })
+            }
+            Self::Success => json!({ "kind": "success" }),
+            Self::Failed { refused, why } => {
+                json!({ "kind": "failed", "refused": refused, "why": why })
+            }
+        }
+    }
+}
+
+type Stopping = Box<dyn FnMut() + Send>;
+
+#[derive(Default)]
+struct Halted {
+    stopped: bool,
+    stopping: Option<Stopping>,
+}
+
+/// Ends a conversation blocked on the system from another thread, such as a
+/// fingerprint scan nobody makes, even one that hasn't reached the system yet.
+#[derive(Clone, Default)]
+pub struct Halt(Arc<Mutex<Halted>>);
+
+impl Halt {
+    pub fn stop(&self) {
+        let mut halted = self.halted();
+        halted.stopped = true;
+        if let Some(stopping) = &mut halted.stopping {
+            stopping();
+        }
+    }
+
+    pub(crate) fn resume(&self) {
+        self.halted().stopped = false;
+    }
+
+    pub(crate) fn release(&self) {
+        self.halted().stopping = None;
+    }
+
+    pub(crate) fn stopped(&self) -> bool {
+        self.halted().stopped
+    }
+
+    pub(crate) fn reached(&self, stopping: impl FnMut() + Send + 'static) -> io::Result<()> {
+        let mut halted = self.halted();
+        halted.stopping = Some(Box::new(stopping));
+        if halted.stopped {
+            return Err(io::Error::new(io::ErrorKind::Interrupted, "stopped"));
+        }
+        Ok(())
+    }
+
+    fn halted(&self) -> std::sync::MutexGuard<'_, Halted> {
+        self.0.lock().expect("never poisoned")
+    }
+}
+
+/// One sign-in conversation with the system's rules: it asks questions, says
+/// things along the way and ends in success or failure.
+pub trait Exchange: Send + 'static {
+    fn begin(&mut self, user: &str, way: Option<&str>) -> io::Result<Reply>;
+    fn respond(&mut self, answer: Vec<u8>) -> io::Result<Reply>;
+    fn acknowledge(&mut self) -> io::Result<Reply>;
+    fn cancel(&mut self) -> io::Result<()>;
+    fn halt(&self) -> Halt;
+}

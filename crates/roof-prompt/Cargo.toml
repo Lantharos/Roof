@@ -9,10 +9,13 @@ repository.workspace = true
 [dependencies]
 adler.workspace = true
 image.workspace = true
+luft-identity.workspace = true
 png.workspace = true
+roof-auth.workspace = true
 roof-settings.workspace = true
 rustix.workspace = true
 serde_json.workspace = true
+zbus.workspace = true
 
 [lints]
 workspace = true

@@ -1,3 +1,4 @@
+mod buses;
 mod dimmer;
 mod farewell;
 mod guard;

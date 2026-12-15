@@ -16,12 +16,16 @@ pub struct Person {
 
 impl Person {
     pub fn current() -> Option<Self> {
+        Self::with_uid(unsafe { libc::getuid() })
+    }
+
+    pub fn with_uid(uid: u32) -> Option<Self> {
         let mut entry: libc::passwd = unsafe { std::mem::zeroed() };
         let mut buffer = vec![0 as libc::c_char; BUFFER];
         let mut found = std::ptr::null_mut();
         let status = unsafe {
             libc::getpwuid_r(
-                libc::getuid(),
+                uid,
                 &mut entry,
                 buffer.as_mut_ptr(),
                 buffer.len(),

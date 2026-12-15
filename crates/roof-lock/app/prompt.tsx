@@ -1,11 +1,11 @@
 import { createSignal, onKey, symbol, type Accessor, type Style } from "@lantharos/adler";
 
-import { palette } from "../../../../app/palette.ts";
-import { account } from "../feeds.ts";
-import type { Conversation } from "./conversation.ts";
-import { Field } from "./field.tsx";
-import { fingerprint, fingerprintTold } from "./fingerprint.ts";
-import { shaker } from "./shake.ts";
+import { palette } from "../../../app/palette.ts";
+import { account } from "./feeds.ts";
+import type { Conversation } from "../../../app/sign-in/conversation.ts";
+import { Field } from "../../../app/sign-in/field.tsx";
+import { fingerprint, fingerprintTold } from "../../../app/sign-in/fingerprint.ts";
+import { shaker } from "../../../app/sign-in/shake.ts";
 
 const DROP = 40;
 

@@ -1,0 +1,148 @@
+import { after, createEffect, createSignal, feed, post, untrack } from "@lantharos/adler";
+
+import { isKnownMessage, isPasswordQuestion, messageText, questionHint, waitingIcon } from "./words.ts";
+
+const SUCCESS_HOLD = 320;
+
+export interface Told {
+  text: string;
+  warning: boolean;
+}
+
+export interface Waiting {
+  icon: string;
+  text: string;
+}
+
+type Reply =
+  | { kind: "question"; text: string; secret: boolean }
+  | { kind: "message"; text: string; error: boolean }
+  | { kind: "failed"; refused: boolean; why: string }
+  | { kind: "success" };
+
+export interface Begin {
+  user?: string;
+  way?: string;
+}
+
+export function conversation(topic: string, confirmed: () => void, starting: () => Begin = () => ({})) {
+  const reply = feed<Reply>(topic);
+  const failures = new Set<() => void>();
+  const [busy, setBusy] = createSignal(false);
+  const [hint, setHint] = createSignal("Password");
+  const [secret, setSecret] = createSignal(true);
+  const [told, setTold] = createSignal<Told | null>(null);
+  const [waiting, setWaiting] = createSignal<Waiting | null>(null);
+  let question: string | null = null;
+  let early: string | null = null;
+  let explained: string | null = null;
+  let answered = false;
+  let running = false;
+  let retrying = false;
+
+  const begin = () => {
+    question = null;
+    answered = false;
+    explained = null;
+    running = true;
+    setWaiting(null);
+    post(topic, { do: "begin", ...starting() });
+  };
+
+  createEffect(() => {
+    const said = reply();
+    if (!said) return;
+    untrack(() => {
+      switch (said.kind) {
+        case "question":
+          question = said.text;
+          retrying = false;
+          explained = null;
+          setWaiting(null);
+          setHint(questionHint(said.text));
+          setSecret(said.secret);
+          if (early !== null && said.secret) {
+            post(topic, { do: "answer", answer: early });
+            early = null;
+            return;
+          }
+          setBusy(false);
+          return;
+        case "message": {
+          const icon = waitingIcon(said.text);
+          if (!said.error && icon) return setWaiting({ icon, text: messageText(said.text) });
+          if (said.error && isKnownMessage(said.text)) explained = messageText(said.text);
+          if (!retrying || said.error) setTold({ text: messageText(said.text), warning: said.error });
+          return;
+        }
+        case "failed": {
+          if (!said.refused) console.warn(`Authentication did not complete: ${said.why}`);
+          const password = question !== null && isPasswordQuestion(question);
+          setTold({ text: explained ?? (password ? "That password didn’t work" : "That didn’t work. Try again."), warning: true });
+          setWaiting(null);
+          question = null;
+          early = null;
+          running = false;
+          setBusy(false);
+          failures.forEach((failed) => failed());
+          if (answered) {
+            retrying = true;
+            begin();
+          }
+          return;
+        }
+        case "success":
+          question = null;
+          after(SUCCESS_HOLD, confirmed);
+      }
+    });
+  });
+
+  return {
+    busy,
+    hint,
+    secret,
+    told,
+    waiting,
+    start() {
+      if (!running) begin();
+    },
+    restart() {
+      if (running) post(topic, { do: "cancel" });
+      early = null;
+      setBusy(false);
+      setTold(null);
+      begin();
+    },
+    stop() {
+      if (!running) return;
+      running = false;
+      early = null;
+      setBusy(false);
+      setWaiting(null);
+      post(topic, { do: "cancel" });
+    },
+    submit(text: string) {
+      if (busy() || (!text && secret())) return;
+      setBusy(true);
+      answered = true;
+      setTold(null);
+      if (question !== null) post(topic, { do: "answer", answer: text });
+      else {
+        early = text;
+        if (!running) begin();
+      }
+    },
+    showHint(text: string) {
+      if (question === null) setHint(text);
+    },
+    quiet() {
+      setTold(null);
+    },
+    failures(listener: () => void) {
+      failures.add(listener);
+    },
+  };
+}
+
+export type Conversation = ReturnType<typeof conversation>;

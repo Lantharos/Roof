@@ -21,6 +21,7 @@ const SESSION: &str = "roof-session";
 
 pub(crate) struct Guard {
     bus: Connection,
+    _system: Option<Connection>,
     shield: Arc<Shield>,
     inbox: Inbox,
     settings: Watcher,
@@ -47,22 +48,22 @@ impl Guard {
         let here = here.parent().expect("an executable lives in a folder");
         let (requests, inbox) = requests::channel()?;
         let shield = Arc::new(Shield::default());
-        let bus = zbus::block_on(screensaver::serve(requests.clone(), shield.clone()))?;
-        zbus::block_on(crate::service::serve(
-            &bus,
+        let buses = crate::buses::serve(
+            requests.clone(),
+            shield.clone(),
             here.join(PROMPT),
             here.join(SESSION),
-            shield.clone(),
-        ))?;
-        crate::farewell::follow(bus.clone(), requests.clone())?;
+        )?;
+        crate::farewell::follow(buses.session.clone(), requests.clone())?;
         crate::login::follow(requests)?;
         let settings = Watcher::new()?;
         let locking = settings.locking();
         let mut desk = Desk::connect()?;
         desk.watch(locking.idle);
         Ok(Self {
-            prompts: Prompts::new(here.join(PROMPT), bus.clone()),
-            bus,
+            prompts: Prompts::new(here.join(PROMPT), buses.session.clone()),
+            bus: buses.session,
+            _system: buses.system,
             shield,
             inbox,
             settings,

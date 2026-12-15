@@ -23,17 +23,10 @@ export interface Backdrop {
   clock: string | null;
 }
 
-export type Reply =
-  | { kind: "question"; text: string; secret: boolean }
-  | { kind: "message"; text: string; error: boolean }
-  | { kind: "failed"; refused: boolean; why: string }
-  | { kind: "success" };
-
 export const desktop = feed<Desktop>("desktop");
 export const battery = feed<Battery>("battery");
 export const account = feed<Account>("account");
 export const backdrop = feed<Backdrop>("backdrop");
-export const reply = feed<Reply>("unlock");
 export const session = feed<{ unlocked: boolean }>("session");
 export const notice = feed<Notice>("osd");
 export const powerMenu = feed<number>("powerMenu");

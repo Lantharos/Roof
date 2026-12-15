@@ -1,6 +1,6 @@
 import { createMemo, symbol, tw, type Accessor, type Style } from "@lantharos/adler";
 
-import { palette } from "../../../../app/palette.ts";
+import { palette } from "../palette.ts";
 
 const tool = tw("size-8 shrink-0 mr-0.5 items-center justify-center rounded-full hover:bg-fill-12 active:bg-fill-16");
 const go = tw("size-8 shrink-0 mr-1.5 items-center justify-center rounded-full bg-fill-16 hover:bg-fill-24 active:bg-fill-24 starting:opacity-0 starting:scale-70");
@@ -12,6 +12,7 @@ export interface FieldProps {
   revealed: Accessor<boolean>;
   waiting: Accessor<boolean>;
   offset: Accessor<number>;
+  wide?: boolean;
   reveal: () => void;
   submit: () => void;
 }
@@ -20,7 +21,7 @@ export function Field(props: FieldProps) {
   const typed = createMemo(() => props.text() !== "");
   const shown = () => (props.secret() && !props.revealed() ? "•".repeat([...props.text()].length) : props.text());
   const style = (): Style => ({
-    width: 300,
+    width: props.wide ? "100%" : 300,
     height: 44,
     radius: 999,
     direction: "row",

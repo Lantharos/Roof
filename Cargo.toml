@@ -12,12 +12,16 @@ repository = "https://github.com/Lantharos/Roof"
 [workspace.dependencies]
 async-channel = "2.5"
 async-process = "2.6"
+event-listener = "5.4"
 adler = { path = "../adler/crates/adler" }
 gvdb = "0.10"
+roof-auth = { path = "crates/roof-auth" }
 roof-settings = { path = "crates/roof-settings" }
 roof-status = { path = "crates/roof-status" }
 rustix = { version = "1.1", features = ["event", "fs", "pipe", "process"] }
 futures-lite = "2"
+luft-identity = { git = "https://github.com/Lantharos/Luft" }
+luft-shelter = { git = "https://github.com/Lantharos/Luft" }
 kestrel-protocols = { git = "https://github.com/Lantharos/Kestrel", features = ["client"] }
 libc = "0.2"
 libpulse-binding = "2.30"

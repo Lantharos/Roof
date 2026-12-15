@@ -28,6 +28,27 @@ export interface AccessPrompt {
   icon: string;
 }
 
+export interface Administrator {
+  uid: number;
+  user: string;
+  name: string | null;
+  icon: string | null;
+  ways: string[];
+  passwordless: boolean;
+}
+
+export type Launcher = { app: string } | { program: string };
+
+export interface PolkitPrompt {
+  kind: "polkit";
+  message: string;
+  icon: string;
+  launchers: Launcher[];
+  people: Administrator[];
+  chosen: number;
+  choosing: boolean;
+}
+
 export interface PickPrompt {
   kind: "pick";
 }
@@ -84,6 +105,7 @@ export type Prompt =
   | ShortcutsPrompt
   | CapturePrompt
   | AccessPrompt
+  | PolkitPrompt
   | PickPrompt
   | AccountPrompt
   | AppsPrompt

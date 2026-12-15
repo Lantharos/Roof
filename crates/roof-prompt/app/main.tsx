@@ -10,6 +10,7 @@ import { Apps } from "./portal/apps.tsx";
 import { Usb } from "./portal/usb.tsx";
 import { Wallpaper } from "./portal/wallpaper.tsx";
 import { Print, TurnPages } from "./print/print.tsx";
+import { Polkit } from "./polkit/polkit.tsx";
 import { Shortcuts } from "./shortcuts.tsx";
 
 followScheme(desktop);
@@ -28,6 +29,8 @@ function Shown(props: { prompt: Prompt }) {
       return <Access prompt={shown} />;
     case "capture":
       return <Capture prompt={shown} />;
+    case "polkit":
+      return <Polkit prompt={shown} />;
     case "account":
       return <Account prompt={shown} />;
     case "apps":
