@@ -49,6 +49,8 @@ impl Feed for DesktopFeed {
                     "quick": settings.keys.quick,
                     "lock": settings.keys.lock,
                 },
+                "layouts": settings.layouts,
+                "screenKeyboard": settings.screen_keyboard,
             })
             .to_string(),
         };

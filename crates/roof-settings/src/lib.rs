@@ -32,6 +32,8 @@ const SHOW_BANNERS: &str = "/org/gnome/desktop/notifications/show-banners";
 const LOCK_MATERIAL: &str = "/com/lantharos/kestrel/lock-screen-material";
 const TILE_ORDER: &str = "/com/lantharos/kestrel/quick-tile-order";
 const TILES_REMOVED: &str = "/com/lantharos/kestrel/quick-tiles-removed";
+const INPUT_SOURCES: &str = "/org/gnome/desktop/input-sources/sources";
+const SCREEN_KEYBOARD: &str = "/org/gnome/desktop/a11y/applications/screen-keyboard-enabled";
 const DEFAULT_REMOVED: [&str; 3] = ["screenshot", "settings", "lock"];
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -48,6 +50,8 @@ pub struct Settings {
     pub tiles_customized: bool,
     pub lock_material: String,
     pub keys: Keys,
+    pub layouts: Vec<String>,
+    pub screen_keyboard: bool,
 }
 
 pub struct Watcher {
@@ -110,6 +114,14 @@ impl Watcher {
                 .unwrap_or_else(|_| default_removed()),
             lock_material: string(LOCK_MATERIAL).unwrap_or_else(default_material),
             keys: Keys::read(string, |key| table.get::<Vec<String>>(key).ok()),
+            layouts: table
+                .get::<Vec<(String, String)>>(INPUT_SOURCES)
+                .unwrap_or_default()
+                .into_iter()
+                .filter(|(kind, _)| kind == "xkb")
+                .map(|(_, layout)| layout)
+                .collect(),
+            screen_keyboard: table.get::<bool>(SCREEN_KEYBOARD).unwrap_or(false),
         }
     }
 }

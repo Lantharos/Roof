@@ -1,0 +1,21 @@
+[package]
+name = "roof-keyboard"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+adler.workspace = true
+kbvm = "0.2"
+kestrel-protocols = { git = "https://github.com/Lantharos/Kestrel", features = ["client"] }
+roof-settings.workspace = true
+rustix.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+wayland-client = "0.31"
+wayland-protocols-misc = { version = "0.3", features = ["client"] }
+
+[lints]
+workspace = true

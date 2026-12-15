@@ -52,7 +52,9 @@ version = "0.1.0"
 dependencies = [
  "bytemuck",
  "parley",
+ "skrifa",
  "swash",
+ "tiny-skia",
 ]
 
 [[package]]
@@ -1103,7 +1105,7 @@ dependencies = [
 [[package]]
 name = "kestrel-protocols"
 version = "0.1.0"
-source = "git+https://github.com/Lantharos/Kestrel#80f479cfd7b549458e0dc0771b2810f10ca9803c"
+source = "git+https://github.com/Lantharos/Kestrel#47a6dcc99c51d5f81b6e91408e809c94fc8c2b57"
 dependencies = [
  "bitflags",
  "wayland-backend",
@@ -1741,6 +1743,21 @@ dependencies = [
  "wayland-client",
  "wayland-protocols",
  "zbus",
+]
+
+[[package]]
+name = "roof-keyboard"
+version = "0.1.0"
+dependencies = [
+ "adler",
+ "kbvm",
+ "kestrel-protocols",
+ "roof-settings",
+ "rustix 1.1.6",
+ "serde",
+ "serde_json",
+ "wayland-client",
+ "wayland-protocols-misc",
 ]
 
 [[package]]
@@ -2439,6 +2456,19 @@ dependencies = [
  "bitflags",
  "wayland-backend",
  "wayland-client",
+ "wayland-scanner",
+]
+
+[[package]]
+name = "wayland-protocols-misc"
+version = "0.3.12"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6e9567599ef23e09b8dad6e429e5738d4509dfc46b3b21f32841a304d16b29c8"
+dependencies = [
+ "bitflags",
+ "wayland-backend",
+ "wayland-client",
+ "wayland-protocols",
  "wayland-scanner",
 ]
 

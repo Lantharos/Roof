@@ -7,6 +7,7 @@ Roof is the shell of [Luft](https://luft.computer): the wallpaper, the taskbar a
 | `roof` | Starts every part of the shell |
 | `roof-wallpaper` | The wallpaper picked in Settings, for light and dark style |
 | `roof-taskbar` | Pinned and open apps that open files dropped on them, Start, tray apps, quick settings, notifications, the calendar, window title bars and the shortcuts that open them, written in TSX |
+| `roof-keyboard` | The on-screen keyboard, shown when a text field is focused on a touchscreen or when it is turned on in Settings, with layouts, emoji and accented letters, written in TSX |
 | `roof-lock` | The lock screen on every display, with the clock, the unlock prompt, fingerprint unlocking, notifications and media controls, the battery, the glass picked in Settings and the power and accessibility menus |
 | `roof-guard` | Dims the screen after the idle time picked in Settings and locks it once dark, locks before sleeping and when asked through `org.gnome.ScreenSaver`, and restarts the lock screen if it stops. Asks before an app takes every shortcut, hands activation tokens to processes the app in front started through `com.lantharos.Roof.Activation`, and opens the screen picker and permission dialogs for luft-portal through `com.lantharos.Roof.Capture` and `com.lantharos.Roof.Access` |
 | `roof-dim` | The fade to black before the session locks itself |

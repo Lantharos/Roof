@@ -1,0 +1,178 @@
+use std::time::Instant;
+
+use kestrel_protocols::input_mode::client::{
+    kestrel_input_mode_manager_v1::KestrelInputModeManagerV1,
+    kestrel_input_mode_v1::{self, KestrelInputModeV1},
+};
+use wayland_client::globals::GlobalListContents;
+use wayland_client::protocol::{wl_keyboard::KeyState, wl_registry::WlRegistry, wl_seat::WlSeat};
+use wayland_client::{Connection, Dispatch, QueueHandle, WEnum, delegate_noop};
+use wayland_protocols_misc::zwp_input_method_v2::client::{
+    zwp_input_method_manager_v2::ZwpInputMethodManagerV2,
+    zwp_input_method_v2::{self, ZwpInputMethodV2},
+};
+use wayland_protocols_misc::zwp_virtual_keyboard_v1::client::{
+    zwp_virtual_keyboard_manager_v1::ZwpVirtualKeyboardManagerV1,
+    zwp_virtual_keyboard_v1::ZwpVirtualKeyboardV1,
+};
+
+use super::keys::Keys;
+
+#[derive(Clone, Default, PartialEq, Eq)]
+pub(super) struct Field {
+    pub(super) active: bool,
+    pub(super) activations: u32,
+    pub(super) purpose: u32,
+    pub(super) hints: u32,
+    pub(super) before: String,
+}
+
+pub(super) struct Method {
+    method: ZwpInputMethodV2,
+    keyboard: ZwpVirtualKeyboardV1,
+    keys: Keys,
+    started: Instant,
+    dones: u32,
+    pending: Field,
+    field: Field,
+    shown_field: Option<Field>,
+    touch: bool,
+    shown_touch: Option<bool>,
+    pub(super) unavailable: bool,
+}
+
+impl Method {
+    pub(super) fn new(
+        method: ZwpInputMethodV2,
+        keyboard: ZwpVirtualKeyboardV1,
+        keys: Keys,
+    ) -> Self {
+        Self {
+            method,
+            keyboard,
+            keys,
+            started: Instant::now(),
+            dones: 0,
+            pending: Field::default(),
+            field: Field::default(),
+            shown_field: None,
+            touch: false,
+            shown_touch: None,
+            unavailable: false,
+        }
+    }
+
+    pub(super) fn take_field(&mut self) -> Option<Field> {
+        (self.shown_field.as_ref() != Some(&self.field)).then(|| {
+            self.shown_field = Some(self.field.clone());
+            self.field.clone()
+        })
+    }
+
+    pub(super) fn take_touch(&mut self) -> Option<bool> {
+        (self.shown_touch != Some(self.touch)).then(|| {
+            self.shown_touch = Some(self.touch);
+            self.touch
+        })
+    }
+
+    pub(super) fn commit(&self, text: String) {
+        self.method.commit_string(text);
+        self.method.commit(self.dones);
+    }
+
+    pub(super) fn press(&self, keyval: u32, pressed: bool, modifiers: &[u32]) {
+        let Some(code) = self.keys.code(keyval) else {
+            return;
+        };
+        let mask = self.keys.mask(modifiers);
+        let time = self.started.elapsed().as_millis() as u32;
+        if pressed && mask != 0 {
+            self.keyboard.modifiers(mask, 0, 0, 0);
+        }
+        let state = if pressed {
+            KeyState::Pressed
+        } else {
+            KeyState::Released
+        };
+        self.keyboard.key(time, code, state.into());
+        if !pressed && mask != 0 {
+            self.keyboard.modifiers(0, 0, 0, 0);
+        }
+    }
+}
+
+impl Dispatch<ZwpInputMethodV2, ()> for Method {
+    fn event(
+        method: &mut Self,
+        _: &ZwpInputMethodV2,
+        event: zwp_input_method_v2::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        match event {
+            zwp_input_method_v2::Event::Activate => {
+                method.pending = Field {
+                    active: true,
+                    activations: method.pending.activations.wrapping_add(1),
+                    ..Field::default()
+                };
+            }
+            zwp_input_method_v2::Event::Deactivate => method.pending.active = false,
+            zwp_input_method_v2::Event::SurroundingText { text, cursor, .. } => {
+                method.pending.before = text.get(..cursor as usize).unwrap_or_default().to_owned();
+            }
+            zwp_input_method_v2::Event::ContentType { hint, purpose } => {
+                method.pending.hints = raw(hint, |hint| hint.bits());
+                method.pending.purpose = raw(purpose, u32::from);
+            }
+            zwp_input_method_v2::Event::Done => {
+                method.dones = method.dones.wrapping_add(1);
+                method.field = method.pending.clone();
+            }
+            zwp_input_method_v2::Event::Unavailable => method.unavailable = true,
+            _ => {}
+        }
+    }
+}
+
+fn raw<T>(value: WEnum<T>, bits: impl Fn(T) -> u32) -> u32 {
+    match value {
+        WEnum::Value(value) => bits(value),
+        WEnum::Unknown(unknown) => unknown,
+    }
+}
+
+impl Dispatch<KestrelInputModeV1, ()> for Method {
+    fn event(
+        method: &mut Self,
+        _: &KestrelInputModeV1,
+        event: kestrel_input_mode_v1::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        if let kestrel_input_mode_v1::Event::Touch { touch } = event {
+            method.touch = touch != 0;
+        }
+    }
+}
+
+impl Dispatch<WlRegistry, GlobalListContents> for Method {
+    fn event(
+        _: &mut Self,
+        _: &WlRegistry,
+        _: wayland_client::protocol::wl_registry::Event,
+        _: &GlobalListContents,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+    }
+}
+
+delegate_noop!(Method: ignore WlSeat);
+delegate_noop!(Method: ZwpInputMethodManagerV2);
+delegate_noop!(Method: ZwpVirtualKeyboardManagerV1);
+delegate_noop!(Method: ZwpVirtualKeyboardV1);
+delegate_noop!(Method: KestrelInputModeManagerV1);
