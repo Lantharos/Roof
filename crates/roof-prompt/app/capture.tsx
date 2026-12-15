@@ -8,6 +8,8 @@ import type { CapturePrompt } from "./feeds.ts";
 interface Source {
   kind: "output" | "window";
   id: string;
+  appId: string;
+  title: string;
   label: string;
   icon: string;
   tinted: boolean;
@@ -21,6 +23,8 @@ function sources(prompt: CapturePrompt): Source[] {
     ? outputs().map((output) => ({
         kind: "output",
         id: output.name,
+        appId: "",
+        title: "",
         label: output.main && outputs().length > 1 ? `${output.description || output.name} (main)` : output.description || output.name,
         icon: symbol("video-display"),
         tinted: true,
@@ -30,6 +34,8 @@ function sources(prompt: CapturePrompt): Source[] {
     ? toplevels().map((window) => ({
         kind: "window",
         id: window.identifier,
+        appId: window.appId,
+        title: window.title,
         label: window.title || window.name,
         icon: window.icon || window.windowIcon || symbol("application-x-executable"),
         tinted: !(window.icon || window.windowIcon),
@@ -52,9 +58,11 @@ export function Capture(props: { prompt: CapturePrompt }) {
     setChosen(isChosen(source) ? chosen().filter((picked) => !(picked.kind === source.kind && picked.id === source.id)) : [...chosen(), source]);
   };
   const name = named(prompt.appId);
-  const words = prompt.screenshot
-    ? { icon: "camera-photo", title: `Let ${name.object} take a screenshot?`, description: `${name.subject} will get a picture of what you choose.`, confirm: "Take screenshot" }
-    : { icon: "screen-shared", title: `Share your screen with ${name.object}?`, description: `${name.subject} will be able to see what you choose.`, confirm: "Share" };
+  const words = {
+    screenshot: { icon: "camera-photo", title: `Let ${name.object} take a screenshot?`, description: `${name.subject} will get a picture of what you choose.`, confirm: "Take screenshot" },
+    screencast: { icon: "screen-shared", title: `Share your screen with ${name.object}?`, description: `${name.subject} will be able to see what you choose.`, confirm: "Share" },
+    remote: { icon: "screen-shared", title: `Let ${name.object} control your computer?`, description: `${name.subject} will see what you choose and can use your mouse and keyboard.`, confirm: "Allow" },
+  }[prompt.purpose];
   return (
     <Dialog
       icon={words.icon}
@@ -65,7 +73,7 @@ export function Capture(props: { prompt: CapturePrompt }) {
         {
           label: words.confirm,
           enabled: () => chosen().length > 0,
-          pick: () => post("answer", { sources: chosen().map(({ kind, id }) => ({ kind, id })) }),
+          pick: () => post("answer", { sources: chosen().map(({ kind, id, appId, title }) => ({ kind, id, appId, title })) }),
         },
       ]}
     >

@@ -1,3 +1,4 @@
+mod pick;
 mod prompt;
 
 use adler::{AppOptions, Edges, KeyboardMode, Layer, LayerOptions, Role, run_script};

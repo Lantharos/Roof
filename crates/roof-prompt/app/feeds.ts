@@ -8,7 +8,7 @@ export interface ShortcutsPrompt {
 
 export interface CapturePrompt {
   kind: "capture";
-  screenshot: boolean;
+  purpose: "screenshot" | "screencast" | "remote";
   appId: string;
   displays: boolean;
   windows: boolean;
@@ -26,7 +26,16 @@ export interface AccessPrompt {
   icon: string;
 }
 
-export type Prompt = ShortcutsPrompt | CapturePrompt | AccessPrompt;
+export interface PickPrompt {
+  kind: "pick";
+}
+
+export interface Loupe {
+  grid: string[];
+  color: string;
+}
+
+export type Prompt = ShortcutsPrompt | CapturePrompt | AccessPrompt | PickPrompt;
 
 export interface Desktop {
   dark: boolean;
@@ -34,3 +43,4 @@ export interface Desktop {
 
 export const prompt = feed<Prompt>("prompt");
 export const desktop = feed<Desktop>("desktop");
+export const loupe = feed<Loupe>("loupe");

@@ -3,7 +3,9 @@ use std::io::Write;
 use std::os::fd::BorrowedFd;
 
 use adler::{Feed, Update};
-use serde_json::json;
+use serde_json::{Value, json};
+
+use crate::pick::Screenshot;
 
 const DISPLAYS: u32 = 1;
 const WINDOWS: u32 = 2;
@@ -11,12 +13,20 @@ const WINDOWS: u32 = 2;
 pub(crate) struct Prompt {
     shown: Option<String>,
     lists_windows: bool,
+    screenshot: Option<Screenshot>,
+    loupe: Option<String>,
 }
 
 impl Prompt {
     pub(crate) fn from_args() -> Option<Self> {
         let mut args = env::args().skip(1);
+        let mut screenshot = None;
         let shown = match args.next()?.as_str() {
+            "pick" => {
+                let path = args.next()?;
+                screenshot = Some(Screenshot::load(&path, &args.next()?)?);
+                json!({ "kind": "pick" })
+            }
             "shortcuts" => json!({
                 "kind": "shortcuts",
                 "appId": args.next().unwrap_or_default(),
@@ -41,7 +51,7 @@ impl Prompt {
                 let types: u32 = args.next()?.parse().ok()?;
                 json!({
                     "kind": "capture",
-                    "screenshot": purpose == "screenshot",
+                    "purpose": purpose,
                     "appId": app_id,
                     "displays": types & DISPLAYS != 0,
                     "windows": types & WINDOWS != 0,
@@ -53,6 +63,8 @@ impl Prompt {
         Some(Self {
             lists_windows: shown["windows"] == true,
             shown: Some(shown.to_string()),
+            screenshot,
+            loupe: None,
         })
     }
 
@@ -67,23 +79,37 @@ impl Feed for Prompt {
     }
 
     fn read(&mut self) -> Vec<Update> {
-        self.shown
-            .take()
-            .map(|json| Update {
-                topic: "prompt",
-                json,
-            })
-            .into_iter()
-            .collect()
+        let shown = self.shown.take().map(|json| Update {
+            topic: "prompt",
+            json,
+        });
+        let loupe = self.loupe.take().map(|json| Update {
+            topic: "loupe",
+            json,
+        });
+        shown.into_iter().chain(loupe).collect()
     }
 
     fn receive(&mut self, topic: &str, json: &str) -> bool {
-        if topic != "answer" {
-            return false;
+        let asked = || serde_json::from_str::<Value>(json).unwrap_or(Value::Null);
+        match (topic, &self.screenshot) {
+            ("look", Some(screenshot)) => {
+                self.loupe = screenshot.look(&asked()).map(|loupe| loupe.to_string());
+                self.loupe.is_some()
+            }
+            ("pick", Some(screenshot)) => {
+                let picked = screenshot.pick(&asked()).unwrap_or(Value::Null);
+                answer(&picked.to_string())
+            }
+            ("answer", _) => answer(json),
+            _ => false,
         }
-        let mut stdout = std::io::stdout().lock();
-        let _ = writeln!(stdout, "{json}");
-        let _ = stdout.flush();
-        std::process::exit(0);
     }
+}
+
+fn answer(json: &str) -> ! {
+    let mut stdout = std::io::stdout().lock();
+    let _ = writeln!(stdout, "{json}");
+    let _ = stdout.flush();
+    std::process::exit(0);
 }
