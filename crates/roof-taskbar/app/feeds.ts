@@ -23,6 +23,7 @@ export interface Desktop {
   tileOrder: string[];
   tilesRemoved: string[];
   tilesCustomized: boolean;
+  enlargedApps: string[];
   keys: Keys;
   layoutNames: LayoutName[];
 }

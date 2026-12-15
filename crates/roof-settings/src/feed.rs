@@ -43,6 +43,7 @@ impl Feed for DesktopFeed {
                 "tilesRemoved": settings.tiles_removed,
                 "tilesCustomized": settings.tiles_customized,
                 "lockMaterial": settings.lock_material,
+                "enlargedApps": settings.enlarged_apps,
                 "keys": {
                     "start": settings.keys.start,
                     "notifications": settings.keys.notifications,

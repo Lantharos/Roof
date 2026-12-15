@@ -40,6 +40,8 @@ const INPUT_SOURCES: &str = "/org/gnome/desktop/input-sources/sources";
 const RECENT_SOURCES: &str = "/org/gnome/desktop/input-sources/mru-sources";
 const SCREEN_KEYBOARD: &str = "/org/gnome/desktop/a11y/applications/screen-keyboard-enabled";
 const DEFAULT_REMOVED: [&str; 3] = ["screenshot", "settings", "lock"];
+const ENLARGED_APPS: &str = "/com/lantharos/kestrel/x11-upscaled-apps";
+const DEFAULT_ENLARGED: [&str; 4] = ["XCalc", "XClock", "XEyes", "Xmessage"];
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Settings {
@@ -59,6 +61,7 @@ pub struct Settings {
     pub layout_names: Vec<LayoutName>,
     pub recent_layouts: Vec<String>,
     pub screen_keyboard: bool,
+    pub enlarged_apps: Vec<String>,
 }
 
 pub struct Watcher {
@@ -135,6 +138,9 @@ impl Watcher {
             layouts: chosen,
             recent_layouts: xkb(RECENT_SOURCES),
             screen_keyboard: table.get::<bool>(SCREEN_KEYBOARD).unwrap_or(false),
+            enlarged_apps: table
+                .get::<Vec<String>>(ENLARGED_APPS)
+                .unwrap_or_else(|_| default_enlarged()),
         }
     }
 }
@@ -145,6 +151,7 @@ impl Settings {
             show_banners: true,
             tiles_removed: default_removed(),
             lock_material: default_material(),
+            enlarged_apps: default_enlarged(),
             keys: Keys::read(|_| None, |_| None),
             ..Self::default()
         }
@@ -157,6 +164,10 @@ fn default_material() -> String {
 
 fn default_removed() -> Vec<String> {
     DEFAULT_REMOVED.map(String::from).to_vec()
+}
+
+fn default_enlarged() -> Vec<String> {
+    DEFAULT_ENLARGED.map(String::from).to_vec()
 }
 
 fn config_dir() -> Option<PathBuf> {
