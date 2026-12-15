@@ -3,7 +3,7 @@ import { activateInputSource, after, createEffect, createMemo, createSignal, For
 import { listed, type Layout } from "../../../app/layouts.ts";
 import { followScheme } from "../../../app/scheme.ts";
 import { desktop } from "./feeds.ts";
-import { holdsAny, modifiersOf } from "./held.ts";
+import { holdsAny, modifiersOf } from "../../../app/held.ts";
 import { followRecent, recent } from "./recent.ts";
 
 const HEIGHT = 128;

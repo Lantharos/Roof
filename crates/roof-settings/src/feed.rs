@@ -51,6 +51,11 @@ impl Feed for DesktopFeed {
                     "search": settings.keys.search,
                     "nextLayout": settings.keys.next_layout,
                     "previousLayout": settings.keys.previous_layout,
+                    "switchWindows": settings.keys.switch_windows,
+                    "switchWindowsBackward": settings.keys.switch_windows_backward,
+                    "switchGroup": settings.keys.switch_group,
+                    "switchGroupBackward": settings.keys.switch_group_backward,
+                    "closeInSwitcher": settings.keys.close_in_switcher,
                 },
                 "layouts": settings.layouts,
                 "layoutNames": settings.layout_names.iter().map(|named| json!({

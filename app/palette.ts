@@ -66,6 +66,7 @@ export const palette = {
   bubble: { light: "#fafafcf0", dark: "#1c1c20eb" },
   lifted: { light: "#ffffffb8", dark: "#ffffff33" },
   danger: "#e5484d",
+  "close-hover": "#ff646466",
   bar: { light: "#eeeeee", dark: "#131313" },
   "bar-ink": { light: "#1b1b1b", dark: "#e2e2e2" },
   "bar-quiet": { light: "#777777", dark: "#919191" },

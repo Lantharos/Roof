@@ -1,7 +1,7 @@
 import { controlToplevel, createSignal, For, toplevels, tw, type Style, type Toplevel, type ToplevelAction } from "@lantharos/adler";
 
 import { Menu } from "../../../../app/menu/menu.tsx";
-import { glyphs } from "./glyphs.ts";
+import { glyphs } from "../../../../app/window-glyphs.ts";
 import { windowMenu } from "./menu.ts";
 
 const BUTTONS = ["minimize", "maximize", "close"] as const satisfies readonly ToplevelAction[];

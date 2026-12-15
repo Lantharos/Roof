@@ -1,0 +1,25 @@
+use adler::{AppOptions, Edges, KeyboardMode, Layer, LayerOptions, Role, run_script};
+use roof_settings::DesktopFeed;
+
+fn main() -> Result<(), adler::Error> {
+    run_script(
+        AppOptions {
+            role: Role::Layer(LayerOptions {
+                layer: Layer::Overlay,
+                namespace: "roof-windows".into(),
+                anchor: Edges {
+                    left: true,
+                    right: true,
+                    ..Edges::default()
+                },
+                exclusive_zone: 0,
+                keyboard: KeyboardMode::Exclusive,
+            }),
+            width: 1,
+            height: 1,
+            list_toplevels: true,
+        },
+        include_str!(concat!(env!("OUT_DIR"), "/main.js")),
+        vec![Box::new(DesktopFeed::new()?)],
+    )
+}

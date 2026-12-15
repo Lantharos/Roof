@@ -11,6 +11,11 @@ pub struct Keys {
     pub search: Vec<String>,
     pub next_layout: Vec<String>,
     pub previous_layout: Vec<String>,
+    pub switch_windows: Vec<String>,
+    pub switch_windows_backward: Vec<String>,
+    pub switch_group: Vec<String>,
+    pub switch_group_backward: Vec<String>,
+    pub close_in_switcher: Vec<String>,
 }
 
 impl Keys {
@@ -26,6 +31,13 @@ impl Keys {
             list(&format!("{WM_KEYBINDINGS}{name}"))
                 .unwrap_or_else(|| defaults.iter().map(|key| key.to_string()).collect())
         };
+        let switching = |applications: &str, windows: &str, defaults: &[&str]| -> Vec<String> {
+            window_keys(applications, defaults)
+                .into_iter()
+                .filter(|key| !key.contains("<Super>"))
+                .chain(window_keys(windows, &[]))
+                .collect()
+        };
         let overlay = string(OVERLAY_KEY).unwrap_or_else(|| "Super_L".into());
         Self {
             start: std::iter::once(overlay)
@@ -40,6 +52,22 @@ impl Keys {
                 "switch-input-source-backward",
                 &["<Shift><Super>space", "<Shift>XF86Keyboard"],
             ),
+            switch_windows: switching(
+                "switch-applications",
+                "switch-windows",
+                &["<Super>Tab", "<Alt>Tab"],
+            ),
+            switch_windows_backward: switching(
+                "switch-applications-backward",
+                "switch-windows-backward",
+                &["<Shift><Super>Tab", "<Shift><Alt>Tab"],
+            ),
+            switch_group: window_keys("switch-group", &["<Super>Above_Tab", "<Alt>Above_Tab"]),
+            switch_group_backward: window_keys(
+                "switch-group-backward",
+                &["<Shift><Super>Above_Tab", "<Shift><Alt>Above_Tab"],
+            ),
+            close_in_switcher: keys("switcher-close-window", &["<Alt>w"]),
         }
     }
 }
