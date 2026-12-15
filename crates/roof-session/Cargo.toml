@@ -9,6 +9,7 @@ repository.workspace = true
 [dependencies]
 adler.workspace = true
 roof-settings.workspace = true
+roof-status.workspace = true
 serde.workspace = true
 rustix.workspace = true
 serde_json.workspace = true

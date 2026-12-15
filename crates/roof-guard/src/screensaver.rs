@@ -18,6 +18,10 @@ impl Shield {
     fn since(&self) -> Option<Instant> {
         *self.since.lock().expect("never poisoned")
     }
+
+    pub(crate) fn locked(&self) -> bool {
+        self.since().is_some()
+    }
 }
 
 struct ScreenSaver {

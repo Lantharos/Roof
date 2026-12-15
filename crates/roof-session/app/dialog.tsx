@@ -1,48 +1,94 @@
-import { createSignal, onKey, onKeyRelease, post, quit, symbol, tw } from "@lantharos/adler";
+import { createSignal, hideLayer, onKey, onKeyRelease, post, symbol, tw } from "@lantharos/adler";
 
 import { palette } from "../../../app/palette.ts";
 import { Checkbox } from "./checkbox.tsx";
-import { CONTENT, shownSeconds, updateLabel, type Kind } from "./content.ts";
+import { CONTENT, shownSeconds, updateLabel } from "./content.ts";
 import { countdown } from "./countdown.ts";
-import type { Session } from "./feeds.ts";
+import type { Kind, Session, Signal } from "./feeds.ts";
 import { BusyApps, People } from "./lists.tsx";
 
-const TOTAL_SECONDS = 60;
 const INTERVAL = 10;
 
-const button = tw("h-[41px] grow items-center justify-center rounded-full bg-button hover:bg-button-hover active:bg-button-pressed");
+const button = tw("h-[39px] grow items-center justify-center rounded-full border border-transparent bg-button hover:bg-button-hover active:bg-button-pressed");
+const focusedButton = tw("h-[39px] grow items-center justify-center rounded-full border border-ink/35 bg-button hover:bg-button-hover active:bg-button-pressed");
+
+const BACK = new Set(["ISO_Left_Tab", "Up", "Left"]);
+const FORWARD = new Set(["Tab", "Down", "Right"]);
+const ACTIVATE = new Set(["Return", "KP_Enter", "space"]);
+
+interface Choice {
+  label: string;
+  pick: () => void;
+}
 
 function kindOf(session: Session): Kind {
-  return session.ending === "restart" && session.update?.scheduled ? "update-restart" : session.ending;
+  return session.kind === "restart" && session.update?.scheduled ? "update-restart" : session.kind;
+}
+
+function Button(props: { choice: Choice; focused: () => boolean }) {
+  return (
+    <view style={() => (props.focused() ? focusedButton : button)} onClick={props.choice.pick}>
+      <view class="text-sm font-medium text-ink">{props.choice.label}</view>
+    </view>
+  );
 }
 
 export function Dialog(props: { session: Session }) {
   const { session } = props;
-  const content = CONTENT[kindOf(session)];
+  const kind = kindOf(session);
+  const content = CONTENT[kind];
   const update = session.update;
   const offersUpdate = content.offersUpdate && !!update && (update.prepared || update.scheduled);
   const [checked, setChecked] = createSignal(offersUpdate && !session.batteryLow);
   const [alternate, setAlternate] = createSignal(false);
-  const offersBootOptions = session.bootOptions && content.ending === "restart";
+  const offersBootOptions = session.bootOptions && content.signal === "ConfirmedReboot" && kind !== "power";
 
-  const installs = () => (offersUpdate ? checked() && content.ending !== "logout" : content.installs);
-  const end = (bootOptions: boolean) => post("session", { ending: content.ending, install: installs(), bootOptions });
-  const left = countdown(TOTAL_SECONDS, () => end(false));
-  const user = content.ending === "logout" ? session.user : null;
+  const installs = (signal: Signal) =>
+    offersUpdate ? checked() && signal !== "ConfirmedLogout" : kind === "update-restart";
+  const carryOut = (topic: string, answer: object) => {
+    post(topic, answer);
+    hideLayer();
+  };
+  const confirm = (signal: Signal, bootOptions = false) => carryOut("answer", { signal, install: installs(signal), bootOptions });
+  const cancel = () => post("answer", { signal: "Canceled" });
+  const left = countdown(session.seconds, () => confirm(content.signal));
+  const user = kind === "logout" ? session.user : null;
   const title = () => (content.titleWithUpdate && checked() ? content.titleWithUpdate : content.title(user));
-  const description = () => content.description(shownSeconds(TOTAL_SECONDS, left(), INTERVAL), user);
+  const description = () => content.description(shownSeconds(session.seconds, left(), INTERVAL), user);
   const warnsBattery = () => content.warnsBattery && session.batteryLow && (checked() || !!update?.scheduled);
 
+  const actions = session.actions;
+  const powerChoices: Choice[] = actions
+    ? [
+        ...(actions.powerOff ? [{ label: "Power off", pick: () => confirm("ConfirmedShutdown") }] : []),
+        ...(actions.restart ? [{ label: "Restart", pick: () => confirm("ConfirmedReboot") }] : []),
+        ...(actions.suspend ? [{ label: "Sleep", pick: () => carryOut("suspend", {}) }] : []),
+        ...(actions.logout ? [{ label: "Sign out", pick: () => confirm("ConfirmedLogout") }] : []),
+      ]
+    : [];
+  const cancelChoice: Choice = { label: "Cancel", pick: cancel };
+  const confirmChoice: Choice = { label: content.confirm, pick: () => confirm(content.signal) };
+  const bootChoice: Choice = { label: "Restart to startup options", pick: () => confirm("ConfirmedReboot", true) };
+  const choices = (): Choice[] =>
+    kind === "power" ? [...powerChoices, cancelChoice] : [cancelChoice, offersBootOptions && alternate() ? bootChoice : confirmChoice];
+
+  const [focused, setFocused] = createSignal(choices().indexOf(cancelChoice));
+  const move = (step: number) => setFocused((focused() + step + choices().length) % choices().length);
+  const isFocused = (index: number) => () => focused() === index;
+
   onKey((key) => {
-    if (key.key === "Escape") quit();
-    if (key.key.startsWith("Alt")) setAlternate(true);
+    if (key.key === "Escape") return cancel();
+    if (key.key.startsWith("Alt")) return setAlternate(true);
+    if (BACK.has(key.key) || (key.key === "Tab" && key.shift)) return move(-1);
+    if (FORWARD.has(key.key)) return move(1);
+    if (ACTIVATE.has(key.key)) choices()[focused()].pick();
   });
   onKeyRelease((key) => {
     if (key.key.startsWith("Alt")) setAlternate(false);
   });
 
   return (
-    <view class="w-[392px] flex-col gap-6 p-6 rounded-3xl glass bg-glass-deep starting:opacity-0">
+    <view class="w-[458px] flex-col gap-6 p-6 rounded-3xl glass bg-glass-deep starting:opacity-0">
       <view class="flex-col gap-4">
         <view class="flex-col gap-2">
           <view class="size-11 mb-2 items-center justify-center rounded-[14px] bg-hover">
@@ -54,24 +100,20 @@ export function Dialog(props: { session: Session }) {
           {() => warnsBattery() && <view class="text-sm text-warning bg-warning-wash">The battery is low. Plug in before installing updates.</view>}
         </view>
         {session.apps.length > 0 && <BusyApps apps={session.apps} />}
-        {content.listsPeople && session.people.length > 0 && <People people={session.people} />}
+        {session.people.length > 0 && <People people={session.people} />}
       </view>
-      <view class="flex gap-3">
-        <view style={button} onClick={quit}>
-          <view class="text-sm font-medium text-ink">Cancel</view>
+      {kind === "power" ? (
+        <view class="flex-col gap-3">
+          {choices().map((choice, index) => (
+            <Button choice={choice} focused={isFocused(index)} />
+          ))}
         </view>
-        {() =>
-          offersBootOptions && alternate() ? (
-            <view style={button} onClick={() => end(true)}>
-              <view class="text-sm font-medium text-ink">Restart to startup options</view>
-            </view>
-          ) : (
-            <view style={button} onClick={() => end(false)}>
-              <view class="text-sm font-medium text-ink">{content.confirm}</view>
-            </view>
-          )
-        }
-      </view>
+      ) : (
+        <view class="flex gap-3">
+          <Button choice={cancelChoice} focused={isFocused(0)} />
+          {() => <Button choice={choices()[1]} focused={isFocused(1)} />}
+        </view>
+      )}
     </view>
   );
 }

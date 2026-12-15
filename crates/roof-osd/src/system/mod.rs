@@ -1,4 +1,5 @@
 mod devices;
+mod ending;
 mod keyboard;
 mod players;
 mod power;
@@ -13,6 +14,7 @@ use zbus::{Connection, Proxy};
 
 use crate::desktop::launch::Launcher;
 use crate::notice::Osd;
+pub(crate) use ending::Ending;
 use keyboard::Keyboard;
 pub(crate) use keyboard::KeyboardStep;
 use players::Players;
@@ -33,6 +35,7 @@ pub(crate) enum Job {
     Lock,
     PowerButton,
     Sleep(Sleep),
+    End(Ending),
 }
 
 struct Worker {
@@ -89,14 +92,15 @@ impl Worker {
             }
             Job::PowerButton => {
                 self.power
-                    .button(&self.system, &self.osd, &self.launcher)
+                    .button(&self.system, &self.session, &self.osd)
                     .await
             }
             Job::Sleep(sleep) => {
                 self.power
-                    .sleep_or_ask(&self.system, &self.osd, &self.launcher, sleep)
+                    .sleep_or_ask(&self.system, &self.session, &self.osd, sleep)
                     .await
             }
+            Job::End(ending) => ending::ask(&self.session, ending).await,
         }
     }
 }

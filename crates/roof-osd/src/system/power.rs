@@ -9,7 +9,6 @@ use zbus::proxy::MethodFlags;
 use zbus::{Connection, MatchRule, MessageStream};
 
 use super::uncached;
-use crate::desktop::launch::Launcher;
 use crate::notice::Osd;
 
 const LOGIN: &str = "org.freedesktop.login1";
@@ -103,7 +102,7 @@ impl Power {
         known
     }
 
-    pub(super) async fn button(&mut self, system: &Connection, osd: &Osd, launcher: &Launcher) {
+    pub(super) async fn button(&mut self, system: &Connection, session: &Connection, osd: &Osd) {
         if self.just_woke() {
             return;
         }
@@ -118,13 +117,13 @@ impl Power {
             return;
         }
         match action.as_str() {
-            "interactive" => ask(osd, launcher),
+            "interactive" => ask(session, osd).await,
             "hibernate" => {
-                self.sleep_or_ask(system, osd, launcher, Sleep::Hibernate)
+                self.sleep_or_ask(system, session, osd, Sleep::Hibernate)
                     .await
             }
             _ => {
-                self.sleep_or_ask(system, osd, launcher, Sleep::Suspend)
+                self.sleep_or_ask(system, session, osd, Sleep::Suspend)
                     .await
             }
         }
@@ -133,8 +132,8 @@ impl Power {
     pub(super) async fn sleep_or_ask(
         &self,
         system: &Connection,
+        session: &Connection,
         osd: &Osd,
-        launcher: &Launcher,
         action: Sleep,
     ) {
         let answer = match uncached(system, LOGIN, LOGIN_PATH, MANAGER).await {
@@ -145,7 +144,7 @@ impl Power {
             Err(_) => String::new(),
         };
         if !AVAILABLE.contains(&answer.as_str()) || !sleep(system, action, !osd.locked()).await {
-            ask(osd, launcher);
+            ask(session, osd).await;
         }
     }
 }
@@ -179,10 +178,10 @@ async fn sleep(system: &Connection, action: Sleep, interactive: bool) -> bool {
     asked.is_ok()
 }
 
-fn ask(osd: &Osd, launcher: &Launcher) {
+async fn ask(session: &Connection, osd: &Osd) {
     if osd.locked() {
         osd.ask_power();
     } else {
-        launcher.command(&["roof-session", "shutdown"]);
+        super::ending::ask(session, super::Ending::PowerOptions).await;
     }
 }
