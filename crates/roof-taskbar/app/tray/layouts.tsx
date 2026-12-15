@@ -1,4 +1,4 @@
-import { app, createSignal, launch, tw } from "@lantharos/adler";
+import { app, createSignal, inputSources, launch, tw } from "@lantharos/adler";
 
 import { current, cycle, layoutEntries, listed, switchable } from "../../../../app/layouts.ts";
 import type { LayoutName } from "../../../../app/layouts.ts";
@@ -6,6 +6,7 @@ import type { MenuEntry } from "../../../../app/menu/entries.ts";
 import { Menu } from "../../../../app/menu/menu.tsx";
 import { WHEEL_NOTCH, wheelSteps } from "../../../../app/wheel.ts";
 import { openSettings } from "../quick/state.ts";
+import { modeSymbol, propertyEntries } from "./properties.ts";
 import { desktop } from "../feeds.ts";
 
 const KEYS_APP = "com.lantharos.keys";
@@ -20,6 +21,16 @@ function extras(layout: string | undefined): MenuEntry[] {
   ];
 }
 
+function entries(names: LayoutName[] | undefined): MenuEntry[] {
+  const properties = propertyEntries(inputSources()?.properties ?? []);
+  return [
+    ...layoutEntries(names),
+    ...(properties.length ? ["separator" as const, ...properties] : []),
+    "separator",
+    ...extras(shownLayout(names)),
+  ];
+}
+
 function shownLayout(names: LayoutName[] | undefined): string | undefined {
   const active = current(names);
   return active?.type === "xkb" ? active.id : listed(names, true)[0]?.id;
@@ -29,12 +40,13 @@ export function Layouts() {
   const [open, setOpen] = createSignal(false);
   const names = () => desktop()?.layoutNames;
   const scrolled = wheelSteps(cycle, WHEEL_NOTCH);
-  const shown = switchable(names);
+  const switches = switchable(names);
+  const shown = () => switches() || (inputSources()?.properties.length ?? 0) > 0;
   return () =>
     shown() && (
       <view style={() => (open() ? openButton : button)} onClick={() => setOpen(!open())} onScroll={scrolled}>
-        <view class="text-xs font-medium text-ink group-active:squeeze">{() => current(names())?.short ?? ""}</view>
-        {() => open() && <Menu entries={() => [...layoutEntries(names()), "separator", ...extras(shownLayout(names()))]} onClose={() => setOpen(false)} />}
+        <view class="text-xs font-medium text-ink group-active:squeeze">{() => modeSymbol(inputSources()?.properties ?? []) ?? current(names())?.short ?? ""}</view>
+        {() => open() && <Menu entries={() => entries(names())} onClose={() => setOpen(false)} />}
       </view>
     );
 }
