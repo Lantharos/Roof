@@ -1,5 +1,7 @@
+mod ambient;
 mod backlight;
 mod ddc;
+mod light;
 mod ramp;
 mod saved;
 mod scale;
@@ -13,7 +15,9 @@ use roof_settings::Snapshot;
 use zbus::Connection;
 
 use crate::notice::{Notice, Osd};
+use ambient::Ambient;
 use ddc::DdcDisplay;
+pub(crate) use light::Light;
 use ramp::Ramp;
 use saved::Identity;
 pub(crate) use scale::Step;
@@ -33,6 +37,7 @@ pub(crate) enum Brightness {
     Outputs(Vec<String>),
     Step(Step, Option<String>),
     Dimmed(bool),
+    Light(Light),
     Detected {
         generation: u64,
         found: Vec<Reading>,
@@ -64,6 +69,7 @@ struct Displays {
     dimmed: bool,
     dim_applied: bool,
     save_due: Option<Instant>,
+    ambient: Ambient,
 }
 
 pub(crate) fn start(osd: Osd) -> Result<Sender<Brightness>, adler::Error> {
@@ -81,7 +87,9 @@ pub(crate) fn start(osd: Osd) -> Result<Sender<Brightness>, adler::Error> {
         dimmed: false,
         dim_applied: false,
         save_due: None,
+        ambient: Ambient::new(),
     };
+    light::follow(sender.clone());
     thread::Builder::new()
         .name("roof-osd-brightness".into())
         .spawn(move || {
@@ -136,7 +144,14 @@ impl Displays {
                     return;
                 }
                 self.dimmed = dimmed;
+                self.ambient.recalibrate();
                 self.apply();
+            }
+            Brightness::Light(light) => {
+                let moved = self.ambient.changed(light);
+                if moved | self.claim_light() {
+                    self.apply();
+                }
             }
             Brightness::Detected {
                 generation,
@@ -336,7 +351,12 @@ impl Displays {
             }
         };
         self.rescale();
+        self.claim_light();
         self.apply();
+    }
+
+    fn claim_light(&mut self) -> bool {
+        self.ambient.claim(&self.system, !self.scales.is_empty())
     }
 
     fn rescale(&mut self) {
@@ -391,6 +411,7 @@ impl Displays {
                 shown
             }
         };
+        self.ambient.recalibrate();
         self.apply();
         self.save_due = Some(Instant::now() + SAVE_DELAY);
         self.osd.show(Notice {
@@ -406,13 +427,10 @@ impl Displays {
         let idle = f64::from(Snapshot::current().integer(IDLE_BRIGHTNESS, DEFAULT_IDLE_BRIGHTNESS))
             / 100.0;
         for scale in &mut self.scales {
+            let value = self.ambient.adjust(scale.value);
             match &mut scale.control {
                 Control::Backlight(backlight) => {
-                    let wanted = if self.dimmed {
-                        idle.min(scale.value)
-                    } else {
-                        scale.value
-                    };
+                    let wanted = if self.dimmed { idle.min(value) } else { value };
                     if transition && backlight.absolute(wanted) != backlight.written() {
                         let from = backlight.relative(backlight.written());
                         scale.ramp = Some(Ramp::new(from, wanted, self.dimmed));
@@ -425,7 +443,7 @@ impl Displays {
                 }
                 Control::Ddc => {
                     if let Some(display) = self.ddc.get_mut(&scale.output) {
-                        display.set(scale.value);
+                        display.set(value);
                     }
                 }
             }
