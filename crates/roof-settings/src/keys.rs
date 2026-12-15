@@ -16,6 +16,8 @@ pub struct Keys {
     pub switch_group: Vec<String>,
     pub switch_group_backward: Vec<String>,
     pub close_in_switcher: Vec<String>,
+    pub clipboard: Vec<String>,
+    pub emoji: Vec<String>,
 }
 
 impl Keys {
@@ -68,6 +70,8 @@ impl Keys {
                 &["<Shift><Super>Above_Tab", "<Shift><Alt>Above_Tab"],
             ),
             close_in_switcher: keys("switcher-close-window", &["<Alt>w"]),
+            clipboard: keys("clipboard-history", &["<Super>v"]),
+            emoji: keys("emoji-picker", &["<Super>period", "<Super>semicolon"]),
         }
     }
 }

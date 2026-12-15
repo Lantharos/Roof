@@ -35,6 +35,14 @@ const PICTURE: &str = "/org/gnome/desktop/background/picture-uri";
 const PICTURE_DARK: &str = "/org/gnome/desktop/background/picture-uri-dark";
 const PINNED: &str = "/com/lantharos/kestrel/favorite-apps";
 const START: &str = "/com/lantharos/kestrel/gust-layout";
+const START_LOOK: &str = "/com/lantharos/kestrel/gust-look";
+const PIN_NEW_APPS: &str = "/com/lantharos/kestrel/gust-pin-new-apps";
+const KNOWN_APPS: &str = "/com/lantharos/kestrel/gust-known-apps";
+const WEB_ENGINE: &str = "/com/lantharos/kestrel/search-web-engine";
+const ONLINE_LOOKUPS: &str = "/com/lantharos/kestrel/online-lookups";
+const EMOJI_RECENT: &str = "/com/lantharos/kestrel/emoji-recent";
+const EMOJI_TONE: &str = "/com/lantharos/kestrel/emoji-skin-tone";
+const DEFAULT_START: &str = r#"{"items":["net.imput.helium.desktop","com.lantharos.rover.desktop","com.lantharos.mailman.desktop","com.lantharos.draft.desktop","com.lantharos.magpie.desktop","com.lantharos.terminal.desktop","com.lantharos.schelf.desktop","com.lantharos.settings.desktop"],"folders":{}}"#;
 const WEEK_START: &str = "/com/lantharos/kestrel/week-start";
 const SHOW_BANNERS: &str = "/org/gnome/desktop/notifications/show-banners";
 const LOCK_MATERIAL: &str = "/com/lantharos/kestrel/lock-screen-material";
@@ -51,7 +59,14 @@ const DEFAULT_ENLARGED: [&str; 4] = ["XCalc", "XClock", "XEyes", "Xmessage"];
 pub struct Settings {
     pub wallpaper: Option<PathBuf>,
     pub pinned: Vec<String>,
-    pub start: Option<String>,
+    pub start: String,
+    pub start_look: String,
+    pub pin_new_apps: bool,
+    pub known_apps: Vec<String>,
+    pub web_engine: String,
+    pub online_lookups: bool,
+    pub emoji_recent: Vec<String>,
+    pub emoji_tone: String,
     pub twelve_hour: bool,
     pub dark: bool,
     pub week_start: Option<String>,
@@ -123,7 +138,14 @@ impl Watcher {
         Settings {
             wallpaper,
             pinned: table.get::<Vec<String>>(PINNED).unwrap_or_default(),
-            start: string(START),
+            start: string(START).unwrap_or_else(|| DEFAULT_START.into()),
+            start_look: string(START_LOOK).unwrap_or_else(|| "panel".into()),
+            pin_new_apps: table.get::<bool>(PIN_NEW_APPS).unwrap_or(true),
+            known_apps: table.get::<Vec<String>>(KNOWN_APPS).unwrap_or_default(),
+            web_engine: string(WEB_ENGINE).unwrap_or_else(|| "duckduckgo".into()),
+            online_lookups: table.get::<bool>(ONLINE_LOOKUPS).unwrap_or(true),
+            emoji_recent: table.get::<Vec<String>>(EMOJI_RECENT).unwrap_or_default(),
+            emoji_tone: string(EMOJI_TONE).unwrap_or_else(|| "none".into()),
             twelve_hour: string(CLOCK_FORMAT).as_deref() == Some("12h"),
             dark,
             week_start: string(WEEK_START).filter(|start| start != "automatic"),
@@ -152,6 +174,12 @@ impl Watcher {
 impl Settings {
     fn defaults() -> Self {
         Self {
+            start: DEFAULT_START.into(),
+            start_look: "panel".into(),
+            pin_new_apps: true,
+            web_engine: "duckduckgo".into(),
+            online_lookups: true,
+            emoji_tone: "none".into(),
             show_banners: true,
             tiles_removed: default_removed(),
             lock_material: default_material(),

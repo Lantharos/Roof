@@ -2,16 +2,8 @@ import { after, createSignal, symbol, tw, type Style } from "@lantharos/adler";
 
 import { palette } from "../../../../app/palette.ts";
 import { account } from "../feeds.ts";
-import { run } from "./launch.ts";
-import { powerOpen, setPowerOpen, type SessionAction } from "./state.ts";
-
-const ACTIONS: { action: SessionAction; icon: string; label: string }[] = [
-  { action: "lock", icon: "system-lock-screen", label: "Lock" },
-  { action: "suspend", icon: "weather-clear-night", label: "Sleep" },
-  { action: "logout", icon: "system-log-out", label: "Sign out…" },
-  { action: "restart", icon: "system-reboot", label: "Restart…" },
-  { action: "poweroff", icon: "system-shutdown", label: "Power off…" },
-];
+import { runSession, SESSION_ACTIONS } from "./launch.ts";
+import { powerOpen, setPowerOpen } from "./state.ts";
 
 const powerButton = tw("size-10 items-center justify-center rounded-[10px] hover:bg-hover active:bg-power-pressed");
 const checkedPower = tw("size-10 items-center justify-center rounded-[10px] bg-power-checked hover:bg-power-checked active:bg-power-pressed");
@@ -49,8 +41,8 @@ function Account(props: { style: Style }) {
 function Actions(props: { style: Style }) {
   return (
     <view style={props.style}>
-      {ACTIONS.map(({ action, icon, label }) => (
-        <view style={actionButton} onClick={() => run(action)}>
+      {SESSION_ACTIONS.map(({ action, icon, label }) => (
+        <view style={actionButton} onClick={() => runSession(action)}>
           <image class="size-4" src={symbol(icon)} fit="contain" tint={palette.ink} />
           <view class="text-xs font-medium text-ink">{label}</view>
         </view>
