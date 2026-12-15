@@ -15,6 +15,7 @@ const MOST_DOTS = 4;
 const button = tw("group size-10 flex-col items-center pt-1.5 gap-0.5 rounded-xl hover:bg-hover active:bg-pressed");
 const icon = tw("size-7 group-hover:-translate-y-1 group-active:squeeze");
 const plate = { ...tw("absolute inset-0 rounded-xl bg-plate"), layoutId: "plate" };
+const attention = tw("absolute inset-0 rounded-xl bg-attention starting:opacity-0");
 const startButton = tw("group size-10 items-center justify-center rounded-xl hover:bg-hover active:bg-pressed");
 const startButtonOpen = tw("group size-10 items-center justify-center rounded-xl bg-pressed hover:bg-pressed active:bg-pressed");
 const markParts: Record<MarkPart, Style> = {
@@ -50,9 +51,11 @@ function Dots(props: { group: Group; focused: boolean }) {
 function AppButton(props: { group: Group }) {
   const { group } = props;
   const focused = group.windows.some((window) => window.activated);
+  const urgent = group.windows.some((window) => window.urgent);
   const source = group.app.icon || group.windows.find((window) => window.windowIcon)?.windowIcon;
   return (
     <view style={button} represents={group.windows.map((window) => window.id)} onClick={() => activate(group)}>
+      {urgent && <view style={attention} />}
       {focused && <view style={plate} />}
       {source ? (
         <image style={icon} src={source} fit="contain" />

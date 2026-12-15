@@ -45,6 +45,7 @@ export const palette = {
   "checked-hover": fill(0.28),
   warning: { light: "#9c6e03", dark: "#cd9309" },
   "warning-wash": { light: "#9c6e031a", dark: "#cd93091a" },
+  attention: "#ff962876",
   lightbox: "#00000045",
   "action-pressed": fill(0.2),
   "menu-ink": ink(0.86),
