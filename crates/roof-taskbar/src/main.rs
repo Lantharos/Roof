@@ -31,6 +31,7 @@ fn main() -> Result<(), adler::Error> {
             Box::new(feeds::Tray::start()?),
             Box::new(feeds::Center::start()?),
             Box::new(feeds::Quick::start()?),
+            Box::new(feeds::Printing::start()?),
         ],
     )
 }

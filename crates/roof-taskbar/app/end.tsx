@@ -7,6 +7,9 @@ import { center, NotificationCenter } from "./center/center.tsx";
 import { Banners } from "./notifications/banners.tsx";
 import { quick, QuickSettings } from "./quick/quick.tsx";
 import type { Panel } from "./surfaces/panel.ts";
+import { PrintIndicator } from "./printing/indicator.tsx";
+import { PrintPanel } from "./printing/panel.tsx";
+import { busy as printing } from "./printing/state.ts";
 import { Layouts } from "./tray/layouts.tsx";
 import { Tray } from "./tray/tray.tsx";
 import { airplane, battery, bluetooth, desktop, network, sound, type Network, type Sound } from "./feeds.ts";
@@ -14,6 +17,7 @@ import { airplane, battery, bluetooth, desktop, network, sound, type Network, ty
 const MINUTE = 60_000;
 const statusButton = tw("group h-10 flex items-center px-2 rounded-xl hover:bg-hover active:bg-pressed");
 const statusOpen = tw("group h-10 flex items-center px-2 rounded-xl bg-pressed hover:bg-pressed active:bg-pressed");
+const besidePrinting = tw("px-1.5");
 const clockButton = tw("h-10 flex-col items-end justify-center px-2 rounded-xl hover:bg-hover active:bg-pressed");
 const clockOpen = tw("h-10 flex-col items-end justify-center px-2 rounded-xl bg-pressed hover:bg-pressed active:bg-pressed");
 
@@ -48,7 +52,7 @@ const opened = (panel: Panel) => panel.shown() && !panel.leaving();
 
 function Status() {
   return (
-    <view style={() => (opened(quick) ? statusOpen : statusButton)} onClick={quick.toggle} onHover={quick.pointing}>
+    <view style={() => ({ ...(opened(quick) ? statusOpen : statusButton), ...(printing() ? besidePrinting : {}) })} onClick={quick.toggle} onHover={quick.pointing}>
       <view class="flex items-center gap-3 group-active:squeeze">
         {() => airplane() && <Symbol name={() => "airplane-mode"} />}
         <Symbol name={() => networkSymbol(network())} />
@@ -109,10 +113,12 @@ export function End() {
       <view class="h-full flex items-center">
         <Layouts />
         <Tray />
+        <PrintIndicator />
         <Status />
         <Clock />
         {() => center.shown() && <NotificationCenter />}
         {() => quick.shown() && <QuickSettings />}
+        <PrintPanel />
         <Banners />
       </view>
       <view class="w-1 h-full" />
