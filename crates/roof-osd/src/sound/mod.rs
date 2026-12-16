@@ -1,4 +1,5 @@
 mod device;
+mod headset;
 mod sample;
 mod theme;
 mod tick;
@@ -55,6 +56,7 @@ struct Server {
 
 pub(crate) fn start(osd: Osd) -> Result<Sender<Volume>, adler::Error> {
     let (sender, received) = mpsc::channel::<Volume>();
+    headset::follow();
     thread::Builder::new()
         .name("roof-osd-sound".into())
         .spawn(move || {

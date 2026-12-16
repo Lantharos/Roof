@@ -49,6 +49,7 @@ impl Prompt {
                 })
             }
             "dialog" => serde_json::from_str(&args.next()?).ok()?,
+            "headset" => json!({ "kind": "headset", "choices": args.collect::<Vec<_>>() }),
             "capture" => {
                 let purpose = args.next()?;
                 let app_id = args.next().unwrap_or_default();

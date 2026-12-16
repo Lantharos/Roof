@@ -96,6 +96,13 @@ export interface TurnPagesPrompt {
   printer: string;
 }
 
+export interface HeadsetPrompt {
+  kind: "headset";
+  choices: HeadsetChoice[];
+}
+
+export type HeadsetChoice = "headphones" | "headset" | "microphone";
+
 export interface Loupe {
   grid: string[];
   color: string;
@@ -112,7 +119,8 @@ export type Prompt =
   | UsbPrompt
   | WallpaperPrompt
   | PrintPrompt
-  | TurnPagesPrompt;
+  | TurnPagesPrompt
+  | HeadsetPrompt;
 
 export interface Desktop {
   dark: boolean;
