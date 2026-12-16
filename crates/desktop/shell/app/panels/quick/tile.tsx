@@ -4,15 +4,15 @@ import { accent } from "../../../../../../app/accent.ts";
 import { Glyph } from "../../glyph.tsx";
 
 const shapes = {
-  rest: tw("w-full flex-col gap-[3px] p-3.5 rounded-xl bg-fill-7 hover:bg-fill-13 active:bg-fill-19"),
+  rest: tw("w-full flex-col gap-[3px] p-3.5 rounded-xl lens bg-fill-7 hover:bg-fill-13 active:bg-fill-19"),
   checked: {
-    ...tw("w-full flex-col gap-[3px] p-3.5 rounded-xl"),
+    ...tw("w-full flex-col gap-[3px] p-3.5 rounded-xl lens"),
     background: accent.tile,
     hover: { background: accent.tileHover },
     pressed: { background: accent.tilePressed },
   },
-  lifted: tw("w-full flex-col gap-[3px] p-3.5 rounded-xl bg-lifted"),
-  liftedChecked: tw("w-full flex-col gap-[3px] p-3.5 rounded-xl bg-fill-34"),
+  lifted: tw("w-full flex-col gap-[3px] p-3.5 rounded-xl lens bg-lifted"),
+  liftedChecked: tw("w-full flex-col gap-[3px] p-3.5 rounded-xl lens bg-fill-34"),
 };
 const more = tw("size-8 flex items-center justify-center rounded-lg hover:bg-fill-15");
 const chevron = tw("size-3.5 flex rotate-0");

@@ -59,6 +59,11 @@ impl Appearance {
         self.0.app_icons.clone()
     }
 
+    #[zbus(property)]
+    fn wallpaper_chroma(&self) -> f64 {
+        self.0.wallpaper_chroma
+    }
+
     async fn import_theme(
         &self,
         uri: String,
@@ -140,7 +145,8 @@ impl Service {
             appearance.dark_colors_changed(&emitter).await?;
             appearance.light_terminal_colors_changed(&emitter).await?;
             appearance.dark_terminal_colors_changed(&emitter).await?;
-            appearance.app_icons_changed(&emitter).await
+            appearance.app_icons_changed(&emitter).await?;
+            appearance.wallpaper_chroma_changed(&emitter).await
         });
         if let Err(error) = announced {
             eprintln!("wallpaper: the colours weren't announced: {error}");

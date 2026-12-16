@@ -16,7 +16,7 @@ export function toggleView() {
 
 function Field() {
   return (
-    <view class="h-10 grow flex items-center gap-3 px-4 rounded-full bg-field">
+    <view class="h-10 grow flex items-center gap-3 px-4 rounded-full bg-field lens">
       <image class="size-4" src={symbol("system-search")} fit="contain" tint={palette.quiet} />
       {() =>
         query() ? (

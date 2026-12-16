@@ -7,7 +7,7 @@ import { dismiss, type Group as GroupData, type Notice } from "./store.ts";
 import { createSwipe, whenActive, type Swipe } from "./swipe.ts";
 
 const COLLAPSED_COUNT = 2;
-const groupStyle = tw("flex-col p-1.5 rounded-[18px] bg-fill-6");
+const groupStyle = tw("flex-col p-1.5 rounded-[18px] bg-fill-6 lens");
 const header = tw("flex items-center gap-2 px-1.5 h-7");
 const moreButton = tw("px-2.5 py-1.5 rounded-full hover:bg-fill-10");
 const clearButton = tw("p-1.5 rounded-lg hover:bg-fill-13");

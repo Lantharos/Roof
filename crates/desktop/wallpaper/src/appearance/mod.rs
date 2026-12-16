@@ -1,3 +1,4 @@
+mod cast;
 mod color;
 mod glyphs;
 mod icons;
@@ -35,11 +36,13 @@ pub(crate) struct Published {
     light: Scheme,
     dark: Scheme,
     app_icons: HashMap<String, String>,
+    wallpaper_chroma: f64,
 }
 
 pub(crate) struct Appearance {
     service: Service,
     wallpaper: Option<Tonal>,
+    wallpaper_chroma: f64,
     published: Published,
 }
 
@@ -49,12 +52,14 @@ impl Appearance {
         Ok(Self {
             service: Service::start()?,
             wallpaper: None,
+            wallpaper_chroma: 0.0,
             published: Published::default(),
         })
     }
 
     pub(crate) fn sample(&mut self, image: Option<&Image>) {
         let samples = image.map(samples).unwrap_or_default();
+        self.wallpaper_chroma = cast::wallpaper_chroma(&samples, SAMPLE_GRID as usize);
         self.wallpaper = Some(
             wallpaper_seeds(&samples)
                 .first()
@@ -92,6 +97,7 @@ impl Appearance {
             light: palette::scheme(seed, false, false),
             dark: palette::scheme(seed, true, pure_black),
             app_icons: icons::app_icons(&style, tint, dark),
+            wallpaper_chroma: self.wallpaper_chroma,
         };
         if published == self.published {
             return;
