@@ -1,6 +1,11 @@
 import { controlToplevel, createSignal, launch, symbol, tw, type Files, type Style } from "@lantharos/adler";
 
 import { palette } from "../../../app/palette.ts";
+import type { Edge } from "./bar/arrangement/model.ts";
+import type { Metrics } from "./bar/layout.ts";
+import { usePanelsOn } from "./bar/anchors.ts";
+import { Attention, Badge, launcherEntry, Progress, startsAttention } from "./bar/indicators.tsx";
+import { Previews, previewsFor } from "./bar/previews/previews.tsx";
 import { desktop } from "./feeds.ts";
 import { groups, type Group } from "./groups.ts";
 import { lifted } from "./launches.ts";
@@ -8,26 +13,34 @@ import { MARK_PARTS, markPart, type MarkPart } from "./mark.ts";
 import { toggleStart } from "./start/start.tsx";
 import { closeStart, startLeaving, startShown } from "./start/state.ts";
 
-const BUTTON = 40;
 const DOT = 4;
 const DOT_GAP = 3;
 const MOST_DOTS = 4;
+const LIFT = 6;
 
-const button = tw("group size-10 flex-col items-center pt-1.5 gap-0.5 rounded-xl hover:bg-hover active:bg-pressed");
-const icon = tw("size-7 group-hover:-translate-y-1 group-active:squeeze");
+const button = tw("group relative hover:bg-hover active:bg-pressed");
+const squeeze = tw("group-active:squeeze");
+const HOVER_LIFT = 4;
 const hop = { settle: "thrown" as const };
-const lift = { ...hop, y: -6 };
-const plate = { ...tw("absolute inset-0 rounded-xl bg-plate"), layoutId: "plate" };
-const dropping = tw("absolute inset-0 rounded-xl bg-hover");
-const attention = tw("absolute inset-0 rounded-xl bg-attention starting:opacity-0");
-const startButton = tw("group size-10 items-center justify-center rounded-xl hover:bg-hover active:bg-pressed");
-const startButtonOpen = tw("group size-10 items-center justify-center rounded-xl bg-pressed hover:bg-pressed active:bg-pressed");
+const plate = { ...tw("absolute inset-0 bg-plate"), layoutId: "plate" };
+const dropping = tw("absolute inset-0 bg-hover");
+const startButton = tw("group items-center justify-center hover:bg-hover active:bg-pressed");
+const startButtonOpen = tw("group items-center justify-center bg-pressed hover:bg-pressed active:bg-pressed");
 const markParts: Record<MarkPart, Style> = {
   topLeft: tw("absolute inset-0 ease-release group-hover:-translate-x-[1.2px] group-hover:-translate-y-[1.2px] group-active:translate-x-[1.4px] group-active:translate-y-[1.4px]"),
   swoosh: tw("absolute inset-0 ease-release delay-[30ms] origin-[77.88%_22.12%] group-hover:translate-x-[1.2px] group-hover:-translate-y-[1.2px] group-hover:-rotate-[14deg] group-active:-translate-x-[1.4px] group-active:translate-y-[1.4px]"),
   bottomRight: tw("absolute inset-0 ease-release delay-[60ms] group-hover:translate-x-[1.2px] group-hover:translate-y-[1.2px] group-active:-translate-x-[1.4px] group-active:-translate-y-[1.4px]"),
   bottomLeft: tw("absolute inset-0 ease-release delay-[90ms] group-hover:-translate-x-[1.2px] group-hover:translate-y-[1.2px] group-active:translate-x-[1.4px] group-active:-translate-y-[1.4px]"),
 };
+
+export interface Slot {
+  output: number;
+  edge: Edge;
+  metrics: Metrics;
+}
+
+const vertical = (edge: Edge) => edge === "left" || edge === "right";
+const outward = (edge: Edge) => (edge === "bottom" || edge === "right" ? 1 : -1);
 
 function activate(group: Group) {
   closeStart();
@@ -50,12 +63,22 @@ function openFiles(group: Group, hover: (over: boolean) => void): Files | undefi
   };
 }
 
-function Dots(props: { group: Group; focused: boolean }) {
+function Dots(props: { group: Group; focused: boolean; slot: Slot }) {
+  const { button: size } = props.slot.metrics;
+  const across = vertical(props.slot.edge);
   const count = Math.min(MOST_DOTS, props.group.windows.length);
-  const width = props.focused ? Math.min(DOT * 3, Math.floor((BUTTON - 8 - (count - 1) * DOT_GAP) / Math.max(1, count))) : DOT;
-  const dot = { width, height: DOT, radius: 2, background: props.focused ? palette.ink : palette.dot };
+  const length = props.focused ? Math.min(DOT * 3, Math.floor((size - 8 - (count - 1) * DOT_GAP) / Math.max(1, count))) : DOT;
+  const dot = { width: across ? DOT : length, height: across ? length : DOT, radius: 2, background: props.focused ? palette.ink : palette.dot };
+  const edge: Style = {
+    position: "absolute",
+    inset: outward(props.slot.edge) > 0 ? (across ? [0, 0, 0, null] : [null, 0, 0, 0]) : across ? [0, null, 0, 0] : [0, 0, null, 0],
+    direction: across ? "column" : "row",
+    align: "center",
+    justify: "center",
+    gap: DOT_GAP,
+  };
   return (
-    <view class="h-1 flex gap-[3px]">
+    <view style={edge}>
       {Array.from({ length: count }, () => (
         <view style={dot} />
       ))}
@@ -63,40 +86,89 @@ function Dots(props: { group: Group; focused: boolean }) {
   );
 }
 
-function AppButton(props: { group: Group }) {
-  const { group } = props;
+function AppButton(props: { group: Group; slot: Slot }) {
+  const { group, slot } = props;
+  const { button: size, icon: iconSize, buttonRadius } = slot.metrics;
   const focused = group.windows.some((window) => window.activated);
-  const urgent = group.windows.some((window) => window.urgent);
+  const settings = desktop()?.taskbar;
+  const entry = () => launcherEntry(group.key);
+  const urgent = () => group.windows.some((window) => window.urgent) || entry()?.urgent === true;
+  const count = () => {
+    const shown = entry();
+    return settings?.badges !== false && shown?.countVisible && shown.count > 0 ? shown.count : 0;
+  };
   const source = group.app.icon || group.windows.find((window) => window.windowIcon)?.windowIcon;
   const [over, setOver] = createSignal(false);
+  const rounded = (style: Style): Style => ({ ...style, radius: buttonRadius });
+  const nudge = -outward(slot.edge);
+  const centred: Style = {
+    position: "absolute",
+    inset: [(size - iconSize) / 2 + (vertical(slot.edge) ? 0 : nudge), null, null, (size - iconSize) / 2 + (vertical(slot.edge) ? nudge : 0)],
+  };
+  const toward = (distance: number) => (vertical(slot.edge) ? { x: -outward(slot.edge) * distance } : { y: -outward(slot.edge) * distance });
+  const lift = toward(LIFT);
+  const icon: Style = { ...squeeze, groupHover: toward(HOVER_LIFT), width: iconSize, height: iconSize };
+  const previews = previewsFor(group, slot);
   return (
-    <view style={button} represents={group.windows.map((window) => window.id)} onClick={() => activate(group)} onFiles={openFiles(group, setOver)}>
-      {() => over() && <view style={dropping} />}
-      {urgent && <view style={attention} />}
-      {focused && <view style={plate} />}
-      <view style={() => (lifted().includes(group.key) ? lift : hop)}>
+    <view
+      style={rounded({ ...button, width: size, height: size })}
+      represents={group.windows.map((window) => window.id)}
+      onClick={() => activate(group)}
+      onHover={previews.hover}
+      onFiles={openFiles(group, setOver)}
+    >
+      {() => over() && <view style={rounded(dropping)} />}
+      {() => {
+        const attending = urgent();
+        const flash = startsAttention(group.key, attending) && settings?.flash !== false;
+        return attending && <Attention flash={flash} radius={buttonRadius} />;
+      }}
+      {focused && <view style={rounded(plate)} />}
+      <view style={() => ({ ...centred, ...hop, ...(lifted().includes(group.key) ? lift : {}) })}>
         {source ? (
           <image style={icon} src={source} fit="contain" />
         ) : (
           <image style={icon} src={symbol("application-x-executable")} fit="contain" tint={palette.ink} />
         )}
       </view>
-      <Dots group={group} focused={focused} />
+      {() => {
+        const shown = entry();
+        return shown?.progressVisible ? <Progress fraction={shown.progress} size={size} edge={slot.edge} /> : <Dots group={group} focused={focused} slot={slot} />;
+      }}
+      {() => count() > 0 && <Badge count={count()} />}
+      <Previews group={group} slot={slot} state={previews} />
     </view>
   );
 }
 
-export function Dock() {
+export function StartButton(props: { slot: Slot }) {
+  const { button: size, buttonRadius } = props.slot.metrics;
+  const sized = (style: Style): Style => ({ ...style, width: size, height: size, radius: buttonRadius });
   return (
-    <view class="flex items-center gap-0.5">
-      <view style={() => (startShown() && !startLeaving() ? startButtonOpen : startButton)} onClick={toggleStart}>
-        <view class="size-5 group-active:squeeze">
-          {MARK_PARTS.map((part) => (
-            <image style={markParts[part]} src={() => markPart(part)} fit="contain" />
-          ))}
-        </view>
+    <view style={() => sized(startShown() && !startLeaving() ? startButtonOpen : startButton)} onClick={() => {
+        usePanelsOn(props.slot.output);
+        toggleStart();
+      }}
+    >
+      <view class="size-5 group-active:squeeze">
+        {MARK_PARTS.map((part) => (
+          <image style={markParts[part]} src={() => markPart(part)} fit="contain" />
+        ))}
       </view>
-      {() => groups(desktop()?.pinned ?? []).map((group) => <AppButton group={group} />)}
+    </view>
+  );
+}
+
+export function Apps(props: { slot: Slot }) {
+  const { slot } = props;
+  const shown = () => {
+    const settings = desktop()?.taskbar;
+    const pinned = settings?.showPinned === false ? [] : (desktop()?.pinned ?? []);
+    return groups(pinned, settings?.windowsPerDisplay ? slot.output : null);
+  };
+  return (
+    <view style={{ direction: vertical(slot.edge) ? "column" : "row", align: "center", gap: slot.metrics.gap }}>
+      {() => shown().map((group) => <AppButton group={group} slot={slot} />)}
     </view>
   );
 }

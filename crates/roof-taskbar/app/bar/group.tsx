@@ -1,0 +1,17 @@
+import type { Slot } from "../dock.tsx";
+import { Element } from "./elements.tsx";
+import { vertical } from "./place.ts";
+
+const GAP = 2;
+const TOUCH_GAP = 5;
+
+export function Group(props: { elements: string[]; slot: Slot; touch: boolean }) {
+  const across = vertical(props.slot.edge);
+  return (
+    <view style={{ direction: across ? "column" : "row", align: "center", gap: props.touch ? TOUCH_GAP : GAP }}>
+      {props.elements.map((name) => (
+        <Element name={name} slot={props.slot} vertical={across} />
+      ))}
+    </view>
+  );
+}

@@ -8,6 +8,7 @@ mod media_keys;
 mod notices;
 mod recent;
 mod snapshot;
+mod taskbar;
 mod uri;
 
 pub use accessibility::AccessibilityFeed;
@@ -20,6 +21,7 @@ pub use media_keys::{Binding, CustomShortcut, MediaKeys};
 pub use notices::LockScreenNotice;
 pub use recent::remember_sources;
 pub use snapshot::Snapshot;
+pub use taskbar::Taskbar;
 
 use std::env;
 use std::fs;
@@ -66,6 +68,7 @@ pub struct Settings {
     pub recent_sources: Vec<(String, String)>,
     pub screen_keyboard: bool,
     pub enlarged_apps: Vec<String>,
+    pub taskbar: Taskbar,
 }
 
 pub struct Watcher {
@@ -145,6 +148,7 @@ impl Watcher {
             enlarged_apps: table
                 .get::<Vec<String>>(ENLARGED_APPS)
                 .unwrap_or_else(|_| default_enlarged()),
+            taskbar: Taskbar::read(Some(&table)),
         }
     }
 }

@@ -8,10 +8,11 @@ export interface Group {
 
 export const bare = (id: string) => id.replace(/\.desktop$/, "").toLowerCase();
 
-export function groups(pinned: string[]): Group[] {
+export function groups(pinned: string[], output: number | null): Group[] {
   const listed = new Map<string, Group>();
   for (const id of pinned) listed.set(bare(id), { key: bare(id), app: app(id), windows: [] });
   for (const window of toplevels()) {
+    if (output !== null && window.output !== output) continue;
     const key = bare(window.appId) || `window-${window.id}`;
     let group = listed.get(key);
     if (!group) listed.set(key, (group = { key, app: app(window.appId), windows: [] }));

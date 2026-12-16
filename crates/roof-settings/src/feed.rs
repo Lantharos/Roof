@@ -65,6 +65,7 @@ impl Feed for DesktopFeed {
                 })).collect::<Vec<_>>(),
                 "recentSources": settings.recent_sources,
                 "screenKeyboard": settings.screen_keyboard,
+                "taskbar": settings.taskbar.json(),
             })
             .to_string(),
         };

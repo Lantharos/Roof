@@ -1,5 +1,6 @@
 import { createMemo, onScroll, tw, untrack } from "@lantharos/adler";
 
+import { panelGap, panelSide } from "../surfaces/placement.ts";
 import { allRows, pinnedIds, refreshApps, results } from "./apps.ts";
 import { Footer } from "./footer.tsx";
 import { Grid } from "./grid.tsx";
@@ -77,7 +78,7 @@ export function Start() {
   listenToStartKeys();
   scrollRows();
   return (
-    <popup side="top" onClose={closeStart} class="pb-3">
+    <popup side={panelSide()} gap={panelGap()} onClose={closeStart}>
       <view style={() => (startLeaving() ? closing : shown)}>
         <view style={header}>
           <Header />

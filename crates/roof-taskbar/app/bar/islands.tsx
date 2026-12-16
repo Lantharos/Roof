@@ -1,0 +1,100 @@
+import { createMemo, createSignal, For, outputs, type LayerPlace, type Style } from "@lantharos/adler";
+
+import { MenuAnchor, type MenuAt } from "../quick/anchor.tsx";
+import { edgeOf, type Edge, type Island } from "./arrangement/model.ts";
+import { layIslands, type IslandBox } from "./arrangement/geometry.ts";
+import type { AutoHide } from "./autohide.ts";
+import { Group } from "./group.tsx";
+import type { TaskbarLayout } from "./layout.ts";
+import { surfaceOf } from "./look.ts";
+import { taskbarMenu } from "./menu.ts";
+import { away, onEdge, vertical } from "./place.ts";
+
+const SLIDE_MS = 200;
+
+function placed(output: number, box: IslandBox, margin: number): LayerPlace {
+  const grown = { ...box };
+  if (box.edge === "bottom") grown.height += margin;
+  if (box.edge === "right") grown.width += margin;
+  if (box.edge === "top") {
+    grown.y -= margin;
+    grown.height += margin;
+  }
+  if (box.edge === "left") {
+    grown.x -= margin;
+    grown.width += margin;
+  }
+  return {
+    output,
+    anchor: ["top", "left"],
+    width: Math.max(1, grown.width),
+    height: Math.max(1, grown.height),
+    exclusiveZone: -1,
+    margin: [grown.y, 0, 0, grown.x],
+  };
+}
+
+function IslandLayer(props: { output: number; island: Island; box: () => IslandBox | undefined; current: TaskbarLayout; hide: AutoHide; measured: (length: number) => void }) {
+  const { output, island, current, hide } = props;
+  const edge = edgeOf(island.spot);
+  const across = vertical(edge);
+  const { metrics } = current;
+  const padding = (metrics.thickness - metrics.button) / 2;
+  const [menuAt, setMenuAt] = createSignal<MenuAt | null>(null);
+  const fallback: IslandBox = { spot: island.spot, edge, x: 0, y: 0, width: metrics.thickness, height: metrics.thickness };
+  const place = () => ({ ...placed(output, props.box() ?? fallback, metrics.margin), input: hide.revealed() });
+  const frame = (): Style => ({
+    width: "100%",
+    height: "100%",
+    padding: onEdge(edge, metrics.margin),
+    ...away(edge, hide.revealed() ? 0 : current.clearance),
+    settle: "smooth",
+    settleDuration: SLIDE_MS,
+    opacity: props.box() ? 1 : 0,
+  });
+  const look = (): Style => ({ width: "100%", height: "100%", radius: metrics.radius, align: "center", justify: "center", ...surfaceOf(current.settings) });
+  return (
+    <layer class="w-full h-full" place={place}>
+      <view style={frame} onHover={hide.hover}>
+        <view style={look} onMenu={(x, y) => setMenuAt({ x, y, entries: taskbarMenu })}>
+          <view
+            style={{ position: "absolute", inset: across ? [padding, 0, null, 0] : [0, null, 0, padding], align: "center", justify: "center" }}
+            onLayout={(width, height) => props.measured((across ? height : width) + padding * 2)}
+          >
+            <Group elements={island.elements} slot={{ output, edge, metrics }} touch={false} />
+          </view>
+          {() => {
+            const at = menuAt();
+            return at && <MenuAnchor at={at} close={() => setMenuAt(null)} />;
+          }}
+        </view>
+      </view>
+    </layer>
+  );
+}
+
+export function Islands(props: { output: number; current: TaskbarLayout; hideOn: (edge: Edge) => AutoHide }) {
+  const { output, current } = props;
+  const [lengths, setLengths] = createSignal<Record<string, number>>({});
+  const boxes = createMemo(() => {
+    const screen = outputs().find((candidate) => candidate.id === output);
+    const measured = lengths();
+    if (!screen || current.arrangement.some((island) => !measured[island.spot])) return [];
+    const sized = current.arrangement.map((island) => ({ spot: island.spot, length: measured[island.spot]! }));
+    return layIslands(sized, { width: screen.width, height: screen.height, thickness: current.metrics.thickness, margin: current.metrics.margin, rightToLeft: false });
+  });
+  return (
+    <For each={() => current.arrangement} by={(island) => island.spot}>
+      {(island) => (
+        <IslandLayer
+          output={output}
+          island={island()}
+          box={() => boxes().find((box) => box.spot === island().spot)}
+          current={current}
+          hide={props.hideOn(edgeOf(island().spot))}
+          measured={(length) => setLengths({ ...lengths(), [island().spot]: length })}
+        />
+      )}
+    </For>
+  );
+}

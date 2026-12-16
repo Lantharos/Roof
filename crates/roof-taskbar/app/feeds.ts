@@ -26,6 +26,28 @@ export interface Desktop {
   enlargedApps: string[];
   keys: Keys;
   layoutNames: LayoutName[];
+  taskbar: TaskbarSettings;
+}
+
+export interface TaskbarSettings {
+  shown: boolean;
+  startButton: boolean;
+  arrangement: [string, string[]][];
+  look: "glass" | "solid" | "transparent" | "accent";
+  style: "bar" | "floating" | "separate";
+  size: number;
+  autoHide: "never" | "always" | "windows";
+  showPinned: boolean;
+  displays: "all" | "primary";
+  windowsPerDisplay: boolean;
+  windowsPerWorkspace: boolean;
+  badges: boolean;
+  flash: boolean;
+  roundedCorners: boolean;
+  pureBlack: boolean;
+  touchOff: string[];
+  weekday: boolean;
+  seconds: boolean;
 }
 
 export interface Keys {

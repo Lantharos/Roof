@@ -1,0 +1,56 @@
+import { after, createEffect, createMemo, createSignal, outputs, untrack, windowsOver, type Area } from "@lantharos/adler";
+
+import { center } from "../center/center.tsx";
+import { quick } from "../quick/quick.tsx";
+import { startShown } from "../start/state.ts";
+import { panelOutput } from "./anchors.ts";
+import type { Edge } from "./arrangement/model.ts";
+import { layout } from "./screens.ts";
+
+const HIDE_DELAY = 450;
+
+function band(screen: { width: number; height: number }, edge: Edge, depth: number): Area {
+  switch (edge) {
+    case "bottom":
+      return { x: 0, y: screen.height - depth, width: screen.width, height: depth };
+    case "top":
+      return { x: 0, y: 0, width: screen.width, height: depth };
+    case "left":
+      return { x: 0, y: 0, width: depth, height: screen.height };
+    case "right":
+      return { x: screen.width - depth, y: 0, width: depth, height: screen.height };
+  }
+}
+
+export interface AutoHide {
+  revealed: () => boolean;
+  hiding: () => boolean;
+  hover(over: boolean): void;
+}
+
+export function createAutoHide(output: number, edge: Edge): AutoHide {
+  const mode = () => layout()?.autoHide ?? "never";
+  const [hovered, setHovered] = createSignal(0);
+  const screen = createMemo(() => outputs().find((candidate) => candidate.id === output));
+  const watched = createMemo(() => {
+    const shown = screen();
+    const clearance = layout()?.clearance ?? 0;
+    return mode() === "windows" && shown ? band(shown, edge, clearance) : null;
+  });
+  const windows = windowsOver(() => output, watched);
+  const active = () => panelOutput() === output && layout()?.edge === edge && (startShown() || center.shown() || quick.shown());
+  const wanted = () => mode() === "never" || hovered() > 0 || active() || (mode() === "windows" && windows().length === 0);
+  const [revealed, setRevealed] = createSignal(true);
+  let waiting = () => {};
+  createEffect(() => {
+    const want = wanted();
+    waiting();
+    if (want) setRevealed(true);
+    else if (untrack(revealed)) waiting = after(HIDE_DELAY, () => setRevealed(false));
+  });
+  return {
+    revealed,
+    hiding: () => mode() !== "never",
+    hover: (over) => setHovered((count) => count + (over ? 1 : -1)),
+  };
+}

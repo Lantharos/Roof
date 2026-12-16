@@ -2,8 +2,6 @@ mod feeds;
 
 use adler::{AppOptions, Edges, KeyboardMode, Layer, LayerOptions, Role, run_script};
 
-const HEIGHT: u32 = 48;
-
 fn main() -> Result<(), adler::Error> {
     run_script(
         AppOptions {
@@ -16,11 +14,11 @@ fn main() -> Result<(), adler::Error> {
                     right: true,
                     top: false,
                 },
-                exclusive_zone: HEIGHT as i32,
+                exclusive_zone: 0,
                 keyboard: KeyboardMode::None,
             }),
             width: 0,
-            height: HEIGHT,
+            height: 1,
             list_toplevels: true,
             reopen_lost: true,
         },
@@ -32,6 +30,7 @@ fn main() -> Result<(), adler::Error> {
             Box::new(feeds::Tray::start()?),
             Box::new(feeds::Center::start()?),
             Box::new(feeds::Quick::start()?),
+            Box::new(feeds::Launchers::start()?),
         ],
     )
 }

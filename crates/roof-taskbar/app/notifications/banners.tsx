@@ -2,6 +2,7 @@ import { createMemo, createSignal, For, tw } from "@lantharos/adler";
 
 import { center } from "../center/center.tsx";
 import { Glyph } from "../glyph.tsx";
+import { panelGap, panelSide } from "../surfaces/placement.ts";
 import { banners, closeBanner, hoverBanner, hoverStack } from "./queue.ts";
 import { activate, CRITICAL, dismiss, invoke, notices, sourceOf, type Notice } from "./store.ts";
 import { createSwipe } from "./swipe.ts";
@@ -77,7 +78,7 @@ export function Banners() {
   const any = createMemo(() => banners().length > 0);
   return () =>
     any() && (
-      <popup side="top" align="end" grab={false} class="pb-3">
+      <popup side={panelSide()} align="end" gap={panelGap()} grab={false}>
         <view class="flex-col items-end gap-2" onHover={hoverStack}>
           <For each={banners} by={(banner) => banner.id}>
             {(banner) => <Banner id={banner().id} leaving={() => banner().leaving} />}

@@ -1,0 +1,47 @@
+import type { LayerPlace } from "@lantharos/adler";
+
+import type { Edge } from "./arrangement/model.ts";
+
+const SIDES: Record<Edge, Edge[]> = {
+  bottom: ["bottom", "left", "right"],
+  top: ["top", "left", "right"],
+  left: ["left", "top", "bottom"],
+  right: ["right", "top", "bottom"],
+};
+
+export const vertical = (edge: Edge) => edge === "left" || edge === "right";
+
+const ORDER: Edge[] = ["top", "right", "bottom", "left"];
+
+export function aside(edge: Edge, margin: number): [number, number, number, number] {
+  return ORDER.map((side) => (side === edge ? 0 : margin)) as [number, number, number, number];
+}
+
+export function onEdge(edge: Edge, margin: number): [number, number, number, number] {
+  return ORDER.map((side) => (side === edge ? margin : 0)) as [number, number, number, number];
+}
+
+export function alongEdge(output: number, edge: Edge, depth: number, margin: number, extra: Partial<LayerPlace> = {}): LayerPlace {
+  return {
+    output,
+    anchor: SIDES[edge],
+    width: vertical(edge) ? depth + margin : 0,
+    height: vertical(edge) ? 0 : depth + margin,
+    exclusiveZone: -1,
+    margin: aside(edge, margin),
+    ...extra,
+  };
+}
+
+export function away(edge: Edge, distance: number): { x?: number; y?: number } {
+  switch (edge) {
+    case "bottom":
+      return { y: distance };
+    case "top":
+      return { y: -distance };
+    case "left":
+      return { x: -distance };
+    case "right":
+      return { x: distance };
+  }
+}

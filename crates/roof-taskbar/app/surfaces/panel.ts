@@ -12,6 +12,8 @@ export interface Panel {
   pointing(inside: boolean): void;
 }
 
+export const opened = (panel: Panel) => panel.shown() && !panel.leaving();
+
 export function createPanel(prepare: () => void = () => {}): Panel {
   const [shown, setShown] = createSignal(false);
   const [leaving, setLeaving] = createSignal(false);
