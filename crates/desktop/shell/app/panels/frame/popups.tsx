@@ -1,13 +1,14 @@
 import { withScheme } from "@lantharos/adler";
 
 import { center, NotificationCenter } from "../center.tsx";
+import { privacy, PrivacyPanel } from "../privacy/privacy.tsx";
 import { quick, QuickSettings } from "../quick/quick.tsx";
 import { Start } from "../../start/start.tsx";
 import { startShown } from "../../start/state.ts";
 import { panelOutput } from "../../taskbar/frame/anchors.ts";
 import type { PanelPlace } from "./placement.ts";
 
-export const PANEL_ELEMENTS = ["gust", "status", "clock"];
+export const PANEL_ELEMENTS = ["gust", "tray", "status", "clock"];
 
 function PanelOf(props: { element: string; place: () => PanelPlace }) {
   switch (props.element) {
@@ -15,6 +16,8 @@ function PanelOf(props: { element: string; place: () => PanelPlace }) {
       return () => startShown() && <Start place={props.place()} />;
     case "status":
       return () => quick.shown() && <QuickSettings place={props.place()} />;
+    case "tray":
+      return () => privacy.shown() && <PrivacyPanel place={props.place()} />;
     case "clock":
       return () => center.shown() && <NotificationCenter place={props.place()} />;
     default:

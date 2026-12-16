@@ -6,6 +6,7 @@ import { privacy as entries, type PrivacyEntry, type PrivacyUse } from "../../fe
 import { Glyph } from "../../glyph.tsx";
 import { stopListening } from "../../overlays/osd/dictation/session.ts";
 import { PanelFrame } from "../frame/frame.tsx";
+import type { PanelPlace } from "../frame/placement.ts";
 import { createPanel } from "../frame/panel.ts";
 
 const frame = tw("w-[340px] flex-col gap-0.5 p-2 rounded-3xl glass bg-glass border border-ink/10 starting:opacity-0 starting:translate-y-14");
@@ -88,9 +89,9 @@ function Row(props: { entry: () => PrivacyEntry }) {
   );
 }
 
-export function PrivacyPanel() {
+export function PrivacyPanel(props: { place: PanelPlace }) {
   return (
-    <PanelFrame panel={privacy} shown={frame} leaving={leaving}>
+    <PanelFrame panel={privacy} place={props.place} shown={frame} leaving={leaving}>
       <For each={() => entries() ?? []} by={keyOf}>
         {(entry) => <Row entry={entry} />}
       </For>

@@ -1,8 +1,8 @@
-import { tw, withScheme } from "@lantharos/adler";
+import { tw } from "@lantharos/adler";
 
 import { privacy as entries } from "../feeds.ts";
 import { opened } from "../panels/frame/panel.ts";
-import { privacy, PrivacyPanel } from "../panels/privacy/privacy.tsx";
+import { privacy } from "../panels/privacy/privacy.tsx";
 
 const SEEING = "#33d17a";
 const HEARING = "#ff9f0a";
@@ -21,7 +21,6 @@ export function Privacy() {
         <view class="group-active:squeeze">
           <view style={() => ({ width: 8, height: 8, radius: 4, background: seen() ? SEEING : HEARING })} />
         </view>
-        {withScheme(null, () => () => privacy.shown() && <PrivacyPanel />)}
       </view>
     );
 }
