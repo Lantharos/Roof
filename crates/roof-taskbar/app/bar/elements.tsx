@@ -1,4 +1,4 @@
-import type { Child } from "@lantharos/adler";
+import { withScheme, type Child } from "@lantharos/adler";
 
 import { center, NotificationCenter } from "../center/center.tsx";
 import { Apps, StartButton, type Slot } from "../dock.tsx";
@@ -9,8 +9,9 @@ import { startShown } from "../start/state.ts";
 import { Layouts } from "../tray/layouts.tsx";
 import { Tray } from "../tray/tray.tsx";
 import { panelOutput } from "./anchors.ts";
-import { layout } from "./screens.ts";
+import { layout } from "./frame/screens.ts";
 import { Clock } from "./widgets/clock.tsx";
+import { statusHalo } from "./ink/scope.ts";
 import { Status } from "./widgets/status.tsx";
 
 
@@ -18,7 +19,7 @@ export function Anchored(props: { slot: Slot; children: Child; popups: () => Chi
   return (
     <view style={{ align: "center" }}>
       {props.children}
-      {() => panelOutput() === props.slot.output && props.popups()}
+      {() => panelOutput() === props.slot.output && withScheme(null, props.popups)}
     </view>
   );
 }
@@ -33,7 +34,7 @@ function Gust(props: { slot: Slot }) {
 
 function TrayElement(props: { vertical: boolean }) {
   return (
-    <view style={{ direction: props.vertical ? "column" : "row", align: "center" }}>
+    <view style={() => ({ direction: props.vertical ? "column" : "row", align: "center", ...statusHalo() })}>
       <Layouts />
       <Tray />
     </view>

@@ -1,19 +1,20 @@
 import { createSignal, tw, type Child, type Style } from "@lantharos/adler";
 
-import { center, NotificationCenter } from "../center/center.tsx";
-import { StartButton } from "../dock.tsx";
-import { Banners } from "../notifications/banners.tsx";
-import { quick, QuickSettings } from "../quick/quick.tsx";
-import { Start } from "../start/start.tsx";
-import { startShown } from "../start/state.ts";
-import { opened, type Panel } from "../surfaces/panel.ts";
-import { usePanelsOn } from "./anchors.ts";
-import type { Edge } from "./arrangement/model.ts";
-import { Anchored } from "./elements.tsx";
-import type { TaskbarLayout } from "./layout.ts";
-import { vertical } from "./place.ts";
-import { TimeText } from "./widgets/clock.tsx";
-import { StatusIcons } from "./widgets/status.tsx";
+import { type Fade } from "./fade.ts";
+import { center, NotificationCenter } from "../../center/center.tsx";
+import { StartButton } from "../../dock.tsx";
+import { Banners } from "../../notifications/banners.tsx";
+import { quick, QuickSettings } from "../../quick/quick.tsx";
+import { Start } from "../../start/start.tsx";
+import { startShown } from "../../start/state.ts";
+import { opened, type Panel } from "../../surfaces/panel.ts";
+import { usePanelsOn } from "../anchors.ts";
+import type { Edge } from "../arrangement/model.ts";
+import { Anchored } from "../elements.tsx";
+import type { TaskbarLayout } from "../frame/layout.ts";
+import { vertical } from "../frame/place.ts";
+import { TimeText } from "../widgets/clock.tsx";
+import { StatusIcons } from "../widgets/status.tsx";
 
 const MARGIN = 12;
 const PILL = 36;
@@ -39,11 +40,11 @@ function Pill(props: { panel: Panel; output: number; children: Child }) {
   );
 }
 
-export function StatusCorner(props: { output: number; current: TaskbarLayout }) {
+export function StatusCorner(props: { output: number; current: TaskbarLayout; fade: Fade }) {
   const { output, current } = props;
   const across = vertical(current.edge);
   const [size, setSize] = createSignal<[number, number]>([1, 1]);
-  const slot = { output, edge: current.edge, metrics: { ...current.metrics, button: PILL, buttonRadius: PILL / 2 } };
+  const slot = { output, edge: current.edge, metrics: { ...current.metrics, button: PILL, buttonRadius: PILL / 2 }, order: [] as number[] };
   const place = () => ({
     output,
     anchor: CORNERS[current.edge],
@@ -52,7 +53,7 @@ export function StatusCorner(props: { output: number; current: TaskbarLayout }) 
     exclusiveZone: -1,
     margin: [MARGIN, MARGIN, MARGIN, MARGIN] as [number, number, number, number],
   });
-  const row: Style = { position: "absolute", inset: [0, null, null, 0], direction: across ? "column" : "row", align: across ? (current.edge === "left" ? "start" : "end") : "stretch", gap: 8 };
+  const row = (): Style => ({ position: "absolute", inset: [0, null, null, 0], direction: across ? "column" : "row", align: across ? (current.edge === "left" ? "start" : "end") : "stretch", gap: 8, ...props.fade.style() });
   return (
     <layer class="w-full h-full" place={place}>
       <view style={row} onLayout={(width, height) => setSize([width, height])}>

@@ -1,6 +1,6 @@
 import { createMemo, createSignal } from "@lantharos/adler";
 
-import { primaryOutput, shownOutputs } from "./screens.ts";
+import { primaryOutput, shownOutputs } from "./frame/screens.ts";
 
 const [chosen, setChosen] = createSignal<number | null>(null);
 

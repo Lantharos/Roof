@@ -1,12 +1,12 @@
-import { createEffect, outputs, tw, type Style } from "@lantharos/adler";
+import { createEffect, outputs, tw, withScheme, type Style } from "@lantharos/adler";
 
 import { Scroller } from "../../../../../app/scroller.tsx";
 import type { Slot } from "../../dock.tsx";
 import type { Group } from "../../groups.ts";
 import { closePanels } from "../../surfaces/close.ts";
-import { layout } from "../screens.ts";
+import { layout } from "../frame/screens.ts";
 import { Card } from "./card.tsx";
-import { closePreviews, previewed, previewState, type PreviewState } from "./state.ts";
+import { cardFocus, closePreviews, previewed, previewState, type PreviewState } from "./state.ts";
 
 const POPUP_GAP = 10;
 const MOST_COLUMNS = 4;
@@ -63,19 +63,21 @@ export function Previews(props: { group: Group; slot: Slot; state: PreviewState 
     const style = () => ({ ...frame, maxHeight: room, ...(state.leaving() ? { opacity: 0, ...slide(slot, LEAVE_SLIDE) } : { starting: { opacity: 0, ...slide(slot, SLIDE) } }) });
     return (
       <popup side={SIDES[slot.edge]} align="center" gap={gap} grab={false}>
+        {withScheme(null, () => (
         <view style={style} onHover={state.keep}>
           <Scroller>
             <view style={{ direction: "column", gap: ROW_GAP }}>
               {rowsOf(group.windows, columns).map((row) => (
                 <view style={{ direction: "row", gap: ROW_GAP }}>
                   {row.map((window) => (
-                    <Card group={group} window={window} width={width} activated={closePreviews} />
+                    <Card group={group} window={window} width={width} focused={() => previewed()[cardFocus() ?? -1] === window.id} activated={closePreviews} />
                   ))}
                 </view>
               ))}
             </view>
           </Scroller>
         </view>
+        ))}
       </popup>
     );
   };

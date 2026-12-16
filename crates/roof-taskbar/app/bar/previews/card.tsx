@@ -8,8 +8,9 @@ const PREVIEW_HEIGHT = 116;
 const header = tw("flex items-center gap-2 pl-1.5");
 const close = tw("p-1.5 rounded-lg hover:bg-close-hover");
 const window = tw("p-0.5 rounded-[10px] hover:bg-fill-16");
+const focusedWindow = tw("p-0.5 rounded-[10px] bg-fill-16");
 
-export function Card(props: { group: Group; window: Toplevel; width: number; activated: () => void }) {
+export function Card(props: { group: Group; window: Toplevel; width: number; focused: () => boolean; activated: () => void }) {
   const { group, window: shown, width } = props;
   const icon = group.app.icon || shown.windowIcon;
   return (
@@ -22,7 +23,7 @@ export function Card(props: { group: Group; window: Toplevel; width: number; act
         </view>
       </view>
       <view
-        style={window}
+        style={() => (props.focused() ? focusedWindow : window)}
         onClick={() => {
           props.activated();
           controlToplevel(shown.id, "activate");

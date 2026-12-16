@@ -1,6 +1,6 @@
 import { after, controlToplevel, peek, toplevels } from "@lantharos/adler";
 
-import { closePanels } from "../surfaces/close.ts";
+import { closePanels } from "../../surfaces/close.ts";
 
 const PEEK_DELAY = 450;
 

@@ -6,6 +6,8 @@ import type { Slot } from "../../dock.tsx";
 import { desktop } from "../../feeds.ts";
 import { opened } from "../../surfaces/panel.ts";
 import { usePanelsOn } from "../anchors.ts";
+import { statusHalo } from "../ink/scope.ts";
+import { focusable } from "../keyboard/focus.ts";
 import { dateText, narrowDate, narrowText, timeText } from "./clockText.ts";
 
 const SECOND = 1000;
@@ -13,6 +15,7 @@ const MINUTE = 60_000;
 
 const hover = tw("hover:bg-hover active:bg-pressed");
 const open = tw("bg-pressed hover:bg-pressed active:bg-pressed");
+const focused = tw("bg-focus hover:bg-focus active:bg-pressed");
 
 function ticking(step: () => number) {
   const [now, setNow] = createSignal(new Date());
@@ -62,8 +65,14 @@ function NarrowText(props: { now: () => Date; size: number }) {
 export function Clock(props: { slot: Slot; vertical: boolean }) {
   const now = clockNow();
   const { metrics } = props.slot;
+  const toggle = () => {
+    usePanelsOn(props.slot.output);
+    center.toggle();
+  };
+  const keyed = focusable({ id: `${props.slot.output}:clock`, output: props.slot.output, order: props.slot.order, activate: toggle });
   const frame = (): Style => ({
-    ...(opened(center) ? open : hover),
+    ...(opened(center) ? open : keyed() ? focused : hover),
+    ...statusHalo(),
     direction: "column",
     justify: "center",
     align: props.vertical ? "center" : "end",
@@ -71,10 +80,7 @@ export function Clock(props: { slot: Slot; vertical: boolean }) {
     ...(props.vertical ? { width: metrics.button, padding: [8, 0, 8, 0] } : { height: metrics.button, padding: [0, metrics.padding, 0, metrics.padding] }),
   });
   return (
-    <view style={frame} onClick={() => {
-        usePanelsOn(props.slot.output);
-        center.toggle();
-      }} onHover={center.pointing}>
+    <view style={frame} onClick={toggle} onHover={center.pointing}>
       {props.vertical ? (
         <NarrowText now={now} size={metrics.verticalClock} />
       ) : (

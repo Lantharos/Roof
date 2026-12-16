@@ -2,9 +2,10 @@ import { controlToplevel, createSignal, launch, symbol, tw, type Files, type Sty
 
 import { palette } from "../../../app/palette.ts";
 import type { Edge } from "./bar/arrangement/model.ts";
-import type { Metrics } from "./bar/layout.ts";
+import type { Metrics } from "./bar/frame/layout.ts";
 import { usePanelsOn } from "./bar/anchors.ts";
 import { Attention, Badge, launcherEntry, Progress, startsAttention } from "./bar/indicators.tsx";
+import { focusable } from "./bar/keyboard/focus.ts";
 import { Previews, previewsFor } from "./bar/previews/previews.tsx";
 import { desktop } from "./feeds.ts";
 import { groups, type Group } from "./groups.ts";
@@ -19,12 +20,14 @@ const MOST_DOTS = 4;
 const LIFT = 6;
 
 const button = tw("group relative hover:bg-hover active:bg-pressed");
+const focusedButton = tw("group relative bg-focus hover:bg-focus active:bg-pressed");
 const squeeze = tw("group-active:squeeze");
 const HOVER_LIFT = 4;
 const hop = { settle: "thrown" as const };
 const plate = { ...tw("absolute inset-0 bg-plate"), layoutId: "plate" };
 const dropping = tw("absolute inset-0 bg-hover");
 const startButton = tw("group items-center justify-center hover:bg-hover active:bg-pressed");
+const startButtonFocused = tw("group items-center justify-center bg-focus hover:bg-focus active:bg-pressed");
 const startButtonOpen = tw("group items-center justify-center bg-pressed hover:bg-pressed active:bg-pressed");
 const markParts: Record<MarkPart, Style> = {
   topLeft: tw("absolute inset-0 ease-release group-hover:-translate-x-[1.2px] group-hover:-translate-y-[1.2px] group-active:translate-x-[1.4px] group-active:translate-y-[1.4px]"),
@@ -37,6 +40,7 @@ export interface Slot {
   output: number;
   edge: Edge;
   metrics: Metrics;
+  order: number[];
 }
 
 const vertical = (edge: Edge) => edge === "left" || edge === "right";
@@ -86,7 +90,7 @@ function Dots(props: { group: Group; focused: boolean; slot: Slot }) {
   );
 }
 
-function AppButton(props: { group: Group; slot: Slot }) {
+function AppButton(props: { group: Group; slot: Slot; index: number }) {
   const { group, slot } = props;
   const { button: size, icon: iconSize, buttonRadius } = slot.metrics;
   const focused = group.windows.some((window) => window.activated);
@@ -109,9 +113,10 @@ function AppButton(props: { group: Group; slot: Slot }) {
   const lift = toward(LIFT);
   const icon: Style = { ...squeeze, groupHover: toward(HOVER_LIFT), width: iconSize, height: iconSize };
   const previews = previewsFor(group, slot);
+  const keyed = focusable({ id: `${slot.output}:app:${group.key}`, output: slot.output, order: [...slot.order, props.index], activate: () => activate(group), open: previews.openNow });
   return (
     <view
-      style={rounded({ ...button, width: size, height: size })}
+      style={() => rounded({ ...(keyed() ? focusedButton : button), width: size, height: size })}
       represents={group.windows.map((window) => window.id)}
       onClick={() => activate(group)}
       onHover={previews.hover}
@@ -144,12 +149,13 @@ function AppButton(props: { group: Group; slot: Slot }) {
 export function StartButton(props: { slot: Slot }) {
   const { button: size, buttonRadius } = props.slot.metrics;
   const sized = (style: Style): Style => ({ ...style, width: size, height: size, radius: buttonRadius });
+  const open = () => {
+    usePanelsOn(props.slot.output);
+    toggleStart();
+  };
+  const keyed = focusable({ id: `${props.slot.output}:start`, output: props.slot.output, order: props.slot.order, activate: open });
   return (
-    <view style={() => sized(startShown() && !startLeaving() ? startButtonOpen : startButton)} onClick={() => {
-        usePanelsOn(props.slot.output);
-        toggleStart();
-      }}
-    >
+    <view style={() => sized(startShown() && !startLeaving() ? startButtonOpen : keyed() ? startButtonFocused : startButton)} onClick={open}>
       <view class="size-5 group-active:squeeze">
         {MARK_PARTS.map((part) => (
           <image style={markParts[part]} src={() => markPart(part)} fit="contain" />
@@ -168,7 +174,7 @@ export function Apps(props: { slot: Slot }) {
   };
   return (
     <view style={{ direction: vertical(slot.edge) ? "column" : "row", align: "center", gap: slot.metrics.gap }}>
-      {() => shown().map((group) => <AppButton group={group} slot={slot} />)}
+      {() => shown().map((group, index) => <AppButton group={group} slot={slot} index={index} />)}
     </view>
   );
 }

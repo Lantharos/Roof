@@ -1,7 +1,7 @@
 import { outputs } from "@lantharos/adler";
 
 import { panelOutput } from "../bar/anchors.ts";
-import { layout } from "../bar/screens.ts";
+import { layout } from "../bar/frame/screens.ts";
 
 const GAP = 12;
 const FAR_MARGIN = 14;

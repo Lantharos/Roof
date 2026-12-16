@@ -1,6 +1,6 @@
 import type { LayerPlace } from "@lantharos/adler";
 
-import type { Edge } from "./arrangement/model.ts";
+import type { Edge } from "../arrangement/model.ts";
 
 const SIDES: Record<Edge, Edge[]> = {
   bottom: ["bottom", "left", "right"],

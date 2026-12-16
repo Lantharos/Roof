@@ -7,9 +7,12 @@ import { airplane, battery, bluetooth, network, sound, type Network, type Sound 
 import { quick } from "../../quick/quick.tsx";
 import { opened } from "../../surfaces/panel.ts";
 import { usePanelsOn } from "../anchors.ts";
+import { statusHalo } from "../ink/scope.ts";
+import { focusable } from "../keyboard/focus.ts";
 
 const hover = tw("group hover:bg-hover active:bg-pressed");
 const open = tw("group bg-pressed hover:bg-pressed active:bg-pressed");
+const focused = tw("group bg-focus hover:bg-focus active:bg-pressed");
 
 function networkSymbol(state: Network | undefined): string {
   switch (state?.kind) {
@@ -55,18 +58,21 @@ export function StatusIcons(props: { vertical: boolean; gap: number; size: numbe
 
 export function Status(props: { slot: Slot; vertical: boolean }) {
   const { metrics } = props.slot;
+  const toggle = () => {
+    usePanelsOn(props.slot.output);
+    quick.toggle();
+  };
+  const keyed = focusable({ id: `${props.slot.output}:status`, output: props.slot.output, order: props.slot.order, activate: toggle });
   const frame = (): Style => ({
-    ...(opened(quick) ? open : hover),
+    ...(opened(quick) ? open : keyed() ? focused : hover),
+    ...statusHalo(),
     align: "center",
     justify: "center",
     radius: metrics.buttonRadius,
     ...(props.vertical ? { width: metrics.button, padding: [8, 0, 8, 0] } : { height: metrics.button, padding: [0, metrics.padding, 0, metrics.padding] }),
   });
   return (
-    <view style={frame} onClick={() => {
-        usePanelsOn(props.slot.output);
-        quick.toggle();
-      }} onHover={quick.pointing}>
+    <view style={frame} onClick={toggle} onHover={quick.pointing}>
       <StatusIcons vertical={props.vertical} gap={props.vertical ? 10 : 12} size={16} battery />
     </view>
   );

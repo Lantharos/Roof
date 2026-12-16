@@ -1,7 +1,7 @@
 import type { AutoHide } from "./autohide.ts";
-import type { Edge } from "./arrangement/model.ts";
-import { alongEdge } from "./place.ts";
-import { layout } from "./screens.ts";
+import type { Edge } from "../arrangement/model.ts";
+import { alongEdge } from "../frame/place.ts";
+import { layout } from "../frame/screens.ts";
 
 const SENSOR = 1;
 

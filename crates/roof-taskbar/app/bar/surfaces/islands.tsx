@@ -1,14 +1,17 @@
 import { createMemo, createSignal, For, outputs, type LayerPlace, type Style } from "@lantharos/adler";
 
-import { MenuAnchor, type MenuAt } from "../quick/anchor.tsx";
-import { edgeOf, type Edge, type Island } from "./arrangement/model.ts";
-import { layIslands, type IslandBox } from "./arrangement/geometry.ts";
-import type { AutoHide } from "./autohide.ts";
-import { Group } from "./group.tsx";
-import type { TaskbarLayout } from "./layout.ts";
+import { MenuAnchor, type MenuAt } from "../../quick/anchor.tsx";
+import { edgeOf, SPOTS, type Edge, type Island } from "../arrangement/model.ts";
+import { layIslands, type IslandBox } from "../arrangement/geometry.ts";
+import type { AutoHide } from "../hiding/autohide.ts";
+import { arrival, type Fade } from "./fade.ts";
+import { Group } from "../group.tsx";
+import { barHalo, withInk, withSurface } from "../ink/scope.ts";
+import { focusedOutput } from "../keyboard/focus.ts";
+import type { TaskbarLayout } from "../frame/layout.ts";
 import { surfaceOf } from "./look.ts";
-import { taskbarMenu } from "./menu.ts";
-import { away, onEdge, vertical } from "./place.ts";
+import { taskbarMenu } from "../menu.ts";
+import { away, onEdge, vertical } from "../frame/place.ts";
 
 const SLIDE_MS = 200;
 
@@ -34,7 +37,7 @@ function placed(output: number, box: IslandBox, margin: number): LayerPlace {
   };
 }
 
-function IslandLayer(props: { output: number; island: Island; box: () => IslandBox | undefined; current: TaskbarLayout; hide: AutoHide; measured: (length: number) => void }) {
+function IslandLayer(props: { output: number; index: number; island: Island; box: () => IslandBox | undefined; current: TaskbarLayout; hide: AutoHide; fade: Fade; measured: (length: number) => void }) {
   const { output, island, current, hide } = props;
   const edge = edgeOf(island.spot);
   const across = vertical(edge);
@@ -42,38 +45,44 @@ function IslandLayer(props: { output: number; island: Island; box: () => IslandB
   const padding = (metrics.thickness - metrics.button) / 2;
   const [menuAt, setMenuAt] = createSignal<MenuAt | null>(null);
   const fallback: IslandBox = { spot: island.spot, edge, x: 0, y: 0, width: metrics.thickness, height: metrics.thickness };
-  const place = () => ({ ...placed(output, props.box() ?? fallback, metrics.margin), input: hide.revealed() });
+  const place = (): LayerPlace => ({ ...placed(output, props.box() ?? fallback, metrics.margin), input: hide.revealed(), keyboard: focusedOutput() === output ? "exclusive" : "none" });
   const frame = (): Style => ({
     width: "100%",
     height: "100%",
     padding: onEdge(edge, metrics.margin),
     ...away(edge, hide.revealed() ? 0 : current.clearance),
+    starting: arrival(edge, current.clearance),
     settle: "smooth",
     settleDuration: SLIDE_MS,
     opacity: props.box() ? 1 : 0,
+    ...props.fade.style(),
   });
-  const look = (): Style => ({ width: "100%", height: "100%", radius: metrics.radius, align: "center", justify: "center", ...surfaceOf(current.settings) });
+  const surface = (): Style => ({ position: "absolute", inset: [0, 0, 0, 0], radius: metrics.radius, ...surfaceOf(current.settings, true) });
+  const look = (): Style => ({ width: "100%", height: "100%", radius: metrics.radius, align: "center", justify: "center", ...barHalo() });
   return (
     <layer class="w-full h-full" place={place}>
       <view style={frame} onHover={hide.hover}>
+        {withSurface(() => <view style={surface} />)}
+        {withInk(() => (
         <view style={look} onMenu={(x, y) => setMenuAt({ x, y, entries: taskbarMenu })}>
           <view
             style={{ position: "absolute", inset: across ? [padding, 0, null, 0] : [0, null, 0, padding], align: "center", justify: "center" }}
             onLayout={(width, height) => props.measured((across ? height : width) + padding * 2)}
           >
-            <Group elements={island.elements} slot={{ output, edge, metrics }} touch={false} />
+            <Group elements={island.elements} slot={{ output, edge, metrics, order: [props.index] }} touch={false} />
           </view>
           {() => {
             const at = menuAt();
             return at && <MenuAnchor at={at} close={() => setMenuAt(null)} />;
           }}
         </view>
+        ))}
       </view>
     </layer>
   );
 }
 
-export function Islands(props: { output: number; current: TaskbarLayout; hideOn: (edge: Edge) => AutoHide }) {
+export function Islands(props: { output: number; current: TaskbarLayout; hideOn: (edge: Edge) => AutoHide; fade: Fade }) {
   const { output, current } = props;
   const [lengths, setLengths] = createSignal<Record<string, number>>({});
   const boxes = createMemo(() => {
@@ -88,10 +97,12 @@ export function Islands(props: { output: number; current: TaskbarLayout; hideOn:
       {(island) => (
         <IslandLayer
           output={output}
+          index={SPOTS.indexOf(island().spot)}
           island={island()}
           box={() => boxes().find((box) => box.spot === island().spot)}
           current={current}
           hide={props.hideOn(edgeOf(island().spot))}
+          fade={props.fade}
           measured={(length) => setLengths({ ...lengths(), [island().spot]: length })}
         />
       )}

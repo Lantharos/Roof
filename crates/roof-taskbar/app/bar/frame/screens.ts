@@ -1,6 +1,6 @@
 import { createMemo, inputMode, outputs, type Output } from "@lantharos/adler";
 
-import { desktop, type TaskbarSettings } from "../feeds.ts";
+import { desktop, type TaskbarSettings } from "../../feeds.ts";
 import { taskbarLayout, type TaskbarLayout } from "./layout.ts";
 
 export const shownOutputs = createMemo<Output[]>(() => {

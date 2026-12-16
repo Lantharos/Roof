@@ -15,6 +15,7 @@ export interface Shown {
 const [shown, setShown] = createSignal<Shown | null>(null);
 const [leaving, setLeaving] = createSignal(false);
 const [windows, setWindows] = createSignal<number[]>([]);
+const [cardFocus, setCardFocus] = createSignal<number | null>(null);
 let pending = () => {};
 
 function schedule(delay: number, run: () => void) {
@@ -24,6 +25,7 @@ function schedule(delay: number, run: () => void) {
 
 export function closePreviews() {
   pending();
+  setCardFocus(null);
   if (!shown() || leaving()) return;
   setLeaving(true);
   pending = after(CLOSE_MS, () => {
@@ -33,6 +35,7 @@ export function closePreviews() {
 }
 
 export const previewed = windows;
+export { cardFocus, setCardFocus };
 
 function open(target: Shown, ids: number[]) {
   setLeaving(false);
@@ -42,6 +45,7 @@ function open(target: Shown, ids: number[]) {
 
 export interface PreviewState {
   hover(over: boolean): void;
+  openNow(): boolean;
   keep(over: boolean): void;
   open(): boolean;
   leaving(): boolean;
@@ -51,15 +55,22 @@ export function previewState(group: Group, slot: Slot, beforeOpen: () => void): 
   const target = { key: group.key, output: slot.output };
   const mine = () => shown()?.key === target.key && shown()?.output === target.output;
   const keep = (over: boolean) => (over ? pending() : schedule(CLOSE_DELAY, closePreviews));
+  const show = () => {
+    if (group.windows.length === 0) return closePreviews();
+    beforeOpen();
+    open(target, group.windows.map((window) => window.id));
+  };
   return {
+    openNow() {
+      pending();
+      if (group.windows.length === 0) return false;
+      show();
+      return true;
+    },
     hover(over) {
       if (!over) return keep(false);
       if (mine() && !leaving()) return pending();
-      schedule(OPEN_DELAY, () => {
-        if (group.windows.length === 0) return closePreviews();
-        beforeOpen();
-        open(target, group.windows.map((window) => window.id));
-      });
+      schedule(OPEN_DELAY, show);
     },
     keep,
     open: mine,

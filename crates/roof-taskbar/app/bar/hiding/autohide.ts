@@ -1,11 +1,12 @@
 import { after, createEffect, createMemo, createSignal, outputs, untrack, windowsOver, type Area } from "@lantharos/adler";
 
-import { center } from "../center/center.tsx";
-import { quick } from "../quick/quick.tsx";
-import { startShown } from "../start/state.ts";
-import { panelOutput } from "./anchors.ts";
-import type { Edge } from "./arrangement/model.ts";
-import { layout } from "./screens.ts";
+import { center } from "../../center/center.tsx";
+import { quick } from "../../quick/quick.tsx";
+import { startShown } from "../../start/state.ts";
+import { panelOutput } from "../anchors.ts";
+import type { Edge } from "../arrangement/model.ts";
+import { focusedOutput } from "../keyboard/focus.ts";
+import { layout } from "../frame/screens.ts";
 
 const HIDE_DELAY = 450;
 
@@ -39,7 +40,7 @@ export function createAutoHide(output: number, edge: Edge): AutoHide {
   });
   const windows = windowsOver(() => output, watched);
   const active = () => panelOutput() === output && layout()?.edge === edge && (startShown() || center.shown() || quick.shown());
-  const wanted = () => mode() === "never" || hovered() > 0 || active() || (mode() === "windows" && windows().length === 0);
+  const wanted = () => mode() === "never" || hovered() > 0 || active() || focusedOutput() === output || (mode() === "windows" && windows().length === 0);
   const [revealed, setRevealed] = createSignal(true);
   let waiting = () => {};
   createEffect(() => {

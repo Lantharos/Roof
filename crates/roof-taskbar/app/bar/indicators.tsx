@@ -3,7 +3,7 @@ import { after, createMemo, createSignal, feed, onCleanup, type Style } from "@l
 import { palette } from "../../../../app/palette.ts";
 import { bare } from "../groups.ts";
 import type { Edge } from "./arrangement/model.ts";
-import { vertical } from "./place.ts";
+import { vertical } from "./frame/place.ts";
 
 const PROGRESS_LENGTH = 28;
 const PROGRESS_INSET = 5;

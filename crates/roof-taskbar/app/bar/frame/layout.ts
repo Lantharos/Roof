@@ -1,6 +1,6 @@
-import { completeArrangement, isVerticalEdge, mainEdge, moveBar, parseArrangement, type Arrangement, type Edge } from "./arrangement/model.ts";
+import { completeArrangement, isVerticalEdge, mainEdge, moveBar, parseArrangement, type Arrangement, type Edge } from "../arrangement/model.ts";
 import { taskbarSize, type TaskbarSize } from "./size.ts";
-import type { TaskbarSettings } from "../feeds.ts";
+import type { TaskbarSettings } from "../../feeds.ts";
 
 export interface Metrics extends TaskbarSize {
   margin: number;
