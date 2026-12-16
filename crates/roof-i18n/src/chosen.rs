@@ -44,7 +44,7 @@ impl Account {
                 ACCOUNTS_PATH,
                 Some("org.freedesktop.Accounts"),
                 "FindUserById",
-                &(u64::from(rustix::process::getuid().as_raw())),
+                &(i64::from(rustix::process::getuid().as_raw())),
             )
             .await?
             .body()

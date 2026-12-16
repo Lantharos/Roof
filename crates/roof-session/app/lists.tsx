@@ -6,7 +6,7 @@ import type { BusyApp, Person } from "./feeds.ts";
 
 type Picture = { kind: "app" | "avatar"; src: string } | { kind: "glyph"; name: string };
 
-function Section(props: { title: string; children: Child }) {
+function Section(props: { title: () => string; children: Child }) {
   return (
     <view class="flex-col gap-2.5">
       <view class="text-[13px] font-semibold text-warning bg-warning-wash">{props.title}</view>
@@ -36,7 +36,7 @@ function Item(props: { picture: Picture; title: string; description?: string }) 
 
 export function BusyApps(props: { apps: BusyApp[] }) {
   return (
-    <Section title={t("end-session-busy-apps")}>
+    <Section title={() => t("end-session-busy-apps")}>
       {props.apps.map((busy) => {
         const info = app(busy.id);
         const picture: Picture = info.icon ? { kind: "app", src: info.icon } : { kind: "glyph", name: "application-x-executable" };
@@ -54,7 +54,7 @@ function personTitle(person: Person): string {
 
 export function People(props: { people: Person[] }) {
   return (
-    <Section title={t("end-session-other-users")}>
+    <Section title={() => t("end-session-other-users")}>
       {props.people.map((person) => {
         const picture: Picture = person.icon ? { kind: "avatar", src: person.icon } : { kind: "glyph", name: "avatar-default" };
         return <Item picture={picture} title={personTitle(person)} />;
