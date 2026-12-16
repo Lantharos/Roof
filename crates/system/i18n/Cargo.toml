@@ -7,6 +7,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+async-channel.workspace = true
 async-io.workspace = true
 futures-lite.workspace = true
 luft-i18n.workspace = true

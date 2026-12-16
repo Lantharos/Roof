@@ -1,8 +1,8 @@
 use std::os::fd::BorrowedFd;
-use std::sync::mpsc::{self, Sender};
 use std::thread;
 
 use adler::{Feed, Update};
+use async_channel::Sender;
 use settings::remember_sources;
 use zbus::Connection;
 
@@ -12,13 +12,13 @@ pub(crate) struct RecentFeed {
 
 impl RecentFeed {
     pub(crate) fn start() -> Result<Self, adler::Error> {
-        let (remember, received) = mpsc::channel::<Vec<(String, String)>>();
+        let (remember, received) = async_channel::unbounded::<Vec<(String, String)>>();
         thread::Builder::new()
             .name("shell-recent-sources".into())
             .spawn(move || {
                 let remembered = zbus::block_on(async {
                     let connection = Connection::session().await?;
-                    for sources in received {
+                    while let Ok(sources) = received.recv().await {
                         remember_sources(&connection, &sources).await?;
                     }
                     zbus::Result::Ok(())
@@ -45,7 +45,7 @@ impl Feed for RecentFeed {
             return false;
         }
         if let Ok(sources) = serde_json::from_str(json) {
-            let _ = self.remember.send(sources);
+            let _ = self.remember.try_send(sources);
         }
         false
     }

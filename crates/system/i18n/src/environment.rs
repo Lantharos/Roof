@@ -1,5 +1,4 @@
 use std::collections::HashMap;
-use std::sync::mpsc;
 use std::thread;
 
 use zbus::Connection;
@@ -39,17 +38,19 @@ impl Chosen {
 }
 
 pub fn share_with_apps() {
-    let (chosen, changes) = mpsc::channel();
+    let (chosen, changes) = async_channel::unbounded();
     crate::follow(move |language: &Chosen| {
-        let _ = chosen.send(language.environment());
+        let _ = chosen.try_send(language.environment());
     });
     thread::Builder::new()
         .name("roof-language-share".into())
         .spawn(move || {
             let shared = zbus::block_on(async {
                 let session = Connection::session().await?;
-                for environment in changes.iter().filter(|environment| !environment.is_empty()) {
-                    share(&session, &environment).await?;
+                while let Ok(environment) = changes.recv().await {
+                    if !environment.is_empty() {
+                        share(&session, &environment).await?;
+                    }
                 }
                 zbus::Result::Ok(())
             });
