@@ -21,7 +21,7 @@ kestrel sh -c "target/debug/roof & gtk3-widget-factory"
 | `crates/roof` | `roof`, which starts every part, or the login screen with `--greeter` |
 | `crates/desktop` | The shell, the wallpaper and the on-screen keyboard |
 | `crates/security` | The lock and login screen, the guard, the prompts and signing in, each in a process of its own |
-| `crates/system` | The settings, system state and translations the parts share, and the notices about the system |
+| `crates/system` | The settings, system state and translations the parts share, the notices about the system and the night light |
 | `app` | TSX the parts share |
 
 `roof` starts the parts it finds beside it, so a system install puts them all in `/usr/libexec/roof` and links `/usr/bin/roof` to the one there.
