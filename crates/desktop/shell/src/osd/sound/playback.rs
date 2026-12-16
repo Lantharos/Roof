@@ -13,7 +13,7 @@ const LEAD: Duration = Duration::from_millis(500);
 const WAIT: Duration = Duration::from_millis(150);
 
 pub(crate) struct Origin {
-    pub(crate) pid: Option<u32>,
+    pub(crate) pids: Vec<u32>,
     pub(crate) names: Vec<String>,
 }
 
@@ -62,9 +62,7 @@ impl Playbacks {
             .iter()
             .any(|playback| {
                 playback.started >= since
-                    && (origin
-                        .pid
-                        .is_some_and(|pid| playback.lineage.contains(&pid))
+                    && (origin.pids.iter().any(|pid| playback.lineage.contains(pid))
                         || playback.names.iter().any(|name| names.contains(name)))
             })
     }

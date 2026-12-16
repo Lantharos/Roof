@@ -1,6 +1,7 @@
 import { after, batch, createEffect, createSignal, post, toplevels, untrack } from "@lantharos/adler";
 
 import { desktop } from "../../feeds.ts";
+import { bare } from "../../taskbar/dock/groups.ts";
 import { CRITICAL, expire, locked, LOW, notices, see, sharing, type Notice } from "./store.ts";
 
 const NOTIFICATION_TIMEOUT = 4000;
@@ -37,7 +38,15 @@ const busy = () => untrack(sharing) || playingFullscreenGame();
 function chime(notice: Notice) {
   if (!notice.sound || untrack(locked) || busy()) return;
   if (!(untrack(desktop)?.showBanners ?? true) && notice.urgency !== CRITICAL) return;
-  post("chime", { notification: notice.sound, sender: notice.soundSender });
+  post("chime", { notification: notice.sound, sender: soundSender(notice) });
+}
+
+function soundSender(notice: Notice) {
+  if (!notice.soundSender) return null;
+  const { pid, names } = notice.soundSender;
+  const windows = untrack(toplevels).filter((window) => bare(window.appId) === bare(notice.app));
+  const pids = [pid, ...windows.map((window) => window.pid)].filter((pid): pid is number => pid !== null && pid > 1);
+  return { pids, names };
 }
 
 function stopTimer(id: number) {

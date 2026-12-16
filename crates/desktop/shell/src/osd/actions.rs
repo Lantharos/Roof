@@ -223,7 +223,12 @@ impl Feed for Actions {
                     Some(names) => Sound::UnlessOriginPlays(
                         chime,
                         Origin {
-                            pid: sender["pid"].as_u64().and_then(|pid| pid.try_into().ok()),
+                            pids: sender["pids"]
+                                .as_array()
+                                .into_iter()
+                                .flatten()
+                                .filter_map(|pid| pid.as_u64()?.try_into().ok())
+                                .collect(),
                             names: names
                                 .iter()
                                 .filter_map(|name| Some(name.as_str()?.to_owned()))

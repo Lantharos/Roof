@@ -37,7 +37,7 @@ impl Source {
             command.arg("--cursor");
         }
         let mut child = command
-            .arg("stream")
+            .arg("record")
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .spawn()
