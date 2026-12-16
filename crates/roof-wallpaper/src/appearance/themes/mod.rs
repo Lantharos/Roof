@@ -5,6 +5,7 @@ use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use roof_settings::Changes;
 use serde::{Deserialize, Serialize};
 
 pub(crate) use look::Unreadable;
@@ -91,7 +92,18 @@ fn readable(staging: &Path) -> Result<Theme, adler::Error> {
     })
 }
 
-pub(crate) fn import(archive: &Path) -> Result<(), adler::Error> {
+pub(crate) struct Imported {
+    id: String,
+    pub(crate) changes: Changes,
+}
+
+impl Imported {
+    pub(crate) fn applied(&self) -> std::io::Result<()> {
+        fs::write(user_folder().join(APPLIED), &self.id)
+    }
+}
+
+pub(crate) fn import(archive: &Path) -> Result<Imported, adler::Error> {
     let folder = user_folder();
     fs::create_dir_all(&folder)?;
     let staging = folder.join(format!(".staging-{}", std::process::id()));
@@ -99,9 +111,10 @@ pub(crate) fn import(archive: &Path) -> Result<(), adler::Error> {
     let installed = install(archive, &folder, &staging);
     fs::remove_dir_all(&staging)?;
     let (id, theme) = installed?;
-    look::apply(&theme.settings);
-    fs::write(folder.join(APPLIED), id)?;
-    Ok(())
+    Ok(Imported {
+        id,
+        changes: look::changes(&theme.settings),
+    })
 }
 
 fn install(archive: &Path, folder: &Path, staging: &Path) -> Result<(String, Theme), adler::Error> {

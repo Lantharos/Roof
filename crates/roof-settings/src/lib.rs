@@ -1,12 +1,12 @@
 mod accessibility;
 mod account;
+mod dconf;
 mod feed;
 mod keys;
 mod layouts;
 mod locking;
 mod media_keys;
 mod notices;
-mod recent;
 mod region;
 mod snapshot;
 mod taskbar;
@@ -14,13 +14,13 @@ mod uri;
 
 pub use accessibility::AccessibilityFeed;
 pub use account::{Account, Person};
+pub use dconf::{Changes, change, remember_sources};
 pub use feed::DesktopFeed;
 pub use keys::Keys;
 pub use layouts::LayoutName;
 pub use locking::Locking;
 pub use media_keys::{Binding, CustomShortcut, MediaKeys};
 pub use notices::LockScreenNotice;
-pub use recent::remember_sources;
 pub use snapshot::Snapshot;
 pub use taskbar::Taskbar;
 pub use uri::to_path;

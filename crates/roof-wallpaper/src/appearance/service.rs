@@ -68,7 +68,12 @@ impl Appearance {
         refuse_sandboxed(&header, connection).await?;
         let archive = roof_settings::to_path(&uri)
             .ok_or_else(|| fdo::Error::InvalidArgs(format!("{uri} isn't a file")))?;
-        themes::import(&archive).map_err(|error| fdo::Error::Failed(error.to_string()))
+        let failed = |error: &dyn std::fmt::Display| fdo::Error::Failed(error.to_string());
+        let imported = themes::import(&archive).map_err(|error| failed(&error))?;
+        roof_settings::change(connection, &imported.changes)
+            .await
+            .map_err(|error| failed(&error))?;
+        imported.applied().map_err(|error| failed(&error))
     }
 }
 

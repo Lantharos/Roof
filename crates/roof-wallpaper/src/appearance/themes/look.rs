@@ -1,7 +1,9 @@
 use std::collections::BTreeMap;
 use std::process::{Command, Stdio};
 
+use roof_settings::Changes;
 use serde_json::Value;
+use zgvariant::{Array, Signature, StructureBuilder, Variant};
 
 pub(super) const INTERFACE: &str = "org.gnome.desktop.interface";
 pub(super) const BACKGROUND: &str = "org.gnome.desktop.background";
@@ -131,49 +133,53 @@ fn range_of(schema: &str, key: &str) -> Option<Range> {
     })
 }
 
-fn quoted(text: &str) -> String {
-    format!("'{}'", text.replace('\\', "\\\\").replace('\'', "\\'"))
+fn variant(signature: &Signature, value: &Value) -> Option<Variant<'static>> {
+    Some(match (signature, value) {
+        (Signature::Bool, Value::Bool(flag)) => Variant::from(*flag),
+        (Signature::Str, Value::String(text)) => Variant::from(text.clone()),
+        (Signature::F64, Value::Number(number)) => Variant::from(number.as_f64()?),
+        (Signature::I32, Value::Number(number)) => {
+            Variant::from(i32::try_from(number.as_i64()?).ok()?)
+        }
+        (Signature::U32, Value::Number(number)) => {
+            Variant::from(u32::try_from(number.as_u64()?).ok()?)
+        }
+        (Signature::I64, Value::Number(number)) => Variant::from(number.as_i64()?),
+        (Signature::U64, Value::Number(number)) => Variant::from(number.as_u64()?),
+        (Signature::Array(element), Value::Array(items)) => {
+            let mut array = Array::new(element);
+            for item in items {
+                array.append(variant(element, item)?).ok()?;
+            }
+            Variant::Array(array)
+        }
+        (Signature::Structure(fields), Value::Array(items)) => {
+            (fields.iter().count() == items.len()).then_some(())?;
+            let mut structure = StructureBuilder::new();
+            for (field, item) in fields.iter().zip(items) {
+                structure.push_value(variant(field, item)?);
+            }
+            Variant::Structure(structure.build().ok()?)
+        }
+        _ => return None,
+    })
 }
 
-fn written(signature: &str, value: &Value) -> Option<String> {
-    match (signature, value) {
-        ("b", Value::Bool(flag)) => Some(flag.to_string()),
-        ("s", Value::String(text)) => Some(quoted(text)),
-        ("d", Value::Number(number)) => Some(format!("{:?}", number.as_f64()?)),
-        ("i" | "x", Value::Number(number)) => Some(number.as_i64()?.to_string()),
-        ("u" | "t", Value::Number(number)) => Some(number.as_u64()?.to_string()),
-        ("as", Value::Array(items)) => {
-            let items: Option<Vec<String>> = items.iter().map(|item| written("s", item)).collect();
-            Some(format!("[{}]", items?.join(", ")))
-        }
-        (tuple, Value::Array(items)) if tuple.starts_with('(') && tuple.ends_with(')') => {
-            let members: Vec<String> = tuple[1..tuple.len() - 1]
-                .chars()
-                .map(String::from)
-                .collect();
-            (members.len() == items.len()).then_some(())?;
-            let items: Option<Vec<String>> = members
-                .iter()
-                .zip(items)
-                .map(|(member, item)| written(member, item))
-                .collect();
-            Some(format!("({})", items?.join(", ")))
-        }
-        _ => None,
-    }
+fn typed(signature: &str, value: &Value) -> Option<Variant<'static>> {
+    variant(&signature.parse().ok()?, value)
 }
 
-fn checked(schema: &str, key: &str, value: &Value) -> Option<String> {
+fn checked(schema: &str, key: &str, value: &Value) -> Option<Variant<'static>> {
     match range_of(schema, key)? {
-        Range::Typed(signature) => written(&signature, value),
+        Range::Typed(signature) => typed(&signature, value),
         Range::Choice(choices) => value
             .as_str()
             .filter(|choice| choices.iter().any(|known| known == choice))
-            .map(quoted),
+            .map(|choice| Variant::from(choice.to_owned())),
         Range::Between(signature, low, high) => value
             .as_f64()
             .filter(|number| (low..=high).contains(number))
-            .and_then(|_| written(&signature, value)),
+            .and_then(|_| typed(&signature, value)),
     }
 }
 
@@ -194,7 +200,7 @@ pub(super) fn validate(settings: &Values) -> Result<(), Unreadable> {
     Ok(())
 }
 
-pub(super) fn apply(settings: &Values) {
+pub(super) fn changes(settings: &Values) -> Changes {
     let live = |key: &str| {
         settings
             .get(KESTREL)
@@ -207,19 +213,19 @@ pub(super) fn apply(settings: &Values) {
         .filter(|(moving, _)| live(moving))
         .map(|(_, still)| *still)
         .collect();
+    let mut changes = Changes::new();
     for (schema, keys) in LOOK {
+        let folder = format!("/{}/", schema.replace('.', "/"));
         for key in keys
             .iter()
             .filter(|key| schema != BACKGROUND || !stills.contains(key))
         {
             let chosen = settings.get(schema).and_then(|values| values.get(*key));
-            let set = match chosen.and_then(|value| checked(schema, key, value)) {
-                Some(text) => gsettings(&["set", schema, key, &text]),
-                None => gsettings(&["reset", schema, key]),
-            };
-            if set.is_none() {
-                eprintln!("roof-wallpaper: {schema} {key} wasn't changed");
-            }
+            changes.insert(
+                format!("{folder}{key}"),
+                chosen.and_then(|value| checked(schema, key, value)),
+            );
         }
     }
+    changes
 }
