@@ -9,3 +9,8 @@ lock-screen-larger-text = Grotere tekst
 lock-screen-suspend = Slaapstand
 lock-screen-restart = Opnieuw opstarten…
 lock-screen-power-off = Afsluiten…
+
+greeter-suspend = Slaapstand
+greeter-restart = Opnieuw opstarten
+greeter-power-off = Afsluiten
+greeter-another-account = Ander account

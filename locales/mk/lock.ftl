@@ -9,3 +9,8 @@ lock-screen-larger-text = Поголем текст
 lock-screen-suspend = Спиење
 lock-screen-restart = Рестартирај…
 lock-screen-power-off = Исклучи…
+
+greeter-suspend = Спиење
+greeter-restart = Рестартирај
+greeter-power-off = Исклучи
+greeter-another-account = Друга сметка

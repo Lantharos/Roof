@@ -2,6 +2,7 @@ import { after, createEffect, createSignal, feed, idle, type Style } from "@lant
 
 interface Start {
   dark: boolean;
+  awake?: boolean;
   idle: number | null;
 }
 
@@ -26,6 +27,11 @@ function fade(milliseconds: number) {
   watching ??= idle(1, { resumed: light });
 }
 
+export function blackout(then: () => void) {
+  fade(MANUAL_FADE_MS);
+  after(MANUAL_FADE_MS, then);
+}
+
 export function shade(asleep: () => void) {
   let begun = false;
   createEffect(() => {
@@ -33,7 +39,7 @@ export function shade(asleep: () => void) {
     if (!shown || begun) return;
     begun = true;
     if (shown.dark) fade(0);
-    else after(ENTRANCE_MS + MANUAL_FADE_MS, () => fade(MANUAL_FADE_MS));
+    else if (!shown.awake) after(ENTRANCE_MS + MANUAL_FADE_MS, () => fade(MANUAL_FADE_MS));
     if (shown.idle)
       idle(shown.idle, {
         idled: () => {

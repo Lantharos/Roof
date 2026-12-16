@@ -9,3 +9,8 @@ lock-screen-larger-text = Text més gran
 lock-screen-suspend = Suspèn
 lock-screen-restart = Reinicia…
 lock-screen-power-off = Apaga…
+
+greeter-suspend = Suspèn
+greeter-restart = Reinicia
+greeter-power-off = Apaga
+greeter-another-account = Un altre compte

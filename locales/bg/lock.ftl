@@ -9,3 +9,8 @@ lock-screen-larger-text = По-едър текст
 lock-screen-suspend = Заспиване
 lock-screen-restart = Рестартиране…
 lock-screen-power-off = Изключване…
+
+greeter-suspend = Заспиване
+greeter-restart = Рестартиране
+greeter-power-off = Изключване
+greeter-another-account = Друг акаунт

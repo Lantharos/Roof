@@ -9,3 +9,8 @@ lock-screen-larger-text = Större text
 lock-screen-suspend = Viloläge
 lock-screen-restart = Starta om …
 lock-screen-power-off = Stäng av …
+
+greeter-suspend = Viloläge
+greeter-restart = Starta om
+greeter-power-off = Stäng av
+greeter-another-account = Ett annat konto

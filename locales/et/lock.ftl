@@ -9,3 +9,8 @@ lock-screen-larger-text = Suurem tekst
 lock-screen-suspend = Unerežiim
 lock-screen-restart = Taaskäivita…
 lock-screen-power-off = Lülita välja…
+
+greeter-suspend = Unerežiim
+greeter-restart = Taaskäivita
+greeter-power-off = Lülita välja
+greeter-another-account = Muu konto

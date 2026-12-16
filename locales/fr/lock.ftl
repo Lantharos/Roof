@@ -9,3 +9,8 @@ lock-screen-larger-text = Texte agrandi
 lock-screen-suspend = Mettre en veille
 lock-screen-restart = Redémarrer…
 lock-screen-power-off = Éteindre…
+
+greeter-suspend = Mettre en veille
+greeter-restart = Redémarrer
+greeter-power-off = Éteindre
+greeter-another-account = Autre compte

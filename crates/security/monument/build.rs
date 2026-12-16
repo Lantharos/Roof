@@ -10,7 +10,14 @@ fn main() {
     println!("cargo::rerun-if-changed=../../../../adler/packages/adler/src");
     println!("cargo::rerun-if-changed=../../../../adler/packages/adler/tailwind");
     let status = Command::new("bun")
-        .args(["run", "../../../interface.ts", &here, &out])
+        .args([
+            "run",
+            "../../../interface.ts",
+            &here,
+            &out,
+            "main",
+            "greeter",
+        ])
         .status()
         .expect("building the interface needs Bun");
     assert!(status.success(), "the interface failed to build");

@@ -9,3 +9,8 @@ lock-screen-larger-text = Nagy szöveg
 lock-screen-suspend = Alvó állapot
 lock-screen-restart = Újraindítás…
 lock-screen-power-off = Leállítás…
+
+greeter-suspend = Alvó állapot
+greeter-restart = Újraindítás
+greeter-power-off = Leállítás
+greeter-another-account = Másik fiók

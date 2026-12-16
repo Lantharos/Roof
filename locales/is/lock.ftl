@@ -9,3 +9,8 @@ lock-screen-larger-text = Stærri texti
 lock-screen-suspend = Svefn
 lock-screen-restart = Endurræsa…
 lock-screen-power-off = Slökkva…
+
+greeter-suspend = Svefn
+greeter-restart = Endurræsa
+greeter-power-off = Slökkva
+greeter-another-account = Annar aðgangur

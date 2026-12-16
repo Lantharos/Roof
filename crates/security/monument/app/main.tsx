@@ -5,7 +5,8 @@ import { Backdrop, Covers } from "./backdrop.tsx";
 import { Clock } from "./clocks/clock.tsx";
 import { layoutFor } from "./clocks/layout.ts";
 import { Controls } from "./controls/controls.tsx";
-import { desktop, session } from "./feeds.ts";
+import { powerEntries } from "./controls/power.ts";
+import { account, desktop, powerMenu, session } from "./feeds.ts";
 import { Notices } from "./notices.tsx";
 import { followNotices, LockNotice } from "./osd.tsx";
 import { conversation } from "../../../../app/sign-in/conversation.ts";
@@ -42,9 +43,9 @@ render(() => (
     <LiftedInterface>
       <view class="absolute inset-0 starting:opacity-0 starting:scale-[1.03] delay-[196ms] ease-smooth">
         <Clock layout={layout} awake={awake} />
-        <Prompt conversation={talk} awake={awake} bottom={() => layout().margin} wake={wake} sleep={sleep} unlocked={lift} />
+        <Prompt person={account} conversation={talk} awake={awake} bottom={() => layout().margin} wake={wake} sleep={sleep} confirmed={lift} />
         <Notices margin={() => layout().margin} />
-        <Controls />
+        <Controls power={powerEntries} powerAsked={powerMenu} />
       </view>
     </LiftedInterface>
     <Shade />

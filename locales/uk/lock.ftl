@@ -9,3 +9,8 @@ lock-screen-larger-text = Більший текст
 lock-screen-suspend = Сплячий режим
 lock-screen-restart = Перезавантажити…
 lock-screen-power-off = Вимкнути…
+
+greeter-suspend = Сплячий режим
+greeter-restart = Перезавантажити
+greeter-power-off = Вимкнути
+greeter-another-account = Інший обліковий запис

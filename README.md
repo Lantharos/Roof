@@ -18,9 +18,9 @@ kestrel sh -c "target/debug/roof & gtk3-widget-factory"
 
 | Path | Holds |
 | --- | --- |
-| `crates/roof` | `roof`, which starts every part |
+| `crates/roof` | `roof`, which starts every part, or the login screen with `--greeter` |
 | `crates/desktop` | The shell, the wallpaper and the on-screen keyboard |
-| `crates/security` | The lock screen, the guard, the prompts and signing in, each in a process of its own |
+| `crates/security` | The lock and login screen, the guard, the prompts and signing in, each in a process of its own |
 | `crates/system` | The settings, system state and translations the parts share, and the notices about the system |
 | `app` | TSX the parts share |
 

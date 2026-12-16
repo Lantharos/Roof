@@ -9,3 +9,8 @@ lock-screen-larger-text = Večje besedilo
 lock-screen-suspend = Spanje
 lock-screen-restart = Vnovični zagon …
 lock-screen-power-off = Zaustavitev sistema …
+
+greeter-suspend = Spanje
+greeter-restart = Vnovični zagon
+greeter-power-off = Zaustavitev sistema
+greeter-another-account = Drug račun

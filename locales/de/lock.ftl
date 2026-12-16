@@ -9,3 +9,8 @@ lock-screen-larger-text = Größerer Text
 lock-screen-suspend = Standby
 lock-screen-restart = Neu starten …
 lock-screen-power-off = Herunterfahren …
+
+greeter-suspend = Standby
+greeter-restart = Neu starten
+greeter-power-off = Herunterfahren
+greeter-another-account = Anderes Konto

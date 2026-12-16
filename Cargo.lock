@@ -1514,6 +1514,8 @@ name = "monument"
 version = "0.1.0"
 dependencies = [
  "adler",
+ "async-channel",
+ "async-io",
  "auth",
  "futures-lite",
  "i18n",
@@ -1523,6 +1525,7 @@ dependencies = [
  "settings",
  "status",
  "zbus",
+ "zgvariant",
 ]
 
 [[package]]

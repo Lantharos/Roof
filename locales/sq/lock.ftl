@@ -9,3 +9,8 @@ lock-screen-larger-text = Tekst më i madh
 lock-screen-suspend = Gjumë
 lock-screen-restart = Rinis…
 lock-screen-power-off = Fik…
+
+greeter-suspend = Gjumë
+greeter-restart = Rinis
+greeter-power-off = Fik
+greeter-another-account = Një llogari tjetër

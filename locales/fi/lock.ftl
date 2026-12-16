@@ -9,3 +9,8 @@ lock-screen-larger-text = Suurempi teksti
 lock-screen-suspend = Lepotila
 lock-screen-restart = Käynnistä uudelleen…
 lock-screen-power-off = Sammuta…
+
+greeter-suspend = Lepotila
+greeter-restart = Käynnistä uudelleen
+greeter-power-off = Sammuta
+greeter-another-account = Toinen tili

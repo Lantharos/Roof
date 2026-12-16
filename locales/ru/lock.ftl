@@ -9,3 +9,8 @@ lock-screen-larger-text = Крупный текст
 lock-screen-suspend = Спящий режим
 lock-screen-restart = Перезагрузить…
 lock-screen-power-off = Выключить…
+
+greeter-suspend = Спящий режим
+greeter-restart = Перезагрузить
+greeter-power-off = Выключить
+greeter-another-account = Другая учётная запись

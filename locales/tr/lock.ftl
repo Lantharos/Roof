@@ -9,3 +9,8 @@ lock-screen-larger-text = Daha büyük metin
 lock-screen-suspend = Uyku
 lock-screen-restart = Yeniden başlat…
 lock-screen-power-off = Bilgisayarı kapat…
+
+greeter-suspend = Uyku
+greeter-restart = Yeniden başlat
+greeter-power-off = Bilgisayarı kapat
+greeter-another-account = Başka bir hesap

@@ -9,3 +9,8 @@ lock-screen-larger-text = Väčší text
 lock-screen-suspend = Režim spánku
 lock-screen-restart = Reštartovať…
 lock-screen-power-off = Vypnúť…
+
+greeter-suspend = Režim spánku
+greeter-restart = Reštartovať
+greeter-power-off = Vypnúť
+greeter-another-account = Iný účet

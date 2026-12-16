@@ -1,7 +1,6 @@
 import { createSignal, onKey, symbol, type Accessor, type Style } from "@lantharos/adler";
 
 import { palette } from "../../../../app/palette.ts";
-import { account } from "./feeds.ts";
 import type { Conversation } from "../../../../app/sign-in/conversation.ts";
 import { Field } from "../../../../app/sign-in/field.tsx";
 import { fingerprint, fingerprintTold } from "../../../../app/sign-in/fingerprint.ts";
@@ -9,11 +8,18 @@ import { shaker } from "../../../../app/sign-in/shake.ts";
 
 const DROP = 40;
 
-function Avatar() {
+export interface Shown {
+  name: string;
+  icon: string | null;
+}
+
+export type Talk = Pick<Conversation, "busy" | "hint" | "secret" | "told" | "submit" | "quiet" | "failures">;
+
+function Avatar(props: { person: Accessor<Shown | null | undefined> }) {
   return (
     <view class="size-[94px] items-center justify-center">
       {() => {
-        const icon = account()?.icon;
+        const icon = props.person()?.icon;
         return icon ? (
           <image class="size-[76px] rounded-full" src={icon} fit="cover" />
         ) : (
@@ -27,12 +33,13 @@ function Avatar() {
 }
 
 export interface PromptProps {
-  conversation: Conversation;
+  person: Accessor<Shown | null | undefined>;
+  conversation: Talk;
   awake: Accessor<boolean>;
   bottom: Accessor<number>;
   wake: () => void;
   sleep: () => void;
-  unlocked: () => void;
+  confirmed: () => void;
 }
 
 const MODIFIERS = ["Shift_L", "Shift_R", "Control_L", "Control_R", "Alt_L", "Alt_R", "Super_L", "Super_R", "Caps_Lock", "Num_Lock", "ISO_Level3_Shift"];
@@ -44,7 +51,7 @@ export function Prompt(props: PromptProps) {
   const [revealed, setRevealed] = createSignal(false);
   const { offset, shake } = shaker();
   conversation.failures(shake);
-  fingerprint(props.unlocked, shake);
+  fingerprint(props.confirmed, shake);
 
   const submit = () => {
     conversation.submit(text());
@@ -86,8 +93,8 @@ export function Prompt(props: PromptProps) {
   });
   return (
     <view style={style}>
-      <Avatar />
-      <view class="mt-5 mb-4 text-[26px] font-semibold text-ink">{() => account()?.name ?? ""}</view>
+      <Avatar person={props.person} />
+      <view class="mt-5 mb-4 text-[26px] font-semibold text-ink">{() => props.person()?.name ?? ""}</view>
       <Field
         text={text}
         hint={conversation.hint}

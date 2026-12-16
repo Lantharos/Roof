@@ -9,3 +9,8 @@ lock-screen-larger-text = Test akbar
 lock-screen-suspend = Sospensjoni
 lock-screen-restart = Irristartja…
 lock-screen-power-off = Itfi…
+
+greeter-suspend = Sospensjoni
+greeter-restart = Irristartja
+greeter-power-off = Itfi
+greeter-another-account = Kont ieħor

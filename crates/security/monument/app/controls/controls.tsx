@@ -1,14 +1,13 @@
-import { createEffect, createSignal, symbol, tw, untrack, type Child } from "@lantharos/adler";
+import { createEffect, createSignal, symbol, tw, untrack, type Accessor, type Child } from "@lantharos/adler";
 
 import { batterySvg, BATTERY_WIDTH } from "../../../../../app/battery.ts";
 import { layoutEntries } from "../../../../../app/layouts.ts";
 import type { MenuEntry } from "../../../../../app/menu/entries.ts";
 import { palette } from "../../../../../app/palette.ts";
-import { battery, powerMenu } from "../feeds.ts";
+import { battery } from "../feeds.ts";
 import { accessibilityEntries } from "./accessibility.ts";
 import { bindLayoutKeys, hasLayouts, LayoutLabel, layoutNames } from "./layouts.tsx";
 import { LockMenu } from "./menu.tsx";
-import { powerEntries } from "./power.ts";
 
 const EDGE = 34;
 const BOTTOM = 24;
@@ -19,7 +18,7 @@ const MENU_GAP = 12;
 const button = tw("size-10 items-center justify-center rounded-[10px] hover:bg-fill-10 active:bg-fill-14");
 const opened = tw("size-10 items-center justify-center rounded-[10px] bg-fill-10 active:bg-fill-14");
 
-interface Control {
+export interface Control {
   face: () => Child;
   entries: () => MenuEntry[];
   shown?: () => boolean;
@@ -40,17 +39,24 @@ function Battery() {
   };
 }
 
-export function Controls() {
+export interface ControlsProps {
+  before?: Control[];
+  power: () => MenuEntry[];
+  powerAsked: Accessor<unknown>;
+}
+
+export function Controls(props: ControlsProps) {
   bindLayoutKeys();
   const [open, setOpen] = createSignal<Control | null>(null);
-  const power: Control = { face: glyph("system-shutdown"), entries: powerEntries };
+  const power: Control = { face: glyph("system-shutdown"), entries: props.power };
   const controls: Control[] = [
+    ...(props.before ?? []),
     { face: LayoutLabel, entries: () => layoutEntries(layoutNames(), true), shown: hasLayouts() },
     { face: glyph("preferences-desktop-accessibility"), entries: accessibilityEntries },
     power,
   ];
   createEffect(() => {
-    if (powerMenu()) untrack(() => setOpen(power));
+    if (props.powerAsked()) untrack(() => setOpen(power));
   });
   const slot = (control: Control) => controls.length - 1 - controls.indexOf(control);
   const toggle = (control: Control) => setOpen(open() === control ? null : control);

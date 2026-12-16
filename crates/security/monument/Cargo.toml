@@ -8,6 +8,8 @@ repository.workspace = true
 
 [dependencies]
 adler.workspace = true
+async-channel.workspace = true
+async-io.workspace = true
 futures-lite.workspace = true
 png.workspace = true
 auth.workspace = true
@@ -17,6 +19,7 @@ status.workspace = true
 rustix.workspace = true
 serde_json.workspace = true
 zbus.workspace = true
+zgvariant.workspace = true
 
 [lints]
 workspace = true

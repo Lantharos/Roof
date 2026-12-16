@@ -2,9 +2,11 @@ import { tailwind } from "@lantharos/adler/tailwind";
 
 import { palette } from "./app/palette.ts";
 
+const [folder, out, ...entries] = process.argv.slice(2);
+
 const result = await Bun.build({
-  entrypoints: [`${process.argv[2]}/app/main.tsx`],
-  outdir: process.argv[3],
+  entrypoints: (entries.length ? entries : ["main"]).map((entry) => `${folder}/app/${entry}.tsx`),
+  outdir: out,
   format: "iife",
   target: "browser",
   minify: true,
