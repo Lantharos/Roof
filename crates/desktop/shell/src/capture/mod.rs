@@ -1,3 +1,4 @@
+mod markup;
 mod notify;
 mod recording;
 mod saving;
@@ -16,9 +17,11 @@ use i18n::t;
 use serde::Deserialize;
 use serde_json::json;
 use status::policy::Policy;
+use tiny_skia::Transform;
 
 use crate::L10N;
 use crate::osd::{Notice, Osd};
+use markup::Drawn;
 use notify::Notifications;
 use saving::Picture;
 use shots::Target;
@@ -37,6 +40,8 @@ enum Asked {
         serial: u64,
         picture: String,
         area: Option<Area>,
+        #[serde(default)]
+        strokes: Vec<Drawn>,
     },
     Close {
         serial: u64,
@@ -182,10 +187,11 @@ fn work(
                 serial,
                 picture,
                 area,
+                strokes,
             } => {
                 let picture = Path::new(&picture);
                 if picture.starts_with(session_folder(serial)) {
-                    take(picture, area, outbox, notifications.as_ref());
+                    take(picture, area, &strokes, outbox, notifications.as_ref());
                 }
             }
             Asked::Record { .. } | Asked::Stop => {}
@@ -203,7 +209,7 @@ fn work(
                 let picture = shots_folder().join("snap.png");
                 let _ = fs::create_dir_all(shots_folder());
                 if shots::single(window.as_deref().map(Target::Window), &picture) {
-                    take(&picture, None, outbox, notifications.as_ref());
+                    take(&picture, None, &[], outbox, notifications.as_ref());
                 }
                 let _ = fs::remove_file(picture);
             }
@@ -236,6 +242,7 @@ fn open(serial: u64, outputs: Vec<String>, windows: Vec<String>, outbox: Outbox)
 fn take(
     picture: &Path,
     area: Option<Area>,
+    strokes: &[Drawn],
     outbox: &Outbox,
     notifications: Option<&Notifications>,
 ) {
@@ -246,6 +253,11 @@ fn take(
         let scale = opened.width() as f64 / width;
         let [x, y, w, h] = rect.map(|value| (value * scale).round().max(0.0) as u32);
         opened = opened.cropped([x, y, w, h]);
+        if !strokes.is_empty() {
+            let transform = Transform::from_scale(scale as f32, scale as f32)
+                .post_translate(-(x as f32), -(y as f32));
+            opened = markup::draw_on(opened, strokes, transform);
+        }
     }
     let saved = match saving::save(&opened, &shots_folder()) {
         Ok(saved) => saved,

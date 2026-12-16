@@ -36,6 +36,18 @@ impl Picture {
         self.width
     }
 
+    pub(crate) fn into_parts(self) -> (u32, u32, Vec<u8>) {
+        (self.width, self.height, self.rgba)
+    }
+
+    pub(crate) fn from_parts(width: u32, height: u32, rgba: Vec<u8>) -> Self {
+        Self {
+            width,
+            height,
+            rgba,
+        }
+    }
+
     pub(crate) fn cropped(self, [x, y, width, height]: [u32; 4]) -> Self {
         let x = x.min(self.width.saturating_sub(1));
         let y = y.min(self.height.saturating_sub(1));

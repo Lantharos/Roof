@@ -3,24 +3,24 @@ import { after, createSignal, onCleanup, tw, type Style } from "@lantharos/adler
 import { t } from "../../../../../../app/i18n/index.ts";
 import { palette } from "../../../../../../app/palette.ts";
 import { Glyph } from "../../glyph.tsx";
-import { capture, cast, close, mode, pointer, setCast, setMode, setPointer, type Mode } from "./state.ts";
+import { capture, cast, close, draw, mode, pointer, setCast, setDraw, setMode, setPointer, type Mode } from "./state.ts";
 
 const TOOLTIP_DELAY_MS = 300;
 const RECORD = "#e01b24";
 
-const bar = tw("flex items-center gap-2 p-2 rounded-full glass bg-glass-deep");
-const group = tw("flex items-center gap-[3px] p-[3px] rounded-full bg-fill-10");
-const separator = tw("w-px h-6 bg-fill-15");
+export const bar = tw("flex items-center gap-2 p-2 rounded-full glass bg-glass-deep");
+export const group = tw("flex items-center gap-[3px] p-[3px] rounded-full bg-fill-10");
+export const separator = tw("w-px h-6 bg-fill-15");
 const tip = tw("px-3 py-1.5 rounded-full glass bg-glass-deep text-[13px] text-ink");
 
 const CLEAR = "#00000000";
 
-const toggle = (checked: boolean, plate: "type" | "plain"): Style => {
+export const toggle = (checked: boolean, plate: "type" | "plain"): Style => {
   const lit = palette[plate === "type" ? "fill-18" : "checked"];
   return { ...tw("flex items-center justify-center px-3 py-1.5 rounded-full"), background: checked ? lit : CLEAR, hover: { background: lit } };
 };
 
-function Tip(props: { label: string; children: unknown }) {
+export function Tip(props: { label: string; children: unknown }) {
   const [showing, setShowing] = createSignal(false);
   let cancel = () => {};
   onCleanup(() => cancel());
@@ -43,7 +43,7 @@ function Tip(props: { label: string; children: unknown }) {
   );
 }
 
-function Toggle(props: { icon: string; label: string; checked: () => boolean; set: () => void; plate: "type" | "plain" }) {
+export function Toggle(props: { icon: string; label: string; checked: () => boolean; set: () => void; plate: "type" | "plain" }) {
   return (
     <Tip label={props.label}>
       <view style={() => toggle(props.checked(), props.plate)} onClick={props.set}>
@@ -89,6 +89,7 @@ export function Panel(props: { measured: (width: number, height: number) => void
         <Toggle icon="camera-web" label={t("screenshot-record")} checked={cast} set={() => setCast(true)} plate="type" />
       </view>
       <Toggle icon="screenshot-ui-show-pointer" label={t("screenshot-show-pointer")} checked={pointer} set={() => setPointer(!pointer())} plate="plain" />
+      {() => !cast() && <Toggle icon="screenshot-ui-pen" label={t("screenshot-draw")} checked={draw} set={() => setDraw(!draw())} plate="plain" />}
       <view style={separator} />
       <Shutter />
       <Tip label={t("screenshot-close")}>

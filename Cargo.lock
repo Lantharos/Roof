@@ -40,6 +40,7 @@ dependencies = [
  "image",
  "resvg",
  "taffy",
+ "tiny-skia",
 ]
 
 [[package]]
@@ -111,7 +112,7 @@ checksum = "47a64a0fd06e123e9e3cf3ad01432af17dcab8185e8023edcf184fe696f9675d"
 [[package]]
 name = "ash"
 version = "0.38.0+1.4.352"
-source = "git+https://github.com/ash-rs/ash#69caaf042f4a570e0a353ad6d5b72878fb0c77fa"
+source = "git+https://github.com/ash-rs/ash#262b731dca440eba411f2abd70cbfc3c7edec0d2"
 dependencies = [
  "libloading",
 ]
@@ -1435,7 +1436,7 @@ dependencies = [
 [[package]]
 name = "kestrel-protocols"
 version = "0.1.0"
-source = "git+https://github.com/Lantharos/Kestrel#627ea4c3bf4fb13b89681b0c0ba6a73b86701487"
+source = "git+https://github.com/Lantharos/Kestrel#7018eff1622810752202234081d6e64c86d6ccd9"
 dependencies = [
  "bitflags",
  "wayland-backend",
@@ -2461,6 +2462,7 @@ dependencies = [
  "settings",
  "shell-words",
  "status",
+ "tiny-skia",
  "wayland-client",
  "wayland-protocols",
  "wayland-protocols-misc",

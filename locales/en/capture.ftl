@@ -16,8 +16,18 @@ screenshot-shoot = Take screenshot
 screenshot-record = Record screen
 # Tooltip: include the mouse pointer in the capture
 screenshot-show-pointer = Show pointer
+# Tooltip: after capturing, draw on the screenshot before it’s saved
+screenshot-draw = Draw on screenshot
 # Tooltip of the shutter button, a verb
 screenshot-capture = Capture
+# Tooltips and screen-reader labels of the tools for drawing on a screenshot
+screenshot-markup-pen = Pen
+screenshot-markup-highlighter = Highlighter
+screenshot-markup-eraser = Eraser
+screenshot-markup-crop = Crop
+screenshot-markup-undo = Undo
+# Tooltip: copy the drawn-on screenshot and save it to Screenshots
+screenshot-markup-save = Copy and save
 # Screen-reader label of the button that closes the screenshot tool
 screenshot-close = Close
 # Name of the folder in Pictures where screenshots are saved

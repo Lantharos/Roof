@@ -1,6 +1,6 @@
 import { onKey, outputs, type Key } from "@lantharos/adler";
 
-import { area, capture, cast, close, mainOutput, mode, pointer, resetArea, setArea, setCast, setMode, setPointer } from "./state.ts";
+import { area, capture, cast, close, draw, mainOutput, mode, pointer, resetArea, setArea, setCast, setDraw, setMode, setPointer } from "./state.ts";
 
 const STEP = 5;
 const FINE_STEP = 1;
@@ -36,6 +36,7 @@ const LETTERS: Record<string, () => void> = {
   w: () => setMode("window"),
   v: () => setCast(!cast()),
   p: () => setPointer(!pointer()),
+  d: () => cast() || setDraw(!draw()),
   r: resetArea,
 };
 

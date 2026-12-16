@@ -40,6 +40,7 @@ status = { path = "crates/system/status" }
 zbus = { version = "6.6", default-features = false, features = ["default-rt", "proxy", "service"] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
 png = "0.18"
+tiny-skia = "0.12"
 roxmltree = "0.21"
 wayland-client = "0.31"
 wayland-protocols = { version = "0.32", features = ["client", "staging"] }

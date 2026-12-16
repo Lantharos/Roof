@@ -3,6 +3,8 @@ import { createMemo, createSignal, cursor, For, onCleanup, outputs, type LayerPl
 import { AreaSelector } from "./area.tsx";
 import { ScreenChooser, WindowChooser } from "./choosers.tsx";
 import { followKeys } from "./keys.ts";
+import { Markup, MarkupKeys } from "./markup/editor.tsx";
+import { marking } from "./markup/state.ts";
 import { Panel } from "./panel.tsx";
 import { area, dragging, mainOutput, mode, picture, recorded, shotsOfOutputs, shown } from "./state.ts";
 
@@ -56,12 +58,13 @@ function Surface(props: { output: () => Output }) {
       <image style={{ position: "absolute", inset: [0, 0, 0, 0] }} src={frozen} fit="cover" />
       <view style={{ position: "absolute", inset: [0, 0, 0, 0] }}>
         {() => {
+          if (marking()) return <Markup output={props.output} />;
           if (mode() === "area") return <AreaSelector output={props.output} />;
           if (mode() === "screen") return <ScreenChooser output={props.output} />;
           return <WindowChooser output={props.output} />;
         }}
       </view>
-      {() => panelOutput() === props.output().id && <Docked output={props.output} />}
+      {() => !marking() && panelOutput() === props.output().id && <Docked output={props.output} />}
     </layer>
   );
 }
@@ -107,7 +110,7 @@ export function ScreenshotUi() {
     <RecordingShade />,
     () =>
       shown() && [
-        <Keys />,
+        () => (marking() ? <MarkupKeys /> : <Keys />),
         <For each={outputs} by={(output) => output.id}>
           {(output) => <Surface output={output} />}
         </For>,

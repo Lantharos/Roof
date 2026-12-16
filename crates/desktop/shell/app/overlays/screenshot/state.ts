@@ -1,6 +1,7 @@
-import { batch, copyFile, createEffect, createMemo, createSignal, forgetImage, measureToplevels, outputs, post, toplevels, type Output, type Toplevel } from "@lantharos/adler";
+import { batch, copyFile, createEffect, createMemo, createSignal, forgetImage, inputMode, measureToplevels, outputs, post, toplevels, type Output, type Toplevel } from "@lantharos/adler";
 
 import { outputPictures, recordingNow, refused, taken, windowPictures, type Picture } from "./feeds.ts";
+import { markUp, stopMarkup, type Shot } from "./markup/state.ts";
 
 export type Mode = "area" | "screen" | "window";
 
@@ -24,9 +25,10 @@ const [area, setArea] = createSignal<Area | null>(null);
 const [screenOutput, setScreenOutput] = createSignal<number | null>(null);
 const [chosenWindow, setChosenWindow] = createSignal<number | null>(null);
 const [dragging, setDragging] = createSignal(false);
+const [draw, setDraw] = createSignal(false);
 let castOnly = false;
 
-export { area, cast, chosenWindow, dragging, mode, pointer, screenOutput, setArea, setChosenWindow, setDragging, setPointer, setScreenOutput };
+export { area, cast, chosenWindow, draw, dragging, mode, pointer, screenOutput, serial, setArea, setChosenWindow, setDragging, setDraw, setPointer, setScreenOutput };
 
 const matching = (pictures: { serial: number; pictures: Record<string, Picture> } | undefined) => (pictures?.serial === serial() ? pictures.pictures : null);
 export const shotsOfOutputs = createMemo(() => matching(outputPictures()));
@@ -53,6 +55,7 @@ export function setCast(recording: boolean) {
   batch(() => {
     setCastSignal(recording);
     if (recording && mode() === "window") setModeSignal("area");
+    if (inputMode().pen) setDraw(true);
   });
 }
 
@@ -112,6 +115,7 @@ export function close() {
   batch(() => {
     setOpening(false);
     setDragging(false);
+    stopMarkup();
   });
 }
 
@@ -135,9 +139,12 @@ export { recorded };
 
 export function capture() {
   if (cast()) return record();
-  const chosen = capturedPicture();
+  const chosen = capturedShot();
   if (!chosen) return;
-  post("screenshot", { do: "take", serial: serial(), ...chosen });
+  if (draw()) return markUp(chosen);
+  const { x, y, width, height } = chosen.placement;
+  const area = mode() === "area" ? { rect: [x, y, width, height], width: chosen.width } : undefined;
+  post("screenshot", { do: "take", serial: serial(), picture: chosen.picture, area });
   close();
 }
 
@@ -162,21 +169,26 @@ export function toggleRecording() {
   else open(true);
 }
 
-function capturedPicture() {
-  if (mode() === "window") {
-    const window = shownWindows().find((listed) => listed.id === chosenWindow());
-    const path = picture(shotsOfWindows(), window?.identifier);
-    return path && { picture: path };
-  }
-  if (mode() === "screen") {
-    const path = picture(shotsOfOutputs(), outputNamed(screenOutput())?.name);
-    return path && { picture: path };
-  }
-  const selected = area();
-  const output = outputNamed(selected?.output ?? null);
+function windowShot(): Shot | undefined {
+  const window = shownWindows().find((listed) => listed.id === chosenWindow());
+  const path = picture(shotsOfWindows(), window?.identifier);
+  const taken = window && shotsOfWindows()?.[window.identifier];
+  const output = outputNamed(window?.place?.output ?? null);
+  const screen = output && shotsOfOutputs()?.[output.name];
+  if (!path || !taken || !window?.place || !output || !screen) return undefined;
+  const scale = screen.width / output.width;
+  const placement = { x: window.place.x, y: window.place.y, width: taken.width / scale, height: taken.height / scale };
+  return { picture: path, output: output.id, placement, origin: [0, 0], width: placement.width, framed: true };
+}
+
+function capturedShot(): Shot | undefined {
+  if (mode() === "window") return windowShot();
+  const output = mode() === "screen" ? outputNamed(screenOutput()) : outputNamed(area()?.output ?? null);
   const path = picture(shotsOfOutputs(), output?.name);
-  if (!selected || !output || !path) return undefined;
-  return { picture: path, area: { rect: [selected.x, selected.y, selected.width, selected.height], width: output.width } };
+  const selected = mode() === "screen" && output ? { x: 0, y: 0, width: output.width, height: output.height } : area();
+  if (!output || !path || !selected) return undefined;
+  const placement = { x: selected.x, y: selected.y, width: selected.width, height: selected.height };
+  return { picture: path, output: output.id, placement, origin: [placement.x, placement.y], width: output.width, framed: false };
 }
 
 export function snapScreen() {
