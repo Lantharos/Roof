@@ -48,6 +48,10 @@ export function Grid(props: GridProps) {
     const id = props.expanded();
     return id && byId().get(id)?.menu ? id : null;
   };
+  const openMenu = createMemo(() => {
+    const id = open();
+    return id ? byId().get(id)?.menu : undefined;
+  });
 
   const arrangement = createMemo<Arrangement>(() => {
     const full = width();
@@ -163,8 +167,7 @@ export function Grid(props: GridProps) {
         )}
       </For>
       {() => {
-        const id = open();
-        const menu = id && byId().get(id)?.menu;
+        const menu = openMenu();
         return (
           menu && (
             <view

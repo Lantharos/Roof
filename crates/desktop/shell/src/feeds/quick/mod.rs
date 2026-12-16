@@ -1,6 +1,7 @@
 mod audio;
 mod awake;
 mod bluetooth;
+mod night_light;
 mod power;
 mod wifi;
 
@@ -16,7 +17,7 @@ use zbus::Connection;
 
 use audio::Sound;
 use feeds::Notifier;
-use feeds::bus::watch;
+use feeds::bus::{Bus, watch, watch_on};
 
 enum Command {
     Wifi(bool),
@@ -28,6 +29,7 @@ enum Command {
     Profile(String),
     Backlight(i32),
     Awake(bool),
+    PauseNightLight(bool),
 }
 
 pub(crate) struct Quick {
@@ -48,6 +50,12 @@ impl Quick {
         watch("bluez", notifier.clone(), bluetooth::follow);
         watch("profiles", notifier.clone(), power::follow_profiles);
         watch("keyboard", notifier.clone(), power::follow_backlight);
+        watch_on(
+            Bus::Session,
+            "night light",
+            notifier.clone(),
+            night_light::follow,
+        );
         let (commands, received) = mpsc::channel();
         let publisher = notifier.clone();
         thread::Builder::new()
@@ -95,6 +103,7 @@ impl Feed for Quick {
             "profile" => Command::Profile(text("profile")),
             "backlight" => Command::Backlight(request["level"].as_i64().unwrap_or(0) as i32),
             "awake" => Command::Awake(on),
+            "night-light-pause" => Command::PauseNightLight(on),
             "volume" => {
                 return self
                     .sound
@@ -135,14 +144,16 @@ async fn serve(
     browsing: Arc<AtomicBool>,
     commands: Receiver<Command>,
 ) -> zbus::Result<()> {
-    let connection = Connection::system().await?;
-    let worker = connection.clone();
+    let worker = Connection::system().await?;
+    let session = Connection::session().await?;
     thread::Builder::new()
         .name("roof-quick-commands".into())
         .spawn(move || {
             let mut held: Option<OwnedFd> = None;
             for command in commands {
-                zbus::block_on(run(&worker, &notifier, &browsing, &mut held, command));
+                zbus::block_on(run(
+                    &worker, &session, &notifier, &browsing, &mut held, command,
+                ));
             }
         })?;
     std::future::pending().await
@@ -150,6 +161,7 @@ async fn serve(
 
 async fn run(
     connection: &Connection,
+    session: &Connection,
     notifier: &Notifier,
     browsing: &AtomicBool,
     held: &mut Option<OwnedFd>,
@@ -179,5 +191,6 @@ async fn run(
                 None
             }
         }
+        Command::PauseNightLight(paused) => night_light::pause(session, paused).await,
     }
 }

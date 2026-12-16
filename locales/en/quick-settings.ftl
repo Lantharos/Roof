@@ -52,6 +52,17 @@ caffeine-until-turned-off = Until turned off
 caffeine-30-minutes = 30 minutes
 caffeine-1-hour = 1 hour
 caffeine-2-hours = 2 hours
+# Quick settings tile title and menu header: warms the screen's colours at night
+night-light-title = Night light
+# Shown under the tile title while the screen is warm. $time is a clock time, like 06:30
+night-light-until = Until { $time }
+# Shown under the tile title while night light waits for its schedule. $time is a clock time, like 20:00
+night-light-from = From { $time }
+# Shown under the tile title after night light was paused for the rest of the night
+night-light-paused = Off until tomorrow
+# Menu item that turns night light off for the rest of the night
+night-light-pause = Pause until tomorrow
+night-light-settings = Night light settings
 # Quick settings tile title and menu header
 backlight-title = Keyboard backlight
 # Keyboard backlight level, shown under its button

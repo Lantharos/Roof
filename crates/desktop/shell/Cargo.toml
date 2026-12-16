@@ -9,6 +9,7 @@ repository.workspace = true
 [dependencies]
 adler.workspace = true
 async-channel.workspace = true
+async-io.workspace = true
 async-process.workspace = true
 feeds.workspace = true
 futures-lite.workspace = true

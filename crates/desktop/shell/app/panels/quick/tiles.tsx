@@ -5,8 +5,9 @@ import { battery, desktop, network } from "../../feeds.ts";
 import { lockScreen } from "../../start/launch.ts";
 import { BluetoothMenu } from "./pages/bluetooth.tsx";
 import { signal, WifiMenu, WiredMenu } from "./pages/network.tsx";
+import { NightLightMenu, nightLightOn, nightLightSubtitle, toggleNightLight } from "./pages/night-light.tsx";
 import { awake, AwakeMenu, awakeSubtitle, KeyboardMenu, keepAwake, PowerMenu, profileIcon, profileName } from "./pages/power.tsx";
-import { act, bluez, keyboard, openSettings, profiles, wifi, writeSetting } from "./state.ts";
+import { act, bluez, keyboard, nightLight, openSettings, profiles, wifi, writeSetting } from "./state.ts";
 
 export interface TileSpec {
   id: string;
@@ -101,6 +102,18 @@ export function tileSpecs(): TileSpec[] {
       press: () => keepAwake(awake() ? null : 0),
       menu: () => <AwakeMenu />,
       settings: "power",
+    },
+    {
+      id: "night-light-0",
+      name: () => t("night-light-title"),
+      icon: () => "night-light",
+      title: () => t("night-light-title"),
+      subtitle: nightLightSubtitle,
+      checked: nightLightOn,
+      shown: () => nightLight()?.available ?? false,
+      press: toggleNightLight,
+      menu: () => <NightLightMenu />,
+      settings: "display",
     },
     {
       id: "dark-style-0",

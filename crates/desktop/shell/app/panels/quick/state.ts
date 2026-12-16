@@ -41,6 +41,15 @@ export interface Keyboard {
   most: number;
 }
 
+export interface NightLight {
+  available: boolean;
+  enabled?: boolean;
+  active?: boolean;
+  paused?: boolean;
+  from?: number;
+  to?: number;
+}
+
 export interface Sink {
   name: string;
   description: string;
@@ -60,6 +69,7 @@ export const bluez = feed<Bluez>("bluez");
 export const profiles = feed<Profiles>("profiles");
 export const keyboard = feed<Keyboard>("keyboard");
 export const audio = feed<Audio>("audio");
+export const nightLight = feed<NightLight>("nightLight");
 
 export function act(action: string, details: Record<string, unknown> = {}) {
   post("quick", { action, ...details });
