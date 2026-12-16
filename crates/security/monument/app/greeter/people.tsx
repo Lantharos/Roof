@@ -30,7 +30,7 @@ export function People(props: PeopleProps) {
   const rows = () => [...props.people(), ...(props.others() ? [null] : [])];
   return () =>
     rows().length > 1 && (
-      <view class="absolute w-[340px] flex-col items-start gap-1" style={{ inset: [null, 34, props.bottom, null] }}>
+      <view class="absolute flex-col items-stretch gap-1" style={{ inset: [null, 34, props.bottom, null] }}>
         {rows().map((person) => (
           <view style={() => (props.chosen() === person ? chosenRow : row)} onClick={() => props.choose(person)}>
             <Face icon={person?.icon ?? null} />
