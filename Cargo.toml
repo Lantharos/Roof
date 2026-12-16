@@ -39,6 +39,7 @@ roxmltree = "0.21"
 wayland-client = "0.31"
 wayland-protocols = { version = "0.32", features = ["client", "staging"] }
 zgvariant = "2.0"
+zvariant = "5.15"
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }

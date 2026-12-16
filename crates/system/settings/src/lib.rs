@@ -1,6 +1,7 @@
 mod accessibility;
 mod account;
 mod dconf;
+mod defaults;
 mod feed;
 mod keys;
 mod layouts;
@@ -119,10 +120,14 @@ impl Watcher {
                 .collect()
         };
         let dark = string(COLOR_SCHEME).as_deref() == Some("prefer-dark");
+        let (light, dark_picture) = match (string(PICTURE), string(PICTURE_DARK)) {
+            (None, None) => defaults::wallpapers().clone(),
+            chosen => chosen,
+        };
         let wallpaper = dark
-            .then(|| string(PICTURE_DARK))
+            .then_some(dark_picture)
             .flatten()
-            .or_else(|| string(PICTURE))
+            .or(light)
             .and_then(|picture| uri::to_path(&picture));
         let chosen = xkb(INPUT_SOURCES);
         Settings {
