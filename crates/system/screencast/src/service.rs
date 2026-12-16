@@ -16,7 +16,7 @@ use crate::failure::Failure;
 use crate::files;
 use crate::recorder::{self, Area, Started};
 
-pub(crate) const PATH: &str = "/com/lantharos/Kestrel/Screencast";
+pub(crate) const PATH: &str = "/com/lantharos/Roof/Screencast";
 const LOCKDOWN: &str = "/org/gnome/desktop/lockdown/disable-save-to-disk";
 const DRAW_CURSOR: &str = "draw-cursor";
 const DISPLAY: &str = "output";
@@ -168,7 +168,7 @@ fn watch(
     });
 }
 
-#[interface(name = "com.lantharos.Kestrel.Screencast")]
+#[interface(name = "com.lantharos.Roof.Screencast")]
 impl Service {
     #[zbus(property)]
     fn screencast_supported(&self) -> bool {

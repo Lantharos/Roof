@@ -1,7 +1,7 @@
 use zbus::DBusError;
 
 #[derive(Clone, Debug, DBusError)]
-#[zbus(prefix = "com.lantharos.Kestrel.Screencast.Error")]
+#[zbus(prefix = "com.lantharos.Roof.Screencast.Error")]
 pub(crate) enum Failure {
     #[zbus(error)]
     ZBus(zbus::Error),

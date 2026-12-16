@@ -12,16 +12,16 @@ use super::notify::Notifications;
 use crate::L10N;
 
 const NO_REPLY: &str = "org.freedesktop.DBus.Error.NoReply";
-const OUT_OF_SPACE: &str = "com.lantharos.Kestrel.Screencast.Error.OutOfDiskSpace";
-const FILE_REMOVED: &str = "com.lantharos.Kestrel.Screencast.Error.FileRemoved";
-const WRITE_FAILED: &str = "com.lantharos.Kestrel.Screencast.Error.WriteFailed";
-const SERVICE: &str = "com.lantharos.Kestrel.Screencast";
+const OUT_OF_SPACE: &str = "com.lantharos.Roof.Screencast.Error.OutOfDiskSpace";
+const FILE_REMOVED: &str = "com.lantharos.Roof.Screencast.Error.FileRemoved";
+const WRITE_FAILED: &str = "com.lantharos.Roof.Screencast.Error.WriteFailed";
+const SERVICE: &str = "com.lantharos.Roof.Screencast";
 const STARTUP_RETRIES: usize = 2;
 
 #[proxy(
-    interface = "com.lantharos.Kestrel.Screencast",
-    default_service = "com.lantharos.Kestrel.Screencast",
-    default_path = "/com/lantharos/Kestrel/Screencast"
+    interface = "com.lantharos.Roof.Screencast",
+    default_service = "com.lantharos.Roof.Screencast",
+    default_path = "/com/lantharos/Roof/Screencast"
 )]
 trait Screencast {
     #[allow(clippy::too_many_arguments)]

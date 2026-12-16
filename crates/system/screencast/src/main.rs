@@ -8,7 +8,7 @@ use std::error::Error;
 
 use service::{PATH, Service};
 
-const NAME: &str = "com.lantharos.Kestrel.Screencast";
+const NAME: &str = "com.lantharos.Roof.Screencast";
 
 fn main() -> Result<(), Box<dyn Error>> {
     let supported = recorder::pipelines::supported();
