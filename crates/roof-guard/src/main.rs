@@ -8,6 +8,7 @@ mod prompts;
 mod requests;
 mod screensaver;
 mod service;
+mod usb;
 mod wayland;
 
 use wayland::Error;

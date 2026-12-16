@@ -77,7 +77,7 @@ export function conversation(topic: string, confirmed: () => void, starting: () 
           return;
         }
         case "failed": {
-          if (!said.refused) console.warn(`Authentication did not complete: ${said.why}`);
+          if (!said.refused) console.log(`Authentication did not complete: ${said.why}`);
           setTold(explained === null ? null : { text: explained, warning: true });
           setWaiting(null);
           question = null;

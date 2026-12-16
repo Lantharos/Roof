@@ -12,6 +12,7 @@ use crate::prompts::Prompts;
 use crate::requests::{self, Inbox, Request};
 use crate::screensaver::{self, Shield};
 use crate::service::idle;
+use crate::usb::UsbProtection;
 use crate::wayland::{Desk, Error};
 
 const LOCKER: &str = "roof-lock";
@@ -22,6 +23,7 @@ const SESSION: &str = "roof-session";
 pub(crate) struct Guard {
     bus: Connection,
     _system: Option<Connection>,
+    usb: UsbProtection,
     shield: Arc<Shield>,
     inbox: Inbox,
     settings: Watcher,
@@ -56,6 +58,8 @@ impl Guard {
         )?;
         crate::farewell::follow(buses.session.clone(), requests.clone())?;
         crate::login::follow(requests)?;
+        let usb = UsbProtection::follow()?;
+        usb.set(false);
         let settings = Watcher::new()?;
         let locking = settings.locking();
         let mut desk = Desk::connect()?;
@@ -64,6 +68,7 @@ impl Guard {
             prompts: Prompts::new(here.join(PROMPT), buses.session.clone()),
             bus: buses.session,
             _system: buses.system,
+            usb,
             shield,
             inbox,
             settings,
@@ -112,6 +117,7 @@ impl Guard {
             self.locker.respawn_if_due()?;
             if self.locker.engaged() != engaged {
                 screensaver::announce(&self.bus, &self.shield, self.locker.engaged());
+                self.usb.set(self.locker.engaged());
             }
         }
     }
