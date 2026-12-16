@@ -3,7 +3,10 @@ mod layouts;
 
 use adler::{AppOptions, Edges, KeyboardMode, Layer, LayerOptions, Role, run_script};
 use input::KeyboardFeed;
+use roof_i18n::{LocaleFeed, Localizer, localizer};
 use roof_settings::DesktopFeed;
+
+static L10N: Localizer = localizer!("../../locales", ["keyboard", "shell"]);
 
 const STARTING_HEIGHT: u32 = 1;
 
@@ -29,6 +32,7 @@ fn main() -> Result<(), adler::Error> {
         },
         include_str!(concat!(env!("OUT_DIR"), "/main.js")),
         vec![
+            Box::new(LocaleFeed::new(&L10N)?),
             Box::new(DesktopFeed::new()?),
             Box::new(KeyboardFeed::connect()?),
         ],

@@ -20,4 +20,4 @@ Each part of the shell is a crate in `crates`, named `roof-<part>`, with its TSX
 
 ## License
 
-MIT or Apache 2.0, at your choice.
+Roof is licensed under the GNU General Public License, version 3 or later ([`LICENSE`](LICENSE)).

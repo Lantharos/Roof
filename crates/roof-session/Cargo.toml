@@ -8,10 +8,11 @@ repository.workspace = true
 
 [dependencies]
 adler.workspace = true
+roof-i18n.workspace = true
 roof-settings.workspace = true
 roof-status.workspace = true
-serde.workspace = true
 rustix.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 zbus.workspace = true
 

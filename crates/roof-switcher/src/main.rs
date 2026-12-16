@@ -2,7 +2,10 @@ mod recent;
 
 use adler::{AppOptions, Edges, KeyboardMode, Layer, LayerOptions, Role, run_script};
 use recent::RecentFeed;
+use roof_i18n::{LocaleFeed, Localizer, localizer};
 use roof_settings::DesktopFeed;
+
+static L10N: Localizer = localizer!("../../locales", ["switchers", "shell"]);
 
 fn main() -> Result<(), adler::Error> {
     run_script(
@@ -25,6 +28,7 @@ fn main() -> Result<(), adler::Error> {
         },
         include_str!(concat!(env!("OUT_DIR"), "/main.js")),
         vec![
+            Box::new(LocaleFeed::new(&L10N)?),
             Box::new(DesktopFeed::new()?),
             Box::new(RecentFeed::start()?),
         ],

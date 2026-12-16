@@ -5,12 +5,18 @@ mod prompt;
 mod updates;
 
 use adler::{AppOptions, Edges, Feed, KeyboardMode, Layer, LayerOptions, Role, run_script};
+use roof_i18n::{LocaleFeed, Localizer, localizer};
 use roof_settings::{Account, DesktopFeed};
+
+static L10N: Localizer = localizer!("../../locales", ["prompt", "shell"]);
 
 fn main() -> Result<(), adler::Error> {
     let (prompt, companions) =
         prompt::Prompt::from_args().ok_or("roof-prompt needs a kind and its details")?;
-    let mut feeds: Vec<Box<dyn Feed>> = vec![Box::new(DesktopFeed::new()?)];
+    let mut feeds: Vec<Box<dyn Feed>> = vec![
+        Box::new(LocaleFeed::new(&L10N)?),
+        Box::new(DesktopFeed::new()?),
+    ];
     match prompt.kind() {
         "account" => feeds.push(Box::new(Account)),
         "apps" => feeds.push(Box::new(updates::Updates::listen("choices")?)),

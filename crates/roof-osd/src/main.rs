@@ -9,6 +9,7 @@ mod sound;
 mod system;
 
 use adler::{AppOptions, Edges, KeyboardMode, Layer, LayerOptions, Role, run_script};
+use roof_i18n::{LocaleFeed, Localizer, localizer};
 use roof_settings::DesktopFeed;
 use roof_status::outbox;
 
@@ -16,6 +17,8 @@ use actions::Actions;
 use dictation::DictationFeed;
 use keys::KeysFeed;
 use notice::Osd;
+
+static L10N: Localizer = localizer!("../../locales", ["osd", "shell"]);
 
 const ROOM: (u32, u32) = (640, 96);
 
@@ -46,6 +49,7 @@ fn main() -> Result<(), adler::Error> {
         },
         include_str!(concat!(env!("OUT_DIR"), "/main.js")),
         vec![
+            Box::new(LocaleFeed::new(&L10N)?),
             Box::new(DesktopFeed::new()?),
             Box::new(keys),
             Box::new(actions),

@@ -7,6 +7,7 @@ mod locking;
 mod media_keys;
 mod notices;
 mod recent;
+mod region;
 mod snapshot;
 mod taskbar;
 mod uri;
@@ -150,6 +151,12 @@ impl Watcher {
                 .unwrap_or_else(|_| default_enlarged()),
             taskbar: Taskbar::read(Some(&table)),
         }
+    }
+}
+
+impl AsFd for Watcher {
+    fn as_fd(&self) -> BorrowedFd<'_> {
+        self.inotify.as_fd()
     }
 }
 

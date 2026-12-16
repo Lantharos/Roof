@@ -11,6 +11,7 @@ adler.workspace = true
 futures-lite.workspace = true
 png.workspace = true
 roof-auth.workspace = true
+roof-i18n.workspace = true
 roof-settings.workspace = true
 roof-status.workspace = true
 rustix.workspace = true

@@ -1,8 +1,21 @@
 mod feeds;
 
 use adler::{AppOptions, Edges, KeyboardMode, Layer, LayerOptions, Role, run_script};
+use roof_i18n::{LocaleFeed, Localizer, localizer};
+
+static L10N: Localizer = localizer!(
+    "../../locales",
+    [
+        "taskbar",
+        "start",
+        "quick-settings",
+        "notifications",
+        "shell"
+    ]
+);
 
 fn main() -> Result<(), adler::Error> {
+    roof_i18n::share_with_apps();
     run_script(
         AppOptions {
             role: Role::Layer(LayerOptions {
@@ -24,6 +37,7 @@ fn main() -> Result<(), adler::Error> {
         },
         include_str!(concat!(env!("OUT_DIR"), "/main.js")),
         vec![
+            Box::new(LocaleFeed::new(&L10N)?),
             Box::new(roof_settings::DesktopFeed::new()?),
             Box::new(feeds::Status::start()?),
             Box::new(roof_settings::Account),

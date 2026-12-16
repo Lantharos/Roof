@@ -12,6 +12,7 @@ image.workspace = true
 luft-identity.workspace = true
 png.workspace = true
 roof-auth.workspace = true
+roof-i18n.workspace = true
 roof-settings.workspace = true
 rustix.workspace = true
 serde_json.workspace = true

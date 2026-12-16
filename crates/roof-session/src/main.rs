@@ -1,8 +1,11 @@
 mod session;
 
 use adler::{AppOptions, Edges, KeyboardMode, Layer, LayerOptions, Role, run_script};
+use roof_i18n::{LocaleFeed, Localizer, localizer};
 use roof_settings::DesktopFeed;
 use session::{Asked, Session};
+
+static L10N: Localizer = localizer!("../../locales", ["session", "shell"]);
 
 fn main() -> Result<(), adler::Error> {
     let asked = Asked::from_args()
@@ -23,6 +26,7 @@ fn main() -> Result<(), adler::Error> {
         },
         include_str!(concat!(env!("OUT_DIR"), "/main.js")),
         vec![
+            Box::new(LocaleFeed::new(&L10N)?),
             Box::new(DesktopFeed::new()?),
             Box::new(Session::start(asked)?),
         ],

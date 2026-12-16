@@ -5,6 +5,7 @@ mod session;
 
 use adler::{AppOptions, Role, run_script};
 use roof_auth::{Authenticator, Conversation, Fingerprint};
+use roof_i18n::{LocaleFeed, Localizer, localizer};
 use roof_settings::{AccessibilityFeed, Account, DesktopFeed, Person};
 use roof_status::battery::BatteryFeed;
 
@@ -12,6 +13,8 @@ use backdrop::Backdrop;
 use notices::Notices;
 use osd::Osd;
 use session::Session;
+
+static L10N: Localizer = localizer!("../../locales", ["lock", "shell"]);
 
 fn main() -> Result<(), adler::Error> {
     let person = Person::current().ok_or("this account has no name")?;
@@ -25,6 +28,7 @@ fn main() -> Result<(), adler::Error> {
         },
         include_str!(concat!(env!("OUT_DIR"), "/main.js")),
         vec![
+            Box::new(LocaleFeed::new(&L10N)?),
             Box::new(DesktopFeed::new()?),
             Box::new(Account),
             Box::new(AccessibilityFeed::new()?),

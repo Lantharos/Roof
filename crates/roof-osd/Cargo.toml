@@ -12,6 +12,7 @@ futures-lite.workspace = true
 kbvm = "0.2"
 lewton = "0.10"
 libpulse-binding.workspace = true
+roof-i18n.workspace = true
 roof-settings.workspace = true
 roof-status.workspace = true
 rustix.workspace = true

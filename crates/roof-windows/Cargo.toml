@@ -8,6 +8,7 @@ repository.workspace = true
 
 [dependencies]
 adler.workspace = true
+roof-i18n.workspace = true
 roof-settings.workspace = true
 
 [lints]
