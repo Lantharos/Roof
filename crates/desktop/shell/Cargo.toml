@@ -8,6 +8,7 @@ repository.workspace = true
 
 [dependencies]
 adler.workspace = true
+adler-apps.workspace = true
 async-channel.workspace = true
 async-io.workspace = true
 async-process.workspace = true
@@ -18,6 +19,8 @@ kbvm = "0.2"
 kestrel-protocols.workspace = true
 lewton = "0.10"
 libpulse-binding.workspace = true
+luft-identity.workspace = true
+pipewire.workspace = true
 png.workspace = true
 rustix.workspace = true
 serde = { workspace = true, features = ["derive"] }

@@ -10,7 +10,7 @@ use zbus::message::Header;
 use zbus::object_server::SignalEmitter;
 use zbus::{Connection, OwnedVariant, Variant, fdo, interface};
 
-use super::{Sharing, Stop};
+use super::{Listed, Sharing, Stop};
 use crate::requests::{Request, Requests};
 
 pub(crate) const PATH: &str = "/com/lantharos/Roof/Sharing";
@@ -27,6 +27,20 @@ fn owned(value: Variant<'_>) -> OwnedVariant {
     value
         .try_into()
         .expect("plain values have no file descriptors")
+}
+
+fn packed(listed: Listed) -> Packed {
+    HashMap::from([
+        ("id".to_owned(), owned(Variant::from(listed.id))),
+        ("app".to_owned(), owned(Variant::from(listed.app))),
+        ("kind".to_owned(), owned(Variant::from(listed.kind))),
+        ("since".to_owned(), owned(Variant::from(listed.since))),
+        (
+            "remembered".to_owned(),
+            owned(Variant::from(listed.remembered)),
+        ),
+        ("active".to_owned(), owned(Variant::from(listed.active))),
+    ])
 }
 
 impl Service {
@@ -52,24 +66,16 @@ impl Service {
         #[zbus(connection)] connection: &Connection,
     ) -> fdo::Result<Vec<Packed>> {
         refuse_sandboxed(&header, connection, REFUSAL).await?;
-        Ok(self
-            .sharing
-            .list()
-            .into_iter()
-            .map(|listed| {
-                HashMap::from([
-                    ("id".to_owned(), owned(Variant::from(listed.id))),
-                    ("app".to_owned(), owned(Variant::from(listed.app))),
-                    ("kind".to_owned(), owned(Variant::from(listed.kind))),
-                    ("since".to_owned(), owned(Variant::from(listed.since))),
-                    (
-                        "remembered".to_owned(),
-                        owned(Variant::from(listed.remembered)),
-                    ),
-                    ("active".to_owned(), owned(Variant::from(listed.active))),
-                ])
-            })
-            .collect())
+        Ok(self.sharing.list().into_iter().map(packed).collect())
+    }
+
+    async fn uses(
+        &self,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] connection: &Connection,
+    ) -> fdo::Result<Vec<Packed>> {
+        refuse_sandboxed(&header, connection, REFUSAL).await?;
+        Ok(self.sharing.uses().into_iter().map(packed).collect())
     }
 
     async fn revoke(

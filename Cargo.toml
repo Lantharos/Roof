@@ -29,6 +29,7 @@ futures-lite = "2"
 gstreamer = "0.25"
 luft-identity = { git = "https://github.com/Lantharos/Luft" }
 luft-shelter = { git = "https://github.com/Lantharos/Luft" }
+pipewire = "0.10.1"
 kestrel-protocols = { git = "https://github.com/Lantharos/Kestrel", features = ["client"] }
 libc = "0.2"
 libpulse-binding = { version = "2.30", features = ["pa_v14"] }

@@ -118,3 +118,16 @@ export interface TrayMenu {
 
 export const tray = feed<TrayItem[]>("tray");
 export const trayMenu = feed<TrayMenu | null>("trayMenu");
+
+export type PrivacyUse = "camera" | "microphone" | "screen" | "control" | "windows";
+
+export interface PrivacyEntry {
+  app: string;
+  name: string;
+  verified: boolean;
+  dictation: boolean;
+  uses: PrivacyUse[];
+  stops: string[];
+}
+
+export const privacy = feed<PrivacyEntry[]>("privacy");

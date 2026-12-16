@@ -5,6 +5,7 @@ import { Banners } from "../banners/banners.tsx";
 import { onButton } from "../panels/frame/placement.ts";
 import { PanelPopups } from "../panels/frame/popups.tsx";
 import { Layouts } from "../tray/layouts.tsx";
+import { Privacy } from "../tray/privacy.tsx";
 import { Recording } from "../tray/recording.tsx";
 import { Tray } from "../tray/tray.tsx";
 import { panelOutput } from "./frame/anchors.ts";
@@ -27,6 +28,7 @@ export function Anchored(props: { slot: Slot; element: string; children: Child }
 function TrayElement(props: { vertical: boolean }) {
   return (
     <view style={() => ({ direction: props.vertical ? "column" : "row", align: "center", ...statusHalo() })}>
+      <Privacy />
       <Recording />
       <Layouts />
       <Tray />

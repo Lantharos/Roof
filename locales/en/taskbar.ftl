@@ -32,3 +32,21 @@ title-bar-menu-monitor-up = Move to display above
 title-bar-menu-monitor-down = Move to display below
 title-bar-menu-monitor-left = Move to display on the left
 title-bar-menu-monitor-right = Move to display on the right
+
+## Privacy indicator
+
+privacy-camera = Camera
+privacy-microphone = Microphone
+# The app sees the screen
+privacy-screen = Screen
+# The app sees the screen and controls the keyboard and pointer
+privacy-control = Screen and control
+# The app records windows
+privacy-windows = Windows
+# Shown in place of an app's name while you dictate
+privacy-dictation = Dictation
+privacy-unknown-app = An app
+# $name is what an app calls itself, which couldn't be checked
+privacy-reported-app = “{ $name }” (name not verified)
+# Ends an app's use of the camera, microphone or screen. "Stop" is a verb.
+privacy-stop = Stop

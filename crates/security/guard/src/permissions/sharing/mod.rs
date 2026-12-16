@@ -176,6 +176,21 @@ impl Sharing {
             .collect()
     }
 
+    pub(crate) fn uses(&self) -> Vec<Listed> {
+        self.shared()
+            .uses
+            .iter()
+            .map(|(id, used)| Listed {
+                id: id.clone(),
+                app: used.app.clone(),
+                kind: used.kind.clone(),
+                since: used.since,
+                remembered: used.remembered.is_some(),
+                active: true,
+            })
+            .collect()
+    }
+
     pub(crate) fn list(&self) -> Vec<Listed> {
         let shared = self.shared();
         let stored = shared.stored.iter().map(|(app, since)| Grant {

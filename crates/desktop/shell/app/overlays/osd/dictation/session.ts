@@ -73,6 +73,11 @@ export function end() {
   if (started) stop();
 }
 
+export function stopListening() {
+  if (phase === "listening") end();
+  else if (phase === "idle") ask({ do: "cancel" });
+}
+
 export function cancel() {
   if (phase === "idle") return;
   session++;
