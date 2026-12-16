@@ -5,6 +5,8 @@ import { Banners } from "../banners/banners.tsx";
 import { onButton } from "../panels/frame/placement.ts";
 import { PanelPopups } from "../panels/frame/popups.tsx";
 import { Layouts } from "../tray/layouts.tsx";
+import { PrintIndicator } from "../panels/printing/indicator.tsx";
+import { PrintPanel } from "../panels/printing/panel.tsx";
 import { Privacy } from "../tray/privacy.tsx";
 import { Recording } from "../tray/recording.tsx";
 import { Tray } from "../tray/tray.tsx";
@@ -29,6 +31,8 @@ function TrayElement(props: { vertical: boolean }) {
   return (
     <view style={() => ({ direction: props.vertical ? "column" : "row", align: "center", ...statusHalo() })}>
       <Privacy />
+      <PrintIndicator />
+      <PrintPanel />
       <Recording />
       <Layouts />
       <Tray />

@@ -50,3 +50,40 @@ privacy-unknown-app = An app
 privacy-reported-app = “{ $name }” (name not verified)
 # Ends an app's use of the camera, microphone or screen. "Stop" is a verb.
 privacy-stop = Stop
+
+printing-settings = Printer settings
+printing-cancel = Cancel
+printing-untitled = Untitled document
+printing-printing = Printing
+printing-waiting = Waiting to print
+printing-connecting = Connecting to the printer
+printing-stopped = Printing stopped
+printing-pages-printed = { $printed ->
+    [one] 1 page printed
+   *[other] { $printed } pages printed
+}
+printing-printed = Printed on { $printer }
+printing-failed = Couldn’t print on { $printer }
+printing-failed-name = “{ $name }” couldn’t print
+printing-unreachable = Can’t reach the printer
+printing-ink-some = Some left
+printing-ink-unknown = Unknown
+printing-paper-empty = Out of paper
+printing-paper-low = Paper is running low
+printing-paper-jam = Paper is jammed
+printing-toner-empty = Out of toner
+printing-toner-low = Toner is low
+printing-ink-empty = Out of ink
+printing-ink-low = Ink is low
+printing-waste-full = The ink waste tank is full
+printing-door-open = A door is open
+printing-cover-open = The cover is open
+printing-tray-missing = A paper tray is missing
+printing-offline = The printer is offline
+printing-paused = The printer is paused
+printing-missing-driver = This printer needs a driver Luft doesn’t have
+printing-problem = The printer needs attention
+printing-pages = { $printed } of { $pages } { $pages ->
+    [one] page
+   *[other] pages
+}

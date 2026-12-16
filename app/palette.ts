@@ -12,6 +12,7 @@ const FILLS = [5, 6, 7, 8, 10, 12, 13, 14, 15, 16, 18, 19, 20, 24, 26, 28, 32, 3
 const fills = Object.fromEntries(FILLS.map((percent) => [`fill-${percent}`, fill(percent / 100)])) as Record<`fill-${(typeof FILLS)[number]}`, Color>;
 
 export const palette = {
+  success: { light: "#1f8f4e", dark: "#30c46c" },
   ...fills,
   ink: ink(1),
   quiet: ink(0.65, 0.72),
