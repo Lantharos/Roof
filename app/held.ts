@@ -22,3 +22,7 @@ export function modifiersOf(accelerator: string): Modifiers {
 export function holdsAny(mask: Modifiers, held: Modifiers): boolean {
   return (Object.keys(mask) as (keyof Modifiers)[]).some((modifier) => mask[modifier] && held[modifier]);
 }
+
+export function hasModifiers(mask: Modifiers): boolean {
+  return Object.values(mask).some(Boolean);
+}

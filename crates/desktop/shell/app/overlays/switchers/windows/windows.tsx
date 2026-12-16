@@ -1,6 +1,6 @@
 import { after, controlToplevel, createEffect, createMemo, createSignal, For, onCleanup, onKey, onKeyRelease, onModifiers, onScroll, screen, shortcut, toplevels, tw, type LayerPlace, type Toplevel } from "@lantharos/adler";
 
-import { holdsAny, modifiersOf } from "../../../../../../../app/held.ts";
+import { hasModifiers, holdsAny, modifiersOf } from "../../../../../../../app/held.ts";
 import { switchableWindows } from "../switchable.ts";
 import { Card, type Size } from "./card.tsx";
 import { desktop } from "./feeds.ts";
@@ -98,7 +98,7 @@ function start(step: number, accelerator: string, sameApp: boolean) {
   held = new Set();
   open = true;
   settleHover();
-  if (!Object.values(mask).some(Boolean)) waitForModifiers();
+  if (!hasModifiers(mask)) waitForModifiers();
   setOpened(true);
   timers.show = after(POPUP_DELAY_MS, () => setShown(true));
 }
@@ -129,7 +129,7 @@ export function followWindowSwitcher() {
 
   onModifiers((modifiers) => {
     if (!open) return;
-    if (Object.values(mask).some(Boolean)) {
+    if (hasModifiers(mask)) {
       if (!holdsAny(mask, modifiers)) finish();
     } else {
       waitForModifiers();

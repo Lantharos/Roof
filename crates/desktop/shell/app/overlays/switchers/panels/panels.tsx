@@ -1,6 +1,6 @@
 import { after, controlToplevel, createEffect, createMemo, createSignal, For, onCleanup, onKey, onModifiers, shortcut, symbol, tw, untrack, type LayerPlace } from "@lantharos/adler";
 
-import { holdsAny, modifiersOf } from "../../../../../../../app/held.ts";
+import { hasModifiers, holdsAny, modifiersOf } from "../../../../../../../app/held.ts";
 import { t } from "../../../../../../../app/i18n/index.ts";
 import { palette } from "../../../../../../../app/palette.ts";
 import { desktop } from "../../../feeds.ts";
@@ -40,7 +40,7 @@ function close() {
 
 function waitWithoutModifiers() {
   timers.noModifiers();
-  if (!Object.values(mask).some(Boolean)) timers.noModifiers = after(NO_MODIFIERS_MS, finish);
+  if (!hasModifiers(mask)) timers.noModifiers = after(NO_MODIFIERS_MS, finish);
 }
 
 function panels(): Panel[] {
@@ -89,7 +89,7 @@ function start(step: number, accelerator: string) {
 
 export function followPanelSwitcher() {
   onModifiers((held) => {
-    if (open() && !holdsAny(mask, held)) finish();
+    if (open() && hasModifiers(mask) && !holdsAny(mask, held)) finish();
   });
   onKey((key) => {
     if (!open()) return;
