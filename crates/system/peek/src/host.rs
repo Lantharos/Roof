@@ -1,0 +1,65 @@
+use std::env;
+use std::fs::File;
+use std::io::{self, Write};
+use std::os::fd::{AsFd, FromRawFd, OwnedFd};
+
+use luft_identity::caller::pid_of;
+use rustix::io::{FdFlags, fcntl_setfd};
+
+use crate::access::{Caller, identify};
+use crate::policy::Policy;
+
+const OWNER: &str = "PEEK_OWNER_FD";
+const HANDLE: &str = "PEEK_HANDLE";
+const READY: &str = "PEEK_READY_FD";
+const ANNOUNCED: [&str; 3] = ["WAYLAND_DISPLAY", "DISPLAY", "XAUTHORITY"];
+
+/// A hidden display peek run started: only the program that asked for it
+/// may use it, and it hears where to connect once peek serves it.
+pub(crate) struct Hidden {
+    pub(crate) policy: Policy,
+    pub(crate) ready: File,
+}
+
+fn inherited(name: &str) -> io::Result<OwnedFd> {
+    let number: i32 = env::var(name)
+        .map_err(io::Error::other)?
+        .parse()
+        .map_err(io::Error::other)?;
+    let fd = unsafe { OwnedFd::from_raw_fd(number) };
+    fcntl_setfd(&fd, FdFlags::CLOEXEC)?;
+    Ok(fd)
+}
+
+fn owner_of(process: &OwnedFd) -> io::Result<Caller> {
+    let pid = pid_of(process.as_fd());
+    let owner = pid.and_then(|pid| identify(pid, |_| None));
+    match owner {
+        Some(owner) if pid_of(process.as_fd()) == pid => Ok(owner),
+        _ => Err(io::ErrorKind::NotFound.into()),
+    }
+}
+
+impl Hidden {
+    pub(crate) fn asked() -> Option<io::Result<Self>> {
+        env::var_os(OWNER)?;
+        Some(Self::take())
+    }
+
+    fn take() -> io::Result<Self> {
+        let owner = owner_of(&inherited(OWNER)?)?;
+        let handle = env::var(HANDLE).map_err(io::Error::other)?;
+        Ok(Self {
+            policy: Policy::Hidden { owner, handle },
+            ready: File::from(inherited(READY)?),
+        })
+    }
+
+    pub(crate) fn announce(mut ready: File) -> io::Result<()> {
+        let environment: String = ANNOUNCED
+            .iter()
+            .filter_map(|name| Some(format!("{name}={}\n", env::var(name).ok()?)))
+            .collect();
+        ready.write_all(environment.as_bytes())
+    }
+}

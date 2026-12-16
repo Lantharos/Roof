@@ -20,6 +20,7 @@ import { RecordShortcuts } from "./shortcuts/record.tsx";
 import { Drive } from "./permissions/drive.tsx";
 import { Firewall } from "./permissions/firewall.tsx";
 import { Location } from "./permissions/location.tsx";
+import { Peek } from "./permissions/peek.tsx";
 import { WindowCapture } from "./permissions/windows.tsx";
 
 followScheme(desktop);
@@ -64,6 +65,8 @@ function Shown(props: { prompt: Prompt }) {
       return <Crash prompt={shown} />;
     case "window-capture":
       return <WindowCapture prompt={shown} />;
+    case "peek":
+      return <Peek prompt={shown} />;
     case "drive":
       return <Drive prompt={shown} />;
     case "location":

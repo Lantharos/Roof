@@ -151,7 +151,24 @@ impl Dialogs {
         self.confirm(&request, asked, &header, connection).await
     }
 
+    async fn allow_peek(
+        &self,
+        request: String,
+        level: String,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] connection: &zbus::Connection,
+    ) -> fdo::Result<String> {
+        let asked = json!({ "kind": "peek", "level": level });
+        let said = self.show(&request, asked, &header, connection).await?;
+        Ok(said["answer"].as_str().unwrap_or("deny").to_owned())
+    }
+
     fn cancel(&self, request: String) {
         self.0.cancel(&request);
+    }
+
+    #[zbus(property(emits_changed_signal = "false"))]
+    fn prompting(&self) -> bool {
+        self.0.prompting()
     }
 }

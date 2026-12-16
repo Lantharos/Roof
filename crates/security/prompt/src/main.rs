@@ -12,7 +12,7 @@ use feeds::appearance::AppearanceFeed;
 use feeds::{Account, DesktopFeed};
 use i18n::{Localizer, localizer};
 
-static L10N: Localizer = localizer!("../../../locales", ["prompt", "sign-in", "shell"]);
+static L10N: Localizer = localizer!("../../../locales", ["prompt", "peek", "sign-in", "shell"]);
 
 fn main() -> Result<(), adler::Error> {
     let (prompt, companions) =

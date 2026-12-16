@@ -51,6 +51,7 @@ crates/security/guard/src/service/polkit.rs	The prompt was dismissed
 crates/security/guard/src/service/shortcuts.rs	Sandboxed apps can't ask about shortcuts
 crates/security/prompt/app/print/paper.ts	Monarch
 crates/system/notices/src/memory/mod.rs	Only kestrel-settings can report low memory
+crates/system/peek/src/access/scopes.rs	Program started with peek
 crates/system/screencast/src/recorder/mod.rs	All pipelines failed to start
 crates/system/screencast/src/recorder/mod.rs	Stopped before recording started
 crates/system/screencast/src/recorder/mod.rs	The recording ended

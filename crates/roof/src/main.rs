@@ -7,7 +7,7 @@ use std::path::Path;
 use part::Part;
 use rustix::process::{WaitOptions, wait};
 
-const DESKTOP: [&str; 7] = [
+const DESKTOP: [&str; 8] = [
     "wallpaper",
     "shell",
     "keyboard",
@@ -15,6 +15,7 @@ const DESKTOP: [&str; 7] = [
     "notices",
     "daylight",
     "screencast",
+    "peek",
 ];
 const LOGIN_SCREEN: &str = "monument";
 const GREETER: &str = "--greeter";

@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::fs::File;
 use std::io::Write;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use async_process::{Command, Stdio};
@@ -21,6 +22,22 @@ pub(crate) struct Showing {
     program: PathBuf,
     shield: Arc<Shield>,
     children: Mutex<HashMap<String, Option<Shown>>>,
+    open: AtomicUsize,
+}
+
+struct Open<'a>(&'a AtomicUsize);
+
+impl<'a> Open<'a> {
+    fn new(open: &'a AtomicUsize) -> Self {
+        open.fetch_add(1, Ordering::Relaxed);
+        Self(open)
+    }
+}
+
+impl Drop for Open<'_> {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::Relaxed);
+    }
 }
 
 impl Showing {
@@ -29,7 +46,12 @@ impl Showing {
             program,
             shield,
             children: Mutex::default(),
+            open: AtomicUsize::new(0),
         }
+    }
+
+    pub(crate) fn prompting(&self) -> bool {
+        self.open.load(Ordering::Relaxed) > 0
     }
 
     /// Shows a prompt once the screen is unlocked and gives back what it
@@ -66,6 +88,7 @@ impl Showing {
                 updates,
             }),
         );
+        let _open = Open::new(&self.open);
         let output = child.output().await;
         self.children().remove(request);
         Ok(serde_json::from_slice(&output.map_err(failed)?.stdout).unwrap_or(Value::Null))
