@@ -22,7 +22,7 @@ let releaseEscape = () => {};
 let giveUp = () => {};
 
 const ask = (asked: Record<string, unknown>) => post("dictation", asked);
-const chime = (name: "recording-started" | "recording-stopped") => post("chime", name);
+const chime = (name: "recording-started" | "recording-stopped") => post("chime", { name });
 
 function layout(): string {
   const known = inputSources();

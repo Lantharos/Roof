@@ -3,6 +3,7 @@ import { hideLayer, render } from "@lantharos/adler";
 import { followScheme } from "../../../../app/scheme.ts";
 import { followRecent } from "../../../../app/windows.ts";
 import { desktop } from "./feeds.ts";
+import { Alerts } from "./overlays/alerts/alerts.tsx";
 import { followOsd, OsdLayers } from "./overlays/osd/osd.tsx";
 import { Dim, followDim } from "./overlays/session/dim.tsx";
 import { SessionDialog } from "./overlays/session/session.tsx";
@@ -28,6 +29,7 @@ render(() => (
   <view>
     <Taskbars />
     <Titlebars />
+    <Alerts />
     <OsdLayers />
     <LayoutSwitcher />
     <WindowSwitcher />

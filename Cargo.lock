@@ -1369,7 +1369,7 @@ dependencies = [
 [[package]]
 name = "kestrel-protocols"
 version = "0.1.0"
-source = "git+https://github.com/Lantharos/Kestrel#9b240c75ef315b8770aa297c345b86b085e136f0"
+source = "git+https://github.com/Lantharos/Kestrel#96f1482ad59e0171e01199c225a2f72baf360cc2"
 dependencies = [
  "bitflags",
  "wayland-backend",
@@ -2319,6 +2319,7 @@ dependencies = [
  "futures-lite",
  "i18n",
  "kbvm",
+ "kestrel-protocols",
  "lewton",
  "libpulse-binding",
  "png",

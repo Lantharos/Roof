@@ -15,36 +15,54 @@ use super::{sample, theme};
 const EVENT_SOUNDS: &str = "/org/gnome/desktop/sound/event-sounds";
 const FEEDBACK: &str = "/com/lantharos/kestrel/sounds/volume-feedback";
 const RECORDING: &str = "/com/lantharos/kestrel/sounds/recording";
+const NOTIFICATIONS: &str = "/com/lantharos/kestrel/sounds/notifications";
 const LOUDNESS: &str = "/com/lantharos/kestrel/sounds/volume";
+const AUDIBLE_BELL: &str = "/org/gnome/desktop/wm/preferences/audible-bell";
 
-#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Clone, PartialEq, Eq, Hash)]
 pub(crate) enum Chime {
     Volume,
     RecordingStarted,
     RecordingStopped,
+    Bell,
+    Warning,
+    Notification(String),
 }
 
 impl Chime {
-    fn name(self) -> &'static str {
+    fn name(&self) -> &str {
         match self {
             Self::Volume => "audio-volume-change",
             Self::RecordingStarted => "recording-started",
             Self::RecordingStopped => "recording-stopped",
+            Self::Bell => "dialog-error",
+            Self::Warning => "dialog-warning",
+            Self::Notification(sound) => sound,
         }
     }
 
-    fn cached(self) -> &'static str {
-        match self {
-            Self::Volume => "roof-volume-change",
-            Self::RecordingStarted => "roof-recording-started",
-            Self::RecordingStopped => "roof-recording-stopped",
-        }
+    fn cached(&self) -> String {
+        format!(
+            "roof-{}",
+            self.name().trim_start_matches('/').replace('/', "-")
+        )
     }
 
-    fn allowed(self, settings: &Snapshot) -> bool {
+    fn path(&self, settings: &Snapshot) -> Option<PathBuf> {
+        let name = self.name();
+        if name.starts_with('/') {
+            return Some(PathBuf::from(name));
+        }
+        theme::lookup(settings, name)
+    }
+
+    fn allowed(&self, settings: &Snapshot) -> bool {
         let category = match self {
             Self::Volume => FEEDBACK,
             Self::RecordingStarted | Self::RecordingStopped => RECORDING,
+            Self::Bell => AUDIBLE_BELL,
+            Self::Warning => EVENT_SOUNDS,
+            Self::Notification(_) => NOTIFICATIONS,
         };
         settings.flag(EVENT_SOUNDS, true) && settings.flag(category, true)
     }
@@ -66,11 +84,12 @@ impl Chimes {
         if !chime.allowed(settings) {
             return;
         }
-        let Some(path) = theme::lookup(settings, chime.name()) else {
+        let Some(path) = chime.path(settings) else {
             return;
         };
+        let cached = chime.cached();
         if self.uploaded.get(&chime) != Some(&path) {
-            if !upload(mainloop, context, chime.cached(), &path) {
+            if !upload(mainloop, context, &cached, &path) {
                 return;
             }
             self.uploaded.insert(chime, path);
@@ -79,7 +98,7 @@ impl Chimes {
         let done = Rc::new(Cell::new(false));
         let finished = Rc::clone(&done);
         let operation = context.play_sample(
-            chime.cached(),
+            &cached,
             None,
             Some(loudness),
             Some(Box::new(move |_| finished.set(true))),

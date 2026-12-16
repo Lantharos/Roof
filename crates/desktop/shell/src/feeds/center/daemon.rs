@@ -15,7 +15,9 @@ use status::Notifier;
 
 pub(super) const PATH: &str = "/org/freedesktop/Notifications";
 pub(super) const INTERFACE: &str = "org.freedesktop.Notifications";
+const LOW: u8 = 0;
 const NORMAL: u8 = 1;
+const CRITICAL: u8 = 2;
 
 pub(super) enum Closed {
     Expired = 1,
@@ -160,6 +162,16 @@ fn entry(
             label: label.clone(),
             placeholder: text("x-kde-reply-placeholder-text").unwrap_or_default(),
         });
+    let urgency = hints
+        .get("urgency")
+        .and_then(|value| u8::try_from(value).ok())
+        .unwrap_or(NORMAL);
+    let sound = (!flag("suppress-sound")).then(|| {
+        text("sound-file")
+            .map(|file| file.trim_start_matches("file://").to_owned())
+            .or_else(|| text("sound-name"))
+            .unwrap_or_else(|| fallback_sound(urgency).to_owned())
+    });
     Entry {
         app: text("desktop-entry").unwrap_or_else(|| app_name.clone()),
         name: app_name,
@@ -171,10 +183,8 @@ fn entry(
                 .iter()
                 .find_map(|key| picture_for(&text(key)?))
         }),
-        urgency: hints
-            .get("urgency")
-            .and_then(|value| u8::try_from(value).ok())
-            .unwrap_or(NORMAL),
+        urgency,
+        sound,
         resident: flag("resident"),
         transient: flag("transient"),
         activatable: pairs.iter().any(|(key, _)| key == "default"),
@@ -184,6 +194,14 @@ fn entry(
             .collect(),
         reply,
         sender,
+    }
+}
+
+fn fallback_sound(urgency: u8) -> &'static str {
+    match urgency {
+        LOW => "dialog-information",
+        CRITICAL => "dialog-warning",
+        _ => "message-new-instant",
     }
 }
 

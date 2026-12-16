@@ -13,6 +13,7 @@ async-process.workspace = true
 futures-lite.workspace = true
 i18n.workspace = true
 kbvm = "0.2"
+kestrel-protocols.workspace = true
 lewton = "0.10"
 libpulse-binding.workspace = true
 png.workspace = true

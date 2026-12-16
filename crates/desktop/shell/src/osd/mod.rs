@@ -5,10 +5,11 @@ mod dictation;
 mod idle;
 mod keys;
 mod notice;
-mod sound;
+pub(crate) mod sound;
 mod system;
 
 pub(crate) use actions::Actions;
 pub(crate) use dictation::DictationFeed;
 pub(crate) use keys::KeysFeed;
 pub(crate) use notice::Osd;
+pub(crate) use sound::{Chime, Sound};

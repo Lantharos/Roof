@@ -14,6 +14,7 @@ export interface Notice {
   body: string;
   image: string | null;
   urgency: number;
+  sound: string | null;
   resident: boolean;
   transient: boolean;
   actions: Action[];

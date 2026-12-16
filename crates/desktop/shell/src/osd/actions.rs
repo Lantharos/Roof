@@ -10,7 +10,7 @@ use crate::osd::desktop::{accessibility, devices, launch::Launcher};
 use crate::osd::idle;
 use crate::osd::keys::Shared;
 use crate::osd::notice::{Notice, Osd};
-use crate::osd::sound::{self, Change, Chime, Sound, Volume};
+use crate::osd::sound::{Change, Chime, Sound, Volume};
 use crate::osd::system::{self, Ending, Job, Radio};
 use crate::overlays::Fader;
 
@@ -45,6 +45,7 @@ impl Actions {
         inbox: Inbox,
         keys: Shared,
         fader: Fader,
+        sound: Sender<Sound>,
     ) -> Result<Self, adler::Error> {
         let launcher = Launcher::new(outbox.clone());
         let system = system::start(osd.clone(), launcher.clone())?;
@@ -56,7 +57,7 @@ impl Actions {
             let _ = dimming_screens.send(Brightness::Dimmed(dimmed));
         });
         Ok(Self {
-            sound: sound::start(osd.clone())?,
+            sound,
             system,
             brightness,
             osd,
@@ -203,9 +204,11 @@ impl Feed for Actions {
             }
             "lockKeys" => self.lock_keys(value),
             "chime" => {
-                let chime = match value.as_str() {
-                    Some("recording-started") => Chime::RecordingStarted,
-                    Some("recording-stopped") => Chime::RecordingStopped,
+                let chime = match (value["name"].as_str(), value["notification"].as_str()) {
+                    (Some("recording-started"), _) => Chime::RecordingStarted,
+                    (Some("recording-stopped"), _) => Chime::RecordingStopped,
+                    (Some("warning"), _) => Chime::Warning,
+                    (_, Some(sound)) => Chime::Notification(sound.to_owned()),
                     _ => return false,
                 };
                 let _ = self.sound.send(Sound::Chime(chime));
