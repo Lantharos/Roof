@@ -8,6 +8,7 @@ repository.workspace = true
 
 [dependencies]
 adler.workspace = true
+image.workspace = true
 png.workspace = true
 settings.workspace = true
 rustix.workspace = true

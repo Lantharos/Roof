@@ -45,6 +45,23 @@ impl Raster {
     }
 
     pub(super) fn open(path: &Path) -> Result<Self, adler::Error> {
+        if path.extension().is_some_and(|extension| extension == "png") {
+            return Self::open_png(path);
+        }
+        let decoded = image::ImageReader::open(path)?
+            .with_guessed_format()?
+            .decode()?;
+        let alpha = decoded.color().has_alpha();
+        let decoded = decoded.into_rgba8();
+        Ok(Self {
+            width: decoded.width() as usize,
+            height: decoded.height() as usize,
+            alpha,
+            rgba: decoded.into_raw().as_chunks::<4>().0.to_vec(),
+        })
+    }
+
+    fn open_png(path: &Path) -> Result<Self, adler::Error> {
         let mut decoder = png::Decoder::new(BufReader::new(File::open(path)?));
         decoder.set_transformations(Transformations::EXPAND | Transformations::STRIP_16);
         let mut reader = decoder.read_info()?;

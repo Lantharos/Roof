@@ -3,6 +3,7 @@ mod names;
 mod place;
 mod raster;
 mod sampling;
+mod theme;
 
 use std::collections::{HashMap, HashSet};
 use std::env;
@@ -18,12 +19,18 @@ use adler::{Image, InstalledApp, installed_apps};
 use raster::Raster;
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use rustix::fs::inotify::{self, CreateFlags, WatchFlags};
+use settings::Snapshot;
+use theme::{Found, IconTheme};
 
 const GLYPH_SIZE: usize = 96;
 const DERIVED_FILL: f64 = 0.86;
 const DERIVED_OVERSAMPLE: usize = 4;
 const SETTLE: Duration = Duration::from_secs(2);
 const SOURCES: &str = ".sources.json";
+const ICON_THEME: &str = "/org/gnome/desktop/interface/icon-theme";
+const DEFAULT_ICON_THEME: &str = "Mochi";
+const FALLBACK_ICON: &str = "application-x-executable";
+const CUSTOM_ICONS: &str = "luft/app-icons";
 const LAYERS: &str = ".success { fill: #000 !important }
     path[d], rect[width], circle[r], ellipse[rx], ellipse[ry], polygon[points] { fill: #fff !important }";
 
@@ -61,6 +68,9 @@ fn watch() -> Option<OwnedFd> {
     for folder in adler::data_folders() {
         let _ = inotify::add_watch(&inotify, folder.join("applications"), changes);
     }
+    if let Some(home) = data_home() {
+        let _ = inotify::add_watch(&inotify, home.join(CUSTOM_ICONS), changes);
+    }
     Some(inotify)
 }
 
@@ -76,6 +86,55 @@ fn pending(inotify: &OwnedFd) -> bool {
     poll(&mut fds, Some(&Timespec::default())).is_ok_and(|ready| ready > 0)
 }
 
+enum SourceIcon {
+    File(PathBuf),
+    Named(String),
+}
+
+impl SourceIcon {
+    fn of(app: &InstalledApp, custom: &HashMap<String, PathBuf>) -> Self {
+        if let Some(path) = custom.get(&app.id) {
+            return Self::File(path.clone());
+        }
+        let icon = app.icon_name.as_deref().unwrap_or(FALLBACK_ICON);
+        if Path::new(icon).is_absolute() {
+            return Self::File(icon.into());
+        }
+        let name = [".png", ".svg", ".xpm"]
+            .iter()
+            .find_map(|extension| icon.strip_suffix(extension))
+            .unwrap_or(icon);
+        Self::Named(name.strip_suffix("-symbolic").unwrap_or(name).to_owned())
+    }
+}
+
+fn custom_icons() -> HashMap<String, PathBuf> {
+    let Some(folder) = data_home().map(|home| home.join(CUSTOM_ICONS)) else {
+        return HashMap::new();
+    };
+    fs::read_dir(folder)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|file| {
+            let path = file.path();
+            let name = path.file_name()?.to_str()?;
+            if !name.ends_with(".png") && !name.ends_with(".svg") {
+                return None;
+            }
+            let (id, _) = name.rsplit_once('~')?;
+            Some((id.to_owned(), path))
+        })
+        .collect()
+}
+
+fn data_home() -> Option<PathBuf> {
+    env::var_os("XDG_DATA_HOME")
+        .filter(|folder| !folder.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| env::var_os("HOME").map(|home| Path::new(&home).join(".local/share")))
+}
+
 enum Source {
     Glyph(PathBuf),
     Shipped(String, &'static [u8]),
@@ -83,14 +142,33 @@ enum Source {
 }
 
 impl Source {
-    fn of(app: &InstalledApp) -> Option<Self> {
-        names::glyph_names(&app.id, app.icon_name.as_deref())
-            .into_iter()
-            .find_map(|name| match names::symbolic(&name) {
-                Some(path) => Some(Self::Glyph(path)),
-                None => names::shipped_glyph(&name).map(|svg| Self::Shipped(name, svg)),
-            })
-            .or_else(|| app.icon.clone().map(Self::Derived))
+    fn of(id: &str, icon: &SourceIcon, theme: &IconTheme) -> Option<Self> {
+        let themed = match icon {
+            SourceIcon::File(_) => None,
+            SourceIcon::Named(name) => Some(name.as_str()),
+        };
+        if let Some(found) = theme.choose(&names::glyph_names(id, themed), GLYPH_SIZE as i32) {
+            return Some(Self::found(found, Self::Glyph));
+        }
+        match icon {
+            SourceIcon::File(path) => path.exists().then(|| Self::Derived(path.clone())),
+            SourceIcon::Named(name) => theme
+                .choose(
+                    &[name.clone(), format!("{name}-symbolic")],
+                    (GLYPH_SIZE * DERIVED_OVERSAMPLE) as i32,
+                )
+                .map(|found| Self::found(found, Self::Derived)),
+        }
+    }
+
+    fn found(found: Found, file: fn(PathBuf) -> Self) -> Self {
+        match found {
+            Found::File(path) => file(path),
+            Found::Shipped(name) => {
+                let svg = names::shipped_glyph(&name).expect("shipped glyphs are found by name");
+                Self::Shipped(name, svg)
+            }
+        }
     }
 
     fn stamp(&self) -> Option<String> {
@@ -127,6 +205,11 @@ impl Source {
             ))
         };
         Ok(match self {
+            Self::Glyph(path) if is_png(path) => place::place(
+                &mask::symbolic(&Raster::open(path)?.fitted(GLYPH_SIZE)),
+                GLYPH_SIZE as f64,
+                GLYPH_SIZE,
+            ),
             Self::Glyph(path) => symbolic(&fs::read(path)?)?,
             Self::Shipped(_, svg) => symbolic(svg)?,
             Self::Derived(path) => place::place(
@@ -140,10 +223,14 @@ impl Source {
 
 fn derived_source(path: &Path) -> Result<Raster, adler::Error> {
     let pixels = GLYPH_SIZE * DERIVED_OVERSAMPLE;
-    if path.extension().is_some_and(|extension| extension == "png") {
-        return Ok(Raster::open(path)?.fitted(pixels));
+    if path.extension().is_some_and(|extension| extension == "svg") {
+        return Ok(Raster::of(&Image::open(path, pixels as u32)?));
     }
-    Ok(Raster::of(&Image::open(path, pixels as u32)?))
+    Ok(Raster::open(path)?.fitted(pixels))
+}
+
+fn is_png(path: &Path) -> bool {
+    path.extension().is_some_and(|extension| extension == "png")
 }
 
 fn sync(directory: &Path) -> Result<(), adler::Error> {
@@ -155,10 +242,16 @@ fn sync(directory: &Path) -> Result<(), adler::Error> {
         .unwrap_or_default();
     let mut sources = HashMap::new();
     let mut names = HashSet::from([SOURCES.to_owned()]);
+    let theme = IconTheme::load(
+        &Snapshot::current()
+            .text(ICON_THEME)
+            .unwrap_or_else(|| DEFAULT_ICON_THEME.to_owned()),
+    );
+    let custom = custom_icons();
     for app in installed_apps() {
         let name = format!("{}.png", app.id);
         names.insert(name.clone());
-        let Some(source) = Source::of(&app) else {
+        let Some(source) = Source::of(&app.id, &SourceIcon::of(&app, &custom), &theme) else {
             continue;
         };
         let Some(stamp) = source.stamp() else {

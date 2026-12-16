@@ -1,5 +1,3 @@
-use std::path::{Path, PathBuf};
-
 include!(concat!(env!("OUT_DIR"), "/glyphs.rs"));
 
 const SHIPPED: &[(&str, &str)] = &[
@@ -54,7 +52,6 @@ const SHIPPED: &[(&str, &str)] = &[
 const WEB_APPS: &[(&str, &str)] = &[("mccjnooclmfoaijmijbeelljlikjmmam", "figma")];
 const BROWSERS: [&str; 5] = ["chrome", "chromium", "brave", "msedge", "helium"];
 const WEB_APP_ID: usize = 32;
-const GLYPH_FOLDERS: [&str; 2] = ["icons/hicolor/scalable/apps", "icons/hicolor/symbolic/apps"];
 
 fn web_app(base: &str) -> Option<&'static str> {
     let (browser, rest) = base.split_once('-')?;
@@ -82,8 +79,7 @@ fn shipped(base: &str) -> Option<&'static str> {
         .map(|(_, glyph)| *glyph)
 }
 
-pub(super) fn glyph_names(id: &str, icon: Option<&str>) -> Vec<String> {
-    let themed = icon.filter(|icon| !Path::new(icon).is_absolute() && !icon.ends_with("-symbolic"));
+pub(super) fn glyph_names(id: &str, themed: Option<&str>) -> Vec<String> {
     let bases: Vec<&str> = [Some(id), themed].into_iter().flatten().collect();
     let mut names: Vec<String> = bases
         .iter()
@@ -94,13 +90,4 @@ pub(super) fn glyph_names(id: &str, icon: Option<&str>) -> Vec<String> {
     }
     names.dedup();
     names
-}
-
-pub(super) fn symbolic(name: &str) -> Option<PathBuf> {
-    let file = format!("{name}.svg");
-    adler::data_folders()
-        .iter()
-        .flat_map(|folder| GLYPH_FOLDERS.map(|glyphs| folder.join(glyphs).join(&file)))
-        .find(|path| path.exists())
-        .or_else(|| adler::find_icon(name, None))
 }
