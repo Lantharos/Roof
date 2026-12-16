@@ -15,8 +15,8 @@ use serde_json::Value;
 use zbus::Connection;
 
 use audio::Sound;
-use status::Notifier;
-use status::bus::watch;
+use feeds::Notifier;
+use feeds::bus::watch;
 
 enum Command {
     Wifi(bool),

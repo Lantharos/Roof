@@ -8,7 +8,7 @@ use settings::Watcher;
 use zbus::message::Type;
 use zbus::{Connection, MatchRule, MessageStream};
 
-use status::outbox::{self, Inbox, Outbox};
+use feeds::outbox::{self, Inbox, Outbox};
 
 const TASKBAR: &str = "org.freedesktop.Notifications";
 const PATH: &str = "/com/lantharos/Roof/LockScreen";

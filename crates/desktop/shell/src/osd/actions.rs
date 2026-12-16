@@ -2,8 +2,8 @@ use std::os::fd::BorrowedFd;
 use std::sync::mpsc::Sender;
 
 use adler::{Feed, Update};
+use feeds::outbox::{Inbox, Outbox};
 use serde_json::Value;
-use status::outbox::{Inbox, Outbox};
 
 use crate::osd::brightness::{self, Brightness, Shown, Step};
 use crate::osd::desktop::{accessibility, devices, launch::Launcher};

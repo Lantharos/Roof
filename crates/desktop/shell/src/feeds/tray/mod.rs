@@ -18,9 +18,9 @@ use zbus::message::Type;
 use zbus::{Connection, MatchRule, MessageStream, connection};
 
 use commands::Command;
+use feeds::Notifier;
 use item::ITEM;
 use items::Items;
-use status::Notifier;
 use watcher::{ITEM_PATH, WATCHER, WATCHER_PATH, Watcher};
 
 const BUS: &str = "org.freedesktop.DBus";

@@ -7,7 +7,7 @@ use adler::{Feed, Update};
 use serde_json::{Value, json};
 
 use crate::exchange::{Exchange, Halt, Reply, SessionStart};
-use status::outbox::{self, Inbox, Outbox};
+use feeds::outbox::{self, Inbox, Outbox};
 
 enum Command {
     Begin { user: String, way: Option<String> },

@@ -2,8 +2,8 @@ use std::env;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use feeds::outbox::Outbox;
 use serde_json::json;
-use status::outbox::Outbox;
 
 use super::entries;
 

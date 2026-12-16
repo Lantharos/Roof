@@ -8,6 +8,7 @@ repository.workspace = true
 
 [dependencies]
 adler.workspace = true
+feeds.workspace = true
 image.workspace = true
 luft-identity.workspace = true
 png.workspace = true

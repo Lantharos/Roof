@@ -3,9 +3,10 @@ mod feeds;
 mod osd;
 mod overlays;
 
+use ::feeds::LocaleFeed;
+use ::feeds::outbox;
 use adler::{AppOptions, Edges, GlassRole, KeyboardMode, Layer, LayerOptions, Role, run_script};
-use i18n::{LocaleFeed, Localizer, localizer};
-use status::outbox;
+use i18n::{Localizer, localizer};
 
 static L10N: Localizer = localizer!(
     "../../../locales",
@@ -56,10 +57,10 @@ fn main() -> Result<(), adler::Error> {
         include_str!(concat!(env!("OUT_DIR"), "/main.js")),
         vec![
             Box::new(LocaleFeed::new(&L10N)?),
-            Box::new(settings::DesktopFeed::new()?),
-            Box::new(status::appearance::AppearanceFeed::start()?),
+            Box::new(::feeds::DesktopFeed::new()?),
+            Box::new(::feeds::appearance::AppearanceFeed::start()?),
             Box::new(feeds::Status::start()?),
-            Box::new(settings::Account),
+            Box::new(::feeds::Account),
             Box::new(feeds::Tray::start()?),
             Box::new(feeds::Center::start()?),
             Box::new(feeds::Quick::start()?),

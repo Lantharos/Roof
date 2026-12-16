@@ -2,7 +2,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use async_channel::Receiver;
-use status::outbox::Outbox;
+use feeds::outbox::Outbox;
 use status::peer::refuse_sandboxed;
 use status::screensaver;
 use zbus::message::Header;

@@ -1,6 +1,7 @@
 use zbus::Connection;
 
-use status::{Notifier, screensaver};
+use feeds::Notifier;
+use status::screensaver;
 
 pub(super) async fn follow(connection: Connection, notifier: Notifier) -> zbus::Result<()> {
     screensaver::follow(&connection, |active| {

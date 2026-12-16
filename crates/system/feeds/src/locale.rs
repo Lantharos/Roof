@@ -1,11 +1,11 @@
 use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
 
 use adler::{Feed, Update};
+use i18n::{Chosen, Locale};
 use luft_i18n::{Localizer, SOURCE_LOCALE};
 use serde_json::json;
-use status::Notifier;
 
-use crate::{Chosen, Locale};
+use crate::Notifier;
 
 pub struct LocaleFeed {
     notifier: Notifier,
@@ -25,7 +25,7 @@ impl LocaleFeed {
             }
         };
         publish(&Chosen::before_account()?);
-        crate::follow(publish);
+        i18n::follow(publish);
         Ok(Self { notifier, woken })
     }
 }

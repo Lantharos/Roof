@@ -6,9 +6,9 @@ mod typing;
 use std::os::fd::BorrowedFd;
 
 use adler::{Feed, Update};
+use feeds::outbox::{self, Inbox};
 use serde::Deserialize;
 use serde_json::json;
-use status::outbox::{self, Inbox};
 use zbus::Connection;
 
 use notices::Notices;

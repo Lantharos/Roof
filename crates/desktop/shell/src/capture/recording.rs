@@ -2,10 +2,10 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 use async_channel::Receiver;
+use feeds::outbox::Outbox;
 use futures_lite::{StreamExt, future};
 use i18n::t;
 use serde_json::json;
-use status::outbox::Outbox;
 use zbus::{Connection, Variant, fdo, proxy};
 
 use super::notify::Notifications;

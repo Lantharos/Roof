@@ -5,8 +5,8 @@ use serde_json::{Value, json};
 use zbus::message::Type;
 use zbus::{Connection, MatchRule, MessageStream};
 
-use status::Notifier;
-use status::bus::{Bus, watch_on};
+use feeds::Notifier;
+use feeds::bus::{Bus, watch_on};
 
 const NAME: &str = "com.lantharos.Calendar1";
 const PATH: &str = "/com/lantharos/Calendar1";

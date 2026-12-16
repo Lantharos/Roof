@@ -1,9 +1,10 @@
 use adler::{AppOptions, Role, run_script};
 use auth::{Authenticator, Conversation, Fingerprint};
-use i18n::LocaleFeed;
-use settings::{AccessibilityFeed, Account, DesktopFeed, Person};
-use status::appearance::AppearanceFeed;
-use status::battery::BatteryFeed;
+use feeds::LocaleFeed;
+use feeds::appearance::AppearanceFeed;
+use feeds::battery::BatteryFeed;
+use feeds::{AccessibilityFeed, Account, DesktopFeed};
+use settings::Person;
 
 use crate::L10N;
 use crate::backdrop::Backdrop;

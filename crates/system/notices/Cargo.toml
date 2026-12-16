@@ -7,14 +7,13 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-adler.workspace = true
+adler-apps.workspace = true
 async-process.workspace = true
 futures-lite.workspace = true
 kestrel-protocols.workspace = true
 libc.workspace = true
 i18n.workspace = true
 settings.workspace = true
-status.workspace = true
 serde_json.workspace = true
 wayland-client.workspace = true
 wayland-protocols.workspace = true

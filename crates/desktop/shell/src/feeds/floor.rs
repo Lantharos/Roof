@@ -3,9 +3,9 @@ use std::path::{Path, PathBuf};
 use std::thread;
 
 use adler::{Feed, Image, Update};
+use feeds::Notifier;
 use rustix::event::{PollFd, PollFlags, poll};
 use settings::Watcher;
-use status::Notifier;
 
 const GRID: u32 = 48;
 const SVG_SIZE: u32 = 512;

@@ -1,8 +1,4 @@
-use std::os::fd::BorrowedFd;
-
-use adler::{Feed, Update};
 use gvdb::read::File;
-use serde_json::json;
 
 use crate::Watcher;
 
@@ -15,16 +11,16 @@ const TEXT_SCALE: &str = "/org/gnome/desktop/interface/text-scaling-factor";
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Accessibility {
-    screen_reader: bool,
-    zoom: bool,
-    keyboard: bool,
-    high_contrast: bool,
-    dwell_click: bool,
-    larger_text: bool,
+    pub screen_reader: bool,
+    pub zoom: bool,
+    pub keyboard: bool,
+    pub high_contrast: bool,
+    pub dwell_click: bool,
+    pub larger_text: bool,
 }
 
 impl Watcher {
-    fn accessibility(&self) -> Accessibility {
+    pub fn accessibility(&self) -> Accessibility {
         let Ok(file) = File::from_file(&self.database) else {
             return Accessibility::default();
         };
@@ -40,46 +36,5 @@ impl Watcher {
             dwell_click: enabled(DWELL_CLICK),
             larger_text: table.get::<f64>(TEXT_SCALE).is_ok_and(|scale| scale > 1.0),
         }
-    }
-}
-
-pub struct AccessibilityFeed {
-    watcher: Watcher,
-    shown: Option<Accessibility>,
-}
-
-impl AccessibilityFeed {
-    pub fn new() -> Result<Self, adler::Error> {
-        Ok(Self {
-            watcher: Watcher::new()?,
-            shown: None,
-        })
-    }
-}
-
-impl Feed for AccessibilityFeed {
-    fn fd(&self) -> Option<BorrowedFd<'_>> {
-        Some(self.watcher.fd())
-    }
-
-    fn read(&mut self) -> Vec<Update> {
-        self.watcher.drain();
-        let state = self.watcher.accessibility();
-        if self.shown == Some(state) {
-            return Vec::new();
-        }
-        self.shown = Some(state);
-        vec![Update {
-            topic: "accessibility",
-            json: json!({
-                "screenReader": state.screen_reader,
-                "zoom": state.zoom,
-                "keyboard": state.keyboard,
-                "highContrast": state.high_contrast,
-                "dwellClick": state.dwell_click,
-                "largerText": state.larger_text,
-            })
-            .to_string(),
-        }]
     }
 }

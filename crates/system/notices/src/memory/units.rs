@@ -68,7 +68,7 @@ pub(crate) fn holder_of_unit(unit: &str) -> Holder {
         });
         return Holder { app: None, name };
     };
-    let found = adler::find_app(&id);
+    let found = adler_apps::find_app(&id);
     Holder {
         name: Some(
             found
@@ -80,7 +80,9 @@ pub(crate) fn holder_of_unit(unit: &str) -> Holder {
 }
 
 pub(crate) fn holder(unit: &str, app: &str, name: &str) -> Holder {
-    let found = (!app.is_empty()).then(|| adler::find_app(app)).flatten();
+    let found = (!app.is_empty())
+        .then(|| adler_apps::find_app(app))
+        .flatten();
     if found.is_some() || !name.is_empty() {
         let name = if name.is_empty() {
             found.as_ref().map(|found| found.name.clone())
@@ -99,7 +101,7 @@ pub(crate) fn icon(holder: &Holder) -> String {
     holder
         .app
         .as_deref()
-        .and_then(adler::find_app)
+        .and_then(adler_apps::find_app)
         .and_then(|found| found.icon)
         .map_or_else(
             || "dialog-warning-symbolic".into(),

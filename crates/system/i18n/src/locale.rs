@@ -1,4 +1,5 @@
 use std::env;
+use std::io;
 
 use luft_i18n::{PSEUDO_LOCALE, SOURCE_LOCALE, bcp47, negotiate, overridden, requested};
 use settings::Watcher;
@@ -10,7 +11,7 @@ pub struct Chosen {
 }
 
 impl Chosen {
-    pub fn before_account() -> Result<Self, adler::Error> {
+    pub fn before_account() -> io::Result<Self> {
         Ok(Self {
             language: String::new(),
             region: Watcher::new()?.region(),

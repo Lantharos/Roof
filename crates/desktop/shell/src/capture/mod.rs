@@ -11,10 +11,10 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
 
 use adler::{Feed, Update};
+use feeds::outbox::{self, Inbox, Outbox};
 use i18n::t;
 use serde::Deserialize;
 use serde_json::json;
-use status::outbox::{self, Inbox, Outbox};
 use status::policy::Policy;
 
 use crate::L10N;

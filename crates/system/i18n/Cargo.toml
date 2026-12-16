@@ -7,14 +7,12 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-adler.workspace = true
 async-io.workspace = true
 futures-lite.workspace = true
 luft-i18n.workspace = true
 settings.workspace = true
 status.workspace = true
 rustix.workspace = true
-serde_json.workspace = true
 zbus.workspace = true
 
 [lints]

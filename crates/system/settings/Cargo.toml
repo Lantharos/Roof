@@ -7,7 +7,6 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-adler.workspace = true
 gvdb.workspace = true
 libc.workspace = true
 roxmltree.workspace = true

@@ -7,8 +7,8 @@ use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
 
 use adler::{Feed, Update};
 
-pub(crate) use status::Notifier;
-use status::{battery, bus};
+pub(crate) use feeds::Notifier;
+use feeds::{battery, bus};
 
 pub(crate) struct Status {
     notifier: Notifier,

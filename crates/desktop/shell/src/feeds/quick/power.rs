@@ -5,7 +5,7 @@ use serde_json::json;
 use zbus::message::Type;
 use zbus::{Connection, MatchRule, MessageStream, OwnedVariant};
 
-use status::Notifier;
+use feeds::Notifier;
 use status::bus::{changes, property};
 
 const PROFILES: &str = "org.freedesktop.UPower.PowerProfiles";

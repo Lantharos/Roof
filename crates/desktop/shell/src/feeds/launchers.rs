@@ -3,9 +3,9 @@ use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
 use std::thread;
 
 use adler::{Feed, Update};
+use feeds::Notifier;
 use futures_lite::{StreamExt, stream};
 use serde_json::{Map, Value, json};
-use status::Notifier;
 use zbus::OwnedVariant;
 use zbus::message::Type;
 use zbus::{Connection, MatchRule, Message, MessageStream};

@@ -8,6 +8,7 @@ repository.workspace = true
 
 [dependencies]
 adler.workspace = true
+feeds.workspace = true
 kbvm = "0.2"
 kestrel-protocols = { git = "https://github.com/Lantharos/Kestrel", features = ["client"] }
 i18n.workspace = true

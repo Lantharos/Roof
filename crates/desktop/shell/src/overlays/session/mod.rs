@@ -7,8 +7,8 @@ use std::thread;
 
 use adler::{Feed, Update};
 use async_channel::Sender;
+use feeds::outbox::{self, Inbox};
 use serde_json::Value;
-use status::outbox::{self, Inbox};
 use zbus::OwnedObjectPath;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

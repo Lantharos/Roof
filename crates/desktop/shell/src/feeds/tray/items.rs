@@ -5,7 +5,7 @@ use zbus::Connection;
 
 use super::item::{self, Item};
 use super::watcher::{WATCHER, WATCHER_PATH};
-use status::Notifier;
+use feeds::Notifier;
 
 const MOST_PER_APP: usize = 8;
 

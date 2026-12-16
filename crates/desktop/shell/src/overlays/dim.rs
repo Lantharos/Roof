@@ -2,9 +2,9 @@ use std::os::fd::BorrowedFd;
 use std::thread;
 
 use adler::{Feed, Update};
+use feeds::outbox::{self, Inbox, Outbox};
 use futures_lite::StreamExt;
 use serde_json::json;
-use status::outbox::{self, Inbox, Outbox};
 use zbus::message::Type;
 use zbus::{Connection, MatchRule, MessageStream};
 

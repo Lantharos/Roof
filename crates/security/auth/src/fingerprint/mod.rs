@@ -10,8 +10,8 @@ use serde_json::json;
 use zbus::Connection;
 
 use crate::exchange::{Exchange, SessionStart};
+use feeds::outbox::{self, Inbox, Outbox};
 use reader::{Job, Reader, Start};
-use status::outbox::{self, Inbox, Outbox};
 
 #[derive(Clone, Copy, PartialEq)]
 enum Verified {

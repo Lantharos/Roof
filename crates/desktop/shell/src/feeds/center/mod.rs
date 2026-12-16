@@ -17,9 +17,9 @@ use serde_json::Value;
 use zbus::Connection;
 
 use daemon::{Closed, Notifications, PATH, signal};
+use feeds::Notifier;
+use feeds::bus::{Bus, watch_on};
 use lock::{LOCK_INTERFACE, LOCK_PATH, LockScreen};
-use status::Notifier;
-use status::bus::{Bus, watch_on};
 
 const NAME: &str = "org.freedesktop.Notifications";
 

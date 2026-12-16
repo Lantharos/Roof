@@ -3,8 +3,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::thread;
 
 use adler::{Feed, Update};
+use feeds::Notifier;
 use serde_json::json;
-use status::Notifier;
 use zbus::{Connection, interface};
 
 const NAME: &str = "com.lantharos.Roof.Taskbar";

@@ -13,12 +13,12 @@ use adler::{AppOptions, Feed, Role, Update, run_script};
 use async_channel::{Receiver, Sender};
 use async_io::Timer;
 use auth::{Authenticator, Conversation, Fingerprint};
+use feeds::LocaleFeed;
+use feeds::battery::BatteryFeed;
+use feeds::outbox::{self, Inbox, Outbox};
+use feeds::{AccessibilityFeed, DesktopFeed};
 use futures_lite::{StreamExt, future};
-use i18n::LocaleFeed;
 use serde_json::{Value, json};
-use settings::{AccessibilityFeed, DesktopFeed};
-use status::battery::BatteryFeed;
-use status::outbox::{self, Inbox, Outbox};
 use zbus::Connection;
 
 use crate::L10N;

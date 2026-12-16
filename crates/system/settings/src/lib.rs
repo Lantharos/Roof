@@ -2,7 +2,6 @@ mod accessibility;
 mod account;
 mod dconf;
 mod defaults;
-mod feed;
 mod keys;
 mod layouts;
 mod locking;
@@ -13,10 +12,9 @@ mod snapshot;
 mod taskbar;
 mod uri;
 
-pub use accessibility::AccessibilityFeed;
-pub use account::{Account, Person};
+pub use accessibility::Accessibility;
+pub use account::Person;
 pub use dconf::{Changes, change, remember_sources};
-pub use feed::DesktopFeed;
 pub use keys::Keys;
 pub use layouts::LayoutName;
 pub use locking::Locking;
@@ -28,6 +26,7 @@ pub use uri::to_path;
 
 use std::env;
 use std::fs;
+use std::io;
 use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
 use std::path::{Path, PathBuf};
 
@@ -80,8 +79,8 @@ pub struct Watcher {
 }
 
 impl Watcher {
-    pub fn new() -> Result<Self, adler::Error> {
-        let database = database().ok_or("there is no home folder")?;
+    pub fn new() -> io::Result<Self> {
+        let database = database().ok_or_else(|| io::Error::other("there is no home folder"))?;
         let folder = database.parent().expect("the database lives in a folder");
         fs::create_dir_all(folder)?;
         let inotify = inotify::init(CreateFlags::NONBLOCK | CreateFlags::CLOEXEC)?;

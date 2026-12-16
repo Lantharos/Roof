@@ -10,6 +10,7 @@ repository.workspace = true
 adler.workspace = true
 async-channel.workspace = true
 async-io.workspace = true
+feeds.workspace = true
 futures-lite.workspace = true
 png.workspace = true
 auth.workspace = true

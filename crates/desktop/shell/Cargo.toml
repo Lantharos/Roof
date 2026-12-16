@@ -10,6 +10,7 @@ repository.workspace = true
 adler.workspace = true
 async-channel.workspace = true
 async-process.workspace = true
+feeds.workspace = true
 futures-lite.workspace = true
 i18n.workspace = true
 kbvm = "0.2"

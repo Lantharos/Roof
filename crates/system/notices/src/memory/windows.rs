@@ -125,7 +125,7 @@ fn unit_of(pid: u32) -> String {
 }
 
 fn app_of(window: &Window) -> (String, String) {
-    match adler::find_app(&window.app_id).filter(|_| !window.app_id.is_empty()) {
+    match adler_apps::find_app(&window.app_id).filter(|_| !window.app_id.is_empty()) {
         Some(found) => (format!("{}.desktop", window.app_id), found.name),
         None => (String::new(), window.title.clone()),
     }

@@ -4,8 +4,8 @@ use std::path::Path;
 use std::thread;
 
 use adler::{Feed, Update};
+use feeds::outbox::{self, Inbox, Outbox};
 use futures_lite::StreamExt;
-use status::outbox::{self, Inbox, Outbox};
 use status::peer;
 use zbus::message::Type;
 use zbus::names::OwnedUniqueName;

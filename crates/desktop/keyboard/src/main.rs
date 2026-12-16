@@ -2,9 +2,10 @@ mod input;
 mod layouts;
 
 use adler::{AppOptions, Edges, GlassRole, KeyboardMode, Layer, LayerOptions, Role, run_script};
-use i18n::{LocaleFeed, Localizer, localizer};
+use feeds::DesktopFeed;
+use feeds::LocaleFeed;
+use i18n::{Localizer, localizer};
 use input::KeyboardFeed;
-use settings::DesktopFeed;
 
 static L10N: Localizer = localizer!("../../../locales", ["keyboard", "shell"]);
 

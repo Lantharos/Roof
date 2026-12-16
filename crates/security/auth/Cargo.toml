@@ -8,6 +8,7 @@ repository.workspace = true
 
 [dependencies]
 adler.workspace = true
+feeds.workspace = true
 futures-lite.workspace = true
 status.workspace = true
 rustix.workspace = true

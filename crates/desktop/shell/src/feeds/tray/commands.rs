@@ -7,7 +7,7 @@ use zbus::{Connection, MatchRule, MessageStream};
 use super::item;
 use super::items::Items;
 use super::menu::{Address, MENU, ROOT};
-use status::Notifier;
+use feeds::Notifier;
 
 const MENU_TOPIC: &str = "trayMenu";
 

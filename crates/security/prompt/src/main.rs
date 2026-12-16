@@ -7,9 +7,10 @@ mod updates;
 use adler::{
     AppOptions, Edges, Feed, GlassRole, KeyboardMode, Layer, LayerOptions, Role, run_script,
 };
-use i18n::{LocaleFeed, Localizer, localizer};
-use settings::{Account, DesktopFeed};
-use status::appearance::AppearanceFeed;
+use feeds::LocaleFeed;
+use feeds::appearance::AppearanceFeed;
+use feeds::{Account, DesktopFeed};
+use i18n::{Localizer, localizer};
 
 static L10N: Localizer = localizer!("../../../locales", ["prompt", "sign-in", "shell"]);
 

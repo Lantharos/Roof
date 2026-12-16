@@ -1,8 +1,8 @@
 use std::os::fd::BorrowedFd;
 
-use crate::{Settings, Watcher};
 use adler::{Feed, Update};
 use serde_json::json;
+use settings::{Settings, Watcher};
 
 pub struct DesktopFeed {
     watcher: Watcher,

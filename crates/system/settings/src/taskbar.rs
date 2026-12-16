@@ -100,7 +100,7 @@ impl Taskbar {
         }
     }
 
-    pub(crate) fn json(&self) -> Value {
+    pub fn json(&self) -> Value {
         json!({
             "shown": self.shown,
             "startButton": self.start_button,

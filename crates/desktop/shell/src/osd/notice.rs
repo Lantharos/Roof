@@ -3,8 +3,8 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
 
+use feeds::outbox::Outbox;
 use serde_json::{Map, Value, json};
-use status::outbox::Outbox;
 use status::screensaver;
 
 const NAME: &str = "com.lantharos.Roof.Osd";

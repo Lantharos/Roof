@@ -1,3 +1,4 @@
+use std::error::Error;
 use std::thread;
 
 use async_io::Async;
@@ -68,7 +69,7 @@ impl Account {
     }
 }
 
-async fn watch(changed: &mut impl FnMut(&Chosen)) -> Result<(), adler::Error> {
+async fn watch(changed: &mut impl FnMut(&Chosen)) -> Result<(), Box<dyn Error + Send + Sync>> {
     let settings = Async::new(Watcher::new()?)?;
     let mut account = Account::find()
         .await

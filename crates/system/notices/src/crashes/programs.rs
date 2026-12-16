@@ -66,7 +66,7 @@ fn luft_app(program: &str) -> Option<String> {
     } else {
         built_app(program)?
     };
-    adler::find_app(&id).map(|found| found.name)
+    adler_apps::find_app(&id).map(|found| found.name)
 }
 
 pub(crate) fn closed_title(program: &str) -> String {

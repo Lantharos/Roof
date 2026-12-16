@@ -11,7 +11,7 @@ use super::super::picture;
 use super::Command;
 use super::markup;
 use super::store::{Entry, Reply, Store};
-use status::Notifier;
+use feeds::Notifier;
 
 pub(super) const PATH: &str = "/org/freedesktop/Notifications";
 pub(super) const INTERFACE: &str = "org.freedesktop.Notifications";

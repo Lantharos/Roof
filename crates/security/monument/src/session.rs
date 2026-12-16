@@ -10,7 +10,7 @@ use zbus::{Connection, MatchRule, MessageStream, OwnedObjectPath};
 
 use settings::Watcher;
 
-use status::outbox::{self, Inbox, Outbox};
+use feeds::outbox::{self, Inbox, Outbox};
 
 const LOGIN: &str = "org.freedesktop.login1";
 const LOGIN_PATH: &str = "/org/freedesktop/login1";

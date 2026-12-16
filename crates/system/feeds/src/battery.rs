@@ -6,7 +6,7 @@ use serde_json::json;
 use zbus::Connection;
 
 use crate::Notifier;
-use crate::bus::{changes, property};
+use status::bus::{changes, property};
 
 const UPOWER: &str = "org.freedesktop.UPower";
 const DISPLAY: &str = "/org/freedesktop/UPower/devices/DisplayDevice";

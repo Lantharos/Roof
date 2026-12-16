@@ -1,0 +1,21 @@
+[package]
+name = "feeds"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+adler.workspace = true
+futures-lite.workspace = true
+i18n.workspace = true
+luft-i18n.workspace = true
+rustix.workspace = true
+serde_json.workspace = true
+settings.workspace = true
+status.workspace = true
+zbus.workspace = true
+
+[lints]
+workspace = true

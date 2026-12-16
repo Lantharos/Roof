@@ -1,9 +1,5 @@
 use std::ffi::{CStr, CString};
-use std::os::fd::BorrowedFd;
 use std::path::{Path, PathBuf};
-
-use adler::{Feed, Update};
-use serde_json::json;
 
 const ICONS: &str = "/var/lib/AccountsService/icons";
 const BUFFER: usize = 4096;
@@ -67,28 +63,5 @@ impl Person {
             icon: icon.is_file().then_some(icon),
             user,
         }
-    }
-}
-
-pub struct Account;
-
-impl Feed for Account {
-    fn fd(&self) -> Option<BorrowedFd<'_>> {
-        None
-    }
-
-    fn read(&mut self) -> Vec<Update> {
-        let Some(person) = Person::current() else {
-            return Vec::new();
-        };
-        let json = json!({
-            "user": person.user,
-            "name": person.name,
-            "icon": person.icon.map(|icon| icon.to_string_lossy().into_owned()),
-        });
-        vec![Update {
-            topic: "account",
-            json: json.to_string(),
-        }]
     }
 }

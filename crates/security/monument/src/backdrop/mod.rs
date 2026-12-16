@@ -15,7 +15,7 @@ use std::time::SystemTime;
 use adler::{Feed, Image, Update};
 use serde_json::{Value, json};
 
-use status::outbox::{self, Inbox, Outbox};
+use feeds::outbox::{self, Inbox, Outbox};
 
 const FOLDER: &str = "roof-monument";
 const SVG_SIZE: u32 = 2048;
