@@ -17,7 +17,7 @@ const path = (file: string) => relative(ROOT, file);
 
 function walk(folder: string, skip = new Set<string>()): string[] {
   if (!existsSync(folder) || skip.has(folder)) return [];
-  if (!statSync(folder).isDirectory()) return SOURCE_FILE.test(folder) ? [folder] : [];
+  if (!statSync(folder).isDirectory()) return SOURCE_FILE.test(folder) && !folder.endsWith(".test.ts") ? [folder] : [];
   return readdirSync(folder).flatMap((name) => (name === "node_modules" ? [] : walk(join(folder, name), skip)));
 }
 

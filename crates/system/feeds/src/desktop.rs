@@ -33,7 +33,8 @@ impl Feed for DesktopFeed {
             topic: "desktop",
             json: json!({
                 "pinned": settings.pinned,
-                "start": settings.start.as_deref().and_then(|layout| serde_json::from_str::<serde_json::Value>(layout).ok()),
+                "start": serde_json::from_str::<serde_json::Value>(&settings.start).ok(),
+                "webEngine": settings.web_engine,
                 "twelveHour": settings.twelve_hour,
                 "showSeconds": settings.show_seconds,
                 "dark": settings.dark,

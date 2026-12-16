@@ -17,6 +17,7 @@ export interface Desktop {
   pinned: string[];
   wallpaper: string | null;
   start: StartLayout | null;
+  webEngine: string;
   twelveHour: boolean;
   dark: boolean;
   weekStart: "monday" | "sunday" | null;

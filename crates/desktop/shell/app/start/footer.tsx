@@ -3,16 +3,8 @@ import { after, createSignal, symbol, tw, type Style } from "@lantharos/adler";
 import { t } from "../../../../../app/i18n/index.ts";
 import { palette } from "../../../../../app/palette.ts";
 import { account } from "../feeds.ts";
-import { run } from "./launch.ts";
-import { powerOpen, setPowerOpen, type SessionAction } from "./state.ts";
-
-const ACTIONS: { action: SessionAction; icon: string; label: string }[] = [
-  { action: "lock", icon: "system-lock-screen", label: "quick-settings-lock" },
-  { action: "suspend", icon: "weather-clear-night", label: "quick-settings-suspend" },
-  { action: "logout", icon: "system-log-out", label: "quick-settings-log-out" },
-  { action: "restart", icon: "system-reboot", label: "quick-settings-restart" },
-  { action: "poweroff", icon: "system-shutdown", label: "quick-settings-power-off" },
-];
+import { run, ACTIONS } from "./launch.ts";
+import { powerOpen, setPowerOpen } from "./state.ts";
 
 const powerButton = tw("size-10 items-center justify-center rounded-[10px] hover:bg-hover active:bg-power-pressed");
 const checkedPower = tw("size-10 items-center justify-center rounded-[10px] bg-power-checked hover:bg-power-checked active:bg-power-pressed");

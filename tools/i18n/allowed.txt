@@ -68,3 +68,10 @@ crates/system/screencast/src/service.rs	Stopped before recording started
 crates/system/screencast/src/service.rs	The recorder crashed
 crates/system/screencast/src/service.rs	Your organization turned off screen recording
 crates/system/status/src/peer.rs	The caller is unknown
+crates/desktop/shell/app/start/search/providers/web.ts	DuckDuckGo
+crates/desktop/shell/app/start/search/providers/web.ts	Google
+crates/desktop/shell/app/start/search/providers/web.ts	Bing
+crates/desktop/shell/app/start/search/providers/web.ts	Brave Search
+crates/desktop/shell/app/start/search/providers/web.ts	Ecosia
+crates/desktop/shell/app/start/search/providers/web.ts	Startpage
+crates/desktop/shell/app/start/search/providers/web.ts	Kagi

@@ -42,6 +42,8 @@ const PICTURE: &str = "/org/gnome/desktop/background/picture-uri";
 const PICTURE_DARK: &str = "/org/gnome/desktop/background/picture-uri-dark";
 const PINNED: &str = "/com/lantharos/kestrel/favorite-apps";
 const START: &str = "/com/lantharos/kestrel/gust-layout";
+const WEB_ENGINE: &str = "/com/lantharos/kestrel/search-web-engine";
+const DEFAULT_START: &str = r#"{"items":["net.imput.helium.desktop","com.lantharos.rover.desktop","com.lantharos.mailman.desktop","com.lantharos.draft.desktop","com.lantharos.magpie.desktop","com.lantharos.terminal.desktop","com.lantharos.schelf.desktop","com.lantharos.settings.desktop"],"folders":{}}"#;
 const WEEK_START: &str = "/com/lantharos/kestrel/week-start";
 const SHOW_BANNERS: &str = "/org/gnome/desktop/notifications/show-banners";
 const TILE_ORDER: &str = "/com/lantharos/kestrel/quick-tile-order";
@@ -61,7 +63,8 @@ const APP_SWITCHER_WORKSPACE: &str = "/com/lantharos/kestrel/app-switcher/curren
 pub struct Settings {
     pub wallpaper: Option<PathBuf>,
     pub pinned: Vec<String>,
-    pub start: Option<String>,
+    pub start: String,
+    pub web_engine: String,
     pub twelve_hour: bool,
     pub show_seconds: bool,
     pub dark: bool,
@@ -142,7 +145,8 @@ impl Watcher {
         Settings {
             wallpaper,
             pinned: table.get::<Vec<String>>(PINNED).unwrap_or_default(),
-            start: string(START),
+            start: string(START).unwrap_or_else(|| DEFAULT_START.into()),
+            web_engine: string(WEB_ENGINE).unwrap_or_else(|| "duckduckgo".into()),
             twelve_hour: string(CLOCK_FORMAT).as_deref() == Some("12h"),
             show_seconds: table.get::<bool>(CLOCK_SECONDS).unwrap_or(false),
             dark,

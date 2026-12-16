@@ -32,7 +32,8 @@ function back() {
 function activate() {
   if (query() || showingAll()) {
     const entry = appRows(query() ? results() : allRows())[Math.max(0, highlighted())];
-    if (entry) open(entry);
+    if (entry?.kind === "app") open(entry.app);
+    else if (entry) entry.item.activate();
   } else {
     const target = cells()[highlighted()];
     if (target) activateCell(target);

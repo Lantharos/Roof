@@ -22,7 +22,7 @@ export function visibleRows(rows: Row[], room: number, from: number): Row[] {
 }
 
 export function appRows(rows: Row[]) {
-  return rows.flatMap((entry) => (entry.kind === "app" ? [entry.app] : []));
+  return rows.filter((entry) => entry.kind !== "group");
 }
 
 export function List(props: { rows: () => Row[]; room: number; pinned: (id: string) => boolean }) {
@@ -39,6 +39,18 @@ export function List(props: { rows: () => Row[]; room: number; pinned: (id: stri
             );
           }
           const index = appIndex++;
+          if (entry.kind === "result") {
+            const { icon, title, description, activate } = entry.item;
+            return (
+              <view style={() => highlighted() === index ? lit : row} onClick={activate}>
+                <image class="size-8" src={icon.src} fit="contain" tint={icon.symbolic ? palette.ink : undefined} />
+                <view class="grow flex-col">
+                  <view class="text-sm font-medium text-ink truncate">{title}</view>
+                  {description && <view class="text-xs text-quiet truncate">{description}</view>}
+                </view>
+              </view>
+            );
+          }
           return (
             <view style={() => (highlighted() === index ? lit : row)} onClick={() => open(entry.app)} givesFiles={entryFile(entry.app)}>
               {entry.app.icon ? (

@@ -1,11 +1,12 @@
 import { apps, createMemo, createSignal, type AppInfo } from "@lantharos/adler";
 
-import { t } from "../../../../../app/i18n/index.ts";
+import type { SearchItem } from "./search/item.ts";
+import { searchResults } from "./search/results.ts";
 import { desktop, type Folder } from "../feeds.ts";
-import { folder, query } from "./state.ts";
+import { folder } from "./state.ts";
 
 export type Cell = { kind: "app"; app: AppInfo } | { kind: "folder"; id: string; folder: Folder; apps: AppInfo[] };
-export type Row = { kind: "group"; title: string } | { kind: "app"; app: AppInfo };
+export type Row = { kind: "result"; item: SearchItem } | { kind: "group"; title: string } | { kind: "app"; app: AppInfo };
 
 const bare = (id: string) => id.replace(/\.desktop$/, "");
 const [listed, setListed] = createSignal(0);
@@ -56,33 +57,4 @@ export const allRows = createMemo<Row[]>(() => {
   return rows;
 });
 
-const enum Rank {
-  Prefix,
-  Name,
-  Described,
-  None,
-}
-
-function matchOf(entry: AppInfo, wanted: string): { rank: Rank; at: number } {
-  const at = entry.name.toLocaleLowerCase().indexOf(wanted);
-  if (at === 0) return { rank: Rank.Prefix, at };
-  if (at > 0) return { rank: Rank.Name, at };
-  const described = [entry.genericName ?? "", ...entry.keywords].some((word) => word.toLocaleLowerCase().includes(wanted));
-  return { rank: described ? Rank.Described : Rank.None, at: 0 };
-}
-
-export const results = createMemo<Row[]>(() => {
-  const wanted = query().trim().toLocaleLowerCase();
-  if (!wanted) return [];
-  const scored = installed()
-    .map((entry) => ({ entry, ...matchOf(entry, wanted) }))
-    .filter(({ rank }) => rank !== Rank.None)
-    .sort((a, b) => a.rank - b.rank || a.at - b.at);
-  if (!scored.length) return [];
-  const [best, ...rest] = scored;
-  return [
-    { kind: "group", title: t("gust-search-best-match") },
-    { kind: "app", app: best!.entry },
-    ...(rest.length ? [{ kind: "group" as const, title: t("gust-search-group-apps") }, ...rest.map(({ entry }) => ({ kind: "app" as const, app: entry }))] : []),
-  ];
-});
+export const results = searchResults(installed);

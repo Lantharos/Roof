@@ -1,8 +1,18 @@
 import { launch, spawn, type AppInfo, type GivenFiles } from "@lantharos/adler";
 
+import { appKey, recordLaunch } from "./search/history.ts";
 import { closeStart, type SessionAction } from "./state.ts";
 
+export const ACTIONS: { action: SessionAction; icon: string; label: string }[] = [
+  { action: "lock", icon: "system-lock-screen", label: "quick-settings-lock" },
+  { action: "suspend", icon: "weather-clear-night", label: "quick-settings-suspend" },
+  { action: "logout", icon: "system-log-out", label: "quick-settings-log-out" },
+  { action: "restart", icon: "system-reboot", label: "quick-settings-restart" },
+  { action: "poweroff", icon: "system-shutdown", label: "quick-settings-power-off" },
+];
+
 export function open(entry: AppInfo) {
+  recordLaunch(appKey(entry.id));
   launch(entry.id);
   closeStart();
 }
