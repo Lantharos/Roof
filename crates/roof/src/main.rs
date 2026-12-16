@@ -7,14 +7,14 @@ use part::Part;
 use rustix::process::{WaitOptions, wait};
 
 const PARTS: [&str; 8] = [
-    "roof-wallpaper",
-    "roof-taskbar",
-    "roof-keyboard",
-    "roof-switcher",
-    "roof-osd",
-    "roof-windows",
-    "roof-guard",
-    "roof-system",
+    "wallpaper",
+    "shell",
+    "keyboard",
+    "switcher",
+    "osd",
+    "windows",
+    "guard",
+    "notices",
 ];
 
 fn main() -> io::Result<()> {

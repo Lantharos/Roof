@@ -71,8 +71,13 @@ for (const locale of readdirSync(LOCALES).filter((locale) => locale !== "en")) {
   }
 }
 
-const parts = readdirSync(join(ROOT, "crates")).map((crate) => {
-  const sources = walk(join(ROOT, "crates", crate));
+function crates(folder: string): string[] {
+  if (existsSync(join(folder, "Cargo.toml"))) return [folder];
+  return readdirSync(folder).flatMap((name) => (statSync(join(folder, name)).isDirectory() ? crates(join(folder, name)) : []));
+}
+
+const parts = crates(join(ROOT, "crates")).map((crate) => {
+  const sources = walk(crate);
   const declared = sources.map((file) => readFileSync(file, "utf8").match(LOCALIZER)?.[1]).find(Boolean);
   const files = declared ? [...declared.matchAll(/"([^"]+)"/g)].map((match) => match[1]!) : [];
   return { sources, files };

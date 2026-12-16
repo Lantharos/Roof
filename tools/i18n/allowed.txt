@@ -8,31 +8,31 @@ app/sign-in/words.ts	The PIN is blocked
 app/sign-in/words.ts	This isn't set up for this account
 app/sign-in/words.ts	Touch your security key
 app/sign-in/words.ts	Wrong PIN
-crates/roof-auth/src/polkit.rs	Confirm with (
-crates/roof-guard/src/service/access.rs	Sandboxed apps can't ask for access
-crates/roof-guard/src/service/activation.rs	Only the app in front can bring another window forward
-crates/roof-guard/src/service/activation.rs	Sandboxed apps can't ask for activation tokens
-crates/roof-guard/src/service/callers.rs	The caller is unknown
-crates/roof-guard/src/service/capture.rs	Sandboxed apps can't open the picker
-crates/roof-guard/src/service/capture.rs	Sandboxed apps can't pick colours
-crates/roof-guard/src/service/dialogs.rs	Sandboxed apps can't open portal dialogs
-crates/roof-guard/src/service/ending.rs	Sandboxed apps can't ask to end the session
-crates/roof-guard/src/service/ending.rs	The screen is locked
-crates/roof-guard/src/service/ending.rs	Unknown dialog type requested
-crates/roof-guard/src/service/keyring/callers.rs	Only luft-pinentry can ask for passphrases
-crates/roof-guard/src/service/keyring/callers.rs	Only the keyring can ask for passwords
-crates/roof-guard/src/service/polkit.rs	Only polkit asks for confirmation
-crates/roof-guard/src/service/polkit.rs	The prompt was dismissed
-crates/roof-osd/src/brightness/ddc.rs	Invalid display
-crates/roof-osd/src/sound/headset/apply.rs	Roof headset
-crates/roof-osd/src/sound/headset/mod.rs	Roof headset
-crates/roof-osd/src/sound/mod.rs	Roof sounds
-crates/roof-osd/src/sound/theme.rs	Sound Theme
-crates/roof-prompt/app/print/paper.ts	Monarch
-crates/roof-session/app/dialog.tsx	Canceled
-crates/roof-system/src/memory/mod.rs	Only kestrel-settings can report low memory
-crates/roof-taskbar/src/feeds/quick/audio.rs	Roof controls
-crates/roof-taskbar/src/feeds/status/sound.rs	PulseAudio refused a context
-crates/roof-taskbar/src/feeds/status/sound.rs	PulseAudio's main loop failed to start
-crates/roof-wallpaper/src/appearance/service.rs	Sandboxed apps can't import a theme
-crates/roof-wallpaper/src/appearance/service.rs	The caller is unknown
+crates/desktop/osd/src/brightness/ddc.rs	Invalid display
+crates/desktop/osd/src/sound/headset/apply.rs	Roof headset
+crates/desktop/osd/src/sound/headset/mod.rs	Roof headset
+crates/desktop/osd/src/sound/mod.rs	Roof sounds
+crates/desktop/osd/src/sound/theme.rs	Sound Theme
+crates/desktop/session/app/dialog.tsx	Canceled
+crates/desktop/shell/src/feeds/quick/audio.rs	Roof controls
+crates/desktop/shell/src/feeds/status/sound.rs	PulseAudio refused a context
+crates/desktop/shell/src/feeds/status/sound.rs	PulseAudio's main loop failed to start
+crates/desktop/wallpaper/src/appearance/service.rs	Sandboxed apps can't import a theme
+crates/desktop/wallpaper/src/appearance/service.rs	The caller is unknown
+crates/security/auth/src/polkit.rs	Confirm with (
+crates/security/guard/src/service/access.rs	Sandboxed apps can't ask for access
+crates/security/guard/src/service/activation.rs	Only the app in front can bring another window forward
+crates/security/guard/src/service/activation.rs	Sandboxed apps can't ask for activation tokens
+crates/security/guard/src/service/callers.rs	The caller is unknown
+crates/security/guard/src/service/capture.rs	Sandboxed apps can't open the picker
+crates/security/guard/src/service/capture.rs	Sandboxed apps can't pick colours
+crates/security/guard/src/service/dialogs.rs	Sandboxed apps can't open portal dialogs
+crates/security/guard/src/service/ending.rs	Sandboxed apps can't ask to end the session
+crates/security/guard/src/service/ending.rs	The screen is locked
+crates/security/guard/src/service/ending.rs	Unknown dialog type requested
+crates/security/guard/src/service/keyring/callers.rs	Only luft-pinentry can ask for passphrases
+crates/security/guard/src/service/keyring/callers.rs	Only the keyring can ask for passwords
+crates/security/guard/src/service/polkit.rs	Only polkit asks for confirmation
+crates/security/guard/src/service/polkit.rs	The prompt was dismissed
+crates/security/prompt/app/print/paper.ts	Monarch
+crates/system/notices/src/memory/mod.rs	Only kestrel-settings can report low memory

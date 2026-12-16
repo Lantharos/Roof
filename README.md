@@ -9,14 +9,22 @@ Roof builds against Adler checked out beside it, and its TSX parts need Bun.
 ```sh
 git clone https://github.com/Lantharos/Adler ../adler
 bun install && cargo build
-PATH=$PWD/target/debug:$PATH kestrel sh -c "roof & gtk3-widget-factory"
+kestrel sh -c "target/debug/roof & gtk3-widget-factory"
 ```
 
 [The Vulkan compositor](https://docs.luft.computer/inside/desktop/vulkan-compositor/#roof) lists what each part does.
 
 ## Layout
 
-Each part of the shell is a crate in `crates`, named `roof-<part>`, with its TSX interface in `app`. Code the parts share is in `app` at the top.
+| Path | Holds |
+| --- | --- |
+| `crates/roof` | `roof`, which starts every part |
+| `crates/desktop` | The shell, the wallpaper and the on-screen keyboard |
+| `crates/security` | The lock screen, the guard, the prompts and signing in, each in a process of its own |
+| `crates/system` | The settings, system state and translations the parts share, and the notices about the system |
+| `app` | TSX the parts share |
+
+`roof` starts the parts it finds beside it, so a system install puts them all in `/usr/libexec/roof` and links `/usr/bin/roof` to the one there.
 
 ## License
 

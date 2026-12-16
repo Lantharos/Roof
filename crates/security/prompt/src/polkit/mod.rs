@@ -1,0 +1,62 @@
+mod people;
+mod subject;
+
+use std::io::BufRead;
+
+use adler::Feed;
+use auth::{Conversation, Fingerprint, PolkitHelper};
+use serde_json::{Value, json};
+use zbus::Connection;
+
+/// Asks an administrator to allow a change polkit holds back, from the
+/// request the guard writes first on standard input. The prompt runs polkit's
+/// helper itself, so what is typed never leaves it.
+pub(crate) fn read() -> Option<(Value, Vec<Box<dyn Feed>>)> {
+    let mut written = String::new();
+    std::io::stdin().lock().read_line(&mut written).ok()?;
+    let asked: Value = serde_json::from_str(&written).ok()?;
+    let cookie = asked["cookie"].as_str()?.to_owned();
+    let uids: Vec<u32> = asked["uids"]
+        .as_array()?
+        .iter()
+        .filter_map(|uid| u32::try_from(uid.as_u64()?).ok())
+        .collect();
+    let me = rustix::process::getuid().as_raw();
+    let administrators = people::administrators(&uids);
+    let people: Vec<Value> = zbus::block_on(async {
+        let system = Connection::system().await.ok()?;
+        let mut people = Vec::new();
+        for &uid in &administrators {
+            people.extend(people::describe(&system, uid).await);
+        }
+        Some(people)
+    })?;
+    let chosen = if uids.contains(&me) {
+        people.iter().find(|person| person["uid"] == me).cloned()
+    } else {
+        people.first().cloned()
+    }
+    .or_else(|| people.first().cloned())?;
+    let user = chosen["user"].as_str()?.to_owned();
+    let uid = chosen["uid"].as_u64()? as u32;
+    let shown = json!({
+        "kind": "polkit",
+        "message": asked["message"],
+        "icon": asked["icon"],
+        "launchers": asked["subject"].as_u64().map(|pid| subject::launchers(pid as u32)).unwrap_or_default(),
+        "people": if uids.contains(&me) { vec![chosen.clone()] } else { people },
+        "chosen": uid,
+        "choosing": !uids.contains(&me),
+    });
+    let reader_cookie = cookie.clone();
+    let feeds: Vec<Box<dyn Feed>> = vec![
+        Box::new(
+            Fingerprint::start(Some((user.clone(), uid)), move || {
+                PolkitHelper::new(reader_cookie.clone())
+            })
+            .ok()?,
+        ),
+        Box::new(Conversation::start("confirm", Some(user), PolkitHelper::new(cookie)).ok()?),
+    ];
+    Some((shown, feeds))
+}

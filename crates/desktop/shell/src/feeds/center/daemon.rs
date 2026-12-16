@@ -1,0 +1,230 @@
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::mpsc::Sender;
+use std::sync::{Arc, Mutex};
+
+use zbus::message::Header;
+use zbus::{Connection, interface};
+use zbus::{OwnedVariant, Variant};
+
+use super::super::picture;
+use super::Command;
+use super::markup;
+use super::store::{Entry, Reply, Store};
+use status::Notifier;
+
+pub(super) const PATH: &str = "/org/freedesktop/Notifications";
+pub(super) const INTERFACE: &str = "org.freedesktop.Notifications";
+const NORMAL: u8 = 1;
+
+pub(super) enum Closed {
+    Expired = 1,
+    Dismissed = 2,
+    ByApp = 3,
+}
+
+type ImageData = (i32, i32, i32, bool, i32, i32, Vec<u8>);
+
+#[derive(Clone)]
+pub(super) struct Notifications {
+    pub(super) store: Arc<Mutex<Store>>,
+    pub(super) notifier: Notifier,
+    pub(super) commands: Sender<Command>,
+}
+
+impl Notifications {
+    pub(super) fn publish(&self, store: &Store) {
+        self.notifier.publish("notifications", store.json());
+        let _ = self.commands.send(Command::Changed);
+    }
+
+    pub(super) async fn close(&self, connection: &Connection, id: u32, reason: Closed) {
+        let removed = {
+            let mut store = self.store.lock().expect("never poisoned");
+            let removed = store.remove(id);
+            self.publish(&store);
+            removed
+        };
+        if let Some(entry) = removed {
+            signal(
+                connection,
+                &entry.sender,
+                "NotificationClosed",
+                &(id, reason as u32),
+            )
+            .await;
+        }
+    }
+}
+
+pub(super) async fn signal<B>(connection: &Connection, sender: &str, name: &str, body: &B)
+where
+    B: serde::Serialize + zbus::zvariant::DynamicType,
+{
+    let _ = connection
+        .emit_signal(Some(sender), PATH, INTERFACE, name, body)
+        .await;
+}
+
+#[interface(name = "org.freedesktop.Notifications")]
+impl Notifications {
+    #[allow(clippy::too_many_arguments)]
+    async fn notify(
+        &self,
+        #[zbus(header)] header: Header<'_>,
+        app_name: String,
+        replaces_id: u32,
+        app_icon: String,
+        summary: String,
+        body: String,
+        actions: Vec<String>,
+        hints: HashMap<String, OwnedVariant>,
+        _expire_timeout: i32,
+    ) -> u32 {
+        let sender = header
+            .sender()
+            .map(|name| name.to_string())
+            .unwrap_or_default();
+        let entry = entry(
+            sender, app_name, &app_icon, summary, &body, &actions, &hints,
+        );
+        let mut store = self.store.lock().expect("never poisoned");
+        let id = store.put(replaces_id, entry);
+        self.publish(&store);
+        id
+    }
+
+    async fn close_notification(
+        &self,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] connection: &Connection,
+        id: u32,
+    ) {
+        let sender = header.sender().map(|name| name.as_str());
+        let owned = self
+            .store
+            .lock()
+            .expect("never poisoned")
+            .get(id)
+            .is_some_and(|entry| Some(entry.sender.as_str()) == sender);
+        if owned {
+            self.close(connection, id, Closed::ByApp).await;
+        }
+    }
+
+    fn get_capabilities(&self) -> Vec<&'static str> {
+        vec![
+            "actions",
+            "body",
+            "body-markup",
+            "icon-static",
+            "inline-reply",
+            "persistence",
+        ]
+    }
+
+    fn get_server_information(&self) -> (&'static str, &'static str, &'static str, &'static str) {
+        ("Roof", "Lantharos", env!("CARGO_PKG_VERSION"), "1.2")
+    }
+}
+
+fn entry(
+    sender: String,
+    app_name: String,
+    app_icon: &str,
+    summary: String,
+    body: &str,
+    actions: &[String],
+    hints: &HashMap<String, OwnedVariant>,
+) -> Entry {
+    let text = |key: &str| {
+        hints
+            .get(key)
+            .and_then(|value| String::try_from(value.clone()).ok())
+    };
+    let flag = |key: &str| {
+        hints
+            .get(key)
+            .is_some_and(|value| bool::try_from(value).unwrap_or(false))
+    };
+    let pairs: Vec<(String, String)> = actions
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|[key, label]| (key.clone(), label.clone()))
+        .collect();
+    let reply = pairs
+        .iter()
+        .find(|(key, _)| key == "inline-reply")
+        .map(|(_, label)| Reply {
+            label: label.clone(),
+            placeholder: text("x-kde-reply-placeholder-text").unwrap_or_default(),
+        });
+    Entry {
+        app: text("desktop-entry").unwrap_or_else(|| app_name.clone()),
+        name: app_name,
+        icon: picture_for(app_icon),
+        title: summary,
+        body: markup::plain(body),
+        image: image(hints).or_else(|| {
+            ["image-path", "image_path"]
+                .iter()
+                .find_map(|key| picture_for(&text(key)?))
+        }),
+        urgency: hints
+            .get("urgency")
+            .and_then(|value| u8::try_from(value).ok())
+            .unwrap_or(NORMAL),
+        resident: flag("resident"),
+        transient: flag("transient"),
+        activatable: pairs.iter().any(|(key, _)| key == "default"),
+        actions: pairs
+            .into_iter()
+            .filter(|(key, _)| key != "default" && key != "inline-reply")
+            .collect(),
+        reply,
+        sender,
+    }
+}
+
+fn picture_for(name: &str) -> Option<PathBuf> {
+    if name.is_empty() {
+        return None;
+    }
+    let path = name.strip_prefix("file://").unwrap_or(name);
+    if path.starts_with('/') {
+        return Some(PathBuf::from(path));
+    }
+    adler::find_icon(name, None)
+}
+
+fn image(hints: &HashMap<String, OwnedVariant>) -> Option<PathBuf> {
+    let value = ["image-data", "image_data", "icon_data"]
+        .iter()
+        .find_map(|key| hints.get(*key))?;
+    let (width, height, stride, alpha, _, channels, data) =
+        ImageData::try_from(Variant::try_from(value).ok()?).ok()?;
+    let (width, height, stride, channels) = (
+        usize::try_from(width).ok()?,
+        usize::try_from(height).ok()?,
+        usize::try_from(stride).ok()?,
+        usize::try_from(channels).ok()?,
+    );
+    if channels < 3 || data.len() < stride * height.saturating_sub(1) + width * channels {
+        return None;
+    }
+    let rgba: Vec<u8> = (0..height)
+        .flat_map(|row| {
+            let line = &data[row * stride..row * stride + width * channels];
+            line.chunks_exact(channels).flat_map(|pixel| {
+                [
+                    pixel[0],
+                    pixel[1],
+                    pixel[2],
+                    if alpha && channels > 3 { pixel[3] } else { 255 },
+                ]
+            })
+        })
+        .collect();
+    picture::store_rgba(width as u32, height as u32, &rgba)
+}

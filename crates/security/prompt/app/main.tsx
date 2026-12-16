@@ -1,0 +1,65 @@
+import { render, tw } from "@lantharos/adler";
+
+import { followScheme } from "../../../../app/scheme.ts";
+import { desktop, prompt, type Prompt } from "./feeds.ts";
+import { Access } from "./access.tsx";
+import { Capture } from "./capture.tsx";
+import { Crash } from "./crash.tsx";
+import { Headset } from "./headset.tsx";
+import { Pick } from "./pick.tsx";
+import { Account } from "./portal/account.tsx";
+import { Apps } from "./portal/apps.tsx";
+import { Usb } from "./portal/usb.tsx";
+import { Wallpaper } from "./portal/wallpaper.tsx";
+import { Print, TurnPages } from "./print/print.tsx";
+import { Keyring } from "./keyring/keyring.tsx";
+import { Polkit } from "./polkit/polkit.tsx";
+import { Shortcuts } from "./shortcuts.tsx";
+
+followScheme(desktop);
+
+const dimmed = tw("w-full h-full items-center justify-center bg-lightbox starting:opacity-0");
+const picking = tw("w-full h-full");
+
+function Shown(props: { prompt: Prompt }) {
+  const { prompt: shown } = props;
+  switch (shown.kind) {
+    case "pick":
+      return <Pick />;
+    case "shortcuts":
+      return <Shortcuts prompt={shown} />;
+    case "access":
+      return <Access prompt={shown} />;
+    case "capture":
+      return <Capture prompt={shown} />;
+    case "polkit":
+      return <Polkit prompt={shown} />;
+    case "keyring":
+      return <Keyring prompt={shown} />;
+    case "account":
+      return <Account prompt={shown} />;
+    case "apps":
+      return <Apps prompt={shown} />;
+    case "usb":
+      return <Usb prompt={shown} />;
+    case "wallpaper":
+      return <Wallpaper prompt={shown} />;
+    case "print":
+      return <Print prompt={shown} />;
+    case "turn-pages":
+      return <TurnPages printer={shown.printer} />;
+    case "headset":
+      return <Headset prompt={shown} />;
+    case "crash":
+      return <Crash prompt={shown} />;
+  }
+}
+
+render(() => (
+  <view style={() => (prompt()?.kind === "pick" ? picking : dimmed)}>
+    {() => {
+      const shown = prompt();
+      return shown && <Shown prompt={shown} />;
+    }}
+  </view>
+));

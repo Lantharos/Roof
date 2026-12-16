@@ -3,7 +3,7 @@
   "private": true,
   "license": "GPL-3.0-or-later",
   "scripts": {
-    "check": "bun tools/i18n/check.ts && tsc --noEmit -p crates/roof-taskbar && tsc --noEmit -p crates/roof-session && tsc --noEmit -p crates/roof-lock && tsc --noEmit -p crates/roof-dim && tsc --noEmit -p crates/roof-switcher && tsc --noEmit -p crates/roof-windows && tsc --noEmit -p crates/roof-prompt && tsc --noEmit -p crates/roof-keyboard && tsc --noEmit -p crates/roof-osd"
+    "check": "bun tools/i18n/check.ts && tsc --noEmit -p crates/desktop/shell && tsc --noEmit -p crates/desktop/session && tsc --noEmit -p crates/security/monument && tsc --noEmit -p crates/desktop/dim && tsc --noEmit -p crates/desktop/switcher && tsc --noEmit -p crates/desktop/windows && tsc --noEmit -p crates/security/prompt && tsc --noEmit -p crates/desktop/keyboard && tsc --noEmit -p crates/desktop/osd"
   },
   "devDependencies": {
     "@fluent/syntax": "latest",

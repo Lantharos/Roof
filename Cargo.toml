@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/*"]
+members = ["crates/roof", "crates/desktop/*", "crates/security/*", "crates/system/*"]
 
 [workspace.package]
 version = "0.1.0"
@@ -14,14 +14,12 @@ async-channel = "2.5"
 async-io = "2.6"
 async-lock = "3.5"
 async-process = "2.6"
+auth = { path = "crates/security/auth" }
 event-listener = "5.4"
 adler = { path = "../adler/crates/adler" }
 gvdb = "0.10"
+i18n = { path = "crates/system/i18n" }
 luft-i18n = { git = "https://github.com/Lantharos/Luft" }
-roof-auth = { path = "crates/roof-auth" }
-roof-i18n = { path = "crates/roof-i18n" }
-roof-settings = { path = "crates/roof-settings" }
-roof-status = { path = "crates/roof-status" }
 rustix = { version = "1.1", features = ["event", "fs", "pipe", "process"] }
 futures-lite = "2"
 luft-identity = { git = "https://github.com/Lantharos/Luft" }
@@ -32,6 +30,8 @@ libpulse-binding = { version = "2.30", features = ["pa_v14"] }
 serde = "1"
 serde_json = "1"
 tar = { version = "0.4.47", default-features = false }
+settings = { path = "crates/system/settings" }
+status = { path = "crates/system/status" }
 zbus = { version = "6.6", default-features = false, features = ["default-rt", "proxy", "service"] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
 png = "0.18"

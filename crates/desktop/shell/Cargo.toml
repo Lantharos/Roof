@@ -1,0 +1,24 @@
+[package]
+name = "shell"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+adler.workspace = true
+async-channel.workspace = true
+futures-lite.workspace = true
+libpulse-binding.workspace = true
+png.workspace = true
+i18n.workspace = true
+settings.workspace = true
+status.workspace = true
+rustix.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+zbus.workspace = true
+
+[lints]
+workspace = true
