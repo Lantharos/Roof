@@ -16,6 +16,13 @@ pub struct Keys {
     pub switch_group: Vec<String>,
     pub switch_group_backward: Vec<String>,
     pub close_in_switcher: Vec<String>,
+    pub task_view: Vec<String>,
+    pub cycle_windows: Vec<String>,
+    pub cycle_windows_backward: Vec<String>,
+    pub cycle_group: Vec<String>,
+    pub cycle_group_backward: Vec<String>,
+    pub switch_panels: Vec<String>,
+    pub switch_panels_backward: Vec<String>,
     pub screenshot_ui: Vec<String>,
     pub screen_recording_ui: Vec<String>,
     pub screenshot_window: Vec<String>,
@@ -72,6 +79,19 @@ impl Keys {
                 &["<Shift><Super>Above_Tab", "<Shift><Alt>Above_Tab"],
             ),
             close_in_switcher: keys("switcher-close-window", &["<Alt>w"]),
+            task_view: window_keys("switch-applications", &["<Super>Tab", "<Alt>Tab"])
+                .into_iter()
+                .filter(|key| key.contains("<Super>"))
+                .collect(),
+            cycle_windows: window_keys("cycle-windows", &["<Alt>Escape"]),
+            cycle_windows_backward: window_keys("cycle-windows-backward", &["<Shift><Alt>Escape"]),
+            cycle_group: window_keys("cycle-group", &["<Alt>F6"]),
+            cycle_group_backward: window_keys("cycle-group-backward", &["<Shift><Alt>F6"]),
+            switch_panels: window_keys("switch-panels", &["<Control><Alt>Tab"]),
+            switch_panels_backward: window_keys(
+                "switch-panels-backward",
+                &["<Shift><Control><Alt>Tab"],
+            ),
             screenshot_ui: keys("show-screenshot-ui", &["Print", "<Super><Shift>s"]),
             screen_recording_ui: keys("show-screen-recording-ui", &["<Ctrl><Shift><Alt>R"]),
             screenshot_window: keys("screenshot-window", &["<Alt>Print"]),

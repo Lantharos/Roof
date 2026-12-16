@@ -16,6 +16,7 @@ import { BarOutline } from "./outline.tsx";
 import { clickPeek, hoverPeek } from "../hiding/peek.ts";
 import { alongEdge, away, vertical } from "../frame/place.ts";
 import { createTablet, TabletContent } from "../tablet/tablet.tsx";
+import { scrollWorkspaces } from "../frame/scroll.ts";
 
 const PEEK = 8;
 const SLIDE_MS = 200;
@@ -141,7 +142,7 @@ export function JoinedSurface(props: { output: number; primary: boolean; current
   };
   return (
     <layer class="w-full h-full" place={place}>
-      <view style={() => ({ width: "100%", height: "100%", ...props.fade.style() })} onHover={hide.hover}>
+      <view style={() => ({ width: "100%", height: "100%", ...props.fade.style() })} onHover={hide.hover} onScroll={scrollWorkspaces}>
         {() => {
           const current = props.current();
           return current.touch ? (

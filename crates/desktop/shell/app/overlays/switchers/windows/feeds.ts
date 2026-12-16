@@ -11,6 +11,8 @@ export interface Keys {
 export interface Desktop {
   dark: boolean;
   keys: Keys;
+  windowsFromWorkspace: boolean;
+  groupFromWorkspace: boolean;
 }
 
 export const desktop = feed<Desktop>("desktop");

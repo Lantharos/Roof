@@ -173,7 +173,7 @@ export function Apps(props: { slot: Slot }) {
   const shown = () => {
     const settings = desktop()?.taskbar;
     const pinned = settings?.showPinned === false ? [] : (desktop()?.pinned ?? []);
-    return groups(pinned, settings?.windowsPerDisplay ? slot.output : null);
+    return groups(pinned, { output: settings?.windowsPerDisplay ? slot.output : null, currentWorkspace: !!settings?.windowsPerWorkspace });
   };
   return (
     <view style={{ direction: vertical(slot.edge) ? "column" : "row", align: "center", gap: slot.metrics.gap }}>

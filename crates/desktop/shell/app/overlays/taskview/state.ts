@@ -1,0 +1,97 @@
+import { after, createEffect, createMemo, createSignal, measureToplevels, peek, toplevels, untrack, workspaces, type Toplevel } from "@lantharos/adler";
+
+import { onActiveWorkspace } from "../switchers/switchable.ts";
+import { windowSlots, type Rect } from "./grid.ts";
+import { screenOutput, stripTop } from "./screen.ts";
+
+export const CARD_HEADER = 30;
+const MARGIN = 40;
+const SPACING = 28;
+const CLOSE_MS = 300;
+const PEEK_FADE_MS = 167;
+
+export interface Placed {
+  window: Toplevel;
+  slot: Rect;
+  origin: { x: number; y: number; scale: number };
+}
+
+const [opened, setOpened] = createSignal(false);
+const [progress, setProgress] = createSignal(0);
+const [following, setFollowing] = createSignal(false);
+export const [focused, setFocused] = createSignal(0);
+let stopClosing = () => {};
+
+export { opened, progress, following };
+
+const shownWindows = createMemo(() => toplevels().filter((window) => onActiveWorkspace(window) && window.place));
+
+export const placed = createMemo<Placed[]>(() => {
+  const screen = screenOutput();
+  if (!screen) return [];
+  const windows = shownWindows();
+  const area = { x: MARGIN, y: MARGIN, width: screen.width - 2 * MARGIN, height: stripTop() - 2 * MARGIN };
+  const slots = windowSlots(
+    windows.map((window) => window.place!),
+    area,
+    SPACING,
+    CARD_HEADER,
+  );
+  return windows.map((window, index) => {
+    const slot = slots[index]!;
+    const frame = window.place!;
+    if (window.minimized) return { window, slot, origin: { x: 0, y: 0, scale: 1 } };
+    const scale = frame.width / slot.width;
+    return { window, slot, origin: { x: frame.x - slot.x, y: frame.y - slot.y - CARD_HEADER * scale, scale } };
+  });
+});
+
+createEffect(() => {
+  if (!opened()) return;
+  toplevels().length;
+  workspaces().active;
+  untrack(measureToplevels);
+});
+
+export function openTaskView() {
+  stopClosing();
+  setFocused(0);
+  if (!opened()) peek(true);
+  setOpened(true);
+  setFollowing(false);
+  setProgress(1);
+}
+
+export function closeTaskView() {
+  if (!opened()) return;
+  setFollowing(false);
+  setProgress(0);
+  stopClosing();
+  const showWindows = after(CLOSE_MS - PEEK_FADE_MS, () => peek(false));
+  const unmount = after(CLOSE_MS, () => setOpened(false));
+  stopClosing = () => {
+    showWindows();
+    unmount();
+  };
+}
+
+export function toggleTaskView() {
+  if (opened() && progress() > 0) closeTaskView();
+  else openTaskView();
+}
+
+export function followTaskView(shown: number) {
+  stopClosing();
+  if (!opened()) {
+    peek(true);
+    setFocused(0);
+    setOpened(true);
+  }
+  setFollowing(true);
+  setProgress(shown);
+}
+
+export function settleTaskView(open: boolean) {
+  if (open) openTaskView();
+  else closeTaskView();
+}

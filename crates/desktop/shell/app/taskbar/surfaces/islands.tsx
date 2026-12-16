@@ -12,6 +12,7 @@ import type { TaskbarLayout } from "../frame/layout.ts";
 import { surfaceOf } from "./look.ts";
 import { taskbarMenu } from "../menu.ts";
 import { away, onEdge, vertical } from "../frame/place.ts";
+import { scrollWorkspaces } from "../frame/scroll.ts";
 
 const SLIDE_MS = 200;
 
@@ -61,7 +62,7 @@ function IslandLayer(props: { output: number; index: number; island: Island; box
   const look = (): Style => ({ width: "100%", height: "100%", radius: metrics.radius, align: "center", justify: "center", ...barHalo() });
   return (
     <layer class="w-full h-full" place={place}>
-      <view style={frame} onHover={hide.hover}>
+      <view style={frame} onHover={hide.hover} onScroll={scrollWorkspaces}>
         {withSurface(() => <view style={surface} />)}
         {withInk(() => (
         <view style={look} onMenu={(x, y) => setMenuAt({ x, y, entries: taskbarMenu })}>

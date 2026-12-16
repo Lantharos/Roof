@@ -1,7 +1,7 @@
 import { after, controlToplevel, createEffect, createMemo, createSignal, For, onCleanup, onKey, onKeyRelease, onModifiers, onScroll, screen, shortcut, toplevels, tw, type LayerPlace, type Toplevel } from "@lantharos/adler";
 
 import { holdsAny, modifiersOf } from "../../../../../../../app/held.ts";
-import { recentWindows } from "../../../../../../../app/windows.ts";
+import { switchableWindows } from "../switchable.ts";
 import { Card, type Size } from "./card.tsx";
 import { desktop } from "./feeds.ts";
 
@@ -88,9 +88,7 @@ function finish() {
 
 function start(step: number, accelerator: string, sameApp: boolean) {
   if (open) return select(selected() + step);
-  const recent = recentWindows();
-  const focusedApp = recent.find((window) => window.activated)?.appId;
-  const listed = sameApp ? recent.filter((window) => window.appId === focusedApp) : recent;
+  const listed = switchableWindows(sameApp);
   if (listed.length === 0) return;
   timers.hide();
   setLeaving(false);

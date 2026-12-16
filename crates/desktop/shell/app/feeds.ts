@@ -15,6 +15,7 @@ export interface StartLayout {
 
 export interface Desktop {
   pinned: string[];
+  wallpaper: string | null;
   start: StartLayout | null;
   twelveHour: boolean;
   dark: boolean;
@@ -24,6 +25,7 @@ export interface Desktop {
   tilesRemoved: string[];
   tilesCustomized: boolean;
   enlargedApps: string[];
+  seeThroughApps: string[];
   keys: Keys;
   layoutNames: LayoutName[];
   taskbar: TaskbarSettings;
@@ -59,6 +61,13 @@ export interface Keys {
   screenRecordingUi: string[];
   screenshotWindow: string[];
   screenshot: string[];
+  taskView: string[];
+  cycleWindows: string[];
+  cycleWindowsBackward: string[];
+  cycleGroup: string[];
+  cycleGroupBackward: string[];
+  switchPanels: string[];
+  switchPanelsBackward: string[];
 }
 
 export interface Account {

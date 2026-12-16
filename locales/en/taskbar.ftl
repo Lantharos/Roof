@@ -22,3 +22,13 @@ taskbar-keyboard-settings = Keyboard settings
 tray-open-app = Open { $appName }
 # Window menu item for older apps that shows them at twice the size
 title-bar-menu-enlarge = Enlarge
+title-bar-menu-screenshot = Take screenshot
+title-bar-menu-see-through = See-through
+# Keeps the window on every workspace
+title-bar-menu-always-on-visible-workspace = Show on all workspaces
+title-bar-menu-workspace-left = Move to workspace on the left
+title-bar-menu-workspace-right = Move to workspace on the right
+title-bar-menu-monitor-up = Move to display above
+title-bar-menu-monitor-down = Move to display below
+title-bar-menu-monitor-left = Move to display on the left
+title-bar-menu-monitor-right = Move to display on the right

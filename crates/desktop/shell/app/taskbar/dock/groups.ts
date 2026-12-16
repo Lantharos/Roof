@@ -1,4 +1,4 @@
-import { app, launching, toplevels, type AppInfo, type Toplevel } from "@lantharos/adler";
+import { app, launching, toplevels, workspaces, type AppInfo, type Toplevel } from "@lantharos/adler";
 
 import { alertingApps } from "../../overlays/alerts/alerting.ts";
 
@@ -10,11 +10,19 @@ export interface Group {
 
 export const bare = (id: string) => id.replace(/\.desktop$/, "").toLowerCase();
 
-export function groups(pinned: string[], output: number | null): Group[] {
+export interface Shown {
+  output: number | null;
+  currentWorkspace: boolean;
+}
+
+const onCurrentWorkspace = (window: Toplevel) => window.workspace === null || window.workspace === workspaces().active;
+
+export function groups(pinned: string[], shown: Shown): Group[] {
   const listed = new Map<string, Group>();
   for (const id of pinned) listed.set(bare(id), { key: bare(id), app: app(id), windows: [] });
   for (const window of toplevels()) {
-    if (output !== null && window.output !== output) continue;
+    if (shown.output !== null && window.output !== shown.output) continue;
+    if (shown.currentWorkspace && !onCurrentWorkspace(window)) continue;
     const key = bare(window.appId) || `window-${window.id}`;
     let group = listed.get(key);
     if (!group) listed.set(key, (group = { key, app: app(window.appId), windows: [] }));

@@ -1,0 +1,42 @@
+import { For, type LayerPlace } from "@lantharos/adler";
+
+import { palette } from "../../../../../../app/palette.ts";
+import { Card } from "./card.tsx";
+import { screenOutput } from "./screen.ts";
+import { closeTaskView, opened, placed, progress, following } from "./state.ts";
+import { Strip } from "./strip.tsx";
+
+export { followTaskViewKeys as followTaskView } from "./keys.ts";
+
+export function TaskView() {
+  const place = (): LayerPlace => ({
+    output: screenOutput()?.id,
+    level: "overlay",
+    anchor: ["top", "right", "bottom", "left"],
+    width: 0,
+    height: 0,
+    exclusiveZone: -1,
+    keyboard: "exclusive",
+  });
+  return () =>
+    opened() && (
+      <layer class="w-full h-full" place={place}>
+        <view
+          style={() => ({
+            position: "absolute",
+            inset: [0, 0, 0, 0],
+            glass: true,
+            background: palette.scrim,
+            opacity: progress(),
+            settle: following() ? "follow" : "snappy",
+            starting: { opacity: 0 },
+          })}
+          onClick={closeTaskView}
+        />
+        <For each={placed} by={(card) => card.window.id}>
+          {(card) => <Card placed={card} index={() => placed().findIndex((shown) => shown.window.id === card().window.id)} />}
+        </For>
+        <Strip />
+      </layer>
+    );
+}

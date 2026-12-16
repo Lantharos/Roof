@@ -1,0 +1,19 @@
+import { createMemo, workspaces } from "@lantharos/adler";
+
+import type { Rect } from "./grid.ts";
+import { ITEM_GAP, ITEM_HEIGHT, ITEM_PADDING, screenOutput, stripTop, THUMBNAIL_HEIGHT } from "./screen.ts";
+
+export const thumbnailWidth = createMemo(() => {
+  const screen = screenOutput();
+  return screen ? Math.round((THUMBNAIL_HEIGHT * screen.width) / screen.height) : 0;
+});
+
+export const thumbnailRects = createMemo<Rect[]>(() => {
+  const screen = screenOutput();
+  if (!screen) return [];
+  const count = workspaces().count;
+  const width = thumbnailWidth() + 2 * ITEM_PADDING;
+  const total = count * width + (count - 1) * ITEM_GAP;
+  const left = Math.round((screen.width - total) / 2);
+  return Array.from({ length: count }, (_, index) => ({ x: left + index * (width + ITEM_GAP), y: stripTop(), width, height: ITEM_HEIGHT }));
+});

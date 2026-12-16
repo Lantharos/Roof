@@ -15,6 +15,7 @@ import type { TaskbarLayout } from "../frame/layout.ts";
 import { vertical } from "../frame/place.ts";
 import { TimeText } from "../widgets/clock.tsx";
 import { StatusIcons } from "../widgets/status.tsx";
+import { scrollWorkspaces } from "../frame/scroll.ts";
 
 const MARGIN = 12;
 const PILL = 36;
@@ -56,7 +57,7 @@ export function StatusCorner(props: { output: number; current: TaskbarLayout; fa
   const row = (): Style => ({ position: "absolute", inset: [0, null, null, 0], direction: across ? "column" : "row", align: across ? (current.edge === "left" ? "start" : "end") : "stretch", gap: 8, ...props.fade.style() });
   return (
     <layer class="w-full h-full" place={place}>
-      <view style={row} onLayout={(width, height) => setSize([width, height])}>
+      <view style={row} onLayout={(width, height) => setSize([width, height])} onScroll={scrollWorkspaces}>
         <Anchored slot={slot} popups={() => () => startShown() && <Start />}>
           {current.startButton && (
             <view style={round}>

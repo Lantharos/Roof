@@ -50,6 +50,10 @@ const SCREEN_KEYBOARD: &str = "/org/gnome/desktop/a11y/applications/screen-keybo
 const DEFAULT_REMOVED: [&str; 3] = ["screenshot", "settings", "lock"];
 const ENLARGED_APPS: &str = "/com/lantharos/kestrel/x11-upscaled-apps";
 const DEFAULT_ENLARGED: [&str; 4] = ["XCalc", "XClock", "XEyes", "Xmessage"];
+const SEE_THROUGH_APPS: &str = "/com/lantharos/kestrel/see-through-apps";
+const WINDOW_SWITCHER_WORKSPACE: &str =
+    "/com/lantharos/kestrel/window-switcher/current-workspace-only";
+const APP_SWITCHER_WORKSPACE: &str = "/com/lantharos/kestrel/app-switcher/current-workspace-only";
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Settings {
@@ -70,6 +74,9 @@ pub struct Settings {
     pub recent_sources: Vec<(String, String)>,
     pub screen_keyboard: bool,
     pub enlarged_apps: Vec<String>,
+    pub see_through_apps: Vec<String>,
+    pub windows_from_workspace: bool,
+    pub group_from_workspace: bool,
     pub taskbar: Taskbar,
 }
 
@@ -154,6 +161,11 @@ impl Watcher {
             enlarged_apps: table
                 .get::<Vec<String>>(ENLARGED_APPS)
                 .unwrap_or_else(|_| default_enlarged()),
+            see_through_apps: table
+                .get::<Vec<String>>(SEE_THROUGH_APPS)
+                .unwrap_or_default(),
+            windows_from_workspace: table.get::<bool>(WINDOW_SWITCHER_WORKSPACE).unwrap_or(true),
+            group_from_workspace: table.get::<bool>(APP_SWITCHER_WORKSPACE).unwrap_or(false),
             taskbar: Taskbar::read(Some(&table)),
         }
     }
@@ -172,6 +184,7 @@ impl Settings {
             tiles_removed: default_removed(),
             lock_material: default_material(),
             enlarged_apps: default_enlarged(),
+            windows_from_workspace: true,
             keys: Keys::read(|_| None, |_| None),
             ..Self::default()
         }

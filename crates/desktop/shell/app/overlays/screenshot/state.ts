@@ -2,6 +2,7 @@ import { batch, copyFile, createEffect, createMemo, createSignal, forgetImage, i
 
 import { outputPictures, recordingNow, refused, taken, windowPictures, type Picture } from "./feeds.ts";
 import { markUp, stopMarkup, type Shot } from "./markup/state.ts";
+import { onActiveWorkspace } from "../switchers/switchable.ts";
 
 export type Mode = "area" | "screen" | "window";
 
@@ -37,7 +38,7 @@ export const shown = createMemo(() => opening() && shotsOfOutputs() !== null);
 
 export const mainOutput = () => outputs().find((output) => output.main) ?? outputs()[0];
 
-export const shownWindows = createMemo<Toplevel[]>(() => toplevels().filter((window) => !window.minimized));
+export const shownWindows = createMemo<Toplevel[]>(() => toplevels().filter((window) => !window.minimized && onActiveWorkspace(window)));
 
 export function picture(shots: Record<string, Picture> | null, key: string | undefined) {
   const found = key === undefined ? undefined : shots?.[key];

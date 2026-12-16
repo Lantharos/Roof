@@ -9,8 +9,12 @@ import { ScreenshotUi } from "./overlays/screenshot/screenshot.tsx";
 import { followCapture } from "./overlays/screenshot/state.ts";
 import { Dim, followDim } from "./overlays/session/dim.tsx";
 import { SessionDialog } from "./overlays/session/session.tsx";
+import { Cycler, followCycler } from "./overlays/switchers/cycler/cycler.tsx";
 import { followLayoutSwitcher, LayoutSwitcher } from "./overlays/switchers/layouts/layouts.tsx";
+import { followPanelSwitcher, PanelSwitcher } from "./overlays/switchers/panels/panels.tsx";
 import { followWindowSwitcher, WindowSwitcher } from "./overlays/switchers/windows/windows.tsx";
+import { followTaskView, TaskView } from "./overlays/taskview/taskview.tsx";
+import { followWorkspaceSwitcher, WorkspaceSwitcher } from "./overlays/workspaces/switcher.tsx";
 import { bindShortcuts } from "./shortcuts.ts";
 import { navigateWithKeyboard } from "./taskbar/keyboard/keys.ts";
 import { bounceLaunches } from "./taskbar/dock/launches.ts";
@@ -25,6 +29,10 @@ navigateWithKeyboard();
 followOsd();
 followLayoutSwitcher();
 followWindowSwitcher();
+followWorkspaceSwitcher();
+followCycler();
+followPanelSwitcher();
+followTaskView();
 followDim();
 followCapture();
 hideLayer();
@@ -36,6 +44,10 @@ render(() => (
     <OsdLayers />
     <LayoutSwitcher />
     <WindowSwitcher />
+    <WorkspaceSwitcher />
+    <Cycler />
+    <PanelSwitcher />
+    <TaskView />
     <SessionDialog />
     <ScreenshotUi />
     <Dim />
