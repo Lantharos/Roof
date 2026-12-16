@@ -1,7 +1,7 @@
 import { after, controlToplevel, createEffect, createMemo, createSignal, measureToplevels, onCleanup, onKey, onModifiers, shortcut, toplevels, type LayerPlace } from "@lantharos/adler";
 
 import { accent } from "../../../../../../../app/accent.ts";
-import { holdsAny, modifiersOf } from "../../../../../../../app/held.ts";
+import { hasModifiers, holdsAny, modifiersOf } from "../../../../../../../app/held.ts";
 import { desktop } from "../../../feeds.ts";
 import { switchableWindows } from "../switchable.ts";
 
@@ -24,7 +24,7 @@ function close() {
 
 function waitWithoutModifiers() {
   stopWaiting();
-  if (!Object.values(mask).some(Boolean)) stopWaiting = after(NO_MODIFIERS_MS, finish);
+  if (!hasModifiers(mask)) stopWaiting = after(NO_MODIFIERS_MS, finish);
 }
 
 function finish() {
@@ -50,7 +50,7 @@ function start(step: number, accelerator: string, sameApp: boolean) {
 
 export function followCycler() {
   onModifiers((held) => {
-    if (ids().length && !holdsAny(mask, held)) finish();
+    if (ids().length && hasModifiers(mask) && !holdsAny(mask, held)) finish();
   });
   onKey((key) => {
     if (ids().length && key.key === "Escape") close();

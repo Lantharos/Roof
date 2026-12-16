@@ -2,7 +2,7 @@ import { activateInputSource, after, createEffect, createMemo, createSignal, For
 
 import { listed, type Source } from "../../../../../../../app/layouts.ts";
 import { desktop } from "./feeds.ts";
-import { holdsAny, modifiersOf } from "../../../../../../../app/held.ts";
+import { hasModifiers, holdsAny, modifiersOf } from "../../../../../../../app/held.ts";
 import { followRecentSources, recent } from "./recent.ts";
 
 const HEIGHT = 128;
@@ -52,7 +52,7 @@ function start(step: number, accelerator: string) {
   setItems(ordered);
   setSelected(step > 0 ? 1 : ordered.length - 1);
   mask = modifiersOf(accelerator);
-  if (!Object.values(mask).some(Boolean)) return finish();
+  if (!hasModifiers(mask)) return finish();
   open = true;
   setOpened(true);
   cancelShowing = after(POPUP_DELAY_MS, () => setVisible(true));
