@@ -4,7 +4,9 @@ mod preview;
 mod prompt;
 mod updates;
 
-use adler::{AppOptions, Edges, Feed, KeyboardMode, Layer, LayerOptions, Role, run_script};
+use adler::{
+    AppOptions, Edges, Feed, GlassRole, KeyboardMode, Layer, LayerOptions, Role, run_script,
+};
 use roof_i18n::{LocaleFeed, Localizer, localizer};
 use roof_settings::{Account, DesktopFeed};
 use roof_status::appearance::AppearanceFeed;
@@ -37,6 +39,7 @@ fn main() -> Result<(), adler::Error> {
                 anchor: Edges::ALL,
                 exclusive_zone: -1,
                 keyboard: KeyboardMode::Exclusive,
+                glass: GlassRole::Transient,
             }),
             width: 0,
             height: 0,

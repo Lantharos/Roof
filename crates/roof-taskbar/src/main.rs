@@ -1,6 +1,6 @@
 mod feeds;
 
-use adler::{AppOptions, Edges, KeyboardMode, Layer, LayerOptions, Role, run_script};
+use adler::{AppOptions, Edges, GlassRole, KeyboardMode, Layer, LayerOptions, Role, run_script};
 use roof_i18n::{LocaleFeed, Localizer, localizer};
 
 static L10N: Localizer = localizer!(
@@ -29,6 +29,7 @@ fn main() -> Result<(), adler::Error> {
                 },
                 exclusive_zone: 0,
                 keyboard: KeyboardMode::None,
+                glass: GlassRole::Taskbar,
             }),
             width: 0,
             height: 1,

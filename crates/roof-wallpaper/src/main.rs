@@ -4,8 +4,8 @@ use std::path::{Path, PathBuf};
 
 use adler::taffy::prelude::*;
 use adler::{
-    App, AppOptions, Edges, Element, Event, Fit, Image, KeyboardMode, Layer, LayerOptions, Node,
-    Picture, Role, Scene, Visual, Wake,
+    App, AppOptions, Edges, Element, Event, Fit, GlassRole, Image, KeyboardMode, Layer,
+    LayerOptions, Node, Picture, Role, Scene, Visual, Wake,
 };
 use roof_settings::Watcher;
 
@@ -59,6 +59,7 @@ fn main() -> Result<(), adler::Error> {
                 anchor: Edges::ALL,
                 exclusive_zone: -1,
                 keyboard: KeyboardMode::None,
+                glass: GlassRole::Transient,
             }),
             width: 0,
             height: 0,

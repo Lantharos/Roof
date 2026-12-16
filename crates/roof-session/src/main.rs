@@ -1,6 +1,6 @@
 mod session;
 
-use adler::{AppOptions, Edges, KeyboardMode, Layer, LayerOptions, Role, run_script};
+use adler::{AppOptions, Edges, GlassRole, KeyboardMode, Layer, LayerOptions, Role, run_script};
 use roof_i18n::{LocaleFeed, Localizer, localizer};
 use roof_settings::DesktopFeed;
 use session::{Asked, Session};
@@ -18,6 +18,7 @@ fn main() -> Result<(), adler::Error> {
                 anchor: Edges::ALL,
                 exclusive_zone: -1,
                 keyboard: KeyboardMode::Exclusive,
+                glass: GlassRole::Transient,
             }),
             width: 0,
             height: 0,

@@ -8,7 +8,7 @@ mod notice;
 mod sound;
 mod system;
 
-use adler::{AppOptions, Edges, KeyboardMode, Layer, LayerOptions, Role, run_script};
+use adler::{AppOptions, Edges, GlassRole, KeyboardMode, Layer, LayerOptions, Role, run_script};
 use roof_i18n::{LocaleFeed, Localizer, localizer};
 use roof_settings::DesktopFeed;
 use roof_status::outbox;
@@ -41,6 +41,7 @@ fn main() -> Result<(), adler::Error> {
                 },
                 exclusive_zone: 0,
                 keyboard: KeyboardMode::None,
+                glass: GlassRole::Transient,
             }),
             width: ROOM.0,
             height: ROOM.1,

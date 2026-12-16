@@ -1,7 +1,9 @@
 use std::env;
 use std::os::fd::BorrowedFd;
 
-use adler::{AppOptions, Edges, Feed, KeyboardMode, Layer, LayerOptions, Role, Update, run_script};
+use adler::{
+    AppOptions, Edges, Feed, GlassRole, KeyboardMode, Layer, LayerOptions, Role, Update, run_script,
+};
 
 const IDLE_FADE_MS: u32 = 10_000;
 const FAREWELL_FADE_MS: u32 = 250;
@@ -44,6 +46,7 @@ fn main() -> Result<(), adler::Error> {
                 } else {
                     KeyboardMode::None
                 },
+                glass: GlassRole::Transient,
             }),
             width: 0,
             height: 0,
