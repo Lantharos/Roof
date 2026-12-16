@@ -2,10 +2,10 @@ import { createEffect, createSignal, onScroll, outputs, quit, render, screen } f
 
 import { followScheme } from "../../../../app/scheme.ts";
 import { Backdrop, Covers } from "./backdrop.tsx";
-import { Clock } from "./clock.tsx";
+import { Clock } from "./clocks/clock.tsx";
+import { layoutFor } from "./clocks/layout.ts";
 import { Controls } from "./controls/controls.tsx";
 import { desktop, session } from "./feeds.ts";
-import { layoutFor } from "./layout.ts";
 import { Notices } from "./notices.tsx";
 import { followNotices, LockNotice } from "./osd.tsx";
 import { conversation } from "../../../../app/sign-in/conversation.ts";

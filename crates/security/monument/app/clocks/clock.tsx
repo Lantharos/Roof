@@ -1,8 +1,8 @@
 import { after, createSignal, every, onCleanup, type Accessor, type Style } from "@lantharos/adler";
 
-import { formats } from "../../../../app/i18n/index.ts";
-import { palette } from "../../../../app/palette.ts";
-import { backdrop, desktop } from "./feeds.ts";
+import { formats } from "../../../../../app/i18n/index.ts";
+import { palette } from "../../../../../app/palette.ts";
+import { backdrop, desktop } from "../feeds.ts";
 import type { Layout } from "./layout.ts";
 
 const MINUTE = 60_000;
