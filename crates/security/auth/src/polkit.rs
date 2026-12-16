@@ -153,6 +153,13 @@ impl Exchange for PolkitHelper {
         Ok(())
     }
 
+    fn start_session(&mut self, _: &[String], _: &[String]) -> io::Result<()> {
+        Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "confirming as an administrator starts no session",
+        ))
+    }
+
     fn halt(&self) -> Halt {
         self.halt.clone()
     }

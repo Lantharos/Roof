@@ -11,14 +11,18 @@ use crate::secret::forget;
 
 const SOCKET: &str = "/run/kestrel/authenticate";
 const DEVELOPMENT_SOCKET: &str = "KESTREL_AUTHENTICATE_SOCK";
-const GREETD_SOCKET: &str = "GREETD_SOCK";
 const LIMIT: usize = 64 * 1024;
+const WAY_QUESTION: &str =
+    "Sign in with (fingerprint/security-key/smart-card/recovery-key/password): ";
+const FINGERPRINT_QUESTION: &str = "Touch the fingerprint reader, or type password: ";
+const PASSWORD: &str = "password";
 
 /// A conversation over greetd's protocol, with greetd itself on the login
 /// screen or with Luft's authenticator for an account that's signed in.
 pub struct Authenticator {
     socket: PathBuf,
     mode: Option<&'static str>,
+    way: String,
     stream: Option<UnixStream>,
     open: bool,
     halt: Halt,
@@ -34,28 +38,19 @@ impl Authenticator {
         Self::at(socket, Some(mode))
     }
 
-    pub fn greetd() -> io::Result<Self> {
-        let socket = env::var_os(GREETD_SOCKET)
-            .ok_or_else(|| io::Error::other("the login screen runs without greetd"))?;
-        Ok(Self::at(socket.into(), None))
+    /// greetd itself, listening at `socket` for the login screen it started.
+    pub fn greetd(socket: PathBuf) -> Self {
+        Self::at(socket, None)
     }
 
     fn at(socket: PathBuf, mode: Option<&'static str>) -> Self {
         Self {
             socket,
             mode,
+            way: PASSWORD.into(),
             stream: None,
             open: false,
             halt: Halt::default(),
-        }
-    }
-
-    /// Starts the session of the account that just signed in.
-    pub fn start_session(&mut self, command: &[String], environment: &[String]) -> io::Result<()> {
-        let start = json!({ "type": "start_session", "cmd": command, "env": environment });
-        match self.request(serde_json::to_vec(&start)?)?["type"].as_str() {
-            Some("success") => Ok(()),
-            _ => Err(io::Error::other("the session didn't start")),
         }
     }
 
@@ -87,7 +82,29 @@ impl Authenticator {
         Ok(serde_json::from_slice(&body)?)
     }
 
+    /// On the login screen nobody tells greetd's sign-in rules the way in
+    /// advance, so they ask, and the way picked answers.
     fn converse(&mut self, payload: Vec<u8>) -> io::Result<Reply> {
+        let reply = self.exchange(payload)?;
+        let answer = match &reply {
+            Reply::Question {
+                text,
+                secret: false,
+            } if self.mode.is_none() => match text.as_str() {
+                WAY_QUESTION => Some(self.way.clone()),
+                FINGERPRINT_QUESTION if self.way == "fingerprint" => Some(self.way.clone()),
+                FINGERPRINT_QUESTION => Some(PASSWORD.into()),
+                _ => None,
+            },
+            _ => None,
+        };
+        match answer {
+            Some(answer) => self.respond(answer.into_bytes()),
+            None => Ok(reply),
+        }
+    }
+
+    fn exchange(&mut self, payload: Vec<u8>) -> io::Result<Reply> {
         let reply = self.request(payload);
         if reply.is_err() {
             self.stream = None;
@@ -132,7 +149,8 @@ impl Exchange for Authenticator {
     fn begin(&mut self, user: &str, way: Option<&str>) -> io::Result<Reply> {
         self.cancel()?;
         self.open = true;
-        let mode = way.filter(|way| *way != "password").or(self.mode);
+        self.way = way.unwrap_or(PASSWORD).into();
+        let mode = way.filter(|way| *way != PASSWORD).or(self.mode);
         let begin = json!({ "type": "create_session", "username": user, "mode": mode });
         self.converse(serde_json::to_vec(&begin)?)
     }
@@ -157,6 +175,14 @@ impl Exchange for Authenticator {
             self.request(serde_json::to_vec(&json!({ "type": "cancel_session" }))?)?;
         }
         Ok(())
+    }
+
+    fn start_session(&mut self, command: &[String], environment: &[String]) -> io::Result<()> {
+        let start = json!({ "type": "start_session", "cmd": command, "env": environment });
+        match self.request(serde_json::to_vec(&start)?)?["type"].as_str() {
+            Some("success") => Ok(()),
+            _ => Err(io::Error::other("the session didn't start")),
+        }
     }
 
     fn halt(&self) -> Halt {

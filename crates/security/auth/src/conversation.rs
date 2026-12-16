@@ -4,22 +4,25 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
 
 use adler::{Feed, Update};
-use serde_json::Value;
+use serde_json::{Value, json};
 
-use crate::exchange::{Exchange, Halt, Reply};
+use crate::exchange::{Exchange, Halt, Reply, SessionStart};
 use status::outbox::{self, Inbox, Outbox};
 
 enum Command {
     Begin { user: String, way: Option<String> },
     Answer(Vec<u8>),
     Cancel,
+    Start(SessionStart),
 }
 
 /// Lets an interface sign someone in: it posts `{do: "begin", user?, way?}`,
 /// `{do: "answer", answer}` and `{do: "cancel"}` under `topic`, and hears
 /// back questions, messages and the outcome under the same topic. Cancelling
 /// ends a conversation even while it waits on the system, and nothing more is
-/// heard from it.
+/// heard from it. On the login screen `{do: "start", command, environment}`
+/// then starts the session of whoever signed in, and `{kind: "started"}` says
+/// it will begin once the interface quits.
 pub struct Conversation {
     topic: &'static str,
     inbox: Inbox,
@@ -92,6 +95,10 @@ impl Feed for Conversation {
                 Value::String(answer) => Command::Answer(answer.into_bytes()),
                 _ => return false,
             },
+            Some("start") => match SessionStart::asked(&request) {
+                Some(start) => Command::Start(start),
+                None => return false,
+            },
             _ => return false,
         };
         let _ = self.commands.send(command);
@@ -127,6 +134,12 @@ impl<E: Exchange> Talk<E> {
             Command::Begin { user, way } => self.exchange.begin(&user, way.as_deref())?,
             Command::Answer(answer) => self.exchange.respond(answer)?,
             Command::Cancel => return self.exchange.cancel(),
+            Command::Start(start) => {
+                start.on(&mut self.exchange)?;
+                self.outbox
+                    .send(self.topic, json!({ "kind": "started" }).to_string());
+                return Ok(());
+            }
         };
         while let Reply::Message { .. } = reply {
             self.tell(&reply);

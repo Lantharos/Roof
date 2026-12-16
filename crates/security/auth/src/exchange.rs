@@ -27,6 +27,33 @@ impl Reply {
     }
 }
 
+/// A session to start once someone has signed in, as the interface asks for
+/// it with `{do: "start", command, environment}`.
+pub(crate) struct SessionStart {
+    pub(crate) command: Vec<String>,
+    pub(crate) environment: Vec<String>,
+}
+
+impl SessionStart {
+    pub(crate) fn asked(request: &Value) -> Option<Self> {
+        let strings = |key: &str| -> Option<Vec<String>> {
+            request[key]
+                .as_array()?
+                .iter()
+                .map(|item| item.as_str().map(String::from))
+                .collect()
+        };
+        Some(Self {
+            command: strings("command").filter(|command| !command.is_empty())?,
+            environment: strings("environment")?,
+        })
+    }
+
+    pub(crate) fn on(self, exchange: &mut dyn Exchange) -> io::Result<()> {
+        exchange.start_session(&self.command, &self.environment)
+    }
+}
+
 type Stopping = Box<dyn FnMut() + Send>;
 
 #[derive(Default)]
@@ -82,5 +109,7 @@ pub trait Exchange: Send + 'static {
     fn respond(&mut self, answer: Vec<u8>) -> io::Result<Reply>;
     fn acknowledge(&mut self) -> io::Result<Reply>;
     fn cancel(&mut self) -> io::Result<()>;
+    /// Starts the session of the account this conversation just signed in.
+    fn start_session(&mut self, command: &[String], environment: &[String]) -> io::Result<()>;
     fn halt(&self) -> Halt;
 }
