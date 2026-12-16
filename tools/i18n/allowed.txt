@@ -16,6 +16,7 @@ crates/desktop/shell/src/osd/brightness/ddc.rs	Invalid display
 crates/desktop/shell/src/osd/sound/headset/apply.rs	Roof headset
 crates/desktop/shell/src/osd/sound/headset/mod.rs	Roof headset
 crates/desktop/shell/src/osd/sound/mod.rs	Roof sounds
+crates/desktop/shell/src/osd/sound/playback.rs	Roof playback
 crates/desktop/shell/src/osd/sound/theme.rs	Sound Theme
 crates/desktop/shell/src/overlays/session/dialog.rs	Sandboxed apps can't ask to end the session
 crates/desktop/shell/src/overlays/session/dialog.rs	The screen is locked

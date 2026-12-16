@@ -1,5 +1,7 @@
 import { app, launching, toplevels, type AppInfo, type Toplevel } from "@lantharos/adler";
 
+import { alertingApps } from "../../overlays/alerts/alerting.ts";
+
 export interface Group {
   key: string;
   app: AppInfo;
@@ -18,7 +20,7 @@ export function groups(pinned: string[], output: number | null): Group[] {
     if (!group) listed.set(key, (group = { key, app: app(window.appId), windows: [] }));
     group.windows.push(window);
   }
-  for (const id of launching()) {
+  for (const id of [...launching(), ...alertingApps()]) {
     if (!listed.has(bare(id))) listed.set(bare(id), { key: bare(id), app: app(id), windows: [] });
   }
   return [...listed.values()].filter((group) => group.windows.length > 0 || group.app.launchable);

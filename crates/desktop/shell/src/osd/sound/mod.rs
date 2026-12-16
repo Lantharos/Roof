@@ -1,6 +1,7 @@
 mod chime;
 mod device;
 mod headset;
+mod playback;
 mod sample;
 mod theme;
 
@@ -17,6 +18,8 @@ use crate::osd::notice::{Notice, Osd};
 pub(crate) use chime::Chime;
 use chime::Chimes;
 use device::Device;
+pub(crate) use playback::Origin;
+use playback::Playbacks;
 
 const STEP: f64 = 0.06;
 const PRECISE_STEP: f64 = 0.02;
@@ -45,6 +48,7 @@ pub(crate) enum Change {
 pub(crate) enum Sound {
     Volume(Volume),
     Chime(Chime),
+    UnlessOriginPlays(Chime, Origin),
 }
 
 pub(crate) struct Volume {
@@ -63,6 +67,7 @@ struct Server {
 pub(crate) fn start(osd: Osd) -> Result<Sender<Sound>, adler::Error> {
     let (sender, received) = mpsc::channel::<Sound>();
     headset::follow();
+    let playbacks = Playbacks::follow();
     thread::Builder::new()
         .name("osd-sound".into())
         .spawn(move || {
@@ -86,6 +91,11 @@ pub(crate) fn start(osd: Osd) -> Result<Sender<Sound>, adler::Error> {
                 match sound {
                     Sound::Volume(volume) => connected.change(&osd, volume),
                     Sound::Chime(chime) => connected.chime(chime),
+                    Sound::UnlessOriginPlays(chime, origin) => {
+                        if !playbacks.origin_plays(&origin) {
+                            connected.chime(chime);
+                        }
+                    }
                 }
                 server = Some(connected);
             }

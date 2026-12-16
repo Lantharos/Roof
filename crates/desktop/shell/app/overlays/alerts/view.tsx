@@ -1,4 +1,4 @@
-import { createSignal, onKey, post, tw, type Child, type Style } from "@lantharos/adler";
+import { createSignal, post, tw, type Child, type Key, type Style } from "@lantharos/adler";
 
 import { accent } from "../../../../../../app/accent.ts";
 import { Details } from "./details.tsx";
@@ -32,8 +32,8 @@ export function answer(alert: Alert, index: number | null, field = "") {
 export interface AlertViewProps {
   alert: Alert;
   header?: Child;
-  listening: () => boolean;
-  style: Style;
+  take: (handler: (key: Key) => void) => void;
+  style: Style | (() => Style);
 }
 
 export function AlertView(props: AlertViewProps) {
@@ -50,8 +50,7 @@ export function AlertView(props: AlertViewProps) {
     setFocused((Math.max(focused(), 0) + step + roles.length) % roles.length);
   };
 
-  onKey((key) => {
-    if (!props.listening()) return;
+  props.take((key) => {
     if (key.key === "Escape") return cancelIndex >= 0 ? choose(cancelIndex) : answer(alert, null);
     if (key.key === "Return" || key.key === "KP_Enter") {
       if (focused() >= 0) return choose(focused());

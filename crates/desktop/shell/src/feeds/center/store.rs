@@ -19,6 +19,8 @@ pub(super) struct Entry {
     pub(super) image: Option<PathBuf>,
     pub(super) urgency: u8,
     pub(super) sound: Option<String>,
+    pub(super) fallback_sound: bool,
+    pub(super) pid: Option<u32>,
     pub(super) resident: bool,
     pub(super) transient: bool,
     pub(super) actions: Vec<(String, String)>,
@@ -128,6 +130,10 @@ fn describe(id: u32, stored: &Stored) -> Value {
         Value::Null,
         |reply| json!({ "label": reply.label, "placeholder": reply.placeholder }),
     );
+    let sound_sender = entry.fallback_sound.then(|| {
+        let short = entry.app.rsplit('.').next().unwrap_or(&entry.app);
+        json!({ "pid": entry.pid, "names": [entry.app, short, entry.name] })
+    });
     json!({
         "id": id,
         "app": entry.app,
@@ -138,6 +144,7 @@ fn describe(id: u32, stored: &Stored) -> Value {
         "image": entry.image,
         "urgency": entry.urgency,
         "sound": entry.sound,
+        "soundSender": sound_sender,
         "resident": entry.resident,
         "transient": entry.transient,
         "actions": actions,

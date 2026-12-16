@@ -74,6 +74,7 @@ impl Notifications {
     async fn notify(
         &self,
         #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] connection: &Connection,
         app_name: String,
         replaces_id: u32,
         app_icon: String,
@@ -83,13 +84,20 @@ impl Notifications {
         hints: HashMap<String, OwnedVariant>,
         _expire_timeout: i32,
     ) -> u32 {
+        let pid = match header.sender() {
+            Some(name) => process_of(connection, name).await,
+            None => None,
+        };
         let sender = header
             .sender()
             .map(|name| name.to_string())
             .unwrap_or_default();
-        let entry = entry(
-            sender, app_name, &app_icon, summary, &body, &actions, &hints,
-        );
+        let entry = Entry {
+            pid,
+            ..entry(
+                sender, app_name, &app_icon, summary, &body, &actions, &hints,
+            )
+        };
         let mut store = self.store.lock().expect("never poisoned");
         let id = store.put(replaces_id, entry);
         self.publish(&store);
@@ -166,12 +174,12 @@ fn entry(
         .get("urgency")
         .and_then(|value| u8::try_from(value).ok())
         .unwrap_or(NORMAL);
-    let sound = (!flag("suppress-sound")).then(|| {
-        text("sound-file")
-            .map(|file| file.trim_start_matches("file://").to_owned())
-            .or_else(|| text("sound-name"))
-            .unwrap_or_else(|| fallback_sound(urgency).to_owned())
-    });
+    let requested = text("sound-file")
+        .map(|file| file.trim_start_matches("file://").to_owned())
+        .or_else(|| text("sound-name"));
+    let unrequested = requested.is_none();
+    let sound = (!flag("suppress-sound"))
+        .then(|| requested.unwrap_or_else(|| fallback_sound(urgency).to_owned()));
     Entry {
         app: text("desktop-entry").unwrap_or_else(|| app_name.clone()),
         name: app_name,
@@ -185,6 +193,8 @@ fn entry(
         }),
         urgency,
         sound,
+        fallback_sound: unrequested,
+        pid: None,
         resident: flag("resident"),
         transient: flag("transient"),
         activatable: pairs.iter().any(|(key, _)| key == "default"),
@@ -195,6 +205,15 @@ fn entry(
         reply,
         sender,
     }
+}
+
+async fn process_of(connection: &Connection, name: &zbus::names::UniqueName<'_>) -> Option<u32> {
+    zbus::fdo::DBusProxy::new(connection)
+        .await
+        .ok()?
+        .get_connection_unix_process_id(name.clone().into())
+        .await
+        .ok()
 }
 
 fn fallback_sound(urgency: u8) -> &'static str {

@@ -1,7 +1,7 @@
 import { after, batch, createEffect, createSignal, post, toplevels, untrack } from "@lantharos/adler";
 
 import { desktop } from "../../feeds.ts";
-import { CRITICAL, expire, locked, LOW, notices, see, type Notice } from "./store.ts";
+import { CRITICAL, expire, locked, LOW, notices, see, sharing, type Notice } from "./store.ts";
 
 const NOTIFICATION_TIMEOUT = 4000;
 const MAX_BANNERS = 4;
@@ -32,11 +32,12 @@ function bannerAllowed(notice: Notice): boolean {
 }
 
 const playingFullscreenGame = () => untrack(toplevels).some((window) => window.activated && window.fullscreen && window.game);
+const busy = () => untrack(sharing) || playingFullscreenGame();
 
 function chime(notice: Notice) {
-  if (!notice.sound || untrack(locked) || playingFullscreenGame()) return;
+  if (!notice.sound || untrack(locked) || busy()) return;
   if (!(untrack(desktop)?.showBanners ?? true) && notice.urgency !== CRITICAL) return;
-  post("chime", { notification: notice.sound });
+  post("chime", { notification: notice.sound, sender: notice.soundSender });
 }
 
 function stopTimer(id: number) {

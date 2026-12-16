@@ -9,7 +9,8 @@ import { Attention, Badge, launcherEntry, Progress, startsAttention } from "./in
 import { focusable } from "../keyboard/focus.ts";
 import { Previews, previewsFor } from "../previews/previews.tsx";
 import { desktop } from "../../feeds.ts";
-import { groups, type Group } from "./groups.ts";
+import { alertingApps, focusAlerting } from "../../overlays/alerts/alerting.ts";
+import { bare, groups, type Group } from "./groups.ts";
 import { lifted } from "./launches.ts";
 import { MARK_PARTS, markPart, type MarkPart } from "./mark.ts";
 import { toggleStart } from "../../start/start.tsx";
@@ -50,7 +51,8 @@ const outward = (edge: Edge) => (edge === "bottom" || edge === "right" ? 1 : -1)
 function activate(group: Group) {
   closeStart();
   const { windows } = group;
-  if (windows.length === 0) return launch(group.app.id);
+  const alerting = alertingApps().find((id) => bare(id) === group.key);
+  if (windows.length === 0) return alerting ? focusAlerting(alerting) : launch(group.app.id);
   const current = windows.findIndex((window) => window.activated);
   if (current === -1) return controlToplevel(windows[0]!.id, "activate");
   if (windows.length === 1) return controlToplevel(windows[0]!.id, "minimize");

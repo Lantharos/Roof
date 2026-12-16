@@ -8,11 +8,11 @@ use settings::Watcher;
 use zbus::message::Type;
 use zbus::{Connection, MatchRule, MessageStream, OwnedVariant};
 
-use super::{Brightness, session};
+use super::Brightness;
 
 pub(super) const SENSORS: &str = "net.hadess.SensorProxy";
 pub(super) const SENSORS_PATH: &str = "/net/hadess/SensorProxy";
-pub(super) const PROPERTIES: &str = "org.freedesktop.DBus.Properties";
+const PROPERTIES: &str = "org.freedesktop.DBus.Properties";
 const BUS: &str = "org.freedesktop.DBus";
 const AMBIENT_ENABLED: &str = "/com/lantharos/kestrel/power/ambient-enabled";
 
@@ -20,13 +20,10 @@ pub(crate) enum Light {
     Enabled(bool),
     Present(bool),
     Level(f64),
-    DisplaysOn(bool),
-    SessionActive(bool),
 }
 
 pub(super) fn follow(sender: Sender<Brightness>) {
     let setting = sender.clone();
-    let session = sender.clone();
     thread::Builder::new()
         .name("osd-light".into())
         .spawn(move || {
@@ -40,16 +37,6 @@ pub(super) fn follow(sender: Sender<Brightness>) {
         .spawn(move || {
             if let Err(error) = follow_setting(&setting) {
                 eprintln!("shell: automatic brightness can't follow its setting: {error}");
-            }
-        })
-        .expect("threads start");
-    thread::Builder::new()
-        .name("osd-light-session".into())
-        .spawn(move || {
-            if let Err(error) = zbus::block_on(session::follow(&session)) {
-                eprintln!(
-                    "shell: automatic brightness can't tell when the session is in front: {error}"
-                );
             }
         })
         .expect("threads start");

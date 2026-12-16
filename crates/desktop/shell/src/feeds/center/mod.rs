@@ -4,6 +4,7 @@ mod lock;
 mod markup;
 mod media;
 mod screensaver;
+mod sharing;
 mod store;
 
 use std::env;
@@ -15,6 +16,8 @@ use std::thread;
 use adler::{Feed, Update};
 use serde_json::Value;
 use zbus::Connection;
+
+pub(crate) use sharing::Sharing;
 
 use daemon::{Closed, Notifications, PATH, signal};
 use feeds::Notifier;

@@ -7,7 +7,7 @@ mod quick;
 mod status;
 mod tray;
 
-pub(crate) use center::Center;
+pub(crate) use center::{Center, Sharing};
 pub(crate) use floor::Floor;
 pub(crate) use focus::Focus;
 pub(crate) use launchers::Launchers;

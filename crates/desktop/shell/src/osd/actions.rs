@@ -5,12 +5,12 @@ use adler::{Feed, Update};
 use feeds::outbox::{Inbox, Outbox};
 use serde_json::Value;
 
-use crate::osd::brightness::{self, Brightness, Light, Shown, Step};
+use crate::osd::brightness::{self, Brightness, Shown, Step};
 use crate::osd::desktop::{accessibility, devices, launch::Launcher};
 use crate::osd::idle;
 use crate::osd::keys::Shared;
 use crate::osd::notice::{Notice, Osd};
-use crate::osd::sound::{Change, Chime, Sound, Volume};
+use crate::osd::sound::{Change, Chime, Origin, Sound, Volume};
 use crate::osd::system::{self, Ending, Job, Radio};
 use crate::overlays::Fader;
 
@@ -203,12 +203,6 @@ impl Feed for Actions {
                 }
             }
             "lockKeys" => self.lock_keys(value),
-            "displays" => {
-                let on = value["on"].as_bool().unwrap_or(true);
-                let _ = self
-                    .brightness
-                    .send(Brightness::Light(Light::DisplaysOn(on)));
-            }
             "chime" => {
                 let chime = match (value["name"].as_str(), value["notification"].as_str()) {
                     (Some("recording-started"), _) => Chime::RecordingStarted,
@@ -218,7 +212,21 @@ impl Feed for Actions {
                     (_, Some(sound)) => Chime::Notification(sound.to_owned()),
                     _ => return false,
                 };
-                let _ = self.sound.send(Sound::Chime(chime));
+                let sender = &value["sender"];
+                let sound = match sender["names"].as_array() {
+                    Some(names) => Sound::UnlessOriginPlays(
+                        chime,
+                        Origin {
+                            pid: sender["pid"].as_u64().and_then(|pid| pid.try_into().ok()),
+                            names: names
+                                .iter()
+                                .filter_map(|name| Some(name.as_str()?.to_owned()))
+                                .collect(),
+                        },
+                    ),
+                    None => Sound::Chime(chime),
+                };
+                let _ = self.sound.send(sound);
             }
             "outputs" => {
                 let shown = value
