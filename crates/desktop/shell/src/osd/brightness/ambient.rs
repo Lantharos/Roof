@@ -1,9 +1,9 @@
 use std::f64::consts::PI;
 use std::time::{Duration, Instant};
 
-use zbus::Connection;
+use zbus::{Connection, OwnedVariant};
 
-use super::light::{Light, SENSORS, SENSORS_PATH};
+use super::light::{Light, PROPERTIES, SENSORS, SENSORS_PATH};
 
 const BANDWIDTH_HZ: f64 = 0.1;
 const SEND_INTERVAL: Duration = Duration::from_millis(100);
@@ -12,6 +12,8 @@ const HEADROOM: f64 = 1.5;
 pub(super) struct Ambient {
     enabled: bool,
     present: bool,
+    displays_on: bool,
+    session_active: bool,
     claimed: bool,
     calibrate: bool,
     full_scale: f64,
@@ -26,6 +28,8 @@ impl Ambient {
         Self {
             enabled: false,
             present: false,
+            displays_on: true,
+            session_active: true,
             claimed: false,
             calibrate: true,
             full_scale: -1.0,
@@ -55,12 +59,15 @@ impl Ambient {
                 }
             }
             Light::Level(level) => return self.sample(level),
+            Light::DisplaysOn(on) => self.displays_on = on,
+            Light::SessionActive(active) => self.session_active = active,
         }
         false
     }
 
     pub(super) fn claim(&mut self, system: &Connection, controlled: bool) -> bool {
-        let wanted = controlled && self.enabled && self.present;
+        let following = controlled && self.enabled && self.present;
+        let wanted = following && self.displays_on && self.session_active;
         if wanted == self.claimed {
             return false;
         }
@@ -76,7 +83,10 @@ impl Ambient {
         if let Err(error) = asked {
             eprintln!("shell: the light sensor didn't answer {method}: {error}");
         }
-        !wanted && self.target.take().is_some()
+        if wanted {
+            return level(system).is_some_and(|level| self.sample(level));
+        }
+        !following && self.target.take().is_some()
     }
 
     fn sample(&mut self, level: f64) -> bool {
@@ -105,4 +115,16 @@ impl Ambient {
         self.target = Some(self.smoothed / 100.0);
         true
     }
+}
+
+fn level(system: &Connection) -> Option<f64> {
+    let reply = zbus::block_on(system.call_method(
+        Some(SENSORS),
+        SENSORS_PATH,
+        Some(PROPERTIES),
+        "Get",
+        &(SENSORS, "LightLevel"),
+    ))
+    .ok()?;
+    f64::try_from(reply.body().deserialize::<OwnedVariant>().ok()?).ok()
 }

@@ -22,6 +22,7 @@ export function followKeys() {
     const locks = lockKeys();
     if (locks) untrack(() => post("lockKeys", locks));
   });
+  createEffect(() => post("displays", { on: displaysOn() }));
   createEffect(() => post("outputs", outputs().map(({ name, colorMode }) => ({ name, colorMode }))));
   createEffect(() => {
     const asked = launches();
