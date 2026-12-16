@@ -1,35 +1,26 @@
 import { withScheme, type Child } from "@lantharos/adler";
 
-import { center, NotificationCenter } from "../panels/center.tsx";
 import { Apps, StartButton, type Slot } from "./dock/dock.tsx";
 import { Banners } from "../banners/banners.tsx";
-import { quick, QuickSettings } from "../panels/quick/quick.tsx";
-import { Start } from "../start/start.tsx";
-import { startShown } from "../start/state.ts";
+import { onButton } from "../panels/frame/placement.ts";
+import { PanelPopups } from "../panels/frame/popups.tsx";
 import { Layouts } from "../tray/layouts.tsx";
 import { Recording } from "../tray/recording.tsx";
 import { Tray } from "../tray/tray.tsx";
 import { panelOutput } from "./frame/anchors.ts";
+import { vertical } from "./frame/place.ts";
 import { layout } from "./frame/screens.ts";
 import { Clock } from "./widgets/clock.tsx";
 import { statusHalo } from "./ink/scope.ts";
 import { Status } from "./widgets/status.tsx";
 
-
-export function Anchored(props: { slot: Slot; children: Child; popups: () => Child }) {
+export function Anchored(props: { slot: Slot; element: string; children: Child }) {
+  const { slot } = props;
   return (
     <view style={{ align: "center" }}>
       {props.children}
-      {() => panelOutput() === props.slot.output && withScheme(null, props.popups)}
+      {vertical(slot.edge) && <PanelPopups output={slot.output} elements={[props.element]} place={() => onButton(slot.edge)} />}
     </view>
-  );
-}
-
-function Gust(props: { slot: Slot }) {
-  return (
-    <Anchored slot={props.slot} popups={() => () => startShown() && <Start />}>
-      {() => layout()?.startButton && <StartButton slot={props.slot} />}
-    </Anchored>
   );
 }
 
@@ -47,21 +38,26 @@ export function Element(props: { name: string; slot: Slot; vertical: boolean }) 
   const { slot, vertical } = props;
   switch (props.name) {
     case "gust":
-      return <Gust slot={slot} />;
+      return (
+        <Anchored slot={slot} element="gust">
+          {() => layout()?.startButton && <StartButton slot={slot} />}
+        </Anchored>
+      );
     case "dock":
       return <Apps slot={slot} />;
     case "tray":
       return <TrayElement vertical={vertical} />;
     case "status":
       return (
-        <Anchored slot={slot} popups={() => () => quick.shown() && <QuickSettings />}>
+        <Anchored slot={slot} element="status">
           <Status slot={slot} vertical={vertical} />
         </Anchored>
       );
     case "clock":
       return (
-        <Anchored slot={slot} popups={() => [() => center.shown() && <NotificationCenter />, <Banners />]}>
+        <Anchored slot={slot} element="clock">
           <Clock slot={slot} vertical={vertical} />
+          {() => panelOutput() === slot.output && withScheme(null, () => <Banners />)}
         </Anchored>
       );
     default:

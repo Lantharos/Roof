@@ -1,14 +1,14 @@
-import { createSignal, tw, type Child, type Style } from "@lantharos/adler";
+import { createSignal, outputs, tw, withScheme, type Child, type Style } from "@lantharos/adler";
 
 import { type Fade } from "./fade.ts";
-import { center, NotificationCenter } from "../../panels/center.tsx";
+import { center } from "../../panels/center.tsx";
 import { StartButton } from "../dock/dock.tsx";
 import { Banners } from "../../banners/banners.tsx";
-import { quick, QuickSettings } from "../../panels/quick/quick.tsx";
-import { Start } from "../../start/start.tsx";
-import { startShown } from "../../start/state.ts";
+import { quick } from "../../panels/quick/quick.tsx";
 import { opened, type Panel } from "../../panels/frame/panel.ts";
-import { usePanelsOn } from "../frame/anchors.ts";
+import { alongBar, centredOnScreen } from "../../panels/frame/placement.ts";
+import { PANEL_ELEMENTS, PanelPopups } from "../../panels/frame/popups.tsx";
+import { panelOutput, usePanelsOn } from "../frame/anchors.ts";
 import type { Edge } from "../frame/model.ts";
 import { Anchored } from "../elements.tsx";
 import type { TaskbarLayout } from "../frame/layout.ts";
@@ -54,27 +54,34 @@ export function StatusCorner(props: { output: number; current: TaskbarLayout; fa
     exclusiveZone: -1,
     margin: [MARGIN, MARGIN, MARGIN, MARGIN] as [number, number, number, number],
   });
+  const panelPlace = (element: string) => {
+    const width = outputs().find((screen) => screen.id === output)?.width ?? 0;
+    const middle = width - MARGIN - size()[0] / 2;
+    return element === "gust" ? centredOnScreen(current.edge, middle, width) : alongBar(current.edge, "end", { start: false, end: false });
+  };
   const row = (): Style => ({ position: "absolute", inset: [0, null, null, 0], direction: across ? "column" : "row", align: across ? (current.edge === "left" ? "start" : "end") : "stretch", gap: 8, ...props.fade.style() });
   return (
     <layer class="w-full h-full" place={place}>
       <view style={row} onLayout={(width, height) => setSize([width, height])} onScroll={scrollWorkspaces}>
-        <Anchored slot={slot} popups={() => () => startShown() && <Start />}>
+        <Anchored slot={slot} element="gust">
           {current.startButton && (
             <view style={round}>
               <StartButton slot={slot} />
             </view>
           )}
         </Anchored>
-        <Anchored slot={slot} popups={() => () => quick.shown() && <QuickSettings />}>
+        <Anchored slot={slot} element="status">
           <Pill panel={quick} output={output}>
             <StatusIcons vertical={false} gap={10} size={16} battery />
           </Pill>
         </Anchored>
-        <Anchored slot={slot} popups={() => [() => center.shown() && <NotificationCenter />, <Banners />]}>
+        <Anchored slot={slot} element="clock">
           <Pill panel={center} output={output}>
             <TimeText size={13} />
           </Pill>
+          {() => panelOutput() === output && withScheme(null, () => <Banners />)}
         </Anchored>
+        {!across && <PanelPopups output={output} elements={PANEL_ELEMENTS} place={panelPlace} />}
       </view>
     </layer>
   );

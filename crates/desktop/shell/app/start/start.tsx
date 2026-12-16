@@ -1,6 +1,6 @@
 import { createMemo, onScroll, tw, untrack } from "@lantharos/adler";
 
-import { panelGap, panelSide } from "../panels/frame/placement.ts";
+import type { PanelPlace } from "../panels/frame/placement.ts";
 import { allRows, pinnedIds, refreshApps, results } from "./apps.ts";
 import { Footer } from "./footer.tsx";
 import { Grid } from "./grid.tsx";
@@ -74,11 +74,11 @@ function scrollRows() {
   });
 }
 
-export function Start() {
+export function Start(props: { place: PanelPlace }) {
   listenToStartKeys();
   scrollRows();
   return (
-    <popup side={panelSide()} gap={panelGap()} onClose={closeStart}>
+    <popup side={props.place.side} align={props.place.align} shift={props.place.shift} gap={props.place.gap} onClose={closeStart}>
       <view style={() => (startLeaving() ? closing : shown)}>
         <view style={header}>
           <Header />

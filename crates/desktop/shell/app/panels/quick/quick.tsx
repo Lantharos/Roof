@@ -6,6 +6,7 @@ import { Scroller } from "../../../../../../app/scroller.tsx";
 import { desktop } from "../../feeds.ts";
 import { PanelFrame } from "../frame/frame.tsx";
 import { createPanel } from "../frame/panel.ts";
+import type { PanelPlace } from "../frame/placement.ts";
 import { MenuAnchor, type MenuAt } from "./anchor.tsx";
 import { Grid } from "./grid.tsx";
 import { ordered, removed, removeTile, resetTiles, restoreTile, saveOrder } from "./layout.ts";
@@ -41,7 +42,7 @@ function surfaceEntries(): MenuEntry[] {
   return entries;
 }
 
-export function QuickSettings() {
+export function QuickSettings(props: { place: PanelPlace }) {
   const [menuAt, setMenuAt] = createSignal<MenuAt | null>(null);
   const visible = createMemo(() => {
     const hidden = removed();
@@ -57,7 +58,7 @@ export function QuickSettings() {
   };
   const toggleMenu = (id: string) => setExpanded(expanded() === id ? null : id);
   return (
-    <PanelFrame panel={quick} shown={frame} leaving={leaving}>
+    <PanelFrame panel={quick} place={props.place} shown={frame} leaving={leaving}>
       <view
         class="relative flex-col min-h-0"
         onMenu={(x, y) => {

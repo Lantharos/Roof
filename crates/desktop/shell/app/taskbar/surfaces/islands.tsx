@@ -1,7 +1,9 @@
 import { createMemo, createSignal, For, outputs, type LayerPlace, type Style } from "@lantharos/adler";
 
 import { MenuAnchor, type MenuAt } from "../../panels/quick/anchor.tsx";
-import { edgeOf, SPOTS, type Edge, type Island } from "../frame/model.ts";
+import { alongBar } from "../../panels/frame/placement.ts";
+import { PanelPopups } from "../../panels/frame/popups.tsx";
+import { alongOf, edgeOf, SPOTS, type Edge, type Island } from "../frame/model.ts";
 import { layIslands, type IslandBox } from "../frame/geometry.ts";
 import type { AutoHide } from "../hiding/autohide.ts";
 import { arrival, type Fade } from "./fade.ts";
@@ -59,6 +61,11 @@ function IslandLayer(props: { output: number; index: number; island: Island; box
     ...props.fade.style(),
   });
   const surface = (): Style => ({ position: "absolute", inset: [0, 0, 0, 0], radius: metrics.radius, ...surfaceOf(current.settings, true) });
+  const touching = () => {
+    const box = props.box() ?? fallback;
+    const width = outputs().find((screen) => screen.id === output)?.width ?? 0;
+    return { start: box.x <= 0, end: box.x + box.width >= width };
+  };
   const look = (): Style => ({ width: "100%", height: "100%", radius: metrics.radius, align: "center", justify: "center", ...barHalo() });
   return (
     <layer class="w-full h-full" place={place}>
@@ -76,6 +83,7 @@ function IslandLayer(props: { output: number; index: number; island: Island; box
             const at = menuAt();
             return at && <MenuAnchor at={at} close={() => setMenuAt(null)} />;
           }}
+          {!across && <PanelPopups output={output} elements={island.elements} place={() => alongBar(edge, alongOf(island.spot), touching())} />}
         </view>
         ))}
       </view>

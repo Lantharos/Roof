@@ -3,6 +3,7 @@ import { createEffect, For, tw } from "@lantharos/adler";
 import { t } from "../../../../../app/i18n/index.ts";
 import { PanelFrame } from "./frame/frame.tsx";
 import { createPanel } from "./frame/panel.ts";
+import type { PanelPlace } from "./frame/placement.ts";
 import { Scroller } from "../../../../../app/scroller.tsx";
 import { Group } from "./notifications/group.tsx";
 import { blockBanners } from "./notifications/queue.ts";
@@ -45,9 +46,9 @@ function Notifications() {
     ];
 }
 
-export function NotificationCenter() {
+export function NotificationCenter(props: { place: PanelPlace }) {
   return (
-    <PanelFrame panel={center} shown={frame} leaving={leaving}>
+    <PanelFrame panel={center} place={props.place} shown={frame} leaving={leaving}>
       <Media />
       <Notifications />
       <view style={calendar}>

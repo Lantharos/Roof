@@ -2,6 +2,8 @@ import { createMemo, createSignal, type Accessor, type LayerPlace, type Style } 
 
 import { palette } from "../../../../../../app/palette.ts";
 import { MenuAnchor, type MenuAt } from "../../panels/quick/anchor.tsx";
+import { alongBar } from "../../panels/frame/placement.ts";
+import { PanelPopups } from "../../panels/frame/popups.tsx";
 import { ALONGS, joinedGroups, type Along, type Edge } from "../frame/model.ts";
 import { placeAlong } from "../frame/geometry.ts";
 import type { AutoHide } from "../hiding/autohide.ts";
@@ -73,6 +75,8 @@ export function BarContent(props: { output: number; current: TaskbarLayout; styl
     hover: { background: palette.hover },
   };
   const slot = { output, edge, metrics, order: [] as number[] };
+  const touching = { start: metrics.margin === 0, end: metrics.margin === 0 };
+  const panels = (along: Along) => !across && <PanelPopups output={output} elements={groups[along]} place={() => alongBar(edge, along, touching)} />;
   return (
     <view
       style={() => ({ width: "100%", height: "100%", radius: metrics.radius, clip: true, ...barHalo() })}
@@ -83,10 +87,13 @@ export function BarContent(props: { output: number; current: TaskbarLayout; styl
         {present.map((along) => (
           <view style={groupStyle(along)} onLayout={measure(along)}>
             <Group elements={groups[along]} slot={{ ...slot, order: [ALONGS.indexOf(along)] }} touch={current.touch} />
+            {along === "center" && panels("center")}
           </view>
         ))}
       </view>
       {peek > 0 && <view style={peekStyle} onHover={hoverPeek} onClick={clickPeek} />}
+      {panels("start")}
+      {panels("end")}
       {() => {
         const at = menuAt();
         return at && <MenuAnchor at={at} close={() => setMenuAt(null)} />;
