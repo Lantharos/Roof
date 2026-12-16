@@ -97,6 +97,12 @@ export interface TurnPagesPrompt {
   printer: string;
 }
 
+export interface CrashPrompt {
+  kind: "crash";
+  title: string;
+  body: string;
+}
+
 export interface HeadsetPrompt {
   kind: "headset";
   choices: HeadsetChoice[];
@@ -122,7 +128,8 @@ export type Prompt =
   | WallpaperPrompt
   | PrintPrompt
   | TurnPagesPrompt
-  | HeadsetPrompt;
+  | HeadsetPrompt
+  | CrashPrompt;
 
 export interface Desktop {
   dark: boolean;

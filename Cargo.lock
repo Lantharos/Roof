@@ -1123,7 +1123,7 @@ dependencies = [
 [[package]]
 name = "kestrel-protocols"
 version = "0.1.0"
-source = "git+https://github.com/Lantharos/Kestrel#aca89d36562538aefb80b36ade576948007e15b5"
+source = "git+https://github.com/Lantharos/Kestrel#300e9a95b84d2e8f242c4c378554c5f8946dccb8"
 dependencies = [
  "bitflags",
  "wayland-backend",
@@ -1973,6 +1973,23 @@ dependencies = [
  "adler",
  "roof-settings",
  "serde_json",
+ "zbus",
+]
+
+[[package]]
+name = "roof-system"
+version = "0.1.0"
+dependencies = [
+ "adler",
+ "async-process",
+ "futures-lite",
+ "kestrel-protocols",
+ "libc",
+ "roof-settings",
+ "roof-status",
+ "serde_json",
+ "wayland-client",
+ "wayland-protocols",
  "zbus",
 ]
 

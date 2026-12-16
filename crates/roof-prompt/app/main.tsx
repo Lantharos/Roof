@@ -4,6 +4,7 @@ import { followScheme } from "../../../app/scheme.ts";
 import { desktop, prompt, type Prompt } from "./feeds.ts";
 import { Access } from "./access.tsx";
 import { Capture } from "./capture.tsx";
+import { Crash } from "./crash.tsx";
 import { Headset } from "./headset.tsx";
 import { Pick } from "./pick.tsx";
 import { Account } from "./portal/account.tsx";
@@ -49,6 +50,8 @@ function Shown(props: { prompt: Prompt }) {
       return <TurnPages printer={shown.printer} />;
     case "headset":
       return <Headset prompt={shown} />;
+    case "crash":
+      return <Crash prompt={shown} />;
   }
 }
 

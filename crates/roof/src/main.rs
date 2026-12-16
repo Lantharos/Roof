@@ -6,7 +6,7 @@ use std::io;
 use part::Part;
 use rustix::process::{WaitOptions, wait};
 
-const SURFACES: [&str; 7] = [
+const PARTS: [&str; 8] = [
     "roof-wallpaper",
     "roof-taskbar",
     "roof-keyboard",
@@ -14,6 +14,7 @@ const SURFACES: [&str; 7] = [
     "roof-osd",
     "roof-windows",
     "roof-guard",
+    "roof-system",
 ];
 
 fn main() -> io::Result<()> {
@@ -21,9 +22,9 @@ fn main() -> io::Result<()> {
         .parent()
         .expect("an executable lives in a folder")
         .to_owned();
-    let mut parts: Vec<Part> = SURFACES
+    let mut parts: Vec<Part> = PARTS
         .iter()
-        .map(|surface| Part::start(here.join(surface), &[]))
+        .map(|part| Part::start(here.join(part), &[]))
         .chain([Part::start("ibus".into(), &["start", "--type", "wayland"])])
         .collect::<io::Result<_>>()?;
     while !parts.is_empty() {
