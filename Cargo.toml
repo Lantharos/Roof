@@ -24,6 +24,7 @@ luft-daylight = { git = "https://github.com/Lantharos/Luft" }
 luft-i18n = { git = "https://github.com/Lantharos/Luft" }
 rustix = { version = "1.1", features = ["event", "fs", "pipe", "process"] }
 futures-lite = "2"
+gstreamer = "0.25"
 luft-identity = { git = "https://github.com/Lantharos/Luft" }
 luft-shelter = { git = "https://github.com/Lantharos/Luft" }
 kestrel-protocols = { git = "https://github.com/Lantharos/Kestrel", features = ["client"] }

@@ -1,3 +1,4 @@
+mod capture;
 mod feeds;
 mod osd;
 mod overlays;
@@ -16,7 +17,8 @@ static L10N: Localizer = localizer!(
         "osd",
         "switchers",
         "session",
-        "shell"
+        "shell",
+        "capture"
     ]
 );
 
@@ -25,6 +27,7 @@ fn main() -> Result<(), adler::Error> {
     let (outbox, inbox) = outbox::channel()?;
     let dim = overlays::Dim::start()?;
     let notices = osd::Osd::start(outbox.clone())?;
+    let capture = capture::Capture::start(notices.clone())?;
     let keys = osd::KeysFeed::new()?;
     let (dictation, speech) = osd::DictationFeed::connect()?;
     let sound = osd::sound::start(notices.clone())?;
@@ -71,6 +74,7 @@ fn main() -> Result<(), adler::Error> {
             Box::new(overlays::Session::start()?),
             Box::new(alerts),
             Box::new(dim),
+            Box::new(capture),
         ],
     )
 }

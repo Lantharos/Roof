@@ -7,6 +7,7 @@ import { quick, QuickSettings } from "../panels/quick/quick.tsx";
 import { Start } from "../start/start.tsx";
 import { startShown } from "../start/state.ts";
 import { Layouts } from "../tray/layouts.tsx";
+import { Recording } from "../tray/recording.tsx";
 import { Tray } from "../tray/tray.tsx";
 import { panelOutput } from "./frame/anchors.ts";
 import { layout } from "./frame/screens.ts";
@@ -35,6 +36,7 @@ function Gust(props: { slot: Slot }) {
 function TrayElement(props: { vertical: boolean }) {
   return (
     <view style={() => ({ direction: props.vertical ? "column" : "row", align: "center", ...statusHalo() })}>
+      <Recording />
       <Layouts />
       <Tray />
     </view>

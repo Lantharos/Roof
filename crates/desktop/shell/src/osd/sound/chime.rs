@@ -16,6 +16,7 @@ const EVENT_SOUNDS: &str = "/org/gnome/desktop/sound/event-sounds";
 const FEEDBACK: &str = "/com/lantharos/kestrel/sounds/volume-feedback";
 const RECORDING: &str = "/com/lantharos/kestrel/sounds/recording";
 const NOTIFICATIONS: &str = "/com/lantharos/kestrel/sounds/notifications";
+const SCREENSHOTS: &str = "/com/lantharos/kestrel/sounds/screenshots";
 const LOUDNESS: &str = "/com/lantharos/kestrel/sounds/volume";
 const AUDIBLE_BELL: &str = "/org/gnome/desktop/wm/preferences/audible-bell";
 
@@ -25,6 +26,7 @@ pub(crate) enum Chime {
     RecordingStarted,
     RecordingStopped,
     Bell,
+    Screenshot,
     Warning,
     Notification(String),
 }
@@ -36,6 +38,7 @@ impl Chime {
             Self::RecordingStarted => "recording-started",
             Self::RecordingStopped => "recording-stopped",
             Self::Bell => "dialog-error",
+            Self::Screenshot => "screen-capture",
             Self::Warning => "dialog-warning",
             Self::Notification(sound) => sound,
         }
@@ -61,6 +64,7 @@ impl Chime {
             Self::Volume => FEEDBACK,
             Self::RecordingStarted | Self::RecordingStopped => RECORDING,
             Self::Bell => AUDIBLE_BELL,
+            Self::Screenshot => SCREENSHOTS,
             Self::Warning => EVENT_SOUNDS,
             Self::Notification(_) => NOTIFICATIONS,
         };

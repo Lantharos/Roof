@@ -16,6 +16,10 @@ pub struct Keys {
     pub switch_group: Vec<String>,
     pub switch_group_backward: Vec<String>,
     pub close_in_switcher: Vec<String>,
+    pub screenshot_ui: Vec<String>,
+    pub screen_recording_ui: Vec<String>,
+    pub screenshot_window: Vec<String>,
+    pub screenshot: Vec<String>,
 }
 
 impl Keys {
@@ -68,6 +72,10 @@ impl Keys {
                 &["<Shift><Super>Above_Tab", "<Shift><Alt>Above_Tab"],
             ),
             close_in_switcher: keys("switcher-close-window", &["<Alt>w"]),
+            screenshot_ui: keys("show-screenshot-ui", &["Print", "<Super><Shift>s"]),
+            screen_recording_ui: keys("show-screen-recording-ui", &["<Ctrl><Shift><Alt>R"]),
+            screenshot_window: keys("screenshot-window", &["<Alt>Print"]),
+            screenshot: keys("screenshot", &["<Shift>Print"]),
         }
     }
 }

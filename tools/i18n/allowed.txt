@@ -36,4 +36,16 @@ crates/security/guard/src/service/polkit.rs	Only polkit asks for confirmation
 crates/security/guard/src/service/polkit.rs	The prompt was dismissed
 crates/security/prompt/app/print/paper.ts	Monarch
 crates/system/notices/src/memory/mod.rs	Only kestrel-settings can report low memory
+crates/system/screencast/src/recorder/mod.rs	All pipelines failed to start
+crates/system/screencast/src/recorder/mod.rs	Stopped before recording started
+crates/system/screencast/src/recorder/mod.rs	The recording ended
+crates/system/screencast/src/recorder/mod.rs	The recording was deleted or moved
+crates/system/screencast/src/recorder/mod.rs	Timed out finishing the recording
+crates/system/screencast/src/recorder/mod.rs	Unexpected EOS message
+crates/system/screencast/src/service.rs	Only the desktop can record the screen here
+crates/system/screencast/src/service.rs	Saving to disk is disabled
+crates/system/screencast/src/service.rs	Service is already recording
+crates/system/screencast/src/service.rs	Stopped before recording started
+crates/system/screencast/src/service.rs	The recorder crashed
+crates/system/screencast/src/service.rs	Your organization turned off screen recording
 crates/system/status/src/peer.rs	The caller is unknown

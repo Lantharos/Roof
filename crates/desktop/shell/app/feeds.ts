@@ -55,6 +55,10 @@ export interface Keys {
   notifications: string[];
   quick: string[];
   search: string[];
+  screenshotUi: string[];
+  screenRecordingUi: string[];
+  screenshotWindow: string[];
+  screenshot: string[];
 }
 
 export interface Account {

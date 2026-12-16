@@ -11,5 +11,5 @@ mod system;
 pub(crate) use actions::Actions;
 pub(crate) use dictation::DictationFeed;
 pub(crate) use keys::KeysFeed;
-pub(crate) use notice::Osd;
+pub(crate) use notice::{Notice, Osd};
 pub(crate) use sound::{Chime, Sound};

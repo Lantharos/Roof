@@ -56,6 +56,10 @@ impl Feed for DesktopFeed {
                     "switchGroup": settings.keys.switch_group,
                     "switchGroupBackward": settings.keys.switch_group_backward,
                     "closeInSwitcher": settings.keys.close_in_switcher,
+                    "screenshotUi": settings.keys.screenshot_ui,
+                    "screenRecordingUi": settings.keys.screen_recording_ui,
+                    "screenshotWindow": settings.keys.screenshot_window,
+                    "screenshot": settings.keys.screenshot,
                 },
                 "layouts": settings.layouts,
                 "layoutNames": settings.layout_names.iter().map(|named| json!({
