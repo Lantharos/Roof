@@ -1,6 +1,8 @@
 mod mask;
 mod names;
 mod place;
+mod raster;
+mod sampling;
 
 use std::collections::{HashMap, HashSet};
 use std::env;
@@ -13,12 +15,13 @@ use std::thread;
 use std::time::{Duration, UNIX_EPOCH};
 
 use adler::{Image, InstalledApp, installed_apps};
+use raster::Raster;
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use rustix::fs::inotify::{self, CreateFlags, WatchFlags};
 
 const GLYPH_SIZE: usize = 96;
-const DERIVED_FILL: f32 = 0.86;
-const DERIVED_OVERSAMPLE: u32 = 4;
+const DERIVED_FILL: f64 = 0.86;
+const DERIVED_OVERSAMPLE: usize = 4;
 const SETTLE: Duration = Duration::from_secs(2);
 const SOURCES: &str = ".sources.json";
 const LAYERS: &str = ".success { fill: #000 !important }
@@ -115,28 +118,32 @@ impl Source {
     }
 
     fn render(&self) -> Result<Vec<u8>, adler::Error> {
-        let pixels = GLYPH_SIZE as u32;
         let symbolic = |svg: &[u8]| -> Result<Vec<u8>, adler::Error> {
-            let image = Image::styled_svg(svg, pixels, LAYERS)?;
+            let image = Image::styled_svg(svg, GLYPH_SIZE as u32, LAYERS)?;
             Ok(place::place(
-                &mask::symbolic(&image),
-                GLYPH_SIZE as f32,
+                &mask::symbolic(&Raster::of(&image)),
+                GLYPH_SIZE as f64,
                 GLYPH_SIZE,
             ))
         };
         Ok(match self {
             Self::Glyph(path) => symbolic(&fs::read(path)?)?,
             Self::Shipped(_, svg) => symbolic(svg)?,
-            Self::Derived(path) => {
-                let image = Image::open(path, pixels * DERIVED_OVERSAMPLE)?;
-                place::place(
-                    &mask::derived(&image),
-                    GLYPH_SIZE as f32 * DERIVED_FILL,
-                    GLYPH_SIZE,
-                )
-            }
+            Self::Derived(path) => place::place(
+                &mask::derived(&derived_source(path)?),
+                GLYPH_SIZE as f64 * DERIVED_FILL,
+                GLYPH_SIZE,
+            ),
         })
     }
+}
+
+fn derived_source(path: &Path) -> Result<Raster, adler::Error> {
+    let pixels = GLYPH_SIZE * DERIVED_OVERSAMPLE;
+    if path.extension().is_some_and(|extension| extension == "png") {
+        return Ok(Raster::open(path)?.fitted(pixels));
+    }
+    Ok(Raster::of(&Image::open(path, pixels as u32)?))
 }
 
 fn sync(directory: &Path) -> Result<(), adler::Error> {
