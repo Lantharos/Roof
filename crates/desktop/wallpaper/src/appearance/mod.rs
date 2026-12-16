@@ -8,7 +8,6 @@ use std::collections::HashMap;
 use std::process::{Command, Stdio};
 use std::thread;
 
-use adler::Image;
 use settings::Snapshot;
 
 use service::Service;
@@ -54,10 +53,11 @@ impl Appearance {
         })
     }
 
-    pub(crate) fn sample(&mut self, image: Option<&Image>) {
-        let samples = image
-            .map(|image| tones::samples(image.width, image.height, &image.pixels))
-            .unwrap_or_default();
+    pub(crate) fn sample(&mut self, (width, height): (u32, u32), bgra: &[u8]) {
+        let mut samples = tones::samples(width, height, bgra);
+        for pixel in &mut samples {
+            pixel.swap(0, 2);
+        }
         self.wallpaper_chroma = cast::wallpaper_chroma(&samples, GRID as usize);
         self.wallpaper = Some(
             wallpaper_seeds(&samples)

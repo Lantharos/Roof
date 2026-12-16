@@ -44,6 +44,18 @@ impl Snapshot {
         read!(self, key, Vec<String>)
     }
 
+    pub fn time(&self, key: &str) -> Option<i64> {
+        read!(self, key, i64)
+    }
+
+    pub fn point(&self, key: &str) -> Option<(f64, f64)> {
+        read!(self, key, (f64, f64))
+    }
+
+    pub fn points(&self, key: &str) -> std::collections::HashMap<String, (f64, f64)> {
+        read!(self, key, std::collections::HashMap<String, (f64, f64)>).unwrap_or_default()
+    }
+
     pub fn pairs(&self, key: &str) -> Vec<(String, String)> {
         read!(self, key, std::collections::HashMap<String, String>)
             .map(|pairs| pairs.into_iter().collect())
