@@ -2,11 +2,10 @@ use std::thread;
 
 use async_io::Async;
 use futures_lite::{StreamExt, future};
+use luft_i18n::Localizer;
 use roof_settings::Watcher;
 use roof_status::bus::property;
 use zbus::{Connection, MatchRule, MessageStream, OwnedObjectPath};
-
-use luft_i18n::Localizer;
 
 use crate::{Chosen, Locale};
 
@@ -26,6 +25,7 @@ pub fn follow(mut changed: impl FnMut(&Chosen) + Send + 'static) {
 }
 
 pub fn translate(localizer: &'static Localizer) {
+    localizer.use_locale(Locale::of(&Chosen::default()).language);
     follow(|chosen| localizer.use_locale(Locale::of(chosen).language));
 }
 

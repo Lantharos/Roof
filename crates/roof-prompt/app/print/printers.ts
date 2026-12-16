@@ -1,3 +1,4 @@
+import { t } from "../../../../app/i18n/index.ts";
 import type { PageChoice } from "./choices.ts";
 
 export interface Printer {
@@ -40,8 +41,8 @@ export interface PrintDetails {
 }
 
 export function status(printer: Printer): string {
-  if (!printer.accepting) return "Not taking documents right now";
-  return printer.paused ? "Paused" : printer.location;
+  if (!printer.accepting) return t("print-printer-not-accepting");
+  return printer.paused ? t("print-printer-paused") : printer.location;
 }
 
 export function pageChoices(details: PrintDetails, printer: Printer): PageChoice[] {

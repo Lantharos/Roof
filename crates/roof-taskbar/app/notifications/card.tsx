@@ -1,5 +1,6 @@
 import { createSignal, For, tw } from "@lantharos/adler";
 
+import { t } from "../../../../app/i18n/index.ts";
 import { Glyph } from "../glyph.tsx";
 import { Field } from "./field.tsx";
 import { activate, invoke, reply, type Notice } from "./store.ts";
@@ -13,7 +14,7 @@ const cardStyle = tw("flex-col gap-0.5");
 
 function Reply(props: { notice: Notice; done: () => void }) {
   const field = Field({
-    placeholder: props.notice.reply?.placeholder || "Write a reply",
+    placeholder: props.notice.reply?.placeholder || t("messages-reply-placeholder"),
     submit: (text) => reply(props.notice, text),
     cancel: props.done,
   });
@@ -40,7 +41,7 @@ function Actions(props: { notice: () => Notice; close: () => void }) {
             [
               props.notice().reply && (
                 <view style={actionButton} onClick={() => setReplying(true)}>
-                  <view class="text-[13px] text-ink">{props.notice().reply!.label || "Reply"}</view>
+                  <view class="text-[13px] text-ink">{props.notice().reply!.label || t("messages-reply")}</view>
                 </view>
               ),
               <For each={() => props.notice().actions} by={(action) => action.key}>

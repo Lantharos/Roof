@@ -1,3 +1,5 @@
+import { formats, t } from "../../../../app/i18n/index.ts";
+
 export interface Paper {
   readonly keyword: string;
   readonly name: string;
@@ -24,11 +26,11 @@ const CODES: Record<string, string> = {
 };
 
 const NAMED: Record<string, string> = {
-  na_letter: "Letter",
-  na_legal: "Legal",
-  na_executive: "Executive",
-  na_ledger: "Tabloid",
-  na_invoice: "Statement",
+  na_letter: "print-paper-letter",
+  na_legal: "print-paper-legal",
+  na_executive: "print-paper-executive",
+  na_ledger: "print-paper-tabloid",
+  na_invoice: "print-paper-statement",
 };
 
 const ENVELOPES: Record<string, string> = {
@@ -40,14 +42,17 @@ const ENVELOPES: Record<string, string> = {
 };
 
 function dimensions(width: number, height: number, unit: Unit): string {
-  const plain = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
-  const measured = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1, style: "unit", unit: INTL_UNITS[unit] });
+  const plain = new Intl.NumberFormat(formats(), { maximumFractionDigits: 1 });
+  const measured = new Intl.NumberFormat(formats(), { maximumFractionDigits: 1, style: "unit", unit: INTL_UNITS[unit] });
   return `${plain.format(width)} × ${measured.format(height)}`;
 }
 
 function paperName(base: string, width: number, height: number, unit: Unit): string {
-  if (ENVELOPES[base]) return `Envelope ${ENVELOPES[base]}`;
-  return NAMED[base] ?? CODES[base] ?? dimensions(width, height, unit);
+  const envelope = ENVELOPES[base];
+  if (envelope) return t("print-paper-envelope", { size: envelope });
+  const named = NAMED[base];
+  if (named) return t(named);
+  return CODES[base] ?? dimensions(width, height, unit);
 }
 
 export function paper(keyword: string): Paper | null {

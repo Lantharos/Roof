@@ -6,8 +6,7 @@ import { hardCoded } from "./strings.ts";
 
 const ROOT = join(import.meta.dir, "../..");
 const LOCALES = join(ROOT, "locales");
-const SHARED = "app";
-const SHARED_FILES = ["shell"];
+const SHARED: Record<string, string[]> = { app: ["shell"], "app/sign-in": ["sign-in", "shell"] };
 const SOURCE_FILE = /\.(ts|tsx|rs)$/;
 const LOCALIZER = /localizer!\(\s*"[^"]*",\s*\[([^\]]*)\]/;
 const ID = `([a-z][a-z0-9-]*)(?:\\.[a-z][a-z0-9-]*)?`;
@@ -16,10 +15,10 @@ const REFERENCES = [new RegExp(`(?<![\\w.$])t\\(\\s*["'\`]${ID}["'\`]`, "g"), ne
 const problems: string[] = [];
 const path = (file: string) => relative(ROOT, file);
 
-function walk(folder: string): string[] {
-  if (!existsSync(folder)) return [];
+function walk(folder: string, skip = new Set<string>()): string[] {
+  if (!existsSync(folder) || skip.has(folder)) return [];
   if (!statSync(folder).isDirectory()) return SOURCE_FILE.test(folder) ? [folder] : [];
-  return readdirSync(folder).flatMap((name) => (name === "node_modules" ? [] : walk(join(folder, name))));
+  return readdirSync(folder).flatMap((name) => (name === "node_modules" ? [] : walk(join(folder, name), skip)));
 }
 
 function entries(file: string): (Message | Term)[] {
@@ -78,7 +77,11 @@ const parts = readdirSync(join(ROOT, "crates")).map((crate) => {
   const files = declared ? [...declared.matchAll(/"([^"]+)"/g)].map((match) => match[1]!) : [];
   return { sources, files };
 });
-parts.push({ sources: walk(join(ROOT, SHARED)), files: SHARED_FILES });
+const sharedFolders = new Set(Object.keys(SHARED).map((folder) => join(ROOT, folder)));
+for (const [folder, files] of Object.entries(SHARED)) {
+  const root = join(ROOT, folder);
+  parts.push({ sources: walk(root, new Set([...sharedFolders].filter((other) => other !== root))), files });
+}
 
 const allowed = new Set(readFileSync(join(import.meta.dir, "allowed.txt"), "utf8").split("\n").filter(Boolean));
 for (const { sources, files } of parts) {

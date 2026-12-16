@@ -1,5 +1,6 @@
 import { createSignal, onKey, post, spawn, type Child } from "@lantharos/adler";
 
+import { t } from "../../../../app/i18n/index.ts";
 import { Dialog, type Choice } from "../dialog.tsx";
 import type { PrintPrompt } from "../feeds.ts";
 import { List, Row } from "../portal/rows.tsx";
@@ -64,21 +65,21 @@ function Printing(props: { details: PrintDetails; title: string }) {
   });
 
   const formChoices: Choice[] = [
-    { label: "Cancel", pick: () => post("answer", {}) },
+    { label: t("portal-cancel"), pick: () => post("answer", {}) },
     {
-      label: details.acceptLabel || "Print",
+      label: details.acceptLabel || t("print-accept"),
       enabled: () => ready(choices()),
       pick: () => post("answer", { choices: answered(choices()) }),
     },
   ];
-  const back: Choice[] = [{ label: "Back", pick: () => setPicking(null) }];
+  const back: Choice[] = [{ label: t("print-back"), pick: () => setPicking(null) }];
   return (
     <Dialog icon="printer" title={props.title} size="wide" choices={() => (picking() ? back : formChoices)}>
       {() => {
         const shown = picking();
         if (shown === "printer") {
           return (
-            <Picker title="Printer">
+            <Picker title={t("print-printer")}>
               {details.printers.map((printer) => (
                 <Row
                   picture={<PrinterGlyph />}
@@ -94,7 +95,7 @@ function Printing(props: { details: PrintDetails; title: string }) {
         }
         if (shown === "paper") {
           return (
-            <Picker title="Paper">
+            <Picker title={t("print-paper")}>
               {papers(choices().printer.media).map((paper) => (
                 <Row
                   title={paper.name}
@@ -131,18 +132,18 @@ function Printing(props: { details: PrintDetails; title: string }) {
 
 export function Print(props: { prompt: PrintPrompt }) {
   const { details } = props.prompt;
-  const title = details.appName ? `Print from ${details.appName}` : "Print";
+  const title = details.appName ? t("print-title-from-app", { appName: details.appName }) : t("print-title");
   if (details.printers.length) return <Printing details={details} title={title} />;
   return (
     <Dialog
       icon="printer"
       title={title}
-      description="No printers were found. You can add one in Settings."
+      description={t("print-no-printers")}
       size="wide"
       choices={[
-        { label: "Cancel", pick: () => post("answer", {}) },
+        { label: t("portal-cancel"), pick: () => post("answer", {}) },
         {
-          label: "Printer settings",
+          label: t("print-open-settings"),
           pick: () => {
             spawn("xdg-open", "kestrel-settings:printers");
             post("answer", {});
@@ -158,11 +159,11 @@ export function TurnPages(props: { printer: string }) {
   return (
     <Dialog
       icon="printer"
-      title="Turn the pages over"
-      description={`When ${props.printer} has finished, put the pages back in the paper tray so their blank sides get printed, with the first page going in first.`}
+      title={t("print-turn-pages-title")}
+      description={t("print-turn-pages-description", { printer: props.printer })}
       choices={[
-        { label: "Cancel", pick: () => answer(false) },
-        { label: "Print the other side", pick: () => answer(true) },
+        { label: t("portal-cancel"), pick: () => answer(false) },
+        { label: t("print-turn-pages-continue"), pick: () => answer(true) },
       ]}
     />
   );

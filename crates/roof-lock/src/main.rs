@@ -14,7 +14,7 @@ use notices::Notices;
 use osd::Osd;
 use session::Session;
 
-static L10N: Localizer = localizer!("../../locales", ["lock", "shell"]);
+static L10N: Localizer = localizer!("../../locales", ["lock", "sign-in", "shell"]);
 
 fn main() -> Result<(), adler::Error> {
     let person = Person::current().ok_or("this account has no name")?;

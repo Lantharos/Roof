@@ -8,6 +8,7 @@ mod updates;
 use std::env;
 use std::thread;
 
+use roof_i18n::{Localizer, localizer};
 use zbus::Connection;
 
 use crashes::CrashReports;
@@ -39,7 +40,10 @@ where
     Ok(())
 }
 
+static L10N: Localizer = localizer!("../../locales", ["system", "shell"]);
+
 fn main() -> Result<(), Error> {
+    roof_i18n::translate(&L10N);
     let session = zbus::block_on(Connection::session())?;
     let notices = zbus::block_on(Notices::follow(session.clone()))?;
     let windows = Windows::default();

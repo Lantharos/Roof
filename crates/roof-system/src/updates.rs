@@ -26,17 +26,11 @@ pub(crate) async fn follow(system: &Connection, notices: &Notices) -> zbus::Resu
             notices.withdraw(shown).await;
         }
         let (title, body) = if ready {
-            (
-                "Updates are ready to install",
-                "Restart when it suits you to install them.",
-            )
+            ("updates-ready-title", "updates-ready-body")
         } else {
-            (
-                "System updates are available",
-                "Open Settings to download and install them.",
-            )
+            ("updates-available-title", "updates-available-body")
         };
-        let mut notice = Notice::new(title, body, ICON);
+        let mut notice = Notice::new(crate::L10N.t(title), crate::L10N.t(body), ICON);
         notice.clicked = Some(Action::OpenSettings("system"));
         shown = notices.show(notice, 0).await;
     }

@@ -68,15 +68,20 @@ pub(crate) async fn follow(system: &Connection, notices: &Notices) -> zbus::Resu
         };
         if MOVING.contains(&previous.as_str()) {
             let told = match now.as_str() {
-                "" => Some(("Luft has moved", "It now has all the space it was given.")),
+                "" => Some(("health-luft-moved-title", "health-luft-moved-body")),
                 "paused" => Some((
-                    "Luft couldn’t finish moving",
-                    "It carries on the next time the computer starts.",
+                    "health-luft-move-paused-title",
+                    "health-luft-move-paused-body",
                 )),
                 _ => None,
             };
             if let Some((title, body)) = told {
-                notices.show(Notice::new(title, body, ICON), 0).await;
+                notices
+                    .show(
+                        Notice::new(crate::L10N.t(title), crate::L10N.t(body), ICON),
+                        0,
+                    )
+                    .await;
             }
         }
         previous = now;

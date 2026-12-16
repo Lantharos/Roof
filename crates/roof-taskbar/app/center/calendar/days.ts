@@ -1,3 +1,5 @@
+import { formats } from "../../../../../app/i18n/index.ts";
+
 const DAY_MS = 86_400_000;
 const EPOCH_WEEKDAY = 4;
 
@@ -18,7 +20,7 @@ export function isoWeek(date: Date): number {
 }
 
 export function localWeekStart(): number {
-  const locale = new Intl.Locale(Intl.DateTimeFormat().resolvedOptions().locale) as Intl.Locale & {
+  const locale = new Intl.Locale(formats()) as Intl.Locale & {
     getWeekInfo?: () => { firstDay: number };
     weekInfo?: { firstDay: number };
   };

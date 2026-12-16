@@ -1,5 +1,6 @@
 import { createMemo, createSignal, For, tw, untrack } from "@lantharos/adler";
 
+import { t } from "../../../../app/i18n/index.ts";
 import { Glyph } from "../glyph.tsx";
 import { Card } from "./card.tsx";
 import { dismiss, type Group as GroupData, type Notice } from "./store.ts";
@@ -38,7 +39,7 @@ export function Group(props: { group: () => GroupData; close: () => void }) {
         {() =>
           hidden() > 0 && (
             <view style={moreButton} onClick={() => setExpanded(!expanded())}>
-              <view class="text-xs text-ink">{() => (expanded() ? "Show less" : `${hidden()} more`)}</view>
+              <view class="text-xs text-ink">{() => (expanded() ? t("notifications-show-less") : t("notifications-more", { count: hidden() }))}</view>
             </view>
           )
         }

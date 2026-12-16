@@ -1,5 +1,6 @@
 use std::os::fd::OwnedFd;
 
+use roof_i18n::t;
 use zbus::Connection;
 use zbus::OwnedFd as BusFd;
 
@@ -10,7 +11,12 @@ pub(super) async fn inhibit(connection: &Connection) -> Option<OwnedFd> {
             "/org/freedesktop/login1",
             Some("org.freedesktop.login1.Manager"),
             "Inhibit",
-            &("idle", "Roof", "Keep awake", "block"),
+            &(
+                "idle",
+                "Roof",
+                t!(crate::L10N, "quick-settings-awake-reason"),
+                "block",
+            ),
         )
         .await
         .ok()?;

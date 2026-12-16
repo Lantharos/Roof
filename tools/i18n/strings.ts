@@ -5,8 +5,11 @@ export interface Finding {
   text: string;
 }
 
-const PROSE = /^[A-Z][\p{Ll}’']+(?:[ ,][^\s]+)+[.!?…:]?$|^[A-Z][\p{Ll}’']+[.!?…]$/u;
+const PROSE = /^[A-Z][\p{L}’'-]*\p{Ll}(?:[ ,][^\s]+)+[.!?…:]?$|^[A-Z][\p{Ll}’']+[.!?…]$|^\d+ \p{Ll}{2,}$/u;
+const WORD = /^[A-Z][\p{Ll}’']+$/u;
+const KEY_NAMES = new Set(["Up", "Down", "Left", "Right", "Return", "Tab", "Escape", "Home", "End", "Delete", "Insert", "Prior", "Next"]);
 const LETTER = /\p{L}/u;
+const SHOWN_AS = new Set(["Property.value", "ConditionalExpression.consequent", "ConditionalExpression.alternate", "ReturnStatement.argument", "LogicalExpression.right", "ArrowFunctionExpression.body", "JSXExpressionContainer.expression"]);
 const UI_KEYS = new Set(["title", "label", "text", "subtitle", "description", "placeholder", "tooltip", "message", "body", "heading", "hint", "confirm", "cancel"]);
 const QUIET_CALLS = /^(?:console\.\w+|Error|TypeError|RangeError)$/;
 
@@ -37,14 +40,14 @@ function keyName(node: Node): string | null {
 export function scriptStrings(file: string, content: string): Finding[] {
   const found: Finding[] = [];
   const add = (node: Node, text: string) => found.push({ line: lineAt(content, node.start), text });
-  const visit = (node: unknown, quiet: boolean) => {
-    if (Array.isArray(node)) return node.forEach((child) => visit(child, quiet));
+  const visit = (node: unknown, quiet: boolean, place = "") => {
+    if (Array.isArray(node)) return node.forEach((child) => visit(child, quiet, place));
     if (!node || typeof node !== "object" || typeof (node as Node).type !== "string") return;
     const current = node as Node;
     if (current.type === "ImportDeclaration" || current.type === "ExportAllDeclaration" || current.type === "TSLiteralType") return;
     const silenced = quiet || ((current.type === "CallExpression" || current.type === "NewExpression") && QUIET_CALLS.test(callee(current)));
     const text = textOf(current);
-    if (text !== null && !silenced && PROSE.test(text)) add(current, text);
+    if (text !== null && !silenced && (PROSE.test(text) || (WORD.test(text) && SHOWN_AS.has(place) && !KEY_NAMES.has(text)))) add(current, text);
     if (current.type === "JSXText") {
       const trimmed = (current.value as string).trim();
       if (LETTER.test(trimmed)) add(current, trimmed);
@@ -58,7 +61,7 @@ export function scriptStrings(file: string, content: string): Finding[] {
       const shown = textOf(current.value as Node);
       if (shown && /^[A-Z]/.test(shown) && !PROSE.test(shown)) add(current.value as Node, shown);
     }
-    for (const [key, child] of Object.entries(current)) if (key !== "type") visit(child, silenced);
+    for (const [key, child] of Object.entries(current)) if (key !== "type") visit(child, silenced, `${current.type}.${key}`);
   };
   visit(parseSync(file, content).program, false);
   return found;

@@ -1,5 +1,6 @@
 import { createSignal, post, tw } from "@lantharos/adler";
 
+import { t } from "../../../../app/i18n/index.ts";
 import type { MenuEntry } from "../../../../app/menu/entries.ts";
 import { Menu } from "../../../../app/menu/menu.tsx";
 import { tray, trayMenu, type TrayEntry, type TrayItem } from "../feeds.ts";
@@ -55,7 +56,7 @@ function itemEntry(item: TrayItem): MenuEntry {
       if (!menu) return undefined;
       const list = entries(item.id, menu);
       if (item.onlyMenu) return list;
-      return [{ label: `Open ${item.title}`, run: activate }, ...(list.length > 0 ? ["separator" as const, ...list] : [])];
+      return [{ label: t("tray-open-app", { appName: item.title }), run: activate }, ...(list.length > 0 ? ["separator" as const, ...list] : [])];
     },
   };
 }

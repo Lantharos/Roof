@@ -3,6 +3,8 @@ use std::io::{ErrorKind, Read, Write};
 use std::os::unix::fs::OpenOptionsExt;
 use std::time::{Duration, Instant};
 
+use roof_i18n::t;
+
 use crate::notice::{Notice, Osd};
 
 const DEVICE: &str = "/dev/rfkill";
@@ -64,17 +66,29 @@ fn toggle(osd: &Osd, radio: Radio) -> std::io::Result<()> {
     if relevant.iter().all(|switch| switch.hard) {
         osd.show(Notice::labelled(
             "airplane-mode",
-            "Airplane mode is on (hardware switch)",
+            t!(crate::L10N, "media-keys-airplane-mode-hardware"),
         ));
         return Ok(());
     }
     let blocked = !relevant.iter().all(|switch| switch.soft);
     device.write_all(&[0, 0, 0, 0, kind, CHANGE_ALL, u8::from(blocked), 0])?;
     let (icon, label) = match (radio, blocked) {
-        (Radio::All, true) => ("airplane-mode", "Airplane mode on"),
-        (Radio::All, false) => ("network-wireless-signal-excellent", "Airplane mode off"),
-        (Radio::Bluetooth, true) => ("bluetooth-disabled", "Bluetooth off"),
-        (Radio::Bluetooth, false) => ("bluetooth-active", "Bluetooth on"),
+        (Radio::All, true) => (
+            "airplane-mode",
+            t!(crate::L10N, "media-keys-airplane-mode-on"),
+        ),
+        (Radio::All, false) => (
+            "network-wireless-signal-excellent",
+            t!(crate::L10N, "media-keys-airplane-mode-off"),
+        ),
+        (Radio::Bluetooth, true) => (
+            "bluetooth-disabled",
+            t!(crate::L10N, "media-keys-bluetooth-off"),
+        ),
+        (Radio::Bluetooth, false) => (
+            "bluetooth-active",
+            t!(crate::L10N, "media-keys-bluetooth-on"),
+        ),
     };
     osd.show(Notice::labelled(icon, label));
     Ok(())

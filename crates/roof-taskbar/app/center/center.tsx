@@ -1,5 +1,6 @@
 import { createEffect, For, tw } from "@lantharos/adler";
 
+import { t } from "../../../../app/i18n/index.ts";
 import { PanelFrame } from "../surfaces/frame.tsx";
 import { createPanel } from "../surfaces/panel.ts";
 import { Scroller } from "../../../../app/scroller.tsx";
@@ -27,9 +28,9 @@ function Notifications() {
   return () =>
     groups().length > 0 && [
       <view style={header}>
-        <view class="text-[13px] font-semibold text-ink">Notifications</view>
+        <view class="text-[13px] font-semibold text-ink">{t("notifications-title")}</view>
         <view style={clearAll} onClick={() => dismiss(shownNotices().map((notice) => notice.id))}>
-          <view class="text-xs text-ink">Clear all</view>
+          <view class="text-xs text-ink">{t("notifications-clear-all")}</view>
         </view>
       </view>,
       <view style={list}>

@@ -2,12 +2,12 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use futures_lite::StreamExt;
+use roof_i18n::t;
 use zbus::message::Type;
 use zbus::{Connection, MatchRule, MessageStream, OwnedVariant};
 
 const NAME: &str = "org.freedesktop.Notifications";
 const PATH: &str = "/org/freedesktop/Notifications";
-const SYSTEM: &str = "System";
 const SYSTEM_ICON: &str = "emblem-system-symbolic";
 const IMAGE: &str = "image-path";
 const SYSTEM_SCOPE: &str = "x-gnome-privacy-scope";
@@ -158,7 +158,7 @@ impl Notices {
                 Some(NAME),
                 "Notify",
                 &(
-                    SYSTEM,
+                    t!(crate::L10N, "messages-system-source"),
                     replaces,
                     SYSTEM_ICON,
                     notice.title.as_str(),

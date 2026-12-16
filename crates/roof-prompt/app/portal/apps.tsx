@@ -1,5 +1,6 @@
 import { app, createMemo, createSignal, launch, post, type AppInfo } from "@lantharos/adler";
 
+import { t } from "../../../../app/i18n/index.ts";
 import { Dialog, type Choice } from "../dialog.tsx";
 import { choices, type AppsPrompt } from "../feeds.ts";
 import { Glyph, List, Row } from "./rows.tsx";
@@ -10,13 +11,13 @@ function heading(prompt: AppsPrompt): { title: string; description: string } {
   const kind = prompt.type;
   if (prompt.name) {
     return {
-      title: `Open “${prompt.name}”`,
-      description: kind ? `Choose an app to open it (${kind}).` : "Choose an app to open it.",
+      title: t("portal-app-chooser-open-title", { name: prompt.name }),
+      description: kind ? t("portal-app-chooser-open-kind", { kind }) : t("portal-app-chooser-open-description"),
     };
   }
   return {
-    title: "Choose an app",
-    description: kind ? `Choose an app for this kind of file (${kind}).` : "Choose an app to continue.",
+    title: t("portal-app-chooser-title"),
+    description: kind ? t("portal-app-chooser-kind", { kind }) : t("portal-app-chooser-description"),
   };
 }
 
@@ -44,9 +45,9 @@ export function Apps(props: { prompt: AppsPrompt }) {
     post("answer", {});
   };
   const offered: Choice[] = [
-    { label: "Cancel", pick: () => post("answer", {}) },
-    ...(store.file ? [{ label: "Find an app", pick: findInStore }] : []),
-    { label: "Open", enabled: () => chosen() !== "", pick: open },
+    { label: t("portal-cancel"), pick: () => post("answer", {}) },
+    ...(store.file ? [{ label: t("portal-app-chooser-find"), pick: findInStore }] : []),
+    { label: t("portal-app-chooser-open"), enabled: () => chosen() !== "", pick: open },
   ];
   return (
     <Dialog icon="application-x-executable" {...heading(prompt)} choices={offered}>
@@ -58,7 +59,7 @@ export function Apps(props: { prompt: AppsPrompt }) {
             ))}
           </List>
         ) : (
-          <Row title="No installed app can open this" />
+          <Row title={t("portal-app-chooser-nothing-installed")} />
         )
       }
     </Dialog>

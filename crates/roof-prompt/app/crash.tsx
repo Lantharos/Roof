@@ -1,6 +1,7 @@
 import { createSignal, post } from "@lantharos/adler";
 
 import { Checkbox } from "../../../app/checkbox.tsx";
+import { t } from "../../../app/i18n/index.ts";
 import { Scroller } from "../../../app/scroller.tsx";
 import { Dialog } from "./dialog.tsx";
 import type { CrashPrompt } from "./feeds.ts";
@@ -8,10 +9,10 @@ import type { CrashPrompt } from "./feeds.ts";
 function Contents(props: { body: string; close: () => void }) {
   return (
     <Dialog
-      title="What the report says"
-      description="This is exactly what would be sent."
+      title={t("crash-reports-contents-title")}
+      description={t("crash-reports-contents-body")}
       size="report"
-      choices={[{ label: "Close", pick: props.close, suggested: true }]}
+      choices={[{ label: t("crash-reports-close"), pick: props.close, suggested: true }]}
     >
       <view class="max-h-[352px] flex-col px-3 py-2.5 rounded-[10px] bg-fill-5">
         <Scroller>
@@ -36,15 +37,15 @@ export function Crash(props: { prompt: CrashPrompt }) {
           <Dialog
             icon="dialog-warning"
             title={prompt.title}
-            description="A report can help fix this. It never includes your files, what was on the screen, or anything that says who you are."
+            description={t("crash-reports-body")}
             size="roomy"
             choices={[
-              { label: "What’s in it", pick: () => setReading(true) },
-              { label: "Don’t send", pick: () => answer(false) },
-              { label: "Send", pick: () => answer(true), suggested: true },
+              { label: t("crash-reports-contents"), pick: () => setReading(true) },
+              { label: t("crash-reports-dont-send"), pick: () => answer(false) },
+              { label: t("crash-reports-send"), pick: () => answer(true), suggested: true },
             ]}
             dismiss={() => answer(false, false)}
-            options={<Checkbox label="Do the same next time without asking" checked={remember} toggle={() => setRemember(!remember())} />}
+            options={<Checkbox label={t("crash-reports-remember")} checked={remember} toggle={() => setRemember(!remember())} />}
           />
         )
       }

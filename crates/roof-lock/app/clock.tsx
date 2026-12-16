@@ -1,5 +1,6 @@
 import { after, createSignal, every, onCleanup, type Accessor, type Style } from "@lantharos/adler";
 
+import { formats } from "../../../app/i18n/index.ts";
 import { palette } from "../../../app/palette.ts";
 import { backdrop, desktop } from "./feeds.ts";
 import type { Layout } from "./layout.ts";
@@ -29,8 +30,8 @@ const dateInk = () => {
 
 export function Clock(props: { layout: Accessor<Layout>; awake: Accessor<boolean> }) {
   const now = minutes();
-  const time = () => now().toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", hour12: desktop()?.twelveHour ?? false });
-  const date = () => now().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
+  const time = () => now().toLocaleTimeString(formats(), { hour: "numeric", minute: "2-digit", hour12: desktop()?.twelveHour ?? false });
+  const date = () => now().toLocaleDateString(formats(), { weekday: "long", month: "long", day: "numeric" });
   const dateStyle = (): Style => ({
     position: "absolute",
     inset: [props.layout().dateTop, 0, null, 0],

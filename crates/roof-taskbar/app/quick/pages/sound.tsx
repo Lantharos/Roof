@@ -1,5 +1,6 @@
 import { For } from "@lantharos/adler";
 
+import { t } from "../../../../../app/i18n/index.ts";
 import { MenuItem, MenuNote, MenuSeparator, ToggleMenu } from "../menu.tsx";
 import { act, audio, openSettings, type Sink } from "../state.ts";
 
@@ -12,8 +13,8 @@ export function SoundMenu(props: { input: boolean }) {
   const devices = () => (props.input ? audio()?.inputs : audio()?.outputs) ?? [];
   const chosen = () => (props.input ? audio()?.input : audio()?.output);
   return (
-    <ToggleMenu icon={props.input ? "audio-input-microphone" : "audio-headphones"} title={props.input ? "Sound input" : "Sound output"} on={() => true}>
-      {() => devices().length === 0 && <MenuNote text={() => "No devices"} />}
+    <ToggleMenu icon={props.input ? "audio-input-microphone" : "audio-headphones"} title={props.input ? t("volume-input-title") : t("volume-output-title")} on={() => true}>
+      {() => devices().length === 0 && <MenuNote text={() => t("quick-settings-no-devices")} />}
       <For each={devices} by={(sink) => sink.name}>
         {(sink) => (
           <MenuItem
@@ -25,7 +26,7 @@ export function SoundMenu(props: { input: boolean }) {
         )}
       </For>
       <MenuSeparator />
-      <MenuItem label={() => "Sound settings"} run={() => openSettings("sound")} />
+      <MenuItem label={() => t("volume-sound-settings")} run={() => openSettings("sound")} />
     </ToggleMenu>
   );
 }

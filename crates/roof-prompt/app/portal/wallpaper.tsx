@@ -1,5 +1,6 @@
 import { post } from "@lantharos/adler";
 
+import { t } from "../../../../app/i18n/index.ts";
 import { Dialog } from "../dialog.tsx";
 import { preview, type WallpaperPrompt } from "../feeds.ts";
 import { named } from "./rows.tsx";
@@ -10,11 +11,11 @@ export function Wallpaper(props: { prompt: WallpaperPrompt }) {
   return (
     <Dialog
       icon="preferences-desktop-wallpaper"
-      title="Set as your wallpaper?"
-      description={`${named(prompt.appId).subject} wants to set it for light and dark style and the lock screen.`}
+      title={t("portal-wallpaper-title")}
+      description={t("portal-wallpaper-description", { appName: named(prompt.appId).subject })}
       choices={[
-        { label: "Cancel", pick: () => answer(false) },
-        { label: "Set wallpaper", pick: () => answer(true) },
+        { label: t("portal-cancel"), pick: () => answer(false) },
+        { label: t("portal-wallpaper-set"), pick: () => answer(true) },
       ]}
     >
       <view class="w-full h-[215px] rounded-[14px] bg-fill-7 overflow-hidden">

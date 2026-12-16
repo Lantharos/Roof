@@ -3,6 +3,7 @@ use std::os::fd::OwnedFd;
 use std::thread;
 
 use futures_lite::{StreamExt, stream};
+use roof_i18n::t;
 use zbus::message::Type;
 use zbus::{Connection, MatchRule, MessageStream, OwnedObjectPath};
 
@@ -68,7 +69,8 @@ async fn watch(id: &str, requests: &Requests) -> zbus::Result<()> {
 }
 
 async fn inhibit(bus: &Connection) -> zbus::Result<OwnedFd> {
-    let what = ("sleep", "Roof", "Locks the screen before sleeping", "delay");
+    let reason = t!(crate::L10N, "lock-before-sleep-reason");
+    let what = ("sleep", "Roof", reason.as_str(), "delay");
     let fd: zbus::OwnedFd = bus
         .call_method(Some(LOGIN), LOGIN_PATH, Some(MANAGER), "Inhibit", &what)
         .await?

@@ -1,5 +1,6 @@
 import { app, createSignal, inputSources, launch, tw } from "@lantharos/adler";
 
+import { t } from "../../../../app/i18n/index.ts";
 import { current, cycle, layoutEntries, listed, switchable } from "../../../../app/layouts.ts";
 import type { LayoutName } from "../../../../app/layouts.ts";
 import type { MenuEntry } from "../../../../app/menu/entries.ts";
@@ -16,8 +17,8 @@ const openButton = tw("group h-10 flex items-center px-2 rounded-xl bg-pressed")
 function extras(layout: string | undefined): MenuEntry[] {
   const keys = layout && app(KEYS_APP).launchable;
   return [
-    ...(keys ? [{ label: "Show keyboard layout", run: () => launch(KEYS_APP, [`kestrel-keys:view/${encodeURIComponent(layout)}`]) }] : []),
-    { label: "Keyboard settings", run: () => openSettings("input") },
+    ...(keys ? [{ label: t("taskbar-show-keyboard-layout"), run: () => launch(KEYS_APP, [`kestrel-keys:view/${encodeURIComponent(layout)}`]) }] : []),
+    { label: t("taskbar-keyboard-settings"), run: () => openSettings("input") },
   ];
 }
 

@@ -1,5 +1,6 @@
 import { symbol, tw, type Accessor } from "@lantharos/adler";
 
+import { t } from "../../../../app/i18n/index.ts";
 import { palette } from "../../../../app/palette.ts";
 import type { Administrator } from "../feeds.ts";
 
@@ -10,7 +11,7 @@ const only = tw("flex items-center gap-2");
 const column = tw("flex-col gap-1.5");
 const row = tw("flex gap-1.5");
 
-export const nameOf = (administrator: Administrator) => administrator.name ?? "Administrator";
+export const nameOf = (administrator: Administrator) => administrator.name ?? t("polkit-administrator");
 
 function Avatar(props: { administrator: Administrator }) {
   const { icon } = props.administrator;

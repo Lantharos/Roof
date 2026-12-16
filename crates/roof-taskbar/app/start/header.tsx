@@ -1,5 +1,6 @@
 import { symbol, tw } from "@lantharos/adler";
 
+import { t } from "../../../../app/i18n/index.ts";
 import { palette } from "../../../../app/palette.ts";
 import { query, setFolder, setHighlighted, setQuery, setScrolled, setShowingAll, showingAll } from "./state.ts";
 
@@ -26,7 +27,7 @@ function Field() {
         ) : (
           <view class="flex items-center">
             <view class="w-[1px] h-4 bg-ink" />
-            <view class="text-sm text-quiet">Search apps, files and more</view>
+            <view class="text-sm text-quiet">{() => t("gust-search-placeholder")}</view>
           </view>
         )
       }

@@ -1,6 +1,7 @@
 import { createEffect, createSignal, onKey, untrack, type Accessor } from "@lantharos/adler";
 
 import { Checkbox } from "../../../../app/checkbox.tsx";
+import { t } from "../../../../app/i18n/index.ts";
 import { palette } from "../../../../app/palette.ts";
 import { Field } from "../../../../app/sign-in/field.tsx";
 import { shaker } from "../../../../app/sign-in/shake.ts";
@@ -109,16 +110,16 @@ export function passwordParts(asked: Accessor<KeyringRequest>, measured: Accesso
 
   const body = (
     <view class="flex-col gap-3">
-      {field("entry", () => asked().label || "Password", entryShake.offset)}
+      {field("entry", () => asked().label || t("keyring-password"), entryShake.offset)}
       {() => measured() && <Quality score={score} />}
-      {() => asked().confirm && field("confirmation", () => "Confirm", confirmationShake.offset)}
-      {() => asked().fingerprint && <view class="text-sm font-medium text-ink-78">Or touch the fingerprint reader</view>}
-      {request.remember && <Checkbox label="Save in your keyring" checked={save} toggle={() => setSave(!save())} />}
+      {() => asked().confirm && field("confirmation", () => t("keyring-confirm"), confirmationShake.offset)}
+      {() => asked().fingerprint && <view class="text-sm font-medium text-ink-78">{t("keyring-fingerprint-alternative")}</view>}
+      {request.remember && <Checkbox label={t("keyring-save")} checked={save} toggle={() => setSave(!save())} />}
     </view>
   );
   const choices = (): Choice[] => [
-    { label: asked().cancel || "Cancel", pick: () => say({ denied: true, remember: save() }) },
-    { label: asked().continue || "Unlock", pick: advance, enabled: () => !busy() && entry() !== "", suggested: true },
+    { label: asked().cancel || t("keyring-cancel"), pick: () => say({ denied: true, remember: save() }) },
+    { label: asked().continue || t("keyring-unlock"), pick: advance, enabled: () => !busy() && entry() !== "", suggested: true },
   ];
   return { body, choices };
 }

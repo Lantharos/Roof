@@ -1,5 +1,6 @@
 import { createMemo, createSignal, post, tw } from "@lantharos/adler";
 
+import { t } from "../../../app/i18n/index.ts";
 import { emoji, type EmojiEntry } from "./feeds.ts";
 import { GAP, keysHeight, keysWidth } from "./geometry.ts";
 import { type } from "./typing.ts";
@@ -66,7 +67,7 @@ export function Emoji(props: { close: () => void }) {
       </view>
       <view class="flex-row">
         <view style={() => ({ ...letters, ...box(), width: size() * 1.5 - GAP })} onClick={props.close}>
-          ABC
+          {t("osk-letters-key")}
         </view>
         {SECTIONS.map((entry, index) => (
           <view style={() => ({ ...(section() === index ? openTab : tab), ...box() })} onClick={() => open(index, "start")}>

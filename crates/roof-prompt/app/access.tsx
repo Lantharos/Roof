@@ -1,5 +1,6 @@
 import { post, symbol } from "@lantharos/adler";
 
+import { t } from "../../../app/i18n/index.ts";
 import { Dialog } from "./dialog.tsx";
 import type { AccessPrompt } from "./feeds.ts";
 
@@ -17,8 +18,8 @@ export function Access(props: { prompt: AccessPrompt }) {
       title={prompt.title}
       description={prompt.subtitle}
       choices={[
-        { label: prompt.deny || "Don’t allow", pick: () => answer(false) },
-        { label: prompt.grant || "Allow", pick: () => answer(true) },
+        { label: prompt.deny || t("access-dialog-deny"), pick: () => answer(false) },
+        { label: prompt.grant || t("access-dialog-allow"), pick: () => answer(true) },
       ]}
     >
       {prompt.body && <view class="text-sm text-muted">{prompt.body}</view>}

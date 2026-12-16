@@ -7,6 +7,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
+use roof_i18n::t;
 use zbus::message::Header;
 use zbus::{Connection, fdo, interface};
 
@@ -71,16 +72,13 @@ pub(crate) fn size(bytes: u64) -> String {
 
 pub(crate) fn closed_notice(holder: &Holder, peak: u64) -> Notice {
     let title = holder.name.as_ref().map_or_else(
-        || "A container was closed to free memory".to_owned(),
-        |name| format!("{name} was closed to free memory"),
+        || t!(crate::L10N, "oom-container-closed-title"),
+        |name| t!(crate::L10N, "oom-app-closed-title", app = name.as_str()),
     );
     let body = if peak > 0 && peak < u64::MAX / 2 {
-        format!(
-            "It was using {}. Closing it kept everything else responsive.",
-            size(peak)
-        )
+        t!(crate::L10N, "oom-closed-body-with-size", size = size(peak))
     } else {
-        "This kept everything else responsive.".to_owned()
+        t!(crate::L10N, "oom-closed-body")
     };
     let mut notice = Notice::new(title, body, units::icon(holder));
     notice.system = false;
@@ -128,27 +126,27 @@ impl Memory {
 fn warning_notice(unit: &str, using: &Holder, bytes: u64, growing: bool) -> Notice {
     let amount = size(bytes);
     let title = match (&using.name, growing) {
-        (_, false) => "Luft is low on memory".to_owned(),
-        (Some(name), true) => format!("{name} keeps using more memory"),
-        (None, true) => "A container keeps using more memory".to_owned(),
+        (_, false) => t!(crate::L10N, "memory-low-title"),
+        (Some(name), true) => t!(crate::L10N, "memory-growing-title", app = name.as_str()),
+        (None, true) => t!(crate::L10N, "memory-growing-container-title"),
     };
     let body = match (&using.name, growing) {
-        (_, true) => format!(
-            "It’s using {amount} and still asking for more. Force quit it to keep everything else responsive."
+        (_, true) => t!(crate::L10N, "memory-growing-body", size = amount),
+        (Some(name), false) => t!(
+            crate::L10N,
+            "memory-low-app-body",
+            app = name.as_str(),
+            size = amount
         ),
-        (Some(name), false) => {
-            format!("{name} is using {amount}. Force quit it to keep everything else responsive.")
-        }
-        (None, false) => format!(
-            "A container is using {amount}. Force quit it to keep everything else responsive."
-        ),
+        (None, false) => t!(crate::L10N, "memory-low-container-body", size = amount),
     };
     let mut notice = Notice::new(title, body, units::icon(using));
     notice.system = false;
     notice.critical = true;
-    notice
-        .buttons
-        .push(("Force quit".into(), Action::KillUnit(unit.to_owned())));
+    notice.buttons.push((
+        t!(crate::L10N, "memory-low-force-quit"),
+        Action::KillUnit(unit.to_owned()),
+    ));
     notice
 }
 

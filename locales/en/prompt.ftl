@@ -1,0 +1,212 @@
+## Access
+
+# Default button label when the app doesn't name its own
+access-dialog-deny = Don’t allow
+# Default button label when the app doesn't name its own
+access-dialog-allow = Allow
+
+## Portal dialogs
+
+# Dialog button
+portal-cancel = Cancel
+# Dialog button that grants what the app asked for
+portal-allow = Allow
+# Dialog button that refuses what the app asked for
+portal-deny = Don’t allow
+# Dialog button (verb)
+portal-share = Share
+# Stands in for the app's name at the start of a sentence when the asking app can't be identified.
+portal-unknown-app-subject = The app
+# Stands in for the app's name inside a sentence when the asking app can't be identified, as in "Let the app use this device?".
+portal-unknown-app-object = the app
+portal-account-title = Let { $appName } see your name and picture?
+portal-wallpaper-title = Set as your wallpaper?
+portal-wallpaper-description = { $appName } wants to set it for light and dark style and the lock screen.
+# Button
+portal-wallpaper-set = Set wallpaper
+# Dialog title. $name is the file name.
+portal-app-chooser-open-title = Open “{ $name }”
+portal-app-chooser-open-description = Choose an app to open it.
+# $kind is the file type as the system describes it, for example "PNG image" or "PDF document".
+portal-app-chooser-open-kind = Choose an app to open it ({ $kind }).
+portal-app-chooser-title = Choose an app
+portal-app-chooser-description = Choose an app to continue.
+# $kind is the file type as the system describes it, for example "PNG image" or "PDF document".
+portal-app-chooser-kind = Choose an app for this kind of file ({ $kind }).
+portal-app-chooser-nothing-installed = No installed app can open this
+# Button that opens the app store to search for a suitable app
+portal-app-chooser-find = Find an app
+# Button (verb): opens the file with the chosen app
+portal-app-chooser-open = Open
+
+## Screen sharing
+
+screen-share-title = Share your screen with { $appName }?
+screen-share-description = { $appName } will be able to see what you choose.
+screen-share-remote-desktop-title = Let { $appName } control your computer?
+# Tooltip
+screenshot-take = Take screenshot
+
+## Keyboard shortcuts
+
+inhibit-shortcuts-title = Send all keyboard shortcuts to this app?
+# $appName is an app name like "Settings"
+inhibit-shortcuts-app = Luft’s own shortcuts won’t work while { $appName } has them.
+inhibit-shortcuts-unknown-app = Luft’s own shortcuts won’t work while the app has them.
+# $title is the title an app gave its window
+inhibit-shortcuts-titled-app = Luft’s own shortcuts won’t work while the app showing “{ $title }” has them.
+inhibit-shortcuts-deny = Don’t allow
+inhibit-shortcuts-allow = Allow
+
+## Crash reports
+
+crash-reports-body = A report can help fix this. It never includes your files, what was on the screen, or anything that says who you are.
+# Check box: sending now means always sending, not sending means never asking again
+crash-reports-remember = Do the same next time without asking
+# Button that shows the report itself
+crash-reports-contents = What’s in it
+crash-reports-dont-send = Don’t send
+crash-reports-send = Send
+# Title of the window that shows the report
+crash-reports-contents-title = What the report says
+crash-reports-contents-body = This is exactly what would be sent.
+crash-reports-close = Close
+
+## Plugged-in audio
+
+audio-device-title = What did you plug in?
+audio-device-cancel = Cancel
+audio-device-sound-settings = Sound settings
+audio-device-headphones = Headphones
+audio-device-headset = Headset
+audio-device-microphone = Microphone
+
+## Keyring
+
+# Checkbox in a password prompt
+keyring-save = Save in your keyring
+# Checkbox when an app asks to use a saved secret
+keyring-remember-for-app = Remember for this app
+keyring-fingerprint-allow = Touch the fingerprint reader to allow
+# Shown under the password field when a fingerprint works too
+keyring-fingerprint-alternative = Or touch the fingerprint reader
+# Label of the field where the password is typed a second time
+keyring-confirm = Confirm
+# Button
+keyring-allow = Allow
+# Button
+keyring-deny = Don’t allow
+# Label of the password field
+keyring-password = Password
+
+## Administrator access
+
+# Dialog title when no app is known to be asking
+polkit-allow-title = Allow this change?
+# Dialog title. $app is the name of the app that asks
+polkit-allow-app-title = Allow { $app } to make this change?
+polkit-cancel = Cancel
+# Button that confirms with the typed password or PIN
+polkit-allow = Allow
+
+## USB devices
+
+usb-title =
+    { $count ->
+        [one] Let { $appName } use this device?
+       *[other] Let { $appName } use these devices?
+    }
+usb-description =
+    { $count ->
+        [one] { $appName } will be able to talk to the device directly while it’s plugged in.
+       *[other] { $appName } will be able to talk to the devices directly while they’re plugged in.
+    }
+# Shown in place of the manufacturer's name when the device doesn't report one
+usb-unknown-maker = Unknown maker
+usb-unknown-device = Unknown device
+
+## Printing
+
+print-title = Print
+print-title-from-app = Print from { $appName }
+# Default label of the button that starts printing
+print-accept = Print
+print-no-printers = No printers were found. You can add one in Settings.
+# Button that opens the Printers page in Settings
+print-open-settings = Printer settings
+# Picker heading and field label
+print-printer = Printer
+print-printer-not-accepting = Not taking documents right now
+print-printer-paused = Paused
+# Button that leaves a picker and returns to the print options
+print-back = Back
+# Field label for the number of copies
+print-copies = Copies
+# Field label: which pages to print
+print-pages = Pages
+print-pages-all = All
+# The page the document is showing right now
+print-pages-current = Current
+# The pages selected in the document
+print-pages-selection = Selection
+# Pages typed in by hand, such as 1-3, 5
+print-pages-range = Range
+# Placeholder. Page ranges are typed with digits, "-" and ",".
+print-pages-range-hint = For example 1-3, 5
+# Field label and picker heading
+print-paper = Paper
+print-paper-letter = Letter
+print-paper-legal = Legal
+print-paper-executive = Executive
+print-paper-tabloid = Tabloid
+print-paper-statement = Statement
+# $size is the envelope's standard size code: C5, C6, DL, #10 or Monarch.
+print-paper-envelope = Envelope { $size }
+print-orientation = Orientation
+print-orientation-portrait = Portrait
+print-orientation-landscape = Landscape
+# Field label for double-sided printing
+print-two-sided = Two-sided
+# Two-sided printing turned off
+print-two-sided-off = Off
+# Pages flip along the long edge, like a book
+print-two-sided-long-edge = Long edge
+# Pages flip along the short edge, like a notepad
+print-two-sided-short-edge = Short edge
+# The printer can't print on both sides, so Luft prints one side, then asks to turn the pages over
+print-two-sided-by-hand = By hand
+# Field label: the empty space around the printed page
+print-margins = Margins
+# The margins the app chose
+print-margins-default = Default
+print-margins-none = None
+print-margins-narrow = Narrow
+print-margins-wide = Wide
+print-turn-pages-title = Turn the pages over
+# $printer is the printer's name
+print-turn-pages-description = When { $printer } has finished, put the pages back in the paper tray so their blank sides get printed, with the first page going in first.
+print-turn-pages-continue = Print the other side
+# Field label
+print-color = Color
+print-color-mode-color = Color
+print-color-mode-monochrome = Black and white
+
+## Screen capture
+
+capture-this-app-subject = This app
+capture-this-app-object = this app
+capture-screenshot-title = Let { $appName } take a screenshot?
+capture-screenshot-description = { $appName } will get a picture of what you choose.
+capture-remote-description = { $appName } will see what you choose and can use your mouse and keyboard.
+# A display in the list of what to share; the main one of several
+capture-main-display = { $name } (main)
+shortcuts-restore = Press Super+Esc to get them back.
+
+
+## More keyring and administrator words
+
+keyring-cancel = Cancel
+# Button that unlocks the keyring with the typed password
+keyring-unlock = Unlock
+# Shown instead of the user name "root"
+polkit-administrator = Administrator

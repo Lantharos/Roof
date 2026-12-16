@@ -1,5 +1,6 @@
 import type { Child } from "@lantharos/adler";
 
+import { t } from "../../../../app/i18n/index.ts";
 import { battery, desktop, network } from "../feeds.ts";
 import { lockScreen } from "../start/launch.ts";
 import { BluetoothMenu } from "./pages/bluetooth.tsx";
@@ -9,7 +10,7 @@ import { act, bluez, keyboard, openSettings, profiles, wifi, writeSetting } from
 
 export interface TileSpec {
   id: string;
-  name: string;
+  name: () => string;
   icon: () => string;
   title: () => string;
   subtitle: () => string;
@@ -20,22 +21,22 @@ export interface TileSpec {
   settings?: string;
 }
 
-const onOff = (on: boolean) => (on ? "On" : "Off");
+const onOff = (on: boolean) => (on ? t("quick-settings-on") : t("quick-settings-off"));
 
 function networkTile(): TileSpec {
   const wireless = () => wifi()?.available ?? false;
   return {
     id: "network-0",
-    name: "Network",
+    name: () => t("widgets-network"),
     icon: () => {
       if (!wireless()) return "network-wired";
       if (!wifi()?.enabled) return "network-wireless-disabled";
       return wifi()?.ssid ? signal(wifi()?.strength ?? 0) : "network-wireless-offline";
     },
-    title: () => (wireless() ? "Wi-Fi" : "Wired"),
+    title: () => (wireless() ? t("network-menu-wifi") : t("network-device-wired")),
     subtitle: () => {
-      if (!wireless()) return network()?.kind === "wired" ? "On" : "Off";
-      if (wifi()?.connecting) return "Connecting";
+      if (!wireless()) return onOff(network()?.kind === "wired");
+      if (wifi()?.connecting) return t("quick-settings-connecting");
       return wifi()?.ssid ?? onOff(wifi()?.enabled ?? false);
     },
     checked: () => (wireless() ? (wifi()?.enabled ?? false) : network()?.kind === "wired"),
@@ -50,13 +51,13 @@ function bluetoothTile(): TileSpec {
   const connected = () => (bluez()?.devices ?? []).filter((device) => device.connected);
   return {
     id: "bluetooth-0",
-    name: "Bluetooth",
+    name: () => t("bluetooth-title"),
     icon: () => (bluez()?.powered ? "bluetooth-active" : "bluetooth-disabled"),
-    title: () => "Bluetooth",
+    title: () => t("bluetooth-title"),
     subtitle: () => {
       const linked = connected();
-      if (!bluez()?.powered) return "Off";
-      return linked.length === 1 ? linked[0]!.name : linked.length > 1 ? `${linked.length} devices` : "On";
+      if (!bluez()?.powered) return onOff(false);
+      return linked.length === 1 ? linked[0]!.name : linked.length > 1 ? t("quick-settings-devices", { count: linked.length }) : onOff(true);
     },
     checked: () => bluez()?.powered ?? false,
     shown: () => bluez()?.available ?? false,
@@ -69,8 +70,8 @@ function bluetoothTile(): TileSpec {
 function batterySubtitle(): string {
   const state = battery();
   if (!state?.present) return "";
-  if (state.charging) return state.percent >= 100 ? "Full" : "Charging";
-  return "On battery";
+  if (state.charging) return state.percent >= 100 ? t("quick-settings-battery-full-short") : t("quick-settings-battery-charging");
+  return t("quick-settings-battery-discharging");
 }
 
 export function tileSpecs(): TileSpec[] {
@@ -79,9 +80,9 @@ export function tileSpecs(): TileSpec[] {
     bluetoothTile(),
     {
       id: "power-0",
-      name: "Power mode",
+      name: () => t("power-profile-title"),
       icon: () => profileIcon(profiles()?.active),
-      title: () => "Power mode",
+      title: () => t("power-profile-title"),
       subtitle: () => profileName(profiles()?.active),
       checked: () => (profiles()?.active ?? "balanced") !== "balanced",
       shown: () => (profiles()?.profiles.length ?? 0) > 0,
@@ -91,9 +92,9 @@ export function tileSpecs(): TileSpec[] {
     },
     {
       id: "keep-awake-0",
-      name: "Keep awake",
+      name: () => t("caffeine-title"),
       icon: () => "view-reveal",
-      title: () => "Keep awake",
+      title: () => t("caffeine-title"),
       subtitle: awakeSubtitle,
       checked: awake,
       shown: () => true,
@@ -103,9 +104,9 @@ export function tileSpecs(): TileSpec[] {
     },
     {
       id: "dark-style-0",
-      name: "Dark style",
+      name: () => t("dark-style-title"),
       icon: () => "weather-clear-night",
-      title: () => "Dark style",
+      title: () => t("dark-style-title"),
       subtitle: () => onOff(desktop()?.dark ?? false),
       checked: () => desktop()?.dark ?? false,
       shown: () => true,
@@ -114,9 +115,9 @@ export function tileSpecs(): TileSpec[] {
     },
     {
       id: "do-not-disturb-0",
-      name: "Do Not Disturb",
+      name: () => t("do-not-disturb-title"),
       icon: () => "notifications-disabled",
-      title: () => "Do Not Disturb",
+      title: () => t("do-not-disturb-title"),
       subtitle: () => onOff(desktop()?.showBanners === false),
       checked: () => desktop()?.showBanners === false,
       shown: () => true,
@@ -125,9 +126,9 @@ export function tileSpecs(): TileSpec[] {
     },
     {
       id: "keyboard-0",
-      name: "Keyboard backlight",
+      name: () => t("backlight-title"),
       icon: () => "keyboard-brightness",
-      title: () => "Keyboard backlight",
+      title: () => t("backlight-title"),
       subtitle: () => onOff((keyboard()?.level ?? 0) > 0),
       checked: () => (keyboard()?.level ?? 0) > 0,
       shown: () => keyboard()?.available ?? false,
@@ -137,9 +138,9 @@ export function tileSpecs(): TileSpec[] {
     },
     {
       id: "battery",
-      name: "Battery",
+      name: () => t("quick-settings-battery"),
       icon: () => (battery()?.charging ? "battery-good-charging" : "battery-good"),
-      title: () => `${Math.round(battery()?.percent ?? 0)}%`,
+      title: () => t("quick-settings-battery-level", { percent: `${Math.round(battery()?.percent ?? 0)}%` }),
       subtitle: batterySubtitle,
       checked: () => false,
       shown: () => battery()?.present ?? false,
@@ -148,9 +149,9 @@ export function tileSpecs(): TileSpec[] {
     },
     {
       id: "settings",
-      name: "Settings",
+      name: () => t("quick-settings-settings"),
       icon: () => "emblem-system",
-      title: () => "Settings",
+      title: () => t("quick-settings-settings"),
       subtitle: () => "",
       checked: () => false,
       shown: () => true,
@@ -158,9 +159,9 @@ export function tileSpecs(): TileSpec[] {
     },
     {
       id: "lock",
-      name: "Lock",
+      name: () => t("quick-settings-lock"),
       icon: () => "system-lock-screen",
-      title: () => "Lock",
+      title: () => t("quick-settings-lock"),
       subtitle: () => "",
       checked: () => false,
       shown: () => true,

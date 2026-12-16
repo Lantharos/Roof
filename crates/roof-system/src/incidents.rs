@@ -3,6 +3,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use roof_i18n::t;
 use roof_settings::Watcher;
 use serde_json::Value;
 
@@ -10,21 +11,6 @@ use crate::notices::{Action, Notice, Notices};
 
 const INCIDENTS: &str = "/var/lib/kestrel-watchdog/incidents";
 const ICON: &str = "video-display-symbolic";
-const MONTHS: [&str; 12] = [
-    "January",
-    "February",
-    "March",
-    "April",
-    "May",
-    "June",
-    "July",
-    "August",
-    "September",
-    "October",
-    "November",
-    "December",
-];
-
 struct Incident {
     id: String,
     time: i64,
@@ -79,14 +65,18 @@ fn body(time: i64, twelve_hour: bool) -> String {
     );
     let at = clock(&happened, twelve_hour);
     let today = (happened.tm_year, happened.tm_yday) == (now.tm_year, now.tm_yday);
-    if today {
-        return format!(
-            "Your computer restarted itself today at {at}. Settings shows what can keep it from happening again."
-        );
-    }
-    let date = format!("{} {}", happened.tm_mday, MONTHS[happened.tm_mon as usize]);
-    format!(
-        "Your computer restarted itself on {date} at {at}. Settings shows what can keep it from happening again."
+    let date = t!(
+        crate::L10N,
+        "incident-date",
+        day = happened.tm_mday,
+        month = happened.tm_mon + 1
+    );
+    t!(
+        crate::L10N,
+        "health-gpu-reset-body",
+        day = if today { "today" } else { "other" },
+        date = date,
+        time = at
     )
 }
 
@@ -105,12 +95,13 @@ pub(crate) async fn notify(notices: &Notices) {
     }
     let twelve_hour = Watcher::new().is_ok_and(|watcher| watcher.settings().twelve_hour);
     let mut notice = Notice::new(
-        "The graphics driver stopped responding",
+        t!(crate::L10N, "health-gpu-reset-title"),
         body(incident.time, twelve_hour),
         ICON,
     );
-    notice
-        .buttons
-        .push(("Details".into(), Action::OpenSettings("system")));
+    notice.buttons.push((
+        t!(crate::L10N, "health-gpu-reset-details"),
+        Action::OpenSettings("system"),
+    ));
     notices.show(notice, 0).await;
 }

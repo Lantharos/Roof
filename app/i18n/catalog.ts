@@ -8,36 +8,25 @@ const PSEUDO = "en-XA";
 const ENTRY = /^(-?[a-zA-Z][\w-]*) *=/gm;
 const REFERENCE = /\{\s*(-?[a-zA-Z][\w-]*)(?:\.[\w-]+)?\s*\}/g;
 
-function entries(source: string): Map<string, number> {
-  const starts = new Map<string, number>();
-  for (const match of source.matchAll(ENTRY)) starts.set(match[1]!, match.index);
-  return starts;
-}
-
-function entryAt(source: string, start: number): string {
-  ENTRY.lastIndex = start + 1;
-  const next = ENTRY.exec(source);
-  return source.slice(start, next?.index ?? source.length);
+function entries(source: string): Map<string, string> {
+  const found = [...source.matchAll(ENTRY)];
+  return new Map(found.map((match, index) => [match[1]!, source.slice(match.index, found[index + 1]?.index ?? source.length)]));
 }
 
 class Messages {
   private readonly bundle: FluentBundle;
-  private readonly unparsed: Map<string, number>;
+  private readonly unparsed: Map<string, string>;
 
-  constructor(
-    language: string,
-    private readonly source: string,
-  ) {
+  constructor(language: string, source: string) {
     const pseudo = language === PSEUDO;
     this.bundle = new FluentBundle(pseudo ? "en" : language, { useIsolating: false, transform: pseudo ? pseudolocalize : undefined });
     this.unparsed = entries(source);
   }
 
   private parse(id: string) {
-    const start = this.unparsed.get(id);
-    if (start === undefined) return;
+    const entry = this.unparsed.get(id);
+    if (entry === undefined) return;
     this.unparsed.delete(id);
-    const entry = entryAt(this.source, start);
     for (const [, reference] of entry.matchAll(REFERENCE)) this.parse(reference!);
     this.bundle.addResource(new FluentResource(entry));
   }

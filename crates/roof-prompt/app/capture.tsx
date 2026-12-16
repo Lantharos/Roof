@@ -1,5 +1,6 @@
 import { app, createSignal, outputs, post, symbol, toplevels, tw } from "@lantharos/adler";
 
+import { t } from "../../../app/i18n/index.ts";
 import { palette } from "../../../app/palette.ts";
 import { Scroller } from "../../../app/scroller.tsx";
 import { Dialog } from "./dialog.tsx";
@@ -25,7 +26,7 @@ function sources(prompt: CapturePrompt): Source[] {
         id: output.name,
         appId: "",
         title: "",
-        label: output.main && outputs().length > 1 ? `${output.description || output.name} (main)` : output.description || output.name,
+        label: output.main && outputs().length > 1 ? t("capture-main-display", { name: output.description || output.name }) : output.description || output.name,
         icon: symbol("video-display"),
         tinted: true,
       }))
@@ -46,7 +47,7 @@ function sources(prompt: CapturePrompt): Source[] {
 
 function named(appId: string): { subject: string; object: string } {
   const name = appId && app(appId).name;
-  return name ? { subject: name, object: name } : { subject: "This app", object: "this app" };
+  return name ? { subject: name, object: name } : { subject: t("capture-this-app-subject"), object: t("capture-this-app-object") };
 }
 
 export function Capture(props: { prompt: CapturePrompt }) {
@@ -59,9 +60,9 @@ export function Capture(props: { prompt: CapturePrompt }) {
   };
   const name = named(prompt.appId);
   const words = {
-    screenshot: { icon: "camera-photo", title: `Let ${name.object} take a screenshot?`, description: `${name.subject} will get a picture of what you choose.`, confirm: "Take screenshot" },
-    screencast: { icon: "screen-shared", title: `Share your screen with ${name.object}?`, description: `${name.subject} will be able to see what you choose.`, confirm: "Share" },
-    remote: { icon: "screen-shared", title: `Let ${name.object} control your computer?`, description: `${name.subject} will see what you choose and can use your mouse and keyboard.`, confirm: "Allow" },
+    screenshot: { icon: "camera-photo", title: t("capture-screenshot-title", { appName: name.object }), description: t("capture-screenshot-description", { appName: name.subject }), confirm: t("screenshot-take") },
+    screencast: { icon: "screen-shared", title: t("screen-share-title", { appName: name.object }), description: t("screen-share-description", { appName: name.subject }), confirm: t("portal-share") },
+    remote: { icon: "screen-shared", title: t("screen-share-remote-desktop-title", { appName: name.object }), description: t("capture-remote-description", { appName: name.subject }), confirm: t("portal-allow") },
   }[prompt.purpose];
   return (
     <Dialog
@@ -69,7 +70,7 @@ export function Capture(props: { prompt: CapturePrompt }) {
       title={words.title}
       description={words.description}
       choices={[
-        { label: "Cancel", pick: () => post("answer", { sources: [] }) },
+        { label: t("portal-cancel"), pick: () => post("answer", { sources: [] }) },
         {
           label: words.confirm,
           enabled: () => chosen().length > 0,

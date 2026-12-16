@@ -1,9 +1,11 @@
 import { activateInputSource, createMemo, inputSources, type Accessor, type InputSource } from "@lantharos/adler";
 
+import { language as shownLanguage } from "./i18n/index.ts";
 import type { MenuEntry } from "./menu/entries.ts";
 
 const SUBSCRIPT_ONE = 0x2081;
-const languages = new Intl.DisplayNames(undefined, { type: "language" });
+
+const languageNames = createMemo(() => new Intl.DisplayNames(shownLanguage(), { type: "language" }));
 
 export interface LayoutName {
   layout: string;
@@ -24,9 +26,9 @@ export function sourceKey(type: string, id: string): string {
   return `${type}:${id}`;
 }
 
-function language(code: string | undefined): string | undefined {
+function spokenLanguage(code: string | undefined): string | undefined {
   const tag = code?.replace("_", "-");
-  return tag ? languages.of(tag) : undefined;
+  return tag ? languageNames().of(tag) : undefined;
 }
 
 function described(source: InputSource, names: LayoutName[] | undefined): Pick<Source, "name" | "short"> {
@@ -34,7 +36,7 @@ function described(source: InputSource, names: LayoutName[] | undefined): Pick<S
     const named = names?.find((candidate) => candidate.layout === source.id);
     return { name: named?.name ?? source.id, short: named?.short ?? source.id.split("+")[0]!.toUpperCase() };
   }
-  const spoken = language(source.language);
+  const spoken = spokenLanguage(source.language);
   const name = source.name ?? source.id;
   return {
     name: spoken ? `${spoken} (${name})` : name,

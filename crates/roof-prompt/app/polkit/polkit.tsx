@@ -1,5 +1,6 @@
 import { after, createEffect, createSignal, onKey, post, untrack } from "@lantharos/adler";
 
+import { t } from "../../../../app/i18n/index.ts";
 import { palette } from "../../../../app/palette.ts";
 import { conversation } from "../../../../app/sign-in/conversation.ts";
 import { matchShown } from "../../../../app/sign-in/fingerprint-glyph.tsx";
@@ -115,7 +116,7 @@ export function Polkit(props: { prompt: PolkitPrompt }) {
     if (printable(key.text) && !key.ctrl && !key.alt && !key.logo) type(key.text!);
   });
 
-  const title = asking ? `Allow ${asking.name} to make this change?` : "Allow this change?";
+  const title = asking ? t("polkit-allow-app-title", { app: asking.name }) : t("polkit-allow-title");
   return (
     <Dialog
       icon={(prompt.icon || DEFAULT_ICON).replace(/-symbolic$/, "")}
@@ -124,8 +125,8 @@ export function Polkit(props: { prompt: PolkitPrompt }) {
       description={prompt.message}
       size="roomy"
       choices={[
-        { label: "Cancel", pick: () => finish(false) },
-        { label: "Allow", pick: allow, enabled: () => confirming() || text() !== "", suggested: true },
+        { label: t("polkit-cancel"), pick: () => finish(false) },
+        { label: t("polkit-allow"), pick: allow, enabled: () => confirming() || text() !== "", suggested: true },
       ]}
     >
       <view class="flex-col gap-4">

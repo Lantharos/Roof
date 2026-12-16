@@ -4,6 +4,7 @@ use std::thread;
 
 use async_channel::{Receiver, Sender};
 use futures_lite::{StreamExt, future};
+use roof_i18n::t;
 use zbus::fdo::DBusProxy;
 use zbus::{Connection, OwnedVariant};
 
@@ -128,9 +129,12 @@ async fn warn(session: &Connection) -> zbus::Result<u32> {
                 "Luft",
                 0u32,
                 "",
-                "New USB devices are waiting",
-                "Luft couldn’t confirm it was your desktop that unlocked. Keyboards and mice still work.",
-                vec![SETTINGS, "Settings"],
+                t!(crate::L10N, "usb-protection-refused-title"),
+                t!(crate::L10N, "usb-protection-refused-body"),
+                vec![
+                    SETTINGS.to_owned(),
+                    t!(crate::L10N, "usb-protection-refused-settings"),
+                ],
                 hints,
                 -1i32,
             ),

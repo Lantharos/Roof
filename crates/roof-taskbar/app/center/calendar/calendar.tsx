@@ -1,5 +1,6 @@
 import { after, createMemo, createSignal, For, tw, untrack } from "@lantharos/adler";
 
+import { formats, t } from "../../../../../app/i18n/index.ts";
 import { palette } from "../../../../../app/palette.ts";
 import { wheelSteps } from "../../../../../app/wheel.ts";
 import { desktop } from "../../feeds.ts";
@@ -95,12 +96,12 @@ export function Calendar(props: { close: () => void }) {
     const month = shown();
     const picked = dateOf(selected());
     const marked = monthIndex(picked) === month ? picked : firstOfMonth(month);
-    const name = firstOfMonth(month).toLocaleDateString(undefined, { month: "long", year: "numeric" });
-    return `${name}, week ${isoWeek(marked)}`;
+    const name = firstOfMonth(month).toLocaleDateString(formats(), { month: "long", year: "numeric" });
+    return t("calendar-month-week", { month: name, week: isoWeek(marked) });
   };
   const headings = () =>
     Array.from({ length: 7 }, (_, column) =>
-      new Date(2023, 0, 1 + ((weekStart() + column) % 7)).toLocaleDateString(undefined, { weekday: "short" }).slice(0, 2),
+      new Date(2023, 0, 1 + ((weekStart() + column) % 7)).toLocaleDateString(formats(), { weekday: "short" }).slice(0, 2),
     );
 
   return (

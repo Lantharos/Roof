@@ -1,13 +1,14 @@
 import { createSignal, post } from "@lantharos/adler";
 
+import { t } from "../../../../app/i18n/index.ts";
 import { Dialog } from "../dialog.tsx";
 import type { Device, UsbPrompt } from "../feeds.ts";
 import { Glyph, List, named, Row } from "./rows.tsx";
 
 function described(device: Device): { title: string; subtitle: string } {
-  const maker = device.vendor || "Unknown maker";
+  const maker = device.vendor || t("usb-unknown-maker");
   return {
-    title: device.model || "Unknown device",
+    title: device.model || t("usb-unknown-device"),
     subtitle: device.serial ? `${maker} · ${device.serial}` : maker,
   };
 }
@@ -23,15 +24,11 @@ export function Usb(props: { prompt: UsbPrompt }) {
   return (
     <Dialog
       icon="media-removable"
-      title={one ? `Let ${name.object} use this device?` : `Let ${name.object} use these devices?`}
-      description={
-        one
-          ? `${name.subject} will be able to talk to the device directly while it’s plugged in.`
-          : `${name.subject} will be able to talk to the devices directly while they’re plugged in.`
-      }
+      title={t("usb-title", { count: prompt.devices.length, appName: name.object })}
+      description={t("usb-description", { count: prompt.devices.length, appName: name.subject })}
       choices={[
-        { label: "Don’t allow", pick: () => post("answer", { devices: [] }) },
-        { label: "Allow", enabled: () => chosen().length > 0, pick: () => post("answer", { devices: chosen() }) },
+        { label: t("portal-deny"), pick: () => post("answer", { devices: [] }) },
+        { label: t("portal-allow"), enabled: () => chosen().length > 0, pick: () => post("answer", { devices: chosen() }) },
       ]}
     >
       <List>

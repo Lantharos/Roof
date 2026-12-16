@@ -1,5 +1,6 @@
 import { createEffect, createMemo, createSignal, tw } from "@lantharos/adler";
 
+import { t } from "../../../../app/i18n/index.ts";
 import type { MenuEntry } from "../../../../app/menu/entries.ts";
 import { Scroller } from "../../../../app/scroller.tsx";
 import { desktop } from "../feeds.ts";
@@ -25,8 +26,8 @@ const specs = tileSpecs();
 
 function tileEntries(tile: TileSpec): MenuEntry[] {
   const entries: MenuEntry[] = [];
-  if (tile.settings) entries.push({ label: "Settings", run: () => openSettings(tile.settings) });
-  entries.push({ label: "Remove", run: () => removeTile(tile.id) });
+  if (tile.settings) entries.push({ label: t("quick-settings-tile-settings"), run: () => openSettings(tile.settings) });
+  entries.push({ label: t("quick-settings-tile-remove"), run: () => removeTile(tile.id) });
   return entries;
 }
 
@@ -34,9 +35,9 @@ function surfaceEntries(): MenuEntry[] {
   const entries: MenuEntry[] = [];
   const addable = specs.filter((tile) => removed().has(tile.id) && tile.shown());
   if (addable.length > 0) {
-    entries.push({ label: "Add", children: () => addable.map((tile) => ({ label: tile.name, run: () => restoreTile(tile.id) })) });
+    entries.push({ label: t("quick-settings-add"), children: () => addable.map((tile) => ({ label: tile.name(), run: () => restoreTile(tile.id) })) });
   }
-  if (desktop()?.tilesCustomized) entries.push({ label: "Reset", run: resetTiles });
+  if (desktop()?.tilesCustomized) entries.push({ label: t("quick-settings-reset"), run: resetTiles });
   return entries;
 }
 

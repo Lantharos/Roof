@@ -1,3 +1,4 @@
+use roof_i18n::t;
 use zbus::Proxy;
 use zbus::proxy::MethodFlags;
 
@@ -8,7 +9,6 @@ use super::gather::{
 
 const UPDATER: &str = "com.lantharos.Updater1";
 const UPDATER_PATH: &str = "/com/lantharos/Updater1";
-const AWAKE_REASON: &str = "Counting down to power off, restart or sign out";
 const INHIBIT_IDLE: u32 = 8;
 const BOOT_MENU_TIMEOUT: u64 = 60_000_000;
 
@@ -20,7 +20,12 @@ pub(super) async fn keep_awake(buses: &Buses) -> Option<u32> {
         SESSION_MANAGER_PATH,
         SESSION_MANAGER,
         "Inhibit",
-        &("com.lantharos.Roof", 0u32, AWAKE_REASON, INHIBIT_IDLE),
+        &(
+            "com.lantharos.Roof",
+            0u32,
+            t!(crate::L10N, "end-session-awake-reason"),
+            INHIBIT_IDLE,
+        ),
     )
     .await?;
     Some(cookie)

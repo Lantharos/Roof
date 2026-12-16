@@ -1,5 +1,6 @@
 import { after, inputSources, post, shortcut } from "@lantharos/adler";
 
+import { t } from "../../../../app/i18n/index.ts";
 import { dictationSettings, field, type Heard } from "../feeds.ts";
 import { pill } from "./pill-state.ts";
 
@@ -144,9 +145,9 @@ function offerSetup() {
   offeredSetup = true;
   ask({
     do: "notify",
-    title: "Type by speaking",
-    body: "Works in any app, and what you say never leaves this computer. It needs its speech model first.",
-    action: "Set up dictation",
+    title: t("dictation-setup-title"),
+    body: t("dictation-setup-body"),
+    action: t("dictation-setup-action"),
   });
 }
 
@@ -155,8 +156,8 @@ function tellUnsupported(language: string) {
   toldUnsupported.add(language);
   ask({
     do: "notify",
-    title: `Dictation in ${language} isn’t available on this computer`,
-    body: `Its processor can’t run the speech recognizer ${language} needs. You can dictate in another language.`,
-    action: "Dictation settings",
+    title: t("dictation-unsupported-title", { language }),
+    body: t("dictation-unsupported-body", { language }),
+    action: t("dictation-settings-action"),
   });
 }

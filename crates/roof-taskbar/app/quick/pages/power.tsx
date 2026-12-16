@@ -1,28 +1,32 @@
 import { after, createSignal, For, tw } from "@lantharos/adler";
 
+import { formats, t } from "../../../../../app/i18n/index.ts";
 import { desktop } from "../../feeds.ts";
 import { MenuItem, MenuSeparator, PlainMenu, ToggleMenu } from "../menu.tsx";
 import { act, keyboard, openSettings, profiles } from "../state.ts";
 
-const PROFILE_NAMES: Record<string, string> = { "power-saver": "Power saver", balanced: "Balanced", performance: "Performance" };
+const PROFILE_NAMES: Record<string, string> = { "power-saver": "power-profile-power-saver", balanced: "power-profile-balanced", performance: "power-profile-performance" };
 const PROFILE_ICONS: Record<string, string> = {
   "power-saver": "power-profile-power-saver",
   balanced: "power-profile-balanced",
   performance: "power-profile-performance",
 };
 const DURATIONS: [number, string][] = [
-  [0, "Until turned off"],
-  [30, "30 minutes"],
-  [60, "1 hour"],
-  [120, "2 hours"],
+  [0, "caffeine-until-turned-off"],
+  [30, "caffeine-30-minutes"],
+  [60, "caffeine-1-hour"],
+  [120, "caffeine-2-hours"],
 ];
 
-export const profileName = (profile: string | null | undefined) => PROFILE_NAMES[profile ?? "balanced"] ?? profile ?? "";
+export function profileName(profile: string | null | undefined): string {
+  const known = PROFILE_NAMES[profile ?? "balanced"];
+  return known ? t(known) : (profile ?? "");
+}
 export const profileIcon = (profile: string | null | undefined) => PROFILE_ICONS[profile ?? "balanced"] ?? "power-profile-balanced";
 
 export function PowerMenu() {
   return (
-    <ToggleMenu icon={profileIcon(profiles()?.active)} title="Power mode" on={() => profiles()?.active !== "balanced"}>
+    <ToggleMenu icon={profileIcon(profiles()?.active)} title={t("power-profile-title")} on={() => profiles()?.active !== "balanced"}>
       <For each={() => profiles()?.profiles ?? []} by={(profile) => profile}>
         {(profile) => (
           <MenuItem
@@ -34,7 +38,7 @@ export function PowerMenu() {
         )}
       </For>
       <MenuSeparator />
-      <MenuItem label={() => "Power settings"} run={() => openSettings("power")} />
+      <MenuItem label={() => t("power-profile-settings")} run={() => openSettings("power")} />
     </ToggleMenu>
   );
 }
@@ -59,10 +63,10 @@ export function keepAwake(minutes: number | null) {
 
 export function awakeSubtitle(): string {
   const until = awakeUntil();
-  if (until === undefined) return "Off";
-  if (until === null) return "Until turned off";
-  const time = new Date(until).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", hour12: desktop()?.twelveHour ?? false });
-  return `Until ${time}`;
+  if (until === undefined) return t("quick-settings-off");
+  if (until === null) return t("caffeine-until-turned-off");
+  const time = new Date(until).toLocaleTimeString(formats(), { hour: "numeric", minute: "2-digit", hour12: desktop()?.twelveHour ?? false });
+  return t("caffeine-until", { time });
 }
 
 export function AwakeMenu() {
@@ -74,7 +78,7 @@ export function AwakeMenu() {
   return (
     <PlainMenu>
       {DURATIONS.map(([minutes, label]) => (
-        <MenuItem ornament label={() => label} checked={() => chosen(minutes)} run={() => keepAwake(minutes)} />
+        <MenuItem ornament label={() => t(label)} checked={() => chosen(minutes)} run={() => keepAwake(minutes)} />
       ))}
     </PlainMenu>
   );
@@ -86,12 +90,12 @@ const levelOn = tw("size-9 flex items-center justify-center rounded-full bg-fill
 export function KeyboardMenu() {
   const levels = () => Array.from({ length: (keyboard()?.most ?? 0) + 1 }, (_, index) => index);
   return (
-    <ToggleMenu icon="keyboard-brightness" title="Keyboard backlight" on={() => (keyboard()?.level ?? 0) > 0}>
+    <ToggleMenu icon="keyboard-brightness" title={t("backlight-title")} on={() => (keyboard()?.level ?? 0) > 0}>
       <view class="flex items-center gap-1.5 px-2.5">
         <For each={levels} by={(index) => index}>
           {(index) => (
             <view style={() => (keyboard()?.level === index() ? levelOn : level)} onClick={() => act("backlight", { level: index() })}>
-              <view class="text-[13px] text-ink">{() => (index() === 0 ? "Off" : String(index()))}</view>
+              <view class="text-[13px] text-ink">{() => (index() === 0 ? t("backlight-off") : String(index()))}</view>
             </view>
           )}
         </For>

@@ -1,0 +1,82 @@
+## Tiles
+
+# Subtitle of a toggle tile without its own status
+quick-settings-on = On
+quick-settings-off = Off
+# Context menu of a tile
+quick-settings-tile-settings = Settings
+quick-settings-tile-remove = Remove
+# Context menu of the quick settings panel: "Add" opens a list of removed tiles
+quick-settings-add = Add
+quick-settings-reset = Reset
+quick-settings-battery = Battery
+# Battery level shown as the title of the battery tile; $percent is already formatted as a percentage, such as "57%"
+quick-settings-battery-level = { $percent }
+quick-settings-battery-charging = Charging
+quick-settings-battery-discharging = On battery
+quick-settings-settings = Settings
+# Session actions, shown as buttons in Gust and as search results; "Lock" is a verb
+quick-settings-lock = Lock
+widgets-network = Network
+# Menu header of the Wi-Fi tile
+network-menu-wifi = Wi-Fi
+# Quick settings tile title and menu item for a wired network adapter
+network-device-wired = Wired
+# Quick settings tile title and menu header
+bluetooth-title = Bluetooth
+# Quick settings tile title, keep short
+dark-style-title = Dark style
+# Quick settings tile title, keep short
+do-not-disturb-title = Do Not Disturb
+
+## Menus
+
+bluetooth-settings = Bluetooth settings
+# Right-click menu of the quick settings button.
+taskbar-network-settings = Network settings
+# Quick settings tile title
+power-profile-title = Power mode
+# Power profile name, also shown under the tile title
+power-profile-power-saver = Power saver
+# Power profile name, also shown under the tile title
+power-profile-balanced = Balanced
+# Power profile name, also shown under the tile title
+power-profile-performance = Performance
+power-profile-settings = Power settings
+# Quick settings tile title and menu header: keeps the screen from turning off
+caffeine-title = Keep awake
+# Shown under the tile title. $time is a clock time, like 14:30
+caffeine-until = Until { $time }
+# Menu item: keep awake with no time limit
+caffeine-until-turned-off = Until turned off
+caffeine-30-minutes = 30 minutes
+caffeine-1-hour = 1 hour
+caffeine-2-hours = 2 hours
+# Quick settings tile title and menu header
+backlight-title = Keyboard backlight
+# Keyboard backlight level, shown under its button
+backlight-off = Off
+# Header of the sound input menu
+volume-input-title = Sound input
+# Header of the sound output menu
+volume-output-title = Sound output
+volume-sound-settings = Sound settings
+
+## Tile and menu states
+
+quick-settings-connecting = Connecting
+# Bluetooth tile subtitle when several devices are connected
+quick-settings-devices = { $count ->
+    [one] { $count } device
+   *[other] { $count } devices
+}
+# Battery tile subtitle when charging has finished
+quick-settings-battery-full-short = Full
+quick-settings-no-devices = No devices
+quick-settings-bluetooth-off = Bluetooth is off
+quick-settings-wifi-off = Wi-Fi is off
+quick-settings-wifi-settings = Wi-Fi settings
+quick-settings-connected = Connected
+quick-settings-disconnected = Disconnected
+# Why the computer is kept from sleeping, shown in power settings
+quick-settings-awake-reason = Keep awake

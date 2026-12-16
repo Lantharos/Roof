@@ -1,21 +1,23 @@
+import { t } from "../i18n/index.ts";
+
 export type Way = "password" | "fingerprint" | "security-key" | "smart-card" | "recovery-key";
 
 const PASSWORD_QUESTIONS = ["Password:", "Password: "];
 const QUESTIONS: Record<string, string> = {
-  "Security key PIN: ": "Security key PIN",
-  "Smart card PIN: ": "Smart card PIN",
-  "Recovery key: ": "Recovery key",
+  "Security key PIN: ": "auth-prompt-key-pin",
+  "Smart card PIN: ": "auth-prompt-card-pin",
+  "Recovery key: ": "auth-prompt-recovery-key",
 };
 const MESSAGES: Record<string, string> = {
-  "Plug in your security key": "Plug in your security key",
-  "Touch your security key": "Touch your security key",
-  "Insert your smart card": "Insert your smart card",
-  "Password sign-in is back on": "Password sign-in is back on. Enter your password.",
-  "Password sign-in is turned off": "Password sign-in is turned off",
-  "The PIN is blocked": "The PIN is blocked after too many wrong tries",
-  "This isn't set up for this account": "This isn’t set up for your account",
-  "That isn't this computer's recovery key": "That isn’t this computer’s recovery key",
-  "Security keys and smart cards only work at the computer itself": "Security keys and smart cards only work at the computer itself",
+  "Plug in your security key": "auth-prompt-plug-in-key",
+  "Touch your security key": "auth-prompt-touch-key",
+  "Insert your smart card": "auth-prompt-insert-card",
+  "Password sign-in is back on": "auth-prompt-password-back",
+  "Password sign-in is turned off": "auth-prompt-password-off",
+  "The PIN is blocked": "auth-prompt-pin-blocked",
+  "This isn't set up for this account": "auth-prompt-not-enrolled",
+  "That isn't this computer's recovery key": "auth-prompt-wrong-recovery-key",
+  "Security keys and smart cards only work at the computer itself": "auth-prompt-not-here",
 };
 const WAITING: Record<string, string> = {
   "Plug in your security key": "security-key",
@@ -23,9 +25,9 @@ const WAITING: Record<string, string> = {
   "Insert your smart card": "id-card",
 };
 const FIELD_HINTS: Partial<Record<Way, string>> = {
-  "security-key": "Security key PIN",
-  "smart-card": "Smart card PIN",
-  "recovery-key": "Recovery key",
+  "security-key": "auth-prompt-key-pin",
+  "smart-card": "auth-prompt-card-pin",
+  "recovery-key": "auth-prompt-recovery-key",
 };
 const WRONG_ANSWERS = ["Wrong PIN"];
 const SWITCH_ICONS: Record<Way, string> = {
@@ -40,13 +42,14 @@ export const WAYS: Way[] = ["password", "fingerprint", "security-key", "smart-ca
 export const isWay = (way: string): way is Way => (WAYS as string[]).includes(way);
 const isPasswordQuestion = (question: string) => PASSWORD_QUESTIONS.includes(question);
 export const isKnownMessage = (text: string) => text in MESSAGES;
-export const messageText = (text: string) => MESSAGES[text] ?? text;
+export const messageText = (text: string) => (text in MESSAGES ? t(MESSAGES[text]!) : text);
 export const waitingIcon = (text: string): string | undefined => WAITING[text];
-export const fieldHint = (way: Way) => FIELD_HINTS[way] ?? "Password";
+export const fieldHint = (way: Way) => t(FIELD_HINTS[way] ?? "auth-prompt-password");
 export const switchIcon = (way: Way) => SWITCH_ICONS[way];
 export const isWrongAnswer = (text: string) => WRONG_ANSWERS.includes(text);
 
 export function questionHint(question: string): string {
-  if (isPasswordQuestion(question)) return "Password";
-  return QUESTIONS[question] ?? question.replace(/[:：] *$/, "").trim();
+  if (isPasswordQuestion(question)) return t("auth-prompt-password");
+  const known = QUESTIONS[question];
+  return known ? t(known) : question.replace(/[:：] *$/, "").trim();
 }

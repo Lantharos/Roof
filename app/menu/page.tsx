@@ -1,5 +1,6 @@
 import type { Style } from "@lantharos/adler";
 
+import { t } from "../i18n/index.ts";
 import { choices, isGroup, type MenuAction, type MenuEntry, type MenuGroup } from "./entries.ts";
 import { glyph, Row, Separator } from "./row.tsx";
 
@@ -38,7 +39,7 @@ export function Page(props: PageProps) {
   });
   return (
     <view style={props.style}>
-      {props.nested && [<Row label="Back" enabled lit={() => props.lit() === 0} leading={[glyph("go-previous")]} onClick={props.onBack} />, <Separator />]}
+      {props.nested && [<Row label={t("context-menu-back")} enabled lit={() => props.lit() === 0} leading={[glyph("go-previous")]} onClick={props.onBack} />, <Separator />]}
       {body}
     </view>
   );

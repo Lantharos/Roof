@@ -1,5 +1,6 @@
 import { app, symbol, type Child } from "@lantharos/adler";
 
+import { t } from "../../../app/i18n/index.ts";
 import { palette } from "../../../app/palette.ts";
 import type { BusyApp, Person } from "./feeds.ts";
 
@@ -35,7 +36,7 @@ function Item(props: { picture: Picture; title: string; description?: string }) 
 
 export function BusyApps(props: { apps: BusyApp[] }) {
   return (
-    <Section title="Some apps are busy or have unsaved work">
+    <Section title={t("end-session-busy-apps")}>
       {props.apps.map((busy) => {
         const info = app(busy.id);
         const picture: Picture = info.icon ? { kind: "app", src: info.icon } : { kind: "glyph", name: "application-x-executable" };
@@ -46,14 +47,14 @@ export function BusyApps(props: { apps: BusyApp[] }) {
 }
 
 function personTitle(person: Person): string {
-  if (person.remote) return `${person.name} (remote)`;
-  if (person.console) return `${person.name} (console)`;
+  if (person.remote) return t("end-session-remote-user", { userName: person.name });
+  if (person.console) return t("end-session-console-user", { userName: person.name });
   return person.name;
 }
 
 export function People(props: { people: Person[] }) {
   return (
-    <Section title="Other people are signed in">
+    <Section title={t("end-session-other-users")}>
       {props.people.map((person) => {
         const picture: Picture = person.icon ? { kind: "avatar", src: person.icon } : { kind: "glyph", name: "avatar-default" };
         return <Item picture={picture} title={personTitle(person)} />;

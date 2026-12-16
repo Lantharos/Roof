@@ -1,0 +1,37 @@
+## Sign-in prompts
+
+# Placeholder of the password field
+auth-prompt-password = Password
+# Placeholder of the field for a security key's PIN
+auth-prompt-key-pin = Security key PIN
+# Placeholder of the field for a smart card's PIN
+auth-prompt-card-pin = Smart card PIN
+# Placeholder of the field for the disk's recovery key, 12 words
+auth-prompt-recovery-key = Recovery key
+auth-prompt-plug-in-key = Plug in your security key
+auth-prompt-touch-key = Touch your security key
+auth-prompt-insert-card = Insert your smart card
+# Shown after the recovery key turned password sign-in back on
+auth-prompt-password-back = Password sign-in is back on. Enter your password.
+auth-prompt-password-off = Password sign-in is turned off
+auth-prompt-pin-blocked = The PIN is blocked after too many wrong tries
+auth-prompt-not-enrolled = This isn’t set up for your account
+auth-prompt-wrong-recovery-key = That isn’t this computer’s recovery key
+# Shown when a security key or smart card was used from another computer, such as over SSH
+auth-prompt-not-here = Security keys and smart cards only work at the computer itself
+
+## Fingerprint
+
+# Shown while the fingerprint reader gets ready, before it listens
+fingerprint-preparing = Getting the sensor ready
+# Shown while the fingerprint reader waits for a finger
+fingerprint-scanning = Touch the fingerprint reader
+fingerprint-retry-scan = Scan your finger again
+fingerprint-swipe-too-short = Swipe was too short, try again
+fingerprint-finger-not-centered = Center your finger and try again
+fingerprint-remove-and-retry = Lift your finger and try again
+fingerprint-not-recognized = Fingerprint not recognized
+# Shown above the password field when the fingerprint stops working
+fingerprint-unavailable = Fingerprint isn’t available, enter your password
+# Shown when the fingerprint stops working and the password is turned off
+fingerprint-unavailable-no-password = Fingerprint isn’t available

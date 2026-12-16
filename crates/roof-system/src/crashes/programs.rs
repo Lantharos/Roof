@@ -2,28 +2,30 @@ use std::env;
 use std::fs;
 use std::path::PathBuf;
 
+use roof_i18n::t;
+
 const SHELL: &str = "kestrel";
 const ROOF: &str = "roof";
 const LUFT_APP: &str = "com.lantharos.";
 const DESKTOP_ENTRY: &str = ".desktop";
 
 const PARTS: [(&str, &str); 16] = [
-    ("kestrel-post", "Post"),
-    ("kestrel-search", "Search"),
-    ("kestrel-settings", "The desktop’s settings service"),
-    ("kestrel-watchdog", "The graphics watchdog"),
-    ("luft-accounts", "Online accounts"),
-    ("shield", "The firewall"),
-    ("luft-handwriting", "Handwriting recognition"),
-    ("luft-keyring", "Luft Keyring"),
-    ("printers", "Printing"),
-    ("remoted", "Remote login"),
-    ("luft-speech", "Dictation"),
-    ("luft-thumbnailer", "Thumbnails"),
-    ("updater", "Updates"),
-    ("portguard", "USB protection"),
-    ("peek", "Peek"),
-    ("trustd", "Device encryption"),
+    ("kestrel-post", "crash-reports-name-post"),
+    ("kestrel-search", "crash-reports-name-search"),
+    ("kestrel-settings", "crash-reports-name-desktop-settings"),
+    ("kestrel-watchdog", "crash-reports-name-watchdog"),
+    ("luft-accounts", "crash-reports-name-accounts"),
+    ("shield", "crash-reports-name-firewall"),
+    ("luft-handwriting", "crash-reports-name-handwriting"),
+    ("luft-keyring", "crash-reports-name-keyring"),
+    ("printers", "crash-reports-name-printers"),
+    ("remoted", "crash-reports-name-remote-login"),
+    ("luft-speech", "crash-reports-name-dictation"),
+    ("luft-thumbnailer", "crash-reports-name-thumbnails"),
+    ("updater", "crash-reports-name-updates"),
+    ("portguard", "crash-reports-name-usb-protection"),
+    ("peek", "crash-reports-name-peek"),
+    ("trustd", "crash-reports-name-encryption"),
 ];
 
 fn is_desktop(program: &str) -> bool {
@@ -69,16 +71,16 @@ fn luft_app(program: &str) -> Option<String> {
 
 pub(crate) fn closed_title(program: &str) -> String {
     if is_desktop(program) {
-        return "The desktop closed unexpectedly".into();
+        return t!(crate::L10N, "crash-reports-title-desktop");
     }
     let part = || {
         PARTS
             .iter()
             .find(|(name, _)| *name == program)
-            .map(|(_, part)| (*part).to_owned())
+            .map(|(_, part)| crate::L10N.t(part))
     };
     match luft_app(program).or_else(part) {
-        Some(name) => format!("{name} closed unexpectedly"),
-        None => "A part of Luft closed unexpectedly".into(),
+        Some(app) => t!(crate::L10N, "crash-reports-title-app", app = app),
+        None => t!(crate::L10N, "crash-reports-title-part"),
     }
 }

@@ -1,12 +1,13 @@
 import { app, post } from "@lantharos/adler";
 
+import { t } from "../../../app/i18n/index.ts";
 import { Dialog } from "./dialog.tsx";
 import type { ShortcutsPrompt } from "./feeds.ts";
 
-function who(prompt: ShortcutsPrompt): string {
+function holder(prompt: ShortcutsPrompt): string {
   const name = prompt.appId && app(prompt.appId).name;
-  if (name) return name;
-  return prompt.title ? `the app showing “${prompt.title}”` : "the app";
+  if (name) return t("inhibit-shortcuts-app", { appName: name });
+  return prompt.title ? t("inhibit-shortcuts-titled-app", { title: prompt.title }) : t("inhibit-shortcuts-unknown-app");
 }
 
 export function Shortcuts(props: { prompt: ShortcutsPrompt }) {
@@ -14,11 +15,11 @@ export function Shortcuts(props: { prompt: ShortcutsPrompt }) {
   return (
     <Dialog
       icon="input-keyboard"
-      title="Send all keyboard shortcuts to this app?"
-      description={`Luft’s own shortcuts won’t work while ${who(props.prompt)} has them. Press Super+Esc to get them back.`}
+      title={t("inhibit-shortcuts-title")}
+      description={`${holder(props.prompt)} ${t("shortcuts-restore")}`}
       choices={[
-        { label: "Don’t allow", pick: () => answer(false) },
-        { label: "Allow", pick: () => answer(true) },
+        { label: t("inhibit-shortcuts-deny"), pick: () => answer(false) },
+        { label: t("inhibit-shortcuts-allow"), pick: () => answer(true) },
       ]}
     />
   );

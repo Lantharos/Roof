@@ -1,5 +1,6 @@
 import { controlToplevel, type Toplevel } from "@lantharos/adler";
 
+import { t } from "../../../../app/i18n/index.ts";
 import type { MenuEntry } from "../../../../app/menu/entries.ts";
 import { desktop } from "../feeds.ts";
 import { writeSetting } from "../quick/state.ts";
@@ -16,16 +17,16 @@ function toggleEnlarged(window: Toplevel) {
 
 export function windowMenu(window: Toplevel): MenuEntry[] {
   return [
-    { label: "Hide", run: () => controlToplevel(window.id, "minimize") },
-    { label: window.maximized ? "Restore" : "Maximize", run: () => controlToplevel(window.id, "maximize") },
+    { label: t("title-bar-menu-hide"), run: () => controlToplevel(window.id, "minimize") },
+    { label: window.maximized ? t("title-bar-menu-restore") : t("title-bar-menu-maximize"), run: () => controlToplevel(window.id, "maximize") },
     {
-      label: "Always on top",
+      label: t("title-bar-menu-always-on-top"),
       checked: window.alwaysOnTop,
       enabled: !window.maximized,
       run: () => controlToplevel(window.id, window.alwaysOnTop ? "notAlwaysOnTop" : "alwaysOnTop"),
     },
-    ...(window.x11 ? [{ label: "Enlarge", checked: window.enlarged, run: () => toggleEnlarged(window) }] : []),
+    ...(window.x11 ? [{ label: t("title-bar-menu-enlarge"), checked: window.enlarged, run: () => toggleEnlarged(window) }] : []),
     "separator",
-    { label: "Close", run: () => controlToplevel(window.id, "close") },
+    { label: t("title-bar-menu-close"), run: () => controlToplevel(window.id, "close") },
   ];
 }

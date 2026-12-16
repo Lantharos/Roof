@@ -1,5 +1,6 @@
 import { createMemo, feed } from "@lantharos/adler";
 
+import { formats, t } from "../../../../../app/i18n/index.ts";
 import { dateOf, dayNumber } from "./days.ts";
 
 interface ServiceCalendar {
@@ -61,13 +62,13 @@ export function marks(first: number, last: number): Map<number, string> {
 const sameDay = (time: number, day: Date) => dayNumber(new Date(time)) === dayNumber(day);
 
 export function hoursOf(event: CalendarEvent, day: Date, twelveHour: boolean): string {
-  if (event.allDay) return "All day";
-  const time = (at: number) => new Date(at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", hour12: twelveHour });
+  if (event.allDay) return t("calendar-all-day");
+  const time = (at: number) => new Date(at).toLocaleTimeString(formats(), { hour: "numeric", minute: "2-digit", hour12: twelveHour });
   const start = sameDay(event.start, day) ? time(event.start) : null;
   const end = sameDay(event.end, day) ? time(event.end) : null;
   if (start && event.end === event.start) return start;
-  if (start && end) return `${start} – ${end}`;
-  if (start) return `From ${start}`;
-  if (end) return `Until ${end}`;
-  return "All day";
+  if (start && end) return t("calendar-event-hours", { start, end });
+  if (start) return t("calendar-event-from", { start });
+  if (end) return t("calendar-event-until", { end });
+  return t("calendar-all-day");
 }

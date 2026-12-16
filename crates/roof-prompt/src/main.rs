@@ -8,7 +8,7 @@ use adler::{AppOptions, Edges, Feed, KeyboardMode, Layer, LayerOptions, Role, ru
 use roof_i18n::{LocaleFeed, Localizer, localizer};
 use roof_settings::{Account, DesktopFeed};
 
-static L10N: Localizer = localizer!("../../locales", ["prompt", "shell"]);
+static L10N: Localizer = localizer!("../../locales", ["prompt", "sign-in", "shell"]);
 
 fn main() -> Result<(), adler::Error> {
     let (prompt, companions) =

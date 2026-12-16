@@ -1,5 +1,6 @@
 import { app, symbol, tw, type Accessor, type Child } from "@lantharos/adler";
 
+import { t } from "../../../../app/i18n/index.ts";
 import { palette } from "../../../../app/palette.ts";
 import { Scroller } from "../../../../app/scroller.tsx";
 
@@ -55,7 +56,7 @@ export function List(props: { children: Child }) {
 }
 
 export function named(appId: string): { subject: string; object: string } {
-  if (!appId) return { subject: "The app", object: "the app" };
+  if (!appId) return { subject: t("portal-unknown-app-subject"), object: t("portal-unknown-app-object") };
   const info = app(appId);
   const name = info.file ? info.name : appId;
   return { subject: name, object: name };

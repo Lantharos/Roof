@@ -1,5 +1,6 @@
 import { symbol, tw, type AppInfo } from "@lantharos/adler";
 
+import { t } from "../../../../app/i18n/index.ts";
 import { palette } from "../../../../app/palette.ts";
 import { cells, type Cell } from "./apps.ts";
 import { desktop } from "../feeds.ts";
@@ -56,7 +57,7 @@ function FolderHeader() {
   return (
     <view class="h-7 flex items-center gap-2">
       <view class="h-7 items-center px-2.5 rounded-lg hover:bg-hover" onClick={() => setFolder(null)}>
-        <view class="text-[13px] font-semibold text-quiet">Pinned</view>
+        <view class="text-[13px] font-semibold text-quiet">{() => t("gust-pinned")}</view>
       </view>
       <view class="text-[13px] font-semibold text-ink">{() => desktop()?.start?.folders[folder() ?? ""]?.name ?? ""}</view>
     </view>
@@ -69,7 +70,7 @@ export function Grid() {
       {() => folder() !== null && <FolderHeader />}
       {() =>
         cells().length === 0 ? (
-          <view class="grow items-center justify-center text-[13px] text-quiet">No pinned apps</view>
+          <view class="grow items-center justify-center text-[13px] text-quiet">{() => t("gust-no-pins")}</view>
         ) : (
           <view class="flex-col gap-1">
             {rowsOf(cells()).map((row, rowIndex) => (

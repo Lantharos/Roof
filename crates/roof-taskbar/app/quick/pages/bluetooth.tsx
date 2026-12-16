@@ -1,13 +1,14 @@
 import { For } from "@lantharos/adler";
 
+import { t } from "../../../../../app/i18n/index.ts";
 import { MenuItem, MenuNote, MenuSeparator, ToggleMenu } from "../menu.tsx";
 import { act, bluez, openSettings } from "../state.ts";
 
 export function BluetoothMenu() {
   const devices = () => bluez()?.devices ?? [];
   return (
-    <ToggleMenu icon="bluetooth-active" title="Bluetooth" on={() => bluez()?.powered ?? false}>
-      {() => (devices().length === 0 ? <MenuNote text={() => (bluez()?.powered ? "No devices" : "Bluetooth is off")} /> : null)}
+    <ToggleMenu icon="bluetooth-active" title={t("bluetooth-title")} on={() => bluez()?.powered ?? false}>
+      {() => (devices().length === 0 ? <MenuNote text={() => (bluez()?.powered ? t("quick-settings-no-devices") : t("quick-settings-bluetooth-off"))} /> : null)}
       <For each={devices} by={(device) => device.path}>
         {(device) => (
           <MenuItem
@@ -19,7 +20,7 @@ export function BluetoothMenu() {
         )}
       </For>
       <MenuSeparator />
-      <MenuItem label={() => "Bluetooth settings"} run={() => openSettings("bluetooth")} />
+      <MenuItem label={() => t("bluetooth-settings")} run={() => openSettings("bluetooth")} />
     </ToggleMenu>
   );
 }

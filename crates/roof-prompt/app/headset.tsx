@@ -1,13 +1,14 @@
 import { post, spawn } from "@lantharos/adler";
 
+import { t } from "../../../app/i18n/index.ts";
 import { Dialog } from "./dialog.tsx";
 import type { HeadsetChoice, HeadsetPrompt } from "./feeds.ts";
 import { Glyph, List, Row } from "./portal/rows.tsx";
 
-const DEVICES: Record<HeadsetChoice, { title: string; icon: string }> = {
-  headphones: { title: "Headphones", icon: "audio-headphones" },
-  headset: { title: "Headset", icon: "audio-headset" },
-  microphone: { title: "Microphone", icon: "audio-input-microphone" },
+const DEVICES: Record<HeadsetChoice, { title: () => string; icon: string }> = {
+  headphones: { title: () => t("audio-device-headphones"), icon: "audio-headphones" },
+  headset: { title: () => t("audio-device-headset"), icon: "audio-headset" },
+  microphone: { title: () => t("audio-device-microphone"), icon: "audio-input-microphone" },
 };
 
 export function Headset(props: { prompt: HeadsetPrompt }) {
@@ -19,17 +20,17 @@ export function Headset(props: { prompt: HeadsetPrompt }) {
   return (
     <Dialog
       icon="audio-headphones"
-      title="What did you plug in?"
+      title={t("audio-device-title")}
       choices={[
-        { label: "Cancel", pick: () => answer(null) },
-        { label: "Sound settings", pick: openSettings },
+        { label: t("audio-device-cancel"), pick: () => answer(null) },
+        { label: t("audio-device-sound-settings"), pick: openSettings },
       ]}
     >
       <List>
         {props.prompt.choices.map((device) => (
           <Row
             picture={<Glyph name={DEVICES[device].icon} />}
-            title={DEVICES[device].title}
+            title={DEVICES[device].title()}
             onClick={() => answer(device)}
           />
         ))}

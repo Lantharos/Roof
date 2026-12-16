@@ -1,5 +1,6 @@
 import { createMemo, createSignal, For, tw } from "@lantharos/adler";
 
+import { formats, t } from "../../../../app/i18n/index.ts";
 import { center } from "../center/center.tsx";
 import { Glyph } from "../glyph.tsx";
 import { panelGap, panelSide } from "../surfaces/placement.ts";
@@ -14,8 +15,8 @@ const button = tw("grow flex justify-center px-3 py-[9px] rounded-full bg-fill-1
 
 function since(time: number): string {
   const minutes = Math.floor((Date.now() - time) / 60_000);
-  if (minutes < 1) return "Just now";
-  return new Date(time).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  if (minutes < 1) return t("date-just-now");
+  return new Date(time).toLocaleTimeString(formats(), { hour: "numeric", minute: "2-digit" });
 }
 
 function Actions(props: { notice: () => Notice }) {
@@ -26,7 +27,7 @@ function Actions(props: { notice: () => Notice }) {
       <view class="flex gap-1.5 pt-2.5">
         {notice.reply && (
           <view style={button} onClick={center.open}>
-            <view class="text-[13px] font-medium text-ink">{notice.reply.label || "Reply"}</view>
+            <view class="text-[13px] font-medium text-ink">{notice.reply.label || t("messages-reply")}</view>
           </view>
         )}
         <For each={() => props.notice().actions} by={(action) => action.key}>

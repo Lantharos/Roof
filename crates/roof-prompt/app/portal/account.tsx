@@ -1,5 +1,6 @@
 import { post, symbol } from "@lantharos/adler";
 
+import { t } from "../../../../app/i18n/index.ts";
 import { palette } from "../../../../app/palette.ts";
 import { Dialog } from "../dialog.tsx";
 import { account, type AccountPrompt } from "../feeds.ts";
@@ -28,11 +29,11 @@ export function Account(props: { prompt: AccountPrompt }) {
   return (
     <Dialog
       icon="avatar-default"
-      title={`Let ${named(prompt.appId).object} see your name and picture?`}
+      title={t("portal-account-title", { appName: named(prompt.appId).object })}
       description={prompt.reason}
       choices={[
-        { label: "Don’t allow", pick: () => answer(false) },
-        { label: "Allow", pick: () => answer(true) },
+        { label: t("portal-deny"), pick: () => answer(false) },
+        { label: t("portal-allow"), pick: () => answer(true) },
       ]}
     >
       {() => {
