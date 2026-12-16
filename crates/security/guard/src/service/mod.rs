@@ -5,6 +5,7 @@ mod dialogs;
 pub(crate) mod idle;
 mod keyring;
 mod polkit;
+mod shortcuts;
 mod showing;
 
 use std::path::PathBuf;
@@ -48,6 +49,9 @@ pub(crate) async fn serve(
         .await?;
     server
         .at(dialogs::PATH, dialogs::Dialogs(showing.clone()))
+        .await?;
+    server
+        .at(shortcuts::PATH, shortcuts::Shortcuts(showing.clone()))
         .await?;
     server.at(idle::PATH, idle::Idle).await?;
     bus.request_name(NAME).await?;

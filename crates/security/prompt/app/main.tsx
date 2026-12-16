@@ -14,7 +14,9 @@ import { Wallpaper } from "./portal/wallpaper.tsx";
 import { Print, TurnPages } from "./print/print.tsx";
 import { Keyring } from "./keyring/keyring.tsx";
 import { Polkit } from "./polkit/polkit.tsx";
-import { Shortcuts } from "./shortcuts.tsx";
+import { AllowShortcuts } from "./shortcuts/consent.tsx";
+import { Inhibit } from "./shortcuts/inhibit.tsx";
+import { RecordShortcuts } from "./shortcuts/record.tsx";
 import { Drive } from "./permissions/drive.tsx";
 import { Firewall } from "./permissions/firewall.tsx";
 import { Location } from "./permissions/location.tsx";
@@ -31,7 +33,11 @@ function Shown(props: { prompt: Prompt }) {
     case "pick":
       return <Pick />;
     case "shortcuts":
-      return <Shortcuts prompt={shown} />;
+      return <Inhibit prompt={shown} />;
+    case "bind-shortcuts":
+      return <AllowShortcuts prompt={shown} />;
+    case "record-shortcuts":
+      return <RecordShortcuts prompt={shown} />;
     case "access":
       return <Access prompt={shown} />;
     case "capture":

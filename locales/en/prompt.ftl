@@ -57,6 +57,42 @@ inhibit-shortcuts-unknown-app = Luft’s own shortcuts won’t work while the ap
 inhibit-shortcuts-titled-app = Luft’s own shortcuts won’t work while the app showing “{ $title }” has them.
 inhibit-shortcuts-deny = Don’t allow
 inhibit-shortcuts-allow = Allow
+# $appName is an app name like "Discord"
+shortcuts-consent-title = Let { $appName } use keyboard shortcuts?
+shortcuts-consent-description = These shortcuts reach { $appName } even while you use other apps.
+# $appName is an app name like "Discord"
+shortcuts-record-title = Shortcuts for { $appName }
+# Backspace is the key on the keyboard
+shortcuts-record-description = Choose a shortcut, then press the keys you want. Backspace clears it.
+# Shown on a shortcut that has no keys
+shortcuts-not-set = Not set
+# Shown on a shortcut while it waits for keys
+shortcuts-press-keys = Press keys
+# $shortcut is a key combination like "Ctrl+C"
+shortcuts-unusable = { $shortcut } can’t be used
+# $shortcut is a key combination like "Super+V"
+shortcuts-taken = { $shortcut } is taken
+shortcuts-save = Save
+
+## Used to build keyboard shortcut labels such as "Ctrl+Alt+T". Use the names printed on keyboards in your language.
+keys-super = Super
+keys-ctrl = Ctrl
+keys-alt = Alt
+keys-shift = Shift
+keys-meta = Meta
+keys-hyper = Hyper
+keys-enter = Enter
+keys-escape = Esc
+keys-space = Space
+keys-tab = Tab
+keys-backspace = Backspace
+keys-delete = Delete
+keys-insert = Insert
+keys-home = Home
+keys-end = End
+keys-page-up = Page Up
+keys-page-down = Page Down
+keys-print-screen = Print Screen
 
 ## Crash reports
 

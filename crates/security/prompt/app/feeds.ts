@@ -9,6 +9,25 @@ export interface ShortcutsPrompt {
   title: string;
 }
 
+export interface BindShortcutsPrompt {
+  kind: "bind-shortcuts";
+  appId: string;
+  shortcuts: { description: string; keys: string }[];
+}
+
+export interface RecordedShortcut {
+  id: string;
+  description: string;
+  accelerators: string[];
+}
+
+export interface RecordShortcutsPrompt {
+  kind: "record-shortcuts";
+  appId: string;
+  shortcuts: RecordedShortcut[];
+  unavailable: string[];
+}
+
 export interface CapturePrompt {
   kind: "capture";
   purpose: "screenshot" | "screencast" | "remote";
@@ -151,6 +170,8 @@ export interface Loupe {
 
 export type Prompt =
   | ShortcutsPrompt
+  | BindShortcutsPrompt
+  | RecordShortcutsPrompt
   | KeyringPrompt
   | CapturePrompt
   | AccessPrompt

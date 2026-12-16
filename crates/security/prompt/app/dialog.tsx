@@ -1,4 +1,4 @@
-import { onKey, symbol, tw, type Accessor, type Child } from "@lantharos/adler";
+import { onKey, symbol, tw, type Accessor, type Child, type Key } from "@lantharos/adler";
 
 import { accent } from "../../../../app/accent.ts";
 import { palette } from "../../../../app/palette.ts";
@@ -38,6 +38,7 @@ export interface DialogProps {
   dismiss?: () => void;
   options?: Child;
   children?: Child;
+  takesKey?: (key: Key) => boolean;
 }
 
 const usable = (choice: Choice) => choice.enabled?.() ?? true;
@@ -45,6 +46,7 @@ const usable = (choice: Choice) => choice.enabled?.() ?? true;
 export function Dialog(props: DialogProps) {
   const choices = () => (typeof props.choices === "function" ? props.choices() : props.choices);
   onKey((key) => {
+    if (props.takesKey?.(key)) return;
     const listed = choices();
     const confirm = listed[props.preferred ?? listed.length - 1];
     if (key.key === "Escape") (props.dismiss ?? listed[0].pick)();
