@@ -1,12 +1,12 @@
-pub(crate) type Rgb = [u8; 3];
+pub type Rgb = [u8; 3];
 type Lab = [f64; 3];
 
-pub(crate) const WHITE: Rgb = [255, 255, 255];
+pub const WHITE: Rgb = [255, 255, 255];
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct Tonal {
-    pub(crate) hue: f64,
-    pub(crate) chroma: f64,
+pub struct Tonal {
+    pub hue: f64,
+    pub chroma: f64,
 }
 
 fn to_linear(channel: u8) -> f64 {
@@ -50,16 +50,16 @@ fn linear_from_oklab([lightness, a, b]: Lab) -> [f64; 3] {
     ]
 }
 
-pub(crate) fn hue_of(a: f64, b: f64) -> f64 {
+pub fn hue_of(a: f64, b: f64) -> f64 {
     (b.atan2(a).to_degrees() + 360.0) % 360.0
 }
 
-pub(crate) fn to_oklch(color: Rgb) -> Lab {
+pub fn to_oklch(color: Rgb) -> Lab {
     let [lightness, a, b] = to_oklab(color);
     [lightness, a.hypot(b), hue_of(a, b)]
 }
 
-pub(crate) fn lab_from_oklch([lightness, chroma, hue]: Lab) -> Lab {
+pub fn lab_from_oklch([lightness, chroma, hue]: Lab) -> Lab {
     let radians = hue.to_radians();
     [lightness, chroma * radians.cos(), chroma * radians.sin()]
 }
@@ -99,7 +99,7 @@ fn linear_luminance([red, green, blue]: [f64; 3]) -> f64 {
     0.2126 * red + 0.7152 * green + 0.0722 * blue
 }
 
-pub(crate) fn from_oklch([lightness, chroma, hue]: Lab) -> Rgb {
+pub fn from_oklch([lightness, chroma, hue]: Lab) -> Rgb {
     clamped_linear(lightness, chroma, hue).map(from_linear)
 }
 
@@ -130,20 +130,20 @@ fn luminance_of_tone(tone: f64) -> f64 {
     }
 }
 
-pub(crate) fn at_tone(Tonal { hue, chroma }: Tonal, tone: f64) -> Rgb {
+pub fn at_tone(Tonal { hue, chroma }: Tonal, tone: f64) -> Rgb {
     with_luminance(hue, chroma, luminance_of_tone(tone))
 }
 
-pub(crate) fn hue_distance(first: f64, second: f64) -> f64 {
+pub fn hue_distance(first: f64, second: f64) -> f64 {
     let difference = (first - second).abs() % 360.0;
     difference.min(360.0 - difference)
 }
 
-pub(crate) fn to_hex([red, green, blue]: Rgb) -> String {
+pub fn to_hex([red, green, blue]: Rgb) -> String {
     format!("#{red:02x}{green:02x}{blue:02x}")
 }
 
-pub(crate) fn from_hex(hex: &str) -> Option<Rgb> {
+pub fn from_hex(hex: &str) -> Option<Rgb> {
     let digits = hex.strip_prefix('#').filter(|digits| digits.len() == 6)?;
     let channel = |at: usize| u8::from_str_radix(digits.get(at..at + 2)?, 16).ok();
     Some([channel(0)?, channel(2)?, channel(4)?])

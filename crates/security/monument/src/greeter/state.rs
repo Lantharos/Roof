@@ -18,6 +18,7 @@ pub(super) struct Config {
     pub(super) show_users: bool,
     pub(super) hidden_users: Vec<String>,
     pub(super) default_session: String,
+    pub(super) num_lock: bool,
 }
 
 pub(super) struct Wallpapers {
@@ -55,13 +56,23 @@ impl State {
                 })
                 .unwrap_or_default(),
             default_session: config["defaultSession"].as_str().unwrap_or_default().into(),
+            num_lock: config["numLock"].as_bool().unwrap_or(true),
         }
+    }
+
+    /// The way `uid` signed in with last.
+    pub(super) fn method(&self, uid: u32) -> Option<String> {
+        fs::read_to_string(self.user_folder(uid).join("sign-in-method")).ok()
+    }
+
+    fn user_folder(&self, uid: u32) -> PathBuf {
+        self.folder.join("users").join(uid.to_string())
     }
 
     /// The wallpaper everyone shares, or else the one `uid` chose.
     pub(super) fn wallpapers(&self, uid: Option<u32>) -> Option<Wallpapers> {
         let shared = self.folder.join("shared");
-        let own = uid.map(|uid| self.folder.join("users").join(uid.to_string()));
+        let own = uid.map(|uid| self.user_folder(uid));
         [Some(shared), own]
             .into_iter()
             .flatten()

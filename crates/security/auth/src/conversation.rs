@@ -141,7 +141,7 @@ impl<E: Exchange> Talk<E> {
                 return Ok(());
             }
         };
-        while let Reply::Message { .. } = reply {
+        while let Reply::Message { .. } | Reply::Listening = reply {
             self.tell(&reply);
             reply = self.exchange.acknowledge()?;
         }

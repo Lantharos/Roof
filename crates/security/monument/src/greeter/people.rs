@@ -14,9 +14,9 @@ const PROPERTIES: &str = "org.freedesktop.DBus.Properties";
 
 /// Someone with an account on this computer, as AccountsService knows them.
 pub(super) struct Person {
-    user: String,
+    pub(super) user: String,
     name: String,
-    uid: u32,
+    pub(super) uid: u32,
     icon: Option<String>,
     session: String,
     language: String,
@@ -26,7 +26,9 @@ pub(super) struct Person {
 }
 
 impl Person {
-    fn json(&self) -> Value {
+    /// How they look in the list, with the ways they sign in, best first,
+    /// and the way they signed in with last.
+    pub(super) fn json(&self, ways: &[String], method: Option<String>) -> Value {
         json!({
             "user": self.user,
             "name": self.name,
@@ -34,13 +36,22 @@ impl Person {
             "icon": self.icon,
             "session": self.session,
             "language": self.language,
+            "ways": ways,
+            "method": method,
         })
     }
 }
 
+/// Who the login screen lists, by name.
+pub(super) struct Listed<'a> {
+    pub(super) people: Vec<&'a Person>,
+    pub(super) last: Option<&'a str>,
+    pub(super) others: bool,
+}
+
 /// The people the login screen lists, the one who signed in last, and
 /// whether others can sign in by typing their name.
-pub(super) fn listed(people: &[Person], config: &Config, policy: &Policy) -> Value {
+pub(super) fn listed<'a>(people: &'a [Person], config: &Config, policy: &Policy) -> Listed<'a> {
     let mut shown: Vec<&Person> = people
         .iter()
         .filter(|person| config.show_users && !person.system && !person.locked)
@@ -48,12 +59,15 @@ pub(super) fn listed(people: &[Person], config: &Config, policy: &Policy) -> Val
         .filter(|person| !config.hidden_users.contains(&person.user))
         .collect();
     shown.sort_by_key(|person| person.name.to_lowercase());
-    let last = shown.iter().max_by_key(|person| person.signed_in);
-    json!({
-        "people": shown.iter().map(|person| person.json()).collect::<Vec<_>>(),
-        "chosen": last.map(|person| &person.user),
-        "others": !config.show_users || !config.hidden_users.is_empty() || shown.is_empty(),
-    })
+    let last = shown
+        .iter()
+        .max_by_key(|person| person.signed_in)
+        .map(|person| person.user.as_str());
+    Listed {
+        others: !config.show_users || !config.hidden_users.is_empty() || shown.is_empty(),
+        people: shown,
+        last,
+    }
 }
 
 pub(super) async fn list(bus: &Connection) -> zbus::Result<Vec<Person>> {
@@ -70,14 +84,40 @@ pub(super) async fn list(bus: &Connection) -> zbus::Result<Vec<Person>> {
         .deserialize()?;
     let mut people = Vec::with_capacity(paths.len());
     for path in paths {
-        let properties: HashMap<String, OwnedVariant> = bus
-            .call_method(Some(ACCOUNTS), &path, Some(PROPERTIES), "GetAll", &(USER,))
-            .await?
-            .body()
-            .deserialize()?;
-        people.extend(person(&properties));
+        people.extend(read(bus, &path).await?);
     }
     Ok(people)
+}
+
+/// Someone whose name was typed, unless nobody or a system account has it.
+pub(super) async fn named(bus: &Connection, user: &str) -> Option<Person> {
+    let path: OwnedObjectPath = bus
+        .call_method(
+            Some(ACCOUNTS),
+            ACCOUNTS_PATH,
+            Some(ACCOUNTS),
+            "FindUserByName",
+            &(user,),
+        )
+        .await
+        .ok()?
+        .body()
+        .deserialize()
+        .ok()?;
+    read(bus, &path)
+        .await
+        .ok()
+        .flatten()
+        .filter(|person| !person.system)
+}
+
+async fn read(bus: &Connection, path: &OwnedObjectPath) -> zbus::Result<Option<Person>> {
+    let properties: HashMap<String, OwnedVariant> = bus
+        .call_method(Some(ACCOUNTS), path, Some(PROPERTIES), "GetAll", &(USER,))
+        .await?
+        .body()
+        .deserialize()?;
+    Ok(person(&properties))
 }
 
 fn person(properties: &HashMap<String, OwnedVariant>) -> Option<Person> {

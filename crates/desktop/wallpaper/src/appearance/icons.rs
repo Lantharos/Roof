@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use super::color::{Tonal, at_tone, to_hex};
+use tones::color::{Tonal, at_tone, to_hex};
 
 const PLATE_CHROMA: f64 = 0.05;
 const INK_CHROMA: f64 = 0.012;

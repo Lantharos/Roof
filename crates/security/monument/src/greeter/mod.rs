@@ -1,3 +1,4 @@
+mod keyboard;
 mod look;
 mod people;
 mod sessions;
@@ -12,7 +13,7 @@ use std::time::Duration;
 use adler::{AppOptions, Feed, Role, Update, run_script};
 use async_channel::{Receiver, Sender};
 use async_io::Timer;
-use auth::{Authenticator, Conversation, Fingerprint};
+use auth::{Authenticator, Conversation, Picked, Scans, Ways};
 use feeds::LocaleFeed;
 use feeds::battery::BatteryFeed;
 use feeds::outbox::{self, Inbox, Outbox};
@@ -37,7 +38,7 @@ const ASLEEP_AFTER_MS: u64 = 120_000;
 pub(crate) fn run() -> Result<(), adler::Error> {
     let socket =
         PathBuf::from(env::var_os(GREETD_SOCKET).ok_or("the login screen runs without greetd")?);
-    let greetd = socket.clone();
+    let picked = Picked::default();
     run_script(
         AppOptions {
             role: Role::Lock,
@@ -51,17 +52,15 @@ pub(crate) fn run() -> Result<(), adler::Error> {
             Box::new(LocaleFeed::new(&L10N)?),
             Box::new(DesktopFeed::new()?),
             Box::new(AccessibilityFeed::new()?),
-            Box::new(Backdrop::start()?),
-            Box::new(Fingerprint::start(None, move || {
-                Authenticator::greetd(greetd.clone())
-            })?),
+            Box::new(Backdrop::tinting()?),
+            Box::new(Scans::start()?),
             Box::new(Conversation::start(
                 "sign-in",
                 None,
-                Authenticator::greetd(socket),
+                Authenticator::greetd(socket, picked.clone()),
             )?),
-            Box::new(Greeter::start()?),
-            Box::new(Power::holding_button()),
+            Box::new(Greeter::start(picked)?),
+            Box::new(Power::holding_button()?),
             Box::new(BatteryFeed::start()?),
         ],
     )
@@ -69,6 +68,7 @@ pub(crate) fn run() -> Result<(), adler::Error> {
 
 enum Request {
     Show(Option<u32>),
+    Typed(String),
     Remember {
         user: String,
         session: String,
@@ -79,10 +79,11 @@ enum Request {
 struct Greeter {
     inbox: Inbox,
     requests: Sender<Request>,
+    picked: Picked,
 }
 
 impl Greeter {
-    fn start() -> Result<Self, adler::Error> {
+    fn start(picked: Picked) -> Result<Self, adler::Error> {
         let (outbox, inbox) = outbox::channel()?;
         let (requests, received) = async_channel::unbounded();
         outbox.send(
@@ -99,7 +100,11 @@ impl Greeter {
                     eprintln!("monument: the login screen stopped following the system: {error}");
                 }
             })?;
-        Ok(Self { inbox, requests })
+        Ok(Self {
+            inbox,
+            requests,
+            picked,
+        })
     }
 }
 
@@ -126,6 +131,11 @@ impl Feed for Greeter {
                     .as_u64()
                     .and_then(|uid| u32::try_from(uid).ok()),
             ),
+            Some("typed") => Request::Typed(text("user")),
+            Some("way") => {
+                self.picked.pick(&text("way"));
+                return false;
+            }
             Some("remember") => Request::Remember {
                 user: text("user"),
                 session: text("session"),
@@ -145,11 +155,34 @@ async fn announce(system: &Connection, state: &State, outbox: &Outbox) {
         .await
         .inspect_err(|error| eprintln!("monument: the accounts can't be listed: {error}"))
         .unwrap_or_default();
-    let mut shown = people::listed(&people, &config, &policy);
-    shown["sessions"] = sessions::installed();
-    shown["defaultSession"] = config.default_session.into();
-    shown["language"] = policy.language.into();
-    outbox.send("greeter", shown.to_string());
+    let listed = people::listed(&people, &config, &policy);
+    let mut shown = Vec::with_capacity(listed.people.len());
+    for person in &listed.people {
+        shown.push(described(system, state, person).await);
+    }
+    let announced = json!({
+        "people": shown,
+        "chosen": listed.last,
+        "others": listed.others,
+        "sessions": sessions::installed(),
+        "defaultSession": config.default_session,
+        "language": policy.language,
+    });
+    outbox.send("greeter", announced.to_string());
+}
+
+async fn described(system: &Connection, state: &State, person: &people::Person) -> Value {
+    let ways = Ways::of(system, person.uid).await;
+    person.json(ways.list(), state.method(person.uid))
+}
+
+/// How `uid` signs in now, in case they changed it since the list was made.
+async fn tell_ways(system: &Connection, outbox: &Outbox, uid: u32) {
+    let ways = Ways::of(system, uid).await;
+    outbox.send(
+        "ways",
+        json!({ "uid": uid, "ways": ways.list() }).to_string(),
+    );
 }
 
 enum Heard {
@@ -166,6 +199,9 @@ async fn serve(
     requests: &Receiver<Request>,
 ) -> zbus::Result<()> {
     let session = Connection::session().await?;
+    keyboard::follow_system(system, &session, state.config().num_lock)
+        .await
+        .unwrap_or_else(|error| eprintln!("monument: the keyboard layouts weren't set: {error}"));
     let mut accounts = people::changes(system).await?;
     let wakes = follow_wakes(system, outbox);
     let listen = async {
@@ -189,7 +225,24 @@ async fn serve(
                 }
             };
             let uid = match future::or(asked, future::or(changed, timed)).await {
-                Heard::Asked(Request::Show(uid)) => uid,
+                Heard::Asked(Request::Show(uid)) => {
+                    if let Some(uid) = uid {
+                        tell_ways(system, outbox, uid).await;
+                    }
+                    uid
+                }
+                Heard::Asked(Request::Typed(user)) => {
+                    let person = people::named(system, &user).await;
+                    let described = match &person {
+                        Some(person) => described(system, state, person).await,
+                        None => Value::Null,
+                    };
+                    outbox.send(
+                        "typed",
+                        json!({ "user": user, "person": described }).to_string(),
+                    );
+                    person.map(|person| person.uid)
+                }
                 Heard::Restyle => shown,
                 Heard::Asked(Request::Remember {
                     user,

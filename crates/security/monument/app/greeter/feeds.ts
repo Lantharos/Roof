@@ -7,6 +7,8 @@ export interface Person {
   icon: string | null;
   session: string;
   language: string;
+  ways: string[];
+  method: string | null;
 }
 
 export interface Session {
@@ -25,8 +27,16 @@ export interface Greeter {
   language: string | null;
 }
 
+export interface Scans {
+  result: string | null;
+  read: number;
+  lidClosed: boolean;
+}
+
 export const greeter = feed<Greeter>("greeter");
+export const ways = feed<{ uid: number; ways: string[] }>("ways");
+export const typed = feed<{ user: string; person: Person | null }>("typed");
 export const remembered = feed<string>("remembered");
 export const signIn = feed<{ kind: string }>("sign-in");
-export const fingerprintState = feed<{ started: boolean }>("fingerprint");
+export const scans = feed<Scans>("scans");
 export const wake = feed<boolean>("wake");

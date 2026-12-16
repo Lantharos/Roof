@@ -1,4 +1,4 @@
-use super::color::{Rgb, Tonal, WHITE, from_oklch, hue_distance, hue_of, lab_from_oklch, to_oklch};
+use crate::color::{Rgb, Tonal, WHITE, from_oklch, hue_distance, hue_of, lab_from_oklch, to_oklch};
 
 const ACCENT_TONE: f64 = 0.72;
 const HUE_BINS: usize = 36;
@@ -8,11 +8,11 @@ const MIN_CHROMA: f64 = 0.035;
 const MIN_VIVID_SHARE: f64 = 0.05;
 const MIN_PEAK_SHARE: f64 = 0.12;
 const IGNORED_TOP: f64 = 0.4;
-pub(crate) const CHROMA_FLOOR: f64 = 0.07;
+pub const CHROMA_FLOOR: f64 = 0.07;
 const CHROMA_CEILING: f64 = 0.2;
 const WALLPAPER_COLORS: usize = 4;
 
-pub(crate) const NEUTRAL: Tonal = Tonal {
+pub const NEUTRAL: Tonal = Tonal {
     hue: 0.0,
     chroma: 0.0,
 };
@@ -34,11 +34,11 @@ struct Sample {
     weight: f64,
 }
 
-pub(crate) fn is_neutral(seed: Tonal) -> bool {
+pub fn is_neutral(seed: Tonal) -> bool {
     seed.chroma == 0.0
 }
 
-pub(crate) fn accent_color(seed: Tonal) -> Rgb {
+pub fn accent_color(seed: Tonal) -> Rgb {
     if is_neutral(seed) {
         WHITE
     } else {
@@ -46,7 +46,7 @@ pub(crate) fn accent_color(seed: Tonal) -> Rgb {
     }
 }
 
-pub(crate) fn seed_from_color(color: Rgb) -> Tonal {
+pub fn seed_from_color(color: Rgb) -> Tonal {
     let [_, chroma, hue] = to_oklch(color);
     Tonal {
         hue,
@@ -54,7 +54,7 @@ pub(crate) fn seed_from_color(color: Rgb) -> Tonal {
     }
 }
 
-pub(crate) fn named_accent(Tonal { hue, chroma }: Tonal) -> &'static str {
+pub fn named_accent(Tonal { hue, chroma }: Tonal) -> &'static str {
     if chroma < CHROMA_FLOOR / 2.0 {
         return "slate";
     }
@@ -71,7 +71,7 @@ pub(crate) fn named_accent(Tonal { hue, chroma }: Tonal) -> &'static str {
         .0
 }
 
-pub(crate) fn wallpaper_seeds(samples: &[Rgb]) -> Vec<Tonal> {
+pub fn wallpaper_seeds(samples: &[Rgb]) -> Vec<Tonal> {
     let main = seed_from_samples(samples);
     let mut seeds = if is_neutral(main) { vec![] } else { vec![main] };
     for seed in seeds_of(&evenly(samples), WALLPAPER_COLORS) {

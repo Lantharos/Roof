@@ -1,4 +1,5 @@
 mod reader;
+mod scans;
 mod signals;
 
 use std::os::fd::BorrowedFd;
@@ -9,9 +10,10 @@ use adler::{Feed, Update};
 use serde_json::json;
 use zbus::Connection;
 
-use crate::exchange::{Exchange, SessionStart};
+use crate::exchange::Exchange;
 use feeds::outbox::{self, Inbox, Outbox};
-use reader::{Job, Reader, Start};
+use reader::{Begin, Reader, Start};
+pub use scans::Scans;
 
 #[derive(Clone, Copy, PartialEq)]
 enum Verified {
@@ -34,6 +36,15 @@ impl Verified {
             _ => return None,
         })
     }
+
+    fn name(self) -> &'static str {
+        match self {
+            Self::Match => "match",
+            Self::NoMatch => "no-match",
+            Self::Retry(reason) => reason,
+            Self::Unavailable => "unavailable",
+        }
+    }
 }
 
 enum Event {
@@ -47,7 +58,6 @@ enum Event {
     },
     Verified(Verified),
     Ended(bool),
-    Started(bool),
     Sleeping(bool),
     Lid(bool),
 }
@@ -63,12 +73,10 @@ enum State {
 /// the account signing in has a fingerprint enrolled, and tells the interface
 /// what it reads under `fingerprint`. The interface names a new account by
 /// posting `{user, uid}` there. `start` begins one conversation in the
-/// fingerprint way. Once a finger matched, `{do: "start", command,
-/// environment}` starts the session of that account on the login screen.
+/// fingerprint way.
 pub struct Fingerprint {
     inbox: Inbox,
     events: Sender<Event>,
-    jobs: Sender<Job>,
 }
 
 impl Fingerprint {
@@ -79,20 +87,19 @@ impl Fingerprint {
         let start: Start = Box::new(move || Box::new(start()));
         let (outbox, inbox) = outbox::channel()?;
         let (events, heard) = mpsc::channel();
-        let (jobs, queued) = mpsc::channel();
-        let watched = jobs.clone();
+        let (begins, begun) = mpsc::channel();
         let listening = events.clone();
         let following = events.clone();
         thread::Builder::new()
             .name("roof-fingerprint-reader".into())
-            .spawn(move || reader::listen(&queued, &listening))?;
+            .spawn(move || reader::listen(&begun, &listening))?;
         thread::Builder::new()
             .name("roof-fingerprint".into())
             .spawn(move || {
                 let followed = zbus::block_on(async {
                     let bus = Connection::system().await?;
                     let lid_closed = signals::lid_closed(&bus).await;
-                    let watcher = Watcher::new(outbox, start, watched, lid_closed);
+                    let watcher = Watcher::new(outbox, start, begins, lid_closed);
                     thread::Builder::new()
                         .name("roof-fingerprint-state".into())
                         .spawn(move || watcher.run(&heard))?;
@@ -105,11 +112,7 @@ impl Fingerprint {
                     eprintln!("roof: the fingerprint reader stopped: {error}");
                 }
             })?;
-        Ok(Self {
-            inbox,
-            events,
-            jobs,
-        })
+        Ok(Self { inbox, events })
     }
 }
 
@@ -129,12 +132,6 @@ impl Feed for Fingerprint {
         let Ok(named) = serde_json::from_str::<serde_json::Value>(json) else {
             return false;
         };
-        if named["do"] == "start" {
-            if let Some(start) = SessionStart::asked(&named) {
-                let _ = self.jobs.send(Job::StartSession(start));
-            }
-            return false;
-        }
         let (Some(user), Some(uid)) = (named["user"].as_str(), named["uid"].as_u64()) else {
             return false;
         };
@@ -158,7 +155,7 @@ impl Feed for Fingerprint {
 struct Watcher {
     outbox: Outbox,
     start: Start,
-    jobs: Sender<Job>,
+    begins: Sender<Begin>,
     reader: Reader,
     user: Option<String>,
     password: bool,
@@ -168,16 +165,15 @@ struct Watcher {
     restarting: bool,
     attempted: bool,
     confirmed: bool,
-    started: bool,
     state: State,
 }
 
 impl Watcher {
-    fn new(outbox: Outbox, start: Start, jobs: Sender<Job>, lid_closed: bool) -> Self {
+    fn new(outbox: Outbox, start: Start, begins: Sender<Begin>, lid_closed: bool) -> Self {
         Self {
             outbox,
             start,
-            jobs,
+            begins,
             reader: Reader::idle(),
             user: None,
             password: true,
@@ -187,7 +183,6 @@ impl Watcher {
             restarting: false,
             attempted: false,
             confirmed: false,
-            started: false,
             state: State::Idle,
         }
     }
@@ -224,11 +219,6 @@ impl Watcher {
                     self.show(State::Shown(Verified::Match));
                 }
                 Event::Ended(false) => self.stopped(),
-                Event::Started(started) => {
-                    self.started = started;
-                    self.confirmed = started;
-                    self.announce();
-                }
                 Event::Sleeping(sleeping) => {
                     self.asleep = sleeping;
                     self.restart();
@@ -250,7 +240,7 @@ impl Watcher {
         }
         self.attempted = false;
         self.state = State::Idle;
-        self.running = self.reader.begin(user, &self.start, &self.jobs);
+        self.running = self.reader.begin(user, &self.start, &self.begins);
         self.announce();
     }
 
@@ -288,10 +278,7 @@ impl Watcher {
             State::Idle if ready => "preparing",
             State::Idle => "idle",
             State::Scanning => "scanning",
-            State::Shown(Verified::Match) => "match",
-            State::Shown(Verified::NoMatch) => "no-match",
-            State::Shown(Verified::Retry(reason)) => reason,
-            State::Shown(Verified::Unavailable) => "unavailable",
+            State::Shown(verified) => verified.name(),
         };
         self.outbox.send(
             "fingerprint",
@@ -300,7 +287,6 @@ impl Watcher {
                 "state": state,
                 "password": self.password,
                 "confirmed": self.confirmed,
-                "started": self.started,
                 "lidClosed": self.lid_closed,
             })
             .to_string(),

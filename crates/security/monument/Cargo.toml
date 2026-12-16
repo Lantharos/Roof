@@ -17,6 +17,7 @@ auth.workspace = true
 i18n.workspace = true
 settings.workspace = true
 status.workspace = true
+tones.workspace = true
 rustix.workspace = true
 serde_json.workspace = true
 zbus.workspace = true

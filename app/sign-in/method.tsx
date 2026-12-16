@@ -10,7 +10,7 @@ import { switchIcon, type Way } from "./words.ts";
 const switchButton = tw("size-9 shrink-0 items-center justify-center rounded-full hover:bg-fill-12 active:bg-fill-16");
 
 export interface MethodProps {
-  conversation: Conversation;
+  conversation: Pick<Conversation, "busy" | "hint" | "secret" | "told" | "waiting">;
   ways: Accessor<Way[]>;
   way: Accessor<Way>;
   reading: Accessor<Reading | undefined>;

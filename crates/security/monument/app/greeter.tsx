@@ -1,40 +1,51 @@
-import { createEffect, createSignal, onKey, onScroll, post, quit, render, screen, untrack } from "@lantharos/adler";
+import { after, createEffect, createSignal, onKey, onScroll, post, quit, render, screen, untrack, type Style } from "@lantharos/adler";
 
 import { t } from "../../../../app/i18n/index.ts";
+import { palette } from "../../../../app/palette.ts";
 import { followScheme } from "../../../../app/scheme.ts";
 import { conversation } from "../../../../app/sign-in/conversation.ts";
+import { Field } from "../../../../app/sign-in/field.tsx";
+import { Method } from "../../../../app/sign-in/method.tsx";
 import { Backdrop, Covers } from "./backdrop.tsx";
 import { Clock } from "./clocks/clock.tsx";
 import { layoutFor } from "./clocks/layout.ts";
 import { Controls } from "./controls/controls.tsx";
 import { desktop } from "./feeds.ts";
-import { powerEntries, preferredSession, sessionControl } from "./greeter/choices.tsx";
-import { fingerprintState, greeter, remembered, signIn, wake, type Person, type Session } from "./greeter/feeds.ts";
+import { followScreenReader, powerEntries, preferredSession, sessionControl } from "./greeter/choices.tsx";
+import { greeter, remembered, signIn, typed as lookedUp, wake, type Person, type Session } from "./greeter/feeds.ts";
 import { People } from "./greeter/people.tsx";
-import { Prompt, type Talk } from "./prompt.tsx";
-import { blackout, Shade, shade } from "./shade.tsx";
+import { signing } from "./greeter/signing.ts";
+import { Prompt, type Entry, type Talk } from "./prompt.tsx";
+import { Shade, shade } from "./shade.tsx";
 
 const PEOPLE_BOTTOM = 24 + 40 + 28;
+const LEAVE_MS = 300;
 
 followScheme(desktop);
+followScreenReader();
 
 const [awake, setAwake] = createSignal(false);
 const [chosen, setChosen] = createSignal<Person | null | undefined>(undefined);
 const [typed, setTyped] = createSignal<string | null>(null);
+const [typedPerson, setTypedPerson] = createSignal<Person | null>(null);
 const [session, setSession] = createSignal<Session | null>(null);
-const [method, setMethod] = createSignal<"password" | "fingerprint" | null>(null);
+const [signedIn, setSignedIn] = createSignal(false);
+const [leaving, setLeaving] = createSignal(false);
 const [powerAsked, setPowerAsked] = createSignal(0);
 const layout = () => layoutFor(screen().height);
 
 const user = () => chosen()?.user ?? typed();
 const asksName = () => chosen() === null && typed() === null;
-const signedIn = (way: "password" | "fingerprint") => {
+const person = () => chosen() ?? typedPerson();
+
+const finish = () => {
   const name = user();
-  if (method() || !name) return;
-  setMethod(way);
-  post("greeter", { do: "remember", user: name, session: session()?.id ?? "", method: way });
+  if (signedIn() || !name) return;
+  setSignedIn(true);
+  post("greeter", { do: "remember", user: name, session: session()?.id ?? "", method: sign.method() });
 };
-const talk = conversation("sign-in", () => signedIn("password"), () => ({ user: user() ?? undefined }));
+const talk = conversation("sign-in", finish, () => ({ user: user() ?? undefined, way: sign.running() ?? "password" }));
+const sign = signing(talk, person, () => awake() && !asksName());
 
 const prompt: Talk = {
   busy: () => !asksName() && talk.busy(),
@@ -48,34 +59,36 @@ const prompt: Talk = {
     const name = text.trim();
     if (!name) return;
     setTyped(name);
-    talk.restart();
+    post("greeter", { do: "typed", user: name });
   },
 };
 
-const choose = (person: Person | null) => {
-  if (method() || person === chosen()) return;
-  setChosen(person);
+const choose = (picked: Person | null) => {
+  if (signedIn() || talk.busy() || picked === chosen()) return;
+  setChosen(picked);
   setTyped(null);
-  setSession(preferredSession(greeter()!, person));
-  post("greeter", { do: "show", uid: person?.uid });
-  if (person) post("fingerprint", { user: person.user, uid: person.uid });
+  setTypedPerson(null);
+  setSession(preferredSession(greeter()!, picked));
+  post("greeter", { do: "show", uid: picked?.uid });
   if (!awake()) return;
-  if (person) talk.restart();
-  else talk.stop();
+  if (picked) sign.begin();
+  else sign.stop();
 };
 
 const wakeUp = () => {
   setAwake(true);
-  if (!asksName()) talk.start();
+  if (!asksName() && !sign.running()) sign.begin();
 };
 const sleep = () => {
   if (typed() !== null && chosen() === null) {
     setTyped(null);
-    talk.stop();
+    setTypedPerson(null);
+    post("greeter", { do: "show" });
+    sign.stop();
     return;
   }
   setAwake(false);
-  talk.stop();
+  sign.stop();
 };
 
 createEffect(() => {
@@ -83,26 +96,36 @@ createEffect(() => {
   if (!shown) return;
   untrack(() => {
     const current = chosen();
-    const still = current && shown.people.find((person) => person.user === current.user);
-    if (current === undefined || (current && !still)) choose(shown.people.find((person) => person.user === shown.chosen) ?? shown.people[0] ?? null);
+    const still = current && shown.people.find((listed) => listed.user === current.user);
+    if (current === undefined || (current && !still)) choose(shown.people.find((listed) => listed.user === shown.chosen) ?? shown.people[0] ?? null);
+    else if (still) setChosen(still);
   });
 });
-createEffect(() => wake() && untrack(() => post("greeter", { do: "show", uid: chosen()?.uid })));
+createEffect(() => {
+  const found = lookedUp();
+  if (!found || found.user !== untrack(typed)) return;
+  untrack(() => {
+    setTypedPerson(found.person);
+    setSession(preferredSession(greeter()!, found.person));
+    sign.begin();
+  });
+});
+createEffect(() => wake() && untrack(() => post("greeter", { do: "show", uid: person()?.uid })));
 
 createEffect(() => {
   const name = remembered();
-  const way = untrack(method);
   const start = untrack(session);
-  if (!name || !way || !start) return;
-  const language = untrack(greeter)?.language || untrack(chosen)?.language;
-  const environment = [...start.environment, ...(language ? [`LANG=${language}`] : [])];
-  post(way === "fingerprint" ? "fingerprint" : "sign-in", { do: "start", command: start.command, environment });
+  if (!name || !untrack(signedIn) || !start) return;
+  const language = untrack(greeter)?.language || untrack(person)?.language;
+  post("sign-in", { do: "start", command: start.command, environment: [...start.environment, ...(language ? [`LANG=${language}`] : [])] });
 });
 createEffect(() => {
-  if (signIn()?.kind === "started" || fingerprintState()?.started) untrack(() => blackout(quit));
-});
-createEffect(() => {
-  if (signIn()?.kind === "failed") untrack(() => setMethod(null));
+  const said = signIn()?.kind;
+  if (said === "started") untrack(() => {
+    setLeaving(true);
+    after(LEAVE_MS, quit);
+  });
+  else if (said === "failed") untrack(() => setSignedIn(false));
 });
 
 shade(sleep);
@@ -111,34 +134,67 @@ onKey((key) => {
   if (key.key === "XF86PowerOff") setPowerAsked(powerAsked() + 1);
 });
 
-const shownPerson = () => {
-  const person = chosen();
-  return person ?? (person === null ? { name: typed() ?? "", icon: null } : undefined);
-};
+const shownPerson = () => person() ?? (asksName() ? { name: "", icon: null } : { name: typed() ?? "", icon: null });
+
+function SignInEntry(entry: Entry) {
+  return () =>
+    asksName() ? (
+      <Field text={entry.text} hint={prompt.hint} secret={() => false} revealed={entry.revealed} waiting={() => false} offset={entry.offset} reveal={entry.reveal} submit={entry.submit} />
+    ) : (
+      <view class="w-[360px]">
+        <Method
+          conversation={talk}
+          ways={sign.usable}
+          way={sign.way}
+          reading={sign.reading}
+          text={entry.text}
+          revealed={entry.revealed}
+          offset={entry.offset}
+          warning={palette.ink}
+          waitingIcon={36}
+          use={sign.use}
+          reveal={entry.reveal}
+          submit={entry.submit}
+        />
+      </view>
+    );
+}
+
+const interfaceStyle = (): Style => ({
+  position: "absolute",
+  inset: [0, 0, 0, 0],
+  opacity: leaving() ? 0 : 1,
+  settle: "smooth",
+  settleDuration: LEAVE_MS,
+});
 
 render(() => (
   <view class="w-full h-full relative" onClick={wakeUp}>
     <Backdrop />
     <Covers />
-    <view class="absolute inset-0 starting:opacity-0 starting:scale-[1.03] delay-[196ms] ease-smooth">
-      <Clock layout={layout} awake={awake} />
-      <Prompt
-        person={shownPerson}
-        conversation={prompt}
-        awake={awake}
-        bottom={() => layout().margin}
-        wake={wakeUp}
-        sleep={sleep}
-        confirmed={() => signedIn("fingerprint")}
-      />
-      <People
-        people={() => greeter()?.people ?? []}
-        others={() => greeter()?.others ?? true}
-        chosen={chosen}
-        choose={choose}
-        bottom={PEOPLE_BOTTOM}
-      />
-      <Controls before={[sessionControl(greeter, session, setSession)]} power={powerEntries} powerAsked={powerAsked} />
+    <view style={interfaceStyle}>
+      <view class="absolute inset-0 starting:opacity-0 starting:scale-[1.03] delay-[196ms] ease-smooth">
+        <Clock layout={layout} awake={awake} />
+        <Prompt
+          person={shownPerson}
+          conversation={prompt}
+          awake={awake}
+          bottom={() => layout().margin}
+          wake={wakeUp}
+          sleep={sleep}
+          confirmed={finish}
+          entry={SignInEntry}
+          typing={() => asksName() || sign.typing()}
+        />
+        <People
+          people={() => greeter()?.people ?? []}
+          others={() => greeter()?.others ?? true}
+          chosen={chosen}
+          choose={choose}
+          bottom={PEOPLE_BOTTOM}
+        />
+        <Controls before={[sessionControl(greeter, session, setSession)]} power={powerEntries} powerAsked={powerAsked} />
+      </view>
     </view>
     <Shade />
   </view>

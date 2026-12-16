@@ -19,6 +19,7 @@ const FOCUS_ALPHA = 0.8;
 const TASKBAR_ACCENT_ALPHA = 0.62;
 const SOLID_TASKBAR: Color = { light: "#f3f3f5", dark: "#1b1b1f" };
 const DARK_FOCUS_MIX = 0.6;
+const CHECKED_ALPHA = 0.34;
 
 const fromHex = (hex: string): Rgb => [1, 3, 5].map((offset) => parseInt(hex.slice(offset, offset + 2), 16)) as Rgb;
 const toHex = (color: Rgb) => `#${color.map((channel) => Math.round(channel).toString(16).padStart(2, "0")).join("")}`;
@@ -85,6 +86,7 @@ export const accent = {
     palette["fill-12"],
   ),
   solidTaskbar: accented((look, scheme) => look[scheme].surfaceContainer, SOLID_TASKBAR),
+  checked: accented((look) => withAlpha(look.accent, CHECKED_ALPHA), palette["fill-16"]),
   focus: accented(
     (look, scheme) =>
       withAlpha(scheme === "dark" ? toHex(over(fromHex(look.accent), DARK_FOCUS_MIX, WHITE)) : look.accent, FOCUS_ALPHA),

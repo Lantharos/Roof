@@ -47,6 +47,7 @@ export const waitingIcon = (text: string): string | undefined => WAITING[text];
 export const fieldHint = (way: Way) => t(FIELD_HINTS[way] ?? "auth-prompt-password");
 export const switchIcon = (way: Way) => SWITCH_ICONS[way];
 export const isWrongAnswer = (text: string) => WRONG_ANSWERS.includes(text);
+export const bringsPasswordBack = (text: string) => MESSAGES[text] === "auth-prompt-password-back";
 
 export function questionHint(question: string): string {
   if (isPasswordQuestion(question)) return t("auth-prompt-password");

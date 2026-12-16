@@ -3,6 +3,8 @@ use std::io::{self, Read, Write};
 use std::net::Shutdown;
 use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 
 use serde_json::{Value, json};
 
@@ -16,15 +18,41 @@ const WAY_QUESTION: &str =
     "Sign in with (fingerprint/security-key/smart-card/recovery-key/password): ";
 const FINGERPRINT_QUESTION: &str = "Touch the fingerprint reader, or type password: ";
 const PASSWORD: &str = "password";
+const FINGERPRINT: &str = "fingerprint";
+
+/// The way a login screen conversation signs in. The interface may change it
+/// while greetd's rules wait on the fingerprint reader, which then gives way
+/// to the password.
+#[derive(Clone)]
+pub struct Picked(Arc<Mutex<String>>);
+
+impl Default for Picked {
+    fn default() -> Self {
+        Self(Arc::new(Mutex::new(PASSWORD.into())))
+    }
+}
+
+impl Picked {
+    pub fn pick(&self, way: &str) {
+        way.clone_into(&mut self.0.lock().expect("never poisoned"));
+    }
+
+    fn way(&self) -> String {
+        self.0.lock().expect("never poisoned").clone()
+    }
+}
 
 /// A conversation over greetd's protocol, with greetd itself on the login
 /// screen or with Luft's authenticator for an account that's signed in.
 pub struct Authenticator {
     socket: PathBuf,
     mode: Option<&'static str>,
-    way: String,
+    picked: Picked,
     stream: Option<UnixStream>,
     open: bool,
+    listening: bool,
+    held: Option<Vec<u8>>,
+    cut: Arc<AtomicBool>,
     halt: Halt,
 }
 
@@ -35,35 +63,64 @@ impl Authenticator {
         let socket = env::var_os(DEVELOPMENT_SOCKET)
             .filter(|_| cfg!(debug_assertions))
             .map_or_else(|| SOCKET.into(), PathBuf::from);
-        Self::at(socket, Some(mode))
+        Self::at(socket, Some(mode), Picked::default())
     }
 
     /// greetd itself, listening at `socket` for the login screen it started.
-    pub fn greetd(socket: PathBuf) -> Self {
-        Self::at(socket, None)
+    pub fn greetd(socket: PathBuf, picked: Picked) -> Self {
+        Self::at(socket, None, picked)
     }
 
-    fn at(socket: PathBuf, mode: Option<&'static str>) -> Self {
+    fn at(socket: PathBuf, mode: Option<&'static str>, picked: Picked) -> Self {
         Self {
             socket,
             mode,
-            way: PASSWORD.into(),
+            picked,
             stream: None,
             open: false,
+            listening: false,
+            held: None,
+            cut: Arc::default(),
             halt: Halt::default(),
         }
     }
 
-    fn request(&mut self, mut payload: Vec<u8>) -> io::Result<Value> {
+    /// Connects again after a halt cut the last connection. greetd keeps a
+    /// session it was asked about after its client left, so one left from
+    /// before is cancelled first.
+    fn connect(&mut self) -> io::Result<()> {
+        if self.cut.swap(false, Ordering::SeqCst) {
+            self.stream = None;
+            self.open = false;
+        }
         if self.stream.is_none() {
             let stream = UnixStream::connect(&self.socket)?;
             let reached = stream.try_clone()?;
+            let cut = Arc::clone(&self.cut);
             self.halt.reached(move || {
+                cut.store(true, Ordering::SeqCst);
                 let _ = reached.shutdown(Shutdown::Both);
             })?;
             self.stream = Some(stream);
+            if self.mode.is_none() {
+                self.send(serde_json::to_vec(&json!({ "type": "cancel_session" }))?)?;
+            }
         }
-        let stream = self.stream.as_mut().expect("connected above");
+        Ok(())
+    }
+
+    /// greetd keeps a session whose sign-in failed until it's cancelled.
+    fn keeps_failed_sessions(&self) -> bool {
+        self.mode.is_none()
+    }
+
+    fn request(&mut self, payload: Vec<u8>) -> io::Result<Value> {
+        self.connect()?;
+        self.send(payload)
+    }
+
+    fn send(&mut self, mut payload: Vec<u8>) -> io::Result<Value> {
+        let stream = self.stream.as_mut().expect("sent while connected");
         let mut frame = Vec::with_capacity(4 + payload.len());
         frame.extend_from_slice(&(payload.len() as u32).to_ne_bytes());
         frame.extend_from_slice(&payload);
@@ -83,24 +140,39 @@ impl Authenticator {
     }
 
     /// On the login screen nobody tells greetd's sign-in rules the way in
-    /// advance, so they ask, and the way picked answers.
-    fn converse(&mut self, payload: Vec<u8>) -> io::Result<Reply> {
-        let reply = self.exchange(payload)?;
-        let answer = match &reply {
-            Reply::Question {
-                text,
-                secret: false,
-            } if self.mode.is_none() => match text.as_str() {
-                WAY_QUESTION => Some(self.way.clone()),
-                FINGERPRINT_QUESTION if self.way == "fingerprint" => Some(self.way.clone()),
-                FINGERPRINT_QUESTION => Some(PASSWORD.into()),
-                _ => None,
-            },
-            _ => None,
+    /// advance, so they ask, and the way picked answers. While the reader
+    /// listens they ask again every moment, and the first time says so.
+    fn converse(&mut self, mut payload: Vec<u8>) -> io::Result<Reply> {
+        loop {
+            let reply = self.exchange(payload)?;
+            let Some((answer, listens)) = self.automatic(&reply) else {
+                return Ok(reply);
+            };
+            payload = answered(answer.into_bytes())?;
+            if listens && !std::mem::replace(&mut self.listening, true) {
+                self.held = Some(payload);
+                return Ok(Reply::Listening);
+            }
+        }
+    }
+
+    fn automatic(&self, reply: &Reply) -> Option<(String, bool)> {
+        let Reply::Question {
+            text,
+            secret: false,
+        } = reply
+        else {
+            return None;
         };
-        match answer {
-            Some(answer) => self.respond(answer.into_bytes()),
-            None => Ok(reply),
+        if self.mode.is_some() {
+            return None;
+        }
+        let way = self.picked.way();
+        match text.as_str() {
+            WAY_QUESTION => Some((way, false)),
+            FINGERPRINT_QUESTION if way == FINGERPRINT => Some((way, true)),
+            FINGERPRINT_QUESTION => Some((PASSWORD.into(), false)),
+            _ => None,
         }
     }
 
@@ -117,7 +189,7 @@ impl Authenticator {
                 Reply::Success
             }
             Some("error") => {
-                self.open = false;
+                self.open = self.keeps_failed_sessions();
                 Reply::Failed {
                     refused: reply["error_type"] == "auth_error",
                     why: reply["description"].as_str().unwrap_or_default().into(),
@@ -149,28 +221,28 @@ impl Exchange for Authenticator {
     fn begin(&mut self, user: &str, way: Option<&str>) -> io::Result<Reply> {
         self.cancel()?;
         self.open = true;
-        self.way = way.unwrap_or(PASSWORD).into();
+        self.listening = false;
+        self.picked.pick(way.unwrap_or(PASSWORD));
         let mode = way.filter(|way| *way != PASSWORD).or(self.mode);
         let begin = json!({ "type": "create_session", "username": user, "mode": mode });
         self.converse(serde_json::to_vec(&begin)?)
     }
 
-    fn respond(&mut self, mut answer: Vec<u8>) -> io::Result<Reply> {
-        let mut message = Vec::with_capacity(answer.len() + 64);
-        message.extend_from_slice(br#"{"type":"post_auth_message_response","response":"#);
-        serde_json::to_writer(&mut message, &String::from_utf8_lossy(&answer))?;
-        message.push(b'}');
-        forget(&mut answer);
-        self.converse(message)
+    fn respond(&mut self, answer: Vec<u8>) -> io::Result<Reply> {
+        self.converse(answered(answer)?)
     }
 
     fn acknowledge(&mut self) -> io::Result<Reply> {
+        if let Some(held) = self.held.take() {
+            return self.converse(held);
+        }
         self.converse(serde_json::to_vec(
             &json!({ "type": "post_auth_message_response" }),
         )?)
     }
 
     fn cancel(&mut self) -> io::Result<()> {
+        self.held = None;
         if std::mem::take(&mut self.open) {
             self.request(serde_json::to_vec(&json!({ "type": "cancel_session" }))?)?;
         }
@@ -188,4 +260,14 @@ impl Exchange for Authenticator {
     fn halt(&self) -> Halt {
         self.halt.clone()
     }
+}
+
+fn answered(mut answer: Vec<u8>) -> io::Result<Vec<u8>> {
+    let mut message = Vec::with_capacity(answer.len() + 64);
+    message.extend_from_slice(br#"{"type":"post_auth_message_response","response":"#);
+    let written = serde_json::to_writer(&mut message, &String::from_utf8_lossy(&answer));
+    forget(&mut answer);
+    written?;
+    message.push(b'}');
+    Ok(message)
 }

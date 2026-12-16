@@ -1,18 +1,36 @@
-import { createEffect, For, outputs, post, screen } from "@lantharos/adler";
+import { after, createEffect, createSignal, For, outputs, post, screen, untrack } from "@lantharos/adler";
 
 import { backdrop, desktop } from "./feeds.ts";
 import { LiftedFrost } from "./lift.tsx";
 import { LockNotice } from "./osd.tsx";
 import { Shade } from "./shade.tsx";
 
+const CROSS_FADE_MS = 1000;
+
+/** The frosted pictures shown, the last one fading in over the one before. */
+function shownPictures() {
+  const [pictures, setPictures] = createSignal<string[]>([]);
+  createEffect(() => {
+    const picture = backdrop()?.picture ?? null;
+    untrack(() => {
+      if (!picture) return setPictures([]);
+      const shown = pictures();
+      if (shown.at(-1) === picture) return;
+      setPictures([...shown.slice(-1), picture]);
+      after(CROSS_FADE_MS, () => pictures().at(-1) === picture && setPictures([picture]));
+    });
+  });
+  return pictures;
+}
+
 function Frost() {
+  const pictures = shownPictures();
   return (
     <LiftedFrost>
       <view class="absolute inset-0 bg-paper starting:scale-[1.04] ease-smooth">
-        {() => {
-          const picture = backdrop()?.picture;
-          return picture && <image class="absolute inset-0 starting:opacity-0 ease-smooth" src={picture} fit="cover" />;
-        }}
+        <For each={pictures} by={(picture) => picture}>
+          {(picture) => <image class="absolute inset-0 starting:opacity-0 ease-smooth" src={picture()} fit="cover" />}
+        </For>
       </view>
     </LiftedFrost>
   );

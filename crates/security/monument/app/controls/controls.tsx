@@ -15,8 +15,8 @@ const BUTTON = 40;
 const GAP = 10;
 const MENU_GAP = 12;
 
-const button = tw("size-10 items-center justify-center rounded-[10px] hover:bg-fill-10 active:bg-fill-14");
-const opened = tw("size-10 items-center justify-center rounded-[10px] bg-fill-10 active:bg-fill-14");
+const button = tw("h-10 min-w-10 px-3 items-center justify-center rounded-[10px] hover:bg-fill-10 active:bg-fill-14");
+const opened = tw("h-10 min-w-10 px-3 items-center justify-center rounded-[10px] bg-fill-10 active:bg-fill-14");
 
 export interface Control {
   face: () => Child;

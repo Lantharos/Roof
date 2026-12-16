@@ -4,10 +4,21 @@ use std::sync::{Arc, Mutex};
 use serde_json::{Value, json};
 
 pub enum Reply {
-    Question { text: String, secret: bool },
-    Message { text: String, error: bool },
+    Question {
+        text: String,
+        secret: bool,
+    },
+    Message {
+        text: String,
+        error: bool,
+    },
+    /// The fingerprint reader listens, on the login screen.
+    Listening,
     Success,
-    Failed { refused: bool, why: String },
+    Failed {
+        refused: bool,
+        why: String,
+    },
 }
 
 impl Reply {
@@ -19,6 +30,7 @@ impl Reply {
             Self::Message { text, error } => {
                 json!({ "kind": "message", "text": text, "error": error })
             }
+            Self::Listening => json!({ "kind": "listening" }),
             Self::Success => json!({ "kind": "success" }),
             Self::Failed { refused, why } => {
                 json!({ "kind": "failed", "refused": refused, "why": why })

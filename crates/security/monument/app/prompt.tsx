@@ -1,4 +1,4 @@
-import { createSignal, onKey, symbol, type Accessor, type Style } from "@lantharos/adler";
+import { createSignal, onKey, symbol, type Accessor, type Child, type Style } from "@lantharos/adler";
 
 import { palette } from "../../../../app/palette.ts";
 import type { Conversation } from "../../../../app/sign-in/conversation.ts";
@@ -32,6 +32,15 @@ function Avatar(props: { person: Accessor<Shown | null | undefined> }) {
   );
 }
 
+/** What is typed into the prompt, for an entry other than the field. */
+export interface Entry {
+  text: Accessor<string>;
+  revealed: Accessor<boolean>;
+  offset: Accessor<number>;
+  reveal: () => void;
+  submit: () => void;
+}
+
 export interface PromptProps {
   person: Accessor<Shown | null | undefined>;
   conversation: Talk;
@@ -40,6 +49,8 @@ export interface PromptProps {
   wake: () => void;
   sleep: () => void;
   confirmed: () => void;
+  entry?: (entry: Entry) => Child;
+  typing?: () => boolean;
 }
 
 const MODIFIERS = ["Shift_L", "Shift_R", "Control_L", "Control_R", "Alt_L", "Alt_R", "Super_L", "Super_R", "Caps_Lock", "Num_Lock", "ISO_Level3_Shift"];
@@ -59,7 +70,7 @@ export function Prompt(props: PromptProps) {
     setRevealed(false);
   };
   const type = (typed: string) => {
-    if (conversation.busy()) return;
+    if (conversation.busy() || props.typing?.() === false) return;
     setText(text() + typed);
     conversation.quiet();
   };
@@ -82,6 +93,7 @@ export function Prompt(props: PromptProps) {
     if (key.text && !key.ctrl && !key.alt && !key.logo && /^\P{C}+$/u.test(key.text)) type(key.text);
   });
 
+  const entry: Entry = { text, revealed, offset, reveal: () => setRevealed(!revealed()), submit };
   const style = (): Style => ({
     position: "absolute",
     inset: [null, 0, props.bottom(), 0],
@@ -95,15 +107,24 @@ export function Prompt(props: PromptProps) {
     <view style={style}>
       <Avatar person={props.person} />
       <view class="mt-5 mb-4 text-[26px] font-semibold text-ink">{() => props.person()?.name ?? ""}</view>
+      {props.entry ? props.entry(entry) : <FieldEntry conversation={conversation} entry={entry} />}
+    </view>
+  );
+}
+
+function FieldEntry(props: { conversation: Talk; entry: Entry }) {
+  const { conversation, entry } = props;
+  return (
+    <view class="flex-col items-center">
       <Field
-        text={text}
+        text={entry.text}
         hint={conversation.hint}
         secret={conversation.secret}
-        revealed={revealed}
+        revealed={entry.revealed}
         waiting={conversation.busy}
-        offset={offset}
-        reveal={() => setRevealed(!revealed())}
-        submit={submit}
+        offset={entry.offset}
+        reveal={entry.reveal}
+        submit={entry.submit}
       />
       <view class="mt-2.5 min-h-5 items-center">
         {() => {

@@ -1,11 +1,12 @@
-import { symbol, tw, type Accessor } from "@lantharos/adler";
+import { symbol, tw, type Accessor, type Style } from "@lantharos/adler";
 
+import { accent } from "../../../../../app/accent.ts";
 import { t } from "../../../../../app/i18n/index.ts";
 import { palette } from "../../../../../app/palette.ts";
 import type { Person } from "./feeds.ts";
 
 const row = tw("h-11 flex items-center gap-3 pl-1.5 pr-4 rounded-full hover:bg-fill-10");
-const chosenRow = tw("h-11 flex items-center gap-3 pl-1.5 pr-4 rounded-full bg-fill-16");
+const chosenRow: Style = { ...tw("h-11 flex items-center gap-3 pl-1.5 pr-4 rounded-full"), background: accent.checked };
 
 function Face(props: { icon: string | null }) {
   return props.icon ? (
@@ -29,7 +30,7 @@ export function People(props: PeopleProps) {
   const rows = () => [...props.people(), ...(props.others() ? [null] : [])];
   return () =>
     rows().length > 1 && (
-      <view class="absolute w-[340px] flex-col gap-1" style={{ inset: [null, 34, props.bottom, null] }}>
+      <view class="absolute w-[340px] flex-col items-start gap-1" style={{ inset: [null, 34, props.bottom, null] }}>
         {rows().map((person) => (
           <view style={() => (props.chosen() === person ? chosenRow : row)} onClick={() => props.choose(person)}>
             <Face icon={person?.icon ?? null} />

@@ -3,6 +3,7 @@ mod frost;
 mod glass;
 mod tint;
 
+use std::cell::OnceCell;
 use std::env;
 use std::fs;
 use std::hash::{DefaultHasher, Hash, Hasher};
@@ -16,6 +17,9 @@ use adler::{Feed, Image, Update};
 use serde_json::{Value, json};
 
 use feeds::outbox::{self, Inbox, Outbox};
+use tones::color::{Tonal, to_hex};
+use tones::palette::scheme;
+use tones::seeds::{NEUTRAL, accent_color, wallpaper_seeds};
 
 const FOLDER: &str = "roof-monument";
 const SVG_SIZE: u32 = 2048;
@@ -36,12 +40,55 @@ pub(crate) struct Backdrop {
 
 impl Backdrop {
     pub(crate) fn start() -> Result<Self, adler::Error> {
+        Self::painting(false)
+    }
+
+    /// Also takes the accent and palettes from the wallpaper shown, under
+    /// `appearance`, for the login screen, where no desktop part does.
+    pub(crate) fn tinting() -> Result<Self, adler::Error> {
+        Self::painting(true)
+    }
+
+    fn painting(tinting: bool) -> Result<Self, adler::Error> {
         let (outbox, inbox) = outbox::channel()?;
         let (wanted, received) = mpsc::channel();
         thread::Builder::new()
             .name("monument-backdrop".into())
-            .spawn(move || paint(&received, &outbox))?;
+            .spawn(move || paint(&received, &outbox, tinting))?;
         Ok(Self { inbox, wanted })
+    }
+}
+
+/// A wallpaper, opened only when something needs its pixels.
+struct Picture<'a> {
+    path: &'a Path,
+    image: OnceCell<Option<Image>>,
+}
+
+impl<'a> Picture<'a> {
+    fn new(path: &'a Path) -> Self {
+        Self {
+            path,
+            image: OnceCell::new(),
+        }
+    }
+
+    fn modified(&self) -> Option<SystemTime> {
+        fs::metadata(self.path)
+            .and_then(|meta| meta.modified())
+            .ok()
+    }
+
+    fn image(&self) -> Option<&Image> {
+        self.image
+            .get_or_init(|| {
+                Image::open(self.path, SVG_SIZE)
+                    .inspect_err(|error| {
+                        eprintln!("monument: couldn't open {}: {error}", self.path.display())
+                    })
+                    .ok()
+            })
+            .as_ref()
     }
 }
 
@@ -72,8 +119,8 @@ impl Feed for Backdrop {
     }
 }
 
-fn paint(received: &Receiver<Wanted>, outbox: &Outbox) {
-    let mut shown = None;
+fn paint(received: &Receiver<Wanted>, outbox: &Outbox, tinting: bool) {
+    let mut shown: Option<Wanted> = None;
     while let Ok(mut wanted) = received.recv() {
         while let Ok(newer) = received.try_recv() {
             wanted = newer;
@@ -81,9 +128,14 @@ fn paint(received: &Receiver<Wanted>, outbox: &Outbox) {
         if shown.as_ref() == Some(&wanted) || wanted.size.0 == 0 || wanted.size.1 == 0 {
             continue;
         }
-        let painted = wanted
-            .picture
-            .as_deref()
+        let picture = wanted.picture.as_deref().map(Picture::new);
+        let repainted = shown.as_ref().map(|shown| &shown.picture) != Some(&wanted.picture);
+        if tinting && repainted {
+            let seed = picture.as_ref().and_then(seed_of).unwrap_or(NEUTRAL);
+            outbox.send("appearance", appearance(seed).to_string());
+        }
+        let painted = picture
+            .as_ref()
             .and_then(|picture| frosted(picture, &wanted));
         outbox.send(
             "backdrop",
@@ -94,18 +146,15 @@ fn paint(received: &Receiver<Wanted>, outbox: &Outbox) {
     }
 }
 
-fn frosted(picture: &Path, wanted: &Wanted) -> Option<(PathBuf, String)> {
-    let modified = fs::metadata(picture).and_then(|meta| meta.modified()).ok();
-    let stored = stored(wanted, modified)?;
+fn frosted(picture: &Picture, wanted: &Wanted) -> Option<(PathBuf, String)> {
+    let stored = stored(&(wanted, picture.modified()))?;
     let clock = stored.with_extension("clock");
     if let (true, Ok(color)) = (stored.exists(), fs::read_to_string(&clock)) {
         return Some((stored, color));
     }
-    let image = Image::open(picture, SVG_SIZE)
-        .inspect_err(|error| eprintln!("monument: couldn't open {}: {error}", picture.display()))
-        .ok()?;
+    let image = picture.image()?;
     let glass = glass::glass_for(&wanted.material, wanted.dark);
-    let pixels = frost::covering(&image, wanted.size, glass.shrink);
+    let pixels = frost::covering(image, wanted.size, glass.shrink);
     let stride = (pixels.rgb.len() / MOST_SAMPLES).max(1);
     let samples: Vec<[f32; 3]> = pixels.rgb.iter().step_by(stride).copied().collect();
     let color = tint::clock_color(&samples, wanted.dark);
@@ -115,12 +164,44 @@ fn frosted(picture: &Path, wanted: &Wanted) -> Option<(PathBuf, String)> {
     Some((stored, color))
 }
 
-fn stored(wanted: &Wanted, modified: Option<SystemTime>) -> Option<PathBuf> {
+fn stored(key: &impl Hash) -> Option<PathBuf> {
     let folder = PathBuf::from(env::var_os("XDG_RUNTIME_DIR")?).join(FOLDER);
     fs::create_dir_all(&folder).ok()?;
     let mut hasher = DefaultHasher::new();
-    (wanted, modified).hash(&mut hasher);
+    key.hash(&mut hasher);
     Some(folder.join(format!("{:016x}.png", hasher.finish())))
+}
+
+/// The colour the desktop would take its accent from, kept beside the
+/// frosted pictures so a wallpaper is sampled once.
+fn seed_of(picture: &Picture) -> Option<Tonal> {
+    let kept = stored(&(picture.path, picture.modified()))?.with_extension("seed");
+    let read = fs::read_to_string(&kept).ok().and_then(|text| {
+        let (hue, chroma) = text.split_once(' ')?;
+        Some(Tonal {
+            hue: hue.parse().ok()?,
+            chroma: chroma.parse().ok()?,
+        })
+    });
+    if read.is_some() {
+        return read;
+    }
+    let image = picture.image()?;
+    let samples = tones::samples(image.width, image.height, &image.pixels);
+    let seed = wallpaper_seeds(&samples)
+        .first()
+        .copied()
+        .unwrap_or(NEUTRAL);
+    let _ = fs::write(&kept, format!("{} {}", seed.hue, seed.chroma));
+    Some(seed)
+}
+
+fn appearance(seed: Tonal) -> Value {
+    json!({
+        "accent": to_hex(accent_color(seed)),
+        "light": scheme(seed, false, false).colors,
+        "dark": scheme(seed, true, false).colors,
+    })
 }
 
 fn write_png(path: &Path, width: u32, height: u32, rgba: &[u8]) -> Option<()> {

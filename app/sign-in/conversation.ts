@@ -14,9 +14,10 @@ export interface Waiting {
   text: string;
 }
 
-type Reply =
+export type Reply =
   | { kind: "question"; text: string; secret: boolean }
   | { kind: "message"; text: string; error: boolean }
+  | { kind: "listening" }
   | { kind: "failed"; refused: boolean; why: string }
   | { kind: "success" };
 
@@ -28,6 +29,7 @@ export interface Begin {
 export function conversation(topic: string, confirmed: () => void, starting: () => Begin = () => ({})) {
   const reply = feed<Reply>(topic);
   const failures = new Set<() => void>();
+  const listeners = new Set<(said: Reply) => void>();
   const [busy, setBusy] = createSignal(false);
   const [hint, setHint] = createSignal("Password");
   const [secret, setSecret] = createSignal(true);
@@ -53,50 +55,55 @@ export function conversation(topic: string, confirmed: () => void, starting: () 
     const said = reply();
     if (!said) return;
     untrack(() => {
-      switch (said.kind) {
-        case "question":
-          question = said.text;
-          retrying = false;
-          explained = null;
-          setWaiting(null);
-          setHint(questionHint(said.text));
-          setSecret(said.secret);
-          if (early !== null && said.secret) {
-            post(topic, { do: "answer", answer: early });
-            early = null;
-            return;
-          }
-          setBusy(false);
-          return;
-        case "message": {
-          const icon = waitingIcon(said.text);
-          if (!said.error && icon) return setWaiting({ icon, text: messageText(said.text) });
-          if (said.error && isWrongAnswer(said.text)) return;
-          if (said.error && isKnownMessage(said.text)) explained = messageText(said.text);
-          if (!retrying || said.error) setTold({ text: messageText(said.text), warning: said.error });
-          return;
-        }
-        case "failed": {
-          if (!said.refused) console.log(`Authentication did not complete: ${said.why}`);
-          setTold(explained === null ? null : { text: explained, warning: true });
-          setWaiting(null);
-          question = null;
-          early = null;
-          running = false;
-          setBusy(false);
-          failures.forEach((failed) => failed());
-          if (answered) {
-            retrying = true;
-            begin();
-          }
-          return;
-        }
-        case "success":
-          question = null;
-          after(SUCCESS_HOLD, confirmed);
-      }
+      react(said);
+      listeners.forEach((heard) => heard(said));
     });
   });
+
+  function react(said: Reply) {
+    switch (said.kind) {
+      case "question":
+        question = said.text;
+        retrying = false;
+        explained = null;
+        setWaiting(null);
+        setHint(questionHint(said.text));
+        setSecret(said.secret);
+        if (early !== null && said.secret) {
+          post(topic, { do: "answer", answer: early });
+          early = null;
+          return;
+        }
+        setBusy(false);
+        return;
+      case "message": {
+        const icon = waitingIcon(said.text);
+        if (!said.error && icon) return setWaiting({ icon, text: messageText(said.text) });
+        if (said.error && isWrongAnswer(said.text)) return;
+        if (said.error && isKnownMessage(said.text)) explained = messageText(said.text);
+        if (!retrying || said.error) setTold({ text: messageText(said.text), warning: said.error });
+        return;
+      }
+      case "failed": {
+        if (!said.refused) console.log(`Authentication did not complete: ${said.why}`);
+        setTold(explained === null ? null : { text: explained, warning: true });
+        setWaiting(null);
+        question = null;
+        early = null;
+        running = false;
+        setBusy(false);
+        failures.forEach((failed) => failed());
+        if (answered) {
+          retrying = true;
+          begin();
+        }
+        return;
+      }
+      case "success":
+        question = null;
+        after(SUCCESS_HOLD, confirmed);
+    }
+  }
 
   return {
     busy,
@@ -141,6 +148,9 @@ export function conversation(topic: string, confirmed: () => void, starting: () 
     },
     failures(listener: () => void) {
       failures.add(listener);
+    },
+    heard(listener: (said: Reply) => void) {
+      listeners.add(listener);
     },
   };
 }

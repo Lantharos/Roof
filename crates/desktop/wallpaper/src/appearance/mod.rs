@@ -1,9 +1,6 @@
 mod cast;
-mod color;
 mod glyphs;
 mod icons;
-mod palette;
-mod seeds;
 mod service;
 mod themes;
 
@@ -14,12 +11,12 @@ use std::thread;
 use adler::Image;
 use settings::Snapshot;
 
-use color::{Rgb, Tonal, from_hex, to_hex};
-use palette::Scheme;
-use seeds::{NEUTRAL, accent_color, named_accent, seed_from_color, wallpaper_seeds};
 use service::Service;
+use tones::GRID;
+use tones::color::{Tonal, from_hex, to_hex};
+use tones::palette::{self, Scheme};
+use tones::seeds::{NEUTRAL, accent_color, named_accent, seed_from_color, wallpaper_seeds};
 
-const SAMPLE_GRID: u32 = 48;
 const ACCENT: &str = "/com/lantharos/kestrel/accent";
 const ACCENT_COLOR: &str = "/com/lantharos/kestrel/accent-color";
 const PURE_BLACK: &str = "/com/lantharos/kestrel/pure-black";
@@ -58,8 +55,10 @@ impl Appearance {
     }
 
     pub(crate) fn sample(&mut self, image: Option<&Image>) {
-        let samples = image.map(samples).unwrap_or_default();
-        self.wallpaper_chroma = cast::wallpaper_chroma(&samples, SAMPLE_GRID as usize);
+        let samples = image
+            .map(|image| tones::samples(image.width, image.height, &image.pixels))
+            .unwrap_or_default();
+        self.wallpaper_chroma = cast::wallpaper_chroma(&samples, GRID as usize);
         self.wallpaper = Some(
             wallpaper_seeds(&samples)
                 .first()
@@ -108,24 +107,6 @@ impl Appearance {
         self.published = published.clone();
         self.service.publish(published);
     }
-}
-
-fn samples(image: &Image) -> Vec<Rgb> {
-    let (width, height) = (image.width as usize, image.height as usize);
-    let at = |step: u32, size: usize| {
-        ((f64::from(step) + 0.5) * size as f64 / f64::from(SAMPLE_GRID)) as usize
-    };
-    (0..SAMPLE_GRID)
-        .flat_map(|row| (0..SAMPLE_GRID).map(move |column| (row, column)))
-        .map(|(row, column)| {
-            let offset = (at(row, height) * width + at(column, width)) * 4;
-            [
-                image.pixels[offset],
-                image.pixels[offset + 1],
-                image.pixels[offset + 2],
-            ]
-        })
-        .collect()
 }
 
 fn name_accent(name: &str) {

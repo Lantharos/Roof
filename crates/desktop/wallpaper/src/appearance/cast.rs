@@ -1,4 +1,4 @@
-use super::color::{Rgb, to_oklch};
+use tones::color::{Rgb, to_oklch};
 
 const BLOCK: usize = 3;
 

@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
-use super::color::{Rgb, Tonal, at_tone, to_hex};
-use super::seeds::is_neutral;
+use crate::color::{Rgb, Tonal, at_tone, to_hex};
+use crate::seeds::is_neutral;
 
 const ERROR_HUE: f64 = 27.0;
 const ERROR_CHROMA: f64 = 0.18;
@@ -78,12 +78,12 @@ const MONOCHROME_TONES: [(&str, f64, f64); 5] = [
     ("inversePrimary", 100.0, 10.0),
 ];
 
-pub(crate) type Colors = HashMap<String, String>;
+pub type Colors = HashMap<String, String>;
 
 #[derive(Clone, Default, PartialEq)]
-pub(crate) struct Scheme {
-    pub(crate) colors: Colors,
-    pub(crate) terminal: Colors,
+pub struct Scheme {
+    pub colors: Colors,
+    pub terminal: Colors,
 }
 
 struct Palettes {
@@ -135,7 +135,7 @@ fn soft_knee(value: f64, knee: f64, ceiling: f64) -> f64 {
     knee + room * (1.0 - ((knee - value) / room).exp())
 }
 
-pub(crate) fn scheme(seed: Tonal, dark: bool, pure_black: bool) -> Scheme {
+pub fn scheme(seed: Tonal, dark: bool, pure_black: bool) -> Scheme {
     let palettes = Palettes::new(seed);
     let monochrome = is_neutral(seed);
     let colors: HashMap<&str, Rgb> = ROLES

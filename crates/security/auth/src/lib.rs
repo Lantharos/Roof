@@ -6,10 +6,10 @@ mod polkit;
 mod secret;
 mod ways;
 
-pub use authenticator::Authenticator;
+pub use authenticator::{Authenticator, Picked};
 pub use conversation::Conversation;
 pub use exchange::{Exchange, Halt, Reply};
-pub use fingerprint::Fingerprint;
+pub use fingerprint::{Fingerprint, Scans};
 pub use polkit::PolkitHelper;
 pub use secret::forget;
 pub use ways::Ways;
