@@ -21,7 +21,7 @@ export function Field(props: FieldProps) {
   const typed = createMemo(() => props.text() !== "");
   const shown = () => (props.secret() && !props.revealed() ? "•".repeat([...props.text()].length) : props.text());
   const style = (): Style => ({
-    width: props.wide ? "100%" : 300,
+    ...(props.wide ? { grow: 1 } : { width: 300 }),
     height: 44,
     radius: 999,
     direction: "row",

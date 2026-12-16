@@ -1,6 +1,6 @@
 import { after, createEffect, createSignal, feed, post, untrack } from "@lantharos/adler";
 
-import { isKnownMessage, isPasswordQuestion, messageText, questionHint, waitingIcon } from "./words.ts";
+import { isKnownMessage, isWrongAnswer, messageText, questionHint, waitingIcon } from "./words.ts";
 
 const SUCCESS_HOLD = 320;
 
@@ -71,14 +71,14 @@ export function conversation(topic: string, confirmed: () => void, starting: () 
         case "message": {
           const icon = waitingIcon(said.text);
           if (!said.error && icon) return setWaiting({ icon, text: messageText(said.text) });
+          if (said.error && isWrongAnswer(said.text)) return;
           if (said.error && isKnownMessage(said.text)) explained = messageText(said.text);
           if (!retrying || said.error) setTold({ text: messageText(said.text), warning: said.error });
           return;
         }
         case "failed": {
           if (!said.refused) console.warn(`Authentication did not complete: ${said.why}`);
-          const password = question !== null && isPasswordQuestion(question);
-          setTold({ text: explained ?? (password ? "That password didn’t work" : "That didn’t work. Try again."), warning: true });
+          setTold(explained === null ? null : { text: explained, warning: true });
           setWaiting(null);
           question = null;
           early = null;

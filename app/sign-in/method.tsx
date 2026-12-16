@@ -1,13 +1,13 @@
-import { symbol, type Accessor, type Child, type Color, type Style } from "@lantharos/adler";
+import { symbol, tw, type Accessor, type Child, type Color } from "@lantharos/adler";
 
 import { palette } from "../palette.ts";
 import type { Conversation } from "./conversation.ts";
 import { Field } from "./field.tsx";
 import { FingerprintGlyph } from "./fingerprint-glyph.tsx";
 import { describeFingerprint, isRetry, type Reading } from "./fingerprint.ts";
-import { switchLabel, type Way } from "./words.ts";
+import { switchIcon, type Way } from "./words.ts";
 
-const quiet: Style = { padding: [4, 0, 4, 0], fontSize: 13, fontWeight: 500, color: palette.ink, opacity: 0.6, hover: { opacity: 0.92 } };
+const switchButton = tw("size-9 shrink-0 items-center justify-center rounded-full hover:bg-fill-12 active:bg-fill-16");
 
 export interface MethodProps {
   conversation: Conversation;
@@ -32,27 +32,27 @@ export interface MethodProps {
 export function Method(props: MethodProps) {
   const { conversation } = props;
   const unavailable = () => props.reading()?.state === "unavailable";
-  const Switches = (switches: { shown: Way; column?: boolean }) => (
-    <view style={{ direction: switches.column ? "column" : "row", gap: switches.column ? 0 : 14, align: "start" }}>
+  const Switches = (switches: { shown: Way }) => (
+    <view class="flex items-center gap-1 shrink-0">
       {() =>
         props
           .ways()
           .filter((way) => way !== switches.shown || (way === "fingerprint" && unavailable()))
           .map((way) => (
-            <view style={quiet} onClick={() => props.use(way)}>
-              {switchLabel(way, unavailable())}
+            <view style={switchButton} onClick={() => props.use(way)}>
+              <image class="size-[18px]" src={symbol(switchIcon(way))} fit="contain" tint={palette["ink-80"]} />
             </view>
           ))
       }
     </view>
   );
   const Beside = (beside: { picture: Child; hint: Accessor<string>; warned: Accessor<boolean>; shown: Way }) => (
-    <view class="flex items-center gap-4 starting:opacity-0">
+    <view class="flex items-center gap-4 w-full starting:opacity-0">
       {beside.picture}
-      <view class="flex-col">
-        <view style={() => ({ fontSize: 14, fontWeight: 500, color: beside.warned() ? palette.ink : palette["ink-78"] })}>{beside.hint}</view>
-        <Switches shown={beside.shown} column />
+      <view class="grow" style={() => ({ fontSize: 14, fontWeight: 500, color: beside.warned() ? palette.ink : palette["ink-78"] })}>
+        {beside.hint}
       </view>
+      <Switches shown={beside.shown} />
     </view>
   );
 
@@ -91,24 +91,24 @@ export function Method(props: MethodProps) {
     }
     return (
       <view class="flex-col gap-2.5 w-full">
-        <Field
-          text={props.text}
-          hint={conversation.hint}
-          secret={conversation.secret}
-          revealed={props.revealed}
-          waiting={conversation.busy}
-          offset={props.offset}
-          wide
-          reveal={props.reveal}
-          submit={props.submit}
-        />
-        <view class="flex items-center gap-3.5 min-h-5">
-          {() => {
-            const told = conversation.told();
-            return told && <view style={{ fontSize: 13, fontWeight: 500, color: told.warning ? props.warning : palette["ink-80"] }}>{told.text}</view>;
-          }}
+        <view class="flex items-center gap-2 w-full">
+          <Field
+            text={props.text}
+            hint={conversation.hint}
+            secret={conversation.secret}
+            revealed={props.revealed}
+            waiting={conversation.busy}
+            offset={props.offset}
+            wide
+            reveal={props.reveal}
+            submit={props.submit}
+          />
           <Switches shown={props.way()} />
         </view>
+        {() => {
+          const told = conversation.told();
+          return told && <view style={{ fontSize: 13, fontWeight: 500, color: told.warning ? props.warning : palette["ink-80"] }}>{told.text}</view>;
+        }}
       </view>
     );
   };

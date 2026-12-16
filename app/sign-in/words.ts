@@ -12,7 +12,6 @@ const MESSAGES: Record<string, string> = {
   "Insert your smart card": "Insert your smart card",
   "Password sign-in is back on": "Password sign-in is back on. Enter your password.",
   "Password sign-in is turned off": "Password sign-in is turned off",
-  "Wrong PIN": "That PIN didn’t work",
   "The PIN is blocked": "The PIN is blocked after too many wrong tries",
   "This isn't set up for this account": "This isn’t set up for your account",
   "That isn't this computer's recovery key": "That isn’t this computer’s recovery key",
@@ -28,23 +27,24 @@ const FIELD_HINTS: Partial<Record<Way, string>> = {
   "smart-card": "Smart card PIN",
   "recovery-key": "Recovery key",
 };
-const SWITCHES: Record<Way, string> = {
-  "security-key": "Use security key",
-  "smart-card": "Use smart card",
-  fingerprint: "Use fingerprint",
-  password: "Use password instead",
-  "recovery-key": "Lost your key?",
+const WRONG_ANSWERS = ["Wrong PIN"];
+const SWITCH_ICONS: Record<Way, string> = {
+  password: "dialog-password",
+  fingerprint: "fingerprint",
+  "security-key": "security-key",
+  "smart-card": "id-card",
+  "recovery-key": "key-round",
 };
 
 export const WAYS: Way[] = ["password", "fingerprint", "security-key", "smart-card", "recovery-key"];
 export const isWay = (way: string): way is Way => (WAYS as string[]).includes(way);
-export const isPasswordQuestion = (question: string) => PASSWORD_QUESTIONS.includes(question);
+const isPasswordQuestion = (question: string) => PASSWORD_QUESTIONS.includes(question);
 export const isKnownMessage = (text: string) => text in MESSAGES;
 export const messageText = (text: string) => MESSAGES[text] ?? text;
 export const waitingIcon = (text: string): string | undefined => WAITING[text];
 export const fieldHint = (way: Way) => FIELD_HINTS[way] ?? "Password";
-export const switchLabel = (way: Way, fingerprintUnavailable: boolean) =>
-  way === "fingerprint" && fingerprintUnavailable ? "Try fingerprint again" : SWITCHES[way];
+export const switchIcon = (way: Way) => SWITCH_ICONS[way];
+export const isWrongAnswer = (text: string) => WRONG_ANSWERS.includes(text);
 
 export function questionHint(question: string): string {
   if (isPasswordQuestion(question)) return "Password";
