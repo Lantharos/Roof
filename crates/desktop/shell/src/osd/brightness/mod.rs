@@ -5,6 +5,7 @@ mod light;
 mod ramp;
 mod saved;
 mod scale;
+mod session;
 
 use std::collections::HashMap;
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};

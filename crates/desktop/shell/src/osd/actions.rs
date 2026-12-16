@@ -5,7 +5,7 @@ use adler::{Feed, Update};
 use feeds::outbox::{Inbox, Outbox};
 use serde_json::Value;
 
-use crate::osd::brightness::{self, Brightness, Shown, Step};
+use crate::osd::brightness::{self, Brightness, Light, Shown, Step};
 use crate::osd::desktop::{accessibility, devices, launch::Launcher};
 use crate::osd::idle;
 use crate::osd::keys::Shared;
@@ -203,6 +203,12 @@ impl Feed for Actions {
                 }
             }
             "lockKeys" => self.lock_keys(value),
+            "displays" => {
+                let on = value["on"].as_bool().unwrap_or(true);
+                let _ = self
+                    .brightness
+                    .send(Brightness::Light(Light::DisplaysOn(on)));
+            }
             "chime" => {
                 let chime = match (value["name"].as_str(), value["notification"].as_str()) {
                     (Some("recording-started"), _) => Chime::RecordingStarted,
