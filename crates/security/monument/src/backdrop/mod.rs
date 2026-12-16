@@ -23,13 +23,11 @@ use tones::seeds::{NEUTRAL, accent_color, wallpaper_seeds};
 
 const FOLDER: &str = "roof-monument";
 const SVG_SIZE: u32 = 2048;
-const MOST_SAMPLES: usize = 4096;
 
 #[derive(Clone, Hash, PartialEq)]
 struct Wanted {
     picture: Option<PathBuf>,
-    dark: bool,
-    material: String,
+    clock: tint::ClockLook,
     size: (u32, u32),
 }
 
@@ -111,8 +109,15 @@ impl Feed for Backdrop {
         let length = |key: &str| request[key].as_u64().unwrap_or_default() as u32;
         let _ = self.wanted.send(Wanted {
             picture: request["picture"].as_str().map(PathBuf::from),
-            dark: request["dark"].as_bool().unwrap_or(true),
-            material: request["material"].as_str().unwrap_or_default().into(),
+            clock: tint::ClockLook {
+                chosen: request["clockColor"].as_str().unwrap_or_default().into(),
+                place: request["clockPlace"]
+                    .as_str()
+                    .unwrap_or("top-center")
+                    .into(),
+                dark: request["dark"].as_bool().unwrap_or(true),
+                material: request["material"].as_str().unwrap_or_default().into(),
+            },
             size: (length("width"), length("height")),
         });
         false
@@ -139,7 +144,7 @@ fn paint(received: &Receiver<Wanted>, outbox: &Outbox, tinting: bool) {
             .and_then(|picture| frosted(picture, &wanted));
         outbox.send(
             "backdrop",
-            json!({ "picture": painted.as_ref().map(|(path, _)| path), "clock": painted.map(|(_, clock)| clock) })
+            json!({ "picture": painted.as_ref().map(|(path, _)| path), "clock": painted.map(|(_, clock)| clock).unwrap_or_else(|| tint::clock_color(&wanted.clock, &[])) })
                 .to_string(),
         );
         shown = Some(wanted);
@@ -147,20 +152,31 @@ fn paint(received: &Receiver<Wanted>, outbox: &Outbox, tinting: bool) {
 }
 
 fn frosted(picture: &Picture, wanted: &Wanted) -> Option<(PathBuf, String)> {
-    let stored = stored(&(wanted, picture.modified()))?;
-    let clock = stored.with_extension("clock");
-    if let (true, Ok(color)) = (stored.exists(), fs::read_to_string(&clock)) {
-        return Some((stored, color));
+    let stored = stored(&(
+        picture.path,
+        picture.modified(),
+        wanted.size,
+        &wanted.clock.material,
+        wanted.clock.dark,
+    ))?;
+    let grid = stored.with_extension("samples");
+    if stored.exists()
+        && let Ok(bytes) = fs::read(&grid)
+        && bytes.len() == (tones::GRID * tones::GRID * 3) as usize
+    {
+        return Some((
+            stored,
+            tint::clock_color(&wanted.clock, bytes.as_chunks::<3>().0),
+        ));
     }
     let image = picture.image()?;
-    let glass = glass::glass_for(&wanted.material, wanted.dark);
+    let samples = tones::samples(image.width, image.height, &image.pixels);
+    let color = tint::clock_color(&wanted.clock, &samples);
+    let glass = glass::glass_for(&wanted.clock.material, wanted.clock.dark);
     let pixels = frost::covering(image, wanted.size, glass.shrink);
-    let stride = (pixels.rgb.len() / MOST_SAMPLES).max(1);
-    let samples: Vec<[f32; 3]> = pixels.rgb.iter().step_by(stride).copied().collect();
-    let color = tint::clock_color(&samples, wanted.dark);
-    let (width, height, rgba) = frost::frosted(pixels, &glass, wanted.dark);
+    let (width, height, rgba) = frost::frosted(pixels, &glass, wanted.clock.dark);
     write_png(&stored, width, height, &rgba)?;
-    fs::write(&clock, &color).ok()?;
+    fs::write(&grid, samples.as_flattened()).ok()?;
     Some((stored, color))
 }
 

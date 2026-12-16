@@ -8,14 +8,85 @@ const CHROMA_CEILING: f32 = 0.2;
 const CLOCK_CHROMA: f32 = 0.05;
 const LIGHT_INK: f32 = 95.0;
 const DARK_INK: f32 = 24.0;
+const LIGHT_PICTURE: f32 = 62.0;
+const SEE_THROUGH: [&str; 2] = ["clear", "rina"];
 
 type Oklch = [f32; 3];
 
-pub(crate) fn clock_color(samples: &[[f32; 3]], dark: bool) -> String {
-    let (hue, chroma) = seed(samples);
-    let tone = if dark { LIGHT_INK } else { DARK_INK };
+pub(crate) type Sample = [u8; 3];
+
+#[derive(Clone, Hash, PartialEq)]
+pub(crate) struct ClockLook {
+    pub(crate) chosen: String,
+    pub(crate) material: String,
+    pub(crate) place: String,
+    pub(crate) dark: bool,
+}
+
+pub(crate) fn clock_color(look: &ClockLook, samples: &[Sample]) -> String {
+    if !look.chosen.is_empty() {
+        return look.chosen.clone();
+    }
+    let colors: Vec<[f32; 3]> = samples
+        .iter()
+        .map(|sample| sample.map(|channel| f32::from(channel) / 255.0))
+        .collect();
+    let (hue, chroma) = seed(&colors);
+    let tone = if sees_light(look, samples) {
+        DARK_INK
+    } else {
+        LIGHT_INK
+    };
     let [red, green, blue] = at_tone(hue, chroma.min(CLOCK_CHROMA), tone);
     format!("#{red:02x}{green:02x}{blue:02x}")
+}
+
+fn sees_light(look: &ClockLook, samples: &[Sample]) -> bool {
+    if SEE_THROUGH.contains(&look.material.as_str()) && !samples.is_empty() {
+        clock_tone(samples, &look.place) > LIGHT_PICTURE
+    } else {
+        !look.dark
+    }
+}
+
+fn shares(place: &str) -> (f32, f32) {
+    let share = |name: &str| match name {
+        "middle" | "center" => 0.5,
+        "bottom" | "end" => 1.0,
+        _ => 0.0,
+    };
+    let (row, column) = place
+        .split_once('-')
+        .expect("places name a row and a column");
+    (share(column), share(row))
+}
+
+fn clock_tone(samples: &[Sample], place: &str) -> f32 {
+    let rows = (samples.len() as f32).sqrt().round() as usize;
+    let columns = ((samples.len() as f32 / rows as f32).round() as usize).max(1);
+    let (across, down) = shares(place);
+    let third = |share: f32, count: usize, index: usize| {
+        (index * 3 / count).min(2) == (share * 2.0).round() as usize
+    };
+    let behind: Vec<f32> = samples
+        .iter()
+        .enumerate()
+        .filter(|(index, _)| {
+            third(down, rows, index / columns) && third(across, columns, index % columns)
+        })
+        .map(|(_, &sample)| tone_of(sample))
+        .collect();
+    behind.iter().sum::<f32>() / behind.len() as f32
+}
+
+fn tone_of(sample: Sample) -> f32 {
+    let [red, green, blue] = sample.map(|channel| to_linear(f32::from(channel) / 255.0));
+    let luminance = 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+    if luminance > 0.008_856 {
+        116.0 * luminance.cbrt() - 16.0
+    } else {
+        luminance * 903.296_3
+    }
 }
 
 fn seed(samples: &[[f32; 3]]) -> (f32, f32) {

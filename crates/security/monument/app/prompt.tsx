@@ -45,7 +45,8 @@ export interface PromptProps {
   person: Accessor<Shown | null | undefined>;
   conversation: Talk;
   awake: Accessor<boolean>;
-  bottom: Accessor<number>;
+  bottom?: Accessor<number>;
+  align?: Accessor<"start" | "center" | "end">;
   wake: () => void;
   sleep: () => void;
   confirmed: () => void;
@@ -94,7 +95,7 @@ export function Prompt(props: PromptProps) {
   });
 
   const entry: Entry = { text, revealed, offset, reveal: () => setRevealed(!revealed()), submit };
-  const style = (): Style => ({
+  const style = (): Style => props.bottom ? ({
     position: "absolute",
     inset: [null, 0, props.bottom(), 0],
     direction: "column",
@@ -102,7 +103,7 @@ export function Prompt(props: PromptProps) {
     opacity: props.awake() ? 1 : 0,
     y: props.awake() ? 0 : DROP,
     settle: "smooth",
-  });
+  }) : { direction: "column", align: props.align!() };
   return (
     <view style={style}>
       <Avatar person={props.person} />

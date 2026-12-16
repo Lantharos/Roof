@@ -49,6 +49,9 @@ crates/security/guard/src/service/keyring/callers.rs	Only the keyring can ask fo
 crates/security/guard/src/service/polkit.rs	Only polkit asks for confirmation
 crates/security/guard/src/service/polkit.rs	The prompt was dismissed
 crates/security/guard/src/service/shortcuts.rs	Sandboxed apps can't ask about shortcuts
+crates/security/monument/app/faces/faces.ts	Noto Sans
+crates/security/monument/app/faces/faces.ts	Noto Serif
+crates/security/monument/app/faces/faces.ts	Open Runde
 crates/security/prompt/app/print/paper.ts	Monarch
 crates/system/notices/src/memory/mod.rs	Only kestrel-settings can report low memory
 crates/system/peek/src/access/scopes.rs	Program started with peek

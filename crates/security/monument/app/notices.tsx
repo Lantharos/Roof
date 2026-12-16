@@ -25,9 +25,6 @@ interface Player {
   previous: boolean;
 }
 
-const SIDE_WIDTH = 340;
-const SIDE_LIFT = 28;
-
 const sources = feed<Source[]>("notices");
 const player = feed<Player | null>("media");
 
@@ -109,9 +106,9 @@ function Media() {
   };
 }
 
-export function Notices(props: { margin: () => number }) {
+export function Notices() {
   return (
-    <view style={() => ({ position: "absolute", inset: [null, props.margin(), props.margin() + SIDE_LIFT, null], width: SIDE_WIDTH, direction: "column", gap: 8 })}>
+    <view class="w-[340px] flex-col gap-2">
       <Media />
       <For each={() => sources() ?? []} by={(source) => `${source.app}:${source.previews.length > 0}`}>
         {(source) => (source().previews.length > 0 ? <Details source={source} /> : <Summary source={source} />)}
