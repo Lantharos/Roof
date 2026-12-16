@@ -1,9 +1,7 @@
 mod access;
 mod activation;
-mod callers;
 mod capture;
 mod dialogs;
-mod ending;
 pub(crate) mod idle;
 mod keyring;
 mod polkit;
@@ -28,7 +26,6 @@ pub(crate) struct Served {
 pub(crate) async fn serve(
     bus: &zbus::Connection,
     prompt: PathBuf,
-    session: PathBuf,
     shield: Arc<Shield>,
 ) -> zbus::Result<Served> {
     let showing = Arc::new(Showing::new(prompt.clone(), shield.clone()));
@@ -44,12 +41,6 @@ pub(crate) async fn serve(
         .at(dialogs::PATH, dialogs::Dialogs(showing.clone()))
         .await?;
     server.at(idle::PATH, idle::Idle).await?;
-    server
-        .at(
-            ending::PATH,
-            ending::EndSessionDialog::new(session, shield.clone()),
-        )
-        .await?;
     bus.request_name(NAME).await?;
     let keyring = keyring::serve(bus, prompt, shield)
         .await

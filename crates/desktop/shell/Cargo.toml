@@ -9,15 +9,22 @@ repository.workspace = true
 [dependencies]
 adler.workspace = true
 async-channel.workspace = true
+async-process.workspace = true
 futures-lite.workspace = true
+i18n.workspace = true
+kbvm = "0.2"
+lewton = "0.10"
 libpulse-binding.workspace = true
 png.workspace = true
-i18n.workspace = true
-settings.workspace = true
-status.workspace = true
 rustix.workspace = true
-serde.workspace = true
+serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
+settings.workspace = true
+shell-words = "1.1"
+status.workspace = true
+wayland-client.workspace = true
+wayland-protocols.workspace = true
+wayland-protocols-misc = { version = "0.3", features = ["client"] }
 zbus.workspace = true
 
 [lints]

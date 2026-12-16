@@ -1,8 +1,8 @@
 import { createEffect, createMemo, onCleanup, shortcut, type ShortcutHandlers } from "@lantharos/adler";
 
-import { center } from "./center/center.tsx";
+import { center } from "./panels/center.tsx";
 import { desktop, type Keys } from "./feeds.ts";
-import { quick } from "./quick/quick.tsx";
+import { quick } from "./panels/quick/quick.tsx";
 import { toggleStart } from "./start/start.tsx";
 
 function bind(accelerators: string[], handlers: ShortcutHandlers) {

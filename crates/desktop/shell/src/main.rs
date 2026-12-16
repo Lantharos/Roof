@@ -1,7 +1,10 @@
 mod feeds;
+mod osd;
+mod overlays;
 
 use adler::{AppOptions, Edges, GlassRole, KeyboardMode, Layer, LayerOptions, Role, run_script};
 use i18n::{LocaleFeed, Localizer, localizer};
+use status::outbox;
 
 static L10N: Localizer = localizer!(
     "../../../locales",
@@ -10,12 +13,21 @@ static L10N: Localizer = localizer!(
         "start",
         "quick-settings",
         "notifications",
+        "osd",
+        "switchers",
+        "session",
         "shell"
     ]
 );
 
 fn main() -> Result<(), adler::Error> {
     i18n::share_with_apps();
+    let (outbox, inbox) = outbox::channel()?;
+    let dim = overlays::Dim::start()?;
+    let notices = osd::Osd::start(outbox.clone())?;
+    let keys = osd::KeysFeed::new()?;
+    let (dictation, speech) = osd::DictationFeed::connect()?;
+    let actions = osd::Actions::start(notices, outbox, inbox, keys.shared(), dim.fader())?;
     run_script(
         AppOptions {
             role: Role::Layer(LayerOptions {
@@ -49,6 +61,13 @@ fn main() -> Result<(), adler::Error> {
             Box::new(feeds::Launchers::start()?),
             Box::new(feeds::Floor::start()?),
             Box::new(feeds::Focus::start()?),
+            Box::new(keys),
+            Box::new(actions),
+            Box::new(dictation),
+            Box::new(speech),
+            Box::new(overlays::RecentFeed::start()?),
+            Box::new(overlays::Session::start()?),
+            Box::new(dim),
         ],
     )
 }

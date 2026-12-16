@@ -6,7 +6,7 @@ import type { LayoutName } from "../../../../../app/layouts.ts";
 import type { MenuEntry } from "../../../../../app/menu/entries.ts";
 import { Menu } from "../../../../../app/menu/menu.tsx";
 import { WHEEL_NOTCH, wheelSteps } from "../../../../../app/wheel.ts";
-import { openSettings } from "../quick/state.ts";
+import { openSettings } from "../panels/quick/state.ts";
 import { modeSymbol, propertyEntries } from "./properties.ts";
 import { desktop } from "../feeds.ts";
 

@@ -4,8 +4,8 @@ use serde_json::{Value, json};
 use zbus::message::Header;
 use zbus::{fdo, interface};
 
-use super::callers::refuse_sandboxed;
 use super::showing::Showing;
+use status::peer::refuse_sandboxed;
 
 pub(crate) const PATH: &str = "/com/lantharos/Roof/Dialogs";
 const REFUSAL: &str = "Sandboxed apps can't open portal dialogs";

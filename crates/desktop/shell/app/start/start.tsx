@@ -1,6 +1,6 @@
 import { createMemo, onScroll, tw, untrack } from "@lantharos/adler";
 
-import { panelGap, panelSide } from "../surfaces/placement.ts";
+import { panelGap, panelSide } from "../panels/frame/placement.ts";
 import { allRows, pinnedIds, refreshApps, results } from "./apps.ts";
 import { Footer } from "./footer.tsx";
 import { Grid } from "./grid.tsx";

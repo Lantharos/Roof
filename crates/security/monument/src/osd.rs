@@ -13,7 +13,7 @@ use zbus::{Connection, MatchRule, MessageStream};
 
 const OSD: &str = "com.lantharos.Roof.Osd";
 const PATH: &str = "/com/lantharos/Roof/Osd";
-const PROGRAM: &str = "osd";
+const PROGRAM: &str = "shell";
 
 pub(crate) struct Osd {
     inbox: Inbox,

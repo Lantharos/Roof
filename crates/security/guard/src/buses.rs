@@ -20,7 +20,6 @@ pub(crate) fn serve(
     requests: Requests,
     shield: Arc<Shield>,
     prompt: PathBuf,
-    session: PathBuf,
 ) -> zbus::Result<Buses> {
     let (served, ready) = mpsc::channel();
     thread::Builder::new()
@@ -29,7 +28,7 @@ pub(crate) fn serve(
             zbus::block_on(async {
                 let buses = async {
                     let bus = screensaver::serve(requests, shield.clone()).await?;
-                    let served = crate::service::serve(&bus, prompt, session, shield).await?;
+                    let served = crate::service::serve(&bus, prompt, shield).await?;
                     let buses = Buses {
                         session: bus,
                         system: served.system,

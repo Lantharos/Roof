@@ -3,8 +3,8 @@ use std::sync::Arc;
 use zbus::message::Header;
 use zbus::{fdo, interface};
 
-use super::callers::refuse_sandboxed;
 use super::showing::Showing;
+use status::peer::refuse_sandboxed;
 
 pub(crate) const PATH: &str = "/com/lantharos/Roof/Access";
 

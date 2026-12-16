@@ -6,16 +6,7 @@ use std::io;
 use part::Part;
 use rustix::process::{WaitOptions, wait};
 
-const PARTS: [&str; 8] = [
-    "wallpaper",
-    "shell",
-    "keyboard",
-    "switcher",
-    "osd",
-    "windows",
-    "guard",
-    "notices",
-];
+const PARTS: [&str; 5] = ["wallpaper", "shell", "keyboard", "guard", "notices"];
 
 fn main() -> io::Result<()> {
     let here = env::current_exe()?

@@ -1,21 +1,37 @@
 import { hideLayer, render } from "@lantharos/adler";
 
 import { followScheme } from "../../../../app/scheme.ts";
-import { Taskbars } from "./bar/surfaces/bars.tsx";
+import { followRecent } from "../../../../app/windows.ts";
 import { desktop } from "./feeds.ts";
-import { navigateWithKeyboard } from "./bar/keyboard/keys.ts";
-import { bounceLaunches } from "./launches.ts";
+import { followOsd, OsdLayers } from "./overlays/osd/osd.tsx";
+import { Dim, followDim } from "./overlays/session/dim.tsx";
+import { SessionDialog } from "./overlays/session/session.tsx";
+import { followLayoutSwitcher, LayoutSwitcher } from "./overlays/switchers/layouts/layouts.tsx";
+import { followWindowSwitcher, WindowSwitcher } from "./overlays/switchers/windows/windows.tsx";
 import { bindShortcuts } from "./shortcuts.ts";
-import { Titlebars } from "./titlebar/titlebar.tsx";
+import { navigateWithKeyboard } from "./taskbar/keyboard/keys.ts";
+import { bounceLaunches } from "./taskbar/dock/launches.ts";
+import { Taskbars } from "./taskbar/surfaces/bars.tsx";
+import { Titlebars } from "./titlebars/titlebar.tsx";
 
 followScheme(desktop);
+followRecent();
 bindShortcuts();
 bounceLaunches();
 navigateWithKeyboard();
+followOsd();
+followLayoutSwitcher();
+followWindowSwitcher();
+followDim();
 hideLayer();
 render(() => (
   <view>
     <Taskbars />
     <Titlebars />
+    <OsdLayers />
+    <LayoutSwitcher />
+    <WindowSwitcher />
+    <SessionDialog />
+    <Dim />
   </view>
 ));

@@ -8,8 +8,8 @@ use wayland_client::{Connection, Dispatch, QueueHandle, delegate_noop};
 use zbus::message::Header;
 use zbus::{fdo, interface};
 
-use super::callers::refuse_sandboxed;
 use crate::wayland::Error;
+use status::peer::refuse_sandboxed;
 
 pub(crate) const PATH: &str = "/com/lantharos/Roof/Activation";
 

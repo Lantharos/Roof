@@ -6,7 +6,6 @@ use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use settings::{Locking, Watcher};
 use zbus::Connection;
 
-use crate::dimmer::Dimmer;
 use crate::locker::{Ended, Locker};
 use crate::prompts::Prompts;
 use crate::requests::{self, Inbox, Request};
@@ -16,9 +15,7 @@ use crate::usb::UsbProtection;
 use crate::wayland::{Desk, Error};
 
 const LOCKER: &str = "monument";
-const DIMMER: &str = "dim";
 const PROMPT: &str = "prompt";
-const SESSION: &str = "session";
 
 pub(crate) struct Guard {
     bus: Connection,
@@ -30,8 +27,7 @@ pub(crate) struct Guard {
     locking: Locking,
     desk: Desk,
     locker: Locker,
-    dimmer: Dimmer,
-    farewell: Dimmer,
+    dimmed: bool,
     prompts: Prompts,
     lock_at: Option<Instant>,
 }
@@ -50,13 +46,7 @@ impl Guard {
         let here = here.parent().expect("an executable lives in a folder");
         let (requests, inbox) = requests::channel()?;
         let shield = Arc::new(Shield::default());
-        let buses = crate::buses::serve(
-            requests.clone(),
-            shield.clone(),
-            here.join(PROMPT),
-            here.join(SESSION),
-        )?;
-        crate::farewell::follow(buses.session.clone(), requests.clone())?;
+        let buses = crate::buses::serve(requests.clone(), shield.clone(), here.join(PROMPT))?;
         crate::login::follow(requests)?;
         let usb = UsbProtection::follow()?;
         usb.set(false);
@@ -75,8 +65,7 @@ impl Guard {
             locking,
             desk,
             locker: Locker::new(here.join(LOCKER)),
-            dimmer: Dimmer::new(here.join(DIMMER), &[]),
-            farewell: Dimmer::new(here.join(DIMMER), &["farewell"]),
+            dimmed: false,
             lock_at: None,
         })
     }
@@ -94,8 +83,8 @@ impl Guard {
                 self.locker.lock(false)?;
             }
             match heard.idled {
-                Some(true) if !self.locker.engaged() => self.dim()?,
-                Some(false) => self.brighten()?,
+                Some(true) if !self.locker.engaged() => self.dim(),
+                Some(false) => self.brighten(),
                 _ => {}
             }
             for request in &heard.cancelled {
@@ -165,7 +154,7 @@ impl Guard {
 
     fn follow_locker(&mut self, woke: &Woke) -> Result<(), Error> {
         if woke.ready && self.locker.hear_ready() {
-            self.undim()?;
+            self.undim();
         }
         if woke.exited && matches!(self.locker.reap()?, Ended::Crashed) {
             eprintln!("guard: the lock screen stopped, so it's starting again");
@@ -193,39 +182,32 @@ impl Guard {
                     }
                 }
                 Request::Sleeping(_) => {}
-                Request::Farewell(true) => {
-                    self.farewell.start()?;
-                }
-                Request::Farewell(false) => {
-                    self.farewell.stop()?;
-                }
             }
         }
         Ok(())
     }
 
-    fn dim(&mut self) -> Result<(), Error> {
-        if self.dimmer.start()? {
+    fn dim(&mut self) {
+        if !self.dimmed {
+            self.dimmed = true;
             idle::announce(&self.bus, true);
         }
         if self.locking.enabled {
             self.lock_at = Some(Instant::now() + self.locking.grace);
         }
-        Ok(())
     }
 
-    fn brighten(&mut self) -> Result<(), Error> {
+    fn brighten(&mut self) {
         self.lock_at = None;
         if !self.locker.engaged() {
-            self.undim()?;
+            self.undim();
         }
-        Ok(())
     }
 
-    fn undim(&mut self) -> Result<(), Error> {
-        if self.dimmer.stop()? {
+    fn undim(&mut self) {
+        if self.dimmed {
+            self.dimmed = false;
             idle::announce(&self.bus, false);
         }
-        Ok(())
     }
 }
