@@ -1,5 +1,6 @@
 import { controlToplevel, createSignal, launch, symbol, tw, type Files, type Style } from "@lantharos/adler";
 
+import { accent } from "../../../../../../app/accent.ts";
 import { palette } from "../../../../../../app/palette.ts";
 import type { Edge } from "../frame/model.ts";
 import type { Metrics } from "../frame/layout.ts";
@@ -72,7 +73,7 @@ function Dots(props: { group: Group; focused: boolean; slot: Slot }) {
   const across = vertical(props.slot.edge);
   const count = Math.min(MOST_DOTS, props.group.windows.length);
   const length = props.focused ? Math.min(DOT * 3, Math.floor((size - 8 - (count - 1) * DOT_GAP) / Math.max(1, count))) : DOT;
-  const dot = { width: across ? DOT : length, height: across ? length : DOT, radius: 2, background: props.focused ? palette.ink : palette.dot };
+  const dot = { width: across ? DOT : length, height: across ? length : DOT, radius: 2, background: props.focused ? accent.primary : palette.dot };
   const edge: Style = {
     position: "absolute",
     inset: outward(props.slot.edge) > 0 ? (across ? [0, 0, 0, null] : [null, 0, 0, 0]) : across ? [0, null, 0, 0] : [0, 0, null, 0],
