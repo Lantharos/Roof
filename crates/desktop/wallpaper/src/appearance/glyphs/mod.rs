@@ -4,31 +4,26 @@ mod place;
 mod raster;
 mod sampling;
 mod theme;
+mod watch;
 
 use std::collections::{HashMap, HashSet};
 use std::env;
 use std::fs;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::io::BufWriter;
-use std::os::fd::OwnedFd;
 use std::path::{Path, PathBuf};
 use std::thread;
-use std::time::{Duration, UNIX_EPOCH};
+use std::time::UNIX_EPOCH;
 
 use adler::{Image, InstalledApp, installed_apps};
 use raster::Raster;
-use rustix::event::{PollFd, PollFlags, Timespec, poll};
-use rustix::fs::inotify::{self, CreateFlags, WatchFlags};
-use settings::Snapshot;
 use theme::{Found, IconTheme};
+use watch::Changes;
 
 const GLYPH_SIZE: usize = 96;
 const DERIVED_FILL: f64 = 0.86;
 const DERIVED_OVERSAMPLE: usize = 4;
-const SETTLE: Duration = Duration::from_secs(2);
 const SOURCES: &str = ".sources.json";
-const ICON_THEME: &str = "/org/gnome/desktop/interface/icon-theme";
-const DEFAULT_ICON_THEME: &str = "Mochi";
 const FALLBACK_ICON: &str = "application-x-executable";
 const CUSTOM_ICONS: &str = "luft/app-icons";
 const LAYERS: &str = ".success { fill: #000 !important }
@@ -46,44 +41,17 @@ pub(crate) fn follow() {
     thread::Builder::new()
         .name("roof-app-glyphs".into())
         .spawn(|| {
-            let watched = watch();
+            let mut changes = Changes::new();
             loop {
-                if let Err(error) = sync(&directory()) {
+                if let Err(error) = sync(&directory(), changes.icon_theme()) {
                     eprintln!("wallpaper: the app glyphs weren't saved: {error}");
                 }
-                let Some(inotify) = &watched else { return };
-                wait(inotify);
+                if !changes.wait() {
+                    return;
+                }
             }
         })
         .expect("threads start");
-}
-
-fn watch() -> Option<OwnedFd> {
-    let inotify = inotify::init(CreateFlags::CLOEXEC).ok()?;
-    let changes = WatchFlags::CREATE
-        | WatchFlags::DELETE
-        | WatchFlags::MOVED_TO
-        | WatchFlags::MOVED_FROM
-        | WatchFlags::CLOSE_WRITE;
-    for folder in adler::data_folders() {
-        let _ = inotify::add_watch(&inotify, folder.join("applications"), changes);
-    }
-    if let Some(home) = data_home() {
-        let _ = inotify::add_watch(&inotify, home.join(CUSTOM_ICONS), changes);
-    }
-    Some(inotify)
-}
-
-fn wait(inotify: &OwnedFd) {
-    let mut buffer = [0u8; 4096];
-    let _ = rustix::io::read(inotify, &mut buffer);
-    thread::sleep(SETTLE);
-    while pending(inotify) && rustix::io::read(inotify, &mut buffer).is_ok() {}
-}
-
-fn pending(inotify: &OwnedFd) -> bool {
-    let mut fds = [PollFd::new(inotify, PollFlags::IN)];
-    poll(&mut fds, Some(&Timespec::default())).is_ok_and(|ready| ready > 0)
 }
 
 enum SourceIcon {
@@ -233,7 +201,7 @@ fn is_png(path: &Path) -> bool {
     path.extension().is_some_and(|extension| extension == "png")
 }
 
-fn sync(directory: &Path) -> Result<(), adler::Error> {
+fn sync(directory: &Path, icon_theme: &str) -> Result<(), adler::Error> {
     fs::create_dir_all(directory)?;
     let sources_file = directory.join(SOURCES);
     let saved: HashMap<String, String> = fs::read(&sources_file)
@@ -242,11 +210,7 @@ fn sync(directory: &Path) -> Result<(), adler::Error> {
         .unwrap_or_default();
     let mut sources = HashMap::new();
     let mut names = HashSet::from([SOURCES.to_owned()]);
-    let theme = IconTheme::load(
-        &Snapshot::current()
-            .text(ICON_THEME)
-            .unwrap_or_else(|| DEFAULT_ICON_THEME.to_owned()),
-    );
+    let theme = IconTheme::load(icon_theme);
     let custom = custom_icons();
     for app in installed_apps() {
         let name = format!("{}.png", app.id);
