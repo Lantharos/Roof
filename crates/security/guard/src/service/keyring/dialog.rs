@@ -6,17 +6,20 @@ use futures_lite::StreamExt;
 use futures_lite::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, Lines};
 use serde_json::{Value, json};
 
+use crate::service::Shown;
+
 /// The prompt on screen, which hears what changes over its standard input
 /// and says what the person did over its standard output, a line of JSON
 /// each, until it's closed.
 pub(super) struct Dialog {
     _child: Child,
+    _shown: Shown,
     input: ChildStdin,
     output: Lines<BufReader<ChildStdout>>,
 }
 
 impl Dialog {
-    pub(super) async fn open(program: &Path, shown: &Value) -> io::Result<Self> {
+    pub(super) async fn open(program: &Path, shown: &Value, on_screen: Shown) -> io::Result<Self> {
         let mut child = Command::new(program)
             .arg("keyring")
             .stdin(Stdio::piped())
@@ -27,6 +30,7 @@ impl Dialog {
         let output = BufReader::new(child.stdout.take().expect("its output is piped")).lines();
         let mut dialog = Self {
             _child: child,
+            _shown: on_screen,
             input,
             output,
         };

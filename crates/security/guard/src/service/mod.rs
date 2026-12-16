@@ -11,7 +11,7 @@ mod showing;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-pub(crate) use showing::Showing;
+pub(crate) use showing::{OnScreen, Showing, Shown};
 
 use crate::permissions::{self, Shared};
 
@@ -31,7 +31,11 @@ pub(crate) async fn serve(
     shared: &Shared,
 ) -> zbus::Result<Served> {
     let shield = shared.shield.clone();
-    let showing = Arc::new(Showing::new(prompt.clone(), shield.clone()));
+    let showing = Arc::new(Showing::new(
+        prompt.clone(),
+        shield.clone(),
+        shared.on_screen.clone(),
+    ));
     let server = bus.object_server();
     server.at(activation::PATH, activation::Activation).await?;
     server
@@ -55,7 +59,7 @@ pub(crate) async fn serve(
         .await?;
     server.at(idle::PATH, idle::Idle).await?;
     bus.request_name(NAME).await?;
-    let keyring = keyring::serve(bus, prompt, shield)
+    let keyring = keyring::serve(bus, prompt, shield, shared.on_screen.clone())
         .await
         .inspect_err(|error| eprintln!("guard: keyring prompts can't be shown: {error}"))
         .ok();

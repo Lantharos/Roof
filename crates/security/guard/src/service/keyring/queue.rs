@@ -12,6 +12,7 @@ use super::channel::Channel;
 use super::dialog::Dialog;
 use super::request::{ALLOWED, ALTERNATIVE, DENIED, DISMISSED, Kind};
 use crate::screensaver::Shield;
+use crate::service::OnScreen;
 
 /// Where an entered secret goes: the pipe Luft Keyring reads, or the
 /// channel luft-pinentry handed over.
@@ -61,10 +62,15 @@ enum Event {
 pub(super) struct Queue(Sender<Event>);
 
 impl Queue {
-    pub(super) fn new(program: PathBuf, shield: Arc<Shield>) -> (Self, Prompts) {
+    pub(super) fn new(
+        program: PathBuf,
+        shield: Arc<Shield>,
+        on_screen: OnScreen,
+    ) -> (Self, Prompts) {
         let (events, inbox) = async_channel::unbounded();
         let prompts = Prompts {
             program,
+            on_screen,
             shield,
             inbox,
             waiting: VecDeque::new(),
@@ -113,6 +119,7 @@ struct Active {
 /// time while the screen is unlocked.
 pub(crate) struct Prompts {
     program: PathBuf,
+    on_screen: OnScreen,
     shield: Arc<Shield>,
     inbox: Receiver<Event>,
     waiting: VecDeque<Call>,
@@ -202,7 +209,7 @@ impl Prompts {
             let Some(call) = self.waiting.pop_front() else {
                 return;
             };
-            match Dialog::open(&self.program, &call.shown()).await {
+            match Dialog::open(&self.program, &call.shown(), self.on_screen.show()).await {
                 Ok(dialog) => {
                     self.active = Some(Active {
                         key: call.key.clone(),

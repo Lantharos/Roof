@@ -13,7 +13,7 @@ use zbus::fdo;
 
 use crate::screensaver::Shield;
 
-struct Shown {
+struct Child {
     pid: u32,
     updates: File,
 }
@@ -21,37 +21,47 @@ struct Shown {
 pub(crate) struct Showing {
     program: PathBuf,
     shield: Arc<Shield>,
-    children: Mutex<HashMap<String, Option<Shown>>>,
-    open: AtomicUsize,
+    children: Mutex<HashMap<String, Option<Child>>>,
+    on_screen: OnScreen,
 }
 
-struct Open<'a>(&'a AtomicUsize);
+/// How many prompts the guard has on screen, whichever part showed them,
+/// for programs that stay away from the screen while one is.
+#[derive(Clone, Default)]
+pub(crate) struct OnScreen(Arc<AtomicUsize>);
 
-impl<'a> Open<'a> {
-    fn new(open: &'a AtomicUsize) -> Self {
-        open.fetch_add(1, Ordering::Relaxed);
-        Self(open)
+/// Counts one prompt as on screen for as long as it lives.
+pub(crate) struct Shown(OnScreen);
+
+impl OnScreen {
+    pub(crate) fn show(&self) -> Shown {
+        self.0.fetch_add(1, Ordering::Relaxed);
+        Shown(self.clone())
+    }
+
+    pub(crate) fn any(&self) -> bool {
+        self.0.load(Ordering::Relaxed) > 0
     }
 }
 
-impl Drop for Open<'_> {
+impl Drop for Shown {
     fn drop(&mut self) {
-        self.0.fetch_sub(1, Ordering::Relaxed);
+        (self.0).0.fetch_sub(1, Ordering::Relaxed);
     }
 }
 
 impl Showing {
-    pub(crate) fn new(program: PathBuf, shield: Arc<Shield>) -> Self {
+    pub(crate) fn new(program: PathBuf, shield: Arc<Shield>, on_screen: OnScreen) -> Self {
         Self {
             program,
             shield,
             children: Mutex::default(),
-            open: AtomicUsize::new(0),
+            on_screen,
         }
     }
 
     pub(crate) fn prompting(&self) -> bool {
-        self.open.load(Ordering::Relaxed) > 0
+        self.on_screen.any()
     }
 
     /// Shows a prompt once the screen is unlocked and gives back what it
@@ -83,12 +93,12 @@ impl Showing {
             .map_err(failed)?;
         self.children().insert(
             request.to_owned(),
-            Some(Shown {
+            Some(Child {
                 pid: child.id(),
                 updates,
             }),
         );
-        let _open = Open::new(&self.open);
+        let _shown = self.on_screen.show();
         let output = child.output().await;
         self.children().remove(request);
         Ok(serde_json::from_slice(&output.map_err(failed)?.stdout).unwrap_or(Value::Null))
@@ -115,7 +125,7 @@ impl Showing {
         }
     }
 
-    fn children(&self) -> std::sync::MutexGuard<'_, HashMap<String, Option<Shown>>> {
+    fn children(&self) -> std::sync::MutexGuard<'_, HashMap<String, Option<Child>>> {
         self.children.lock().expect("the prompt list stays usable")
     }
 }

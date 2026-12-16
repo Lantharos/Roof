@@ -23,7 +23,7 @@ pub(crate) use sharing::Sharing;
 
 use crate::requests::Requests;
 use crate::screensaver::Shield;
-use crate::service::Showing;
+use crate::service::{OnScreen, Showing};
 
 /// What the permission services share with the guard's main thread.
 #[derive(Clone)]
@@ -33,6 +33,7 @@ pub(crate) struct Shared {
     pub(crate) location_level: Arc<AtomicU32>,
     pub(crate) requests: Requests,
     pub(crate) shield: Arc<Shield>,
+    pub(crate) on_screen: OnScreen,
 }
 
 impl Shared {
@@ -43,6 +44,7 @@ impl Shared {
             location_level: Arc::default(),
             requests,
             shield,
+            on_screen: OnScreen::default(),
         }
     }
 }
