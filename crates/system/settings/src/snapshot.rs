@@ -28,6 +28,14 @@ impl Snapshot {
         read!(self, key, i32).unwrap_or(fallback)
     }
 
+    pub fn unsigned(&self, key: &str, fallback: u32) -> u32 {
+        read!(self, key, u32).unwrap_or(fallback)
+    }
+
+    pub fn numbers(&self, key: &str) -> Option<(f64, f64)> {
+        read!(self, key, (f64, f64))
+    }
+
     pub fn text(&self, key: &str) -> Option<String> {
         read!(self, key, String)
     }

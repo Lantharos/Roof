@@ -5,7 +5,7 @@ use adler::{Feed, Update};
 use serde_json::Value;
 use status::outbox::{Inbox, Outbox};
 
-use crate::osd::brightness::{self, Brightness, Step};
+use crate::osd::brightness::{self, Brightness, Shown, Step};
 use crate::osd::desktop::{accessibility, devices, launch::Launcher};
 use crate::osd::idle;
 use crate::osd::keys::Shared;
@@ -211,13 +211,18 @@ impl Feed for Actions {
                 let _ = self.sound.send(Sound::Chime(chime));
             }
             "outputs" => {
-                let names = value
+                let shown = value
                     .as_array()
                     .into_iter()
                     .flatten()
-                    .filter_map(|name| Some(name.as_str()?.to_owned()))
+                    .filter_map(|output| {
+                        Some(Shown {
+                            name: output["name"].as_str()?.to_owned(),
+                            color_mode: output["colorMode"].as_str()?.to_owned(),
+                        })
+                    })
                     .collect();
-                let _ = self.brightness.send(Brightness::Outputs(names));
+                let _ = self.brightness.send(Brightness::Outputs(shown));
             }
             _ => return false,
         }

@@ -61,7 +61,10 @@ async fn watch(id: &str, requests: &Requests) -> zbus::Result<()> {
             Some("PrepareForSleep") if signal.body().deserialize::<bool>()? => {
                 requests.send(Request::Sleeping(inhibitor.take()));
             }
-            Some("PrepareForSleep") => inhibitor = Some(inhibit(&bus).await?),
+            Some("PrepareForSleep") => {
+                requests.send(Request::Woke);
+                inhibitor = Some(inhibit(&bus).await?);
+            }
             _ => {}
         }
     }

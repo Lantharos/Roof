@@ -1,13 +1,16 @@
-import { controlToplevel, createEffect, createMemo, launch, lockKeys, onCleanup, outputs, post, shortcut, spawn, untrack } from "@lantharos/adler";
+import { controlToplevel, createEffect, createMemo, displaysOn, launch, lockKeys, onCleanup, outputs, post, shortcut, spawn, untrack } from "@lantharos/adler";
 
 import { recentWindows } from "../../../../../../app/windows.ts";
 import { keys, launches, type Key, type Launch } from "./feeds.ts";
 
 function bind(key: Key) {
   const options = { repeats: key.repeats, lockScreen: key.lockScreen, unmaskable: key.unmaskable };
-  for (const accelerator of key.accelerators) {
-    onCleanup(shortcut(accelerator, { pressed: (output) => post("key", { name: key.name, output }) }, options));
-  }
+  const power = key.name === "power";
+  const pressed = (output?: string) => {
+    if (power && !displaysOn()) return;
+    post("key", { name: key.name, output });
+  };
+  for (const accelerator of key.accelerators) onCleanup(shortcut(accelerator, { pressed }, options));
 }
 
 export function followKeys() {
@@ -19,7 +22,7 @@ export function followKeys() {
     const locks = lockKeys();
     if (locks) untrack(() => post("lockKeys", locks));
   });
-  createEffect(() => post("outputs", outputs().map((output) => output.name)));
+  createEffect(() => post("outputs", outputs().map(({ name, colorMode }) => ({ name, colorMode }))));
   createEffect(() => {
     const asked = launches();
     if (asked) untrack(() => open(asked));

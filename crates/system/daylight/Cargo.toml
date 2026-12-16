@@ -1,0 +1,22 @@
+[package]
+name = "daylight"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+async-io.workspace = true
+futures-lite.workspace = true
+glib.workspace = true
+kestrel-protocols.workspace = true
+luft-daylight.workspace = true
+rustix.workspace = true
+settings.workspace = true
+wayland-client.workspace = true
+zbus.workspace = true
+zgvariant.workspace = true
+
+[lints]
+workspace = true

@@ -17,8 +17,10 @@ async-process = "2.6"
 auth = { path = "crates/security/auth" }
 event-listener = "5.4"
 adler = { path = "../adler/crates/adler" }
+glib = "0.22"
 gvdb = "0.10"
 i18n = { path = "crates/system/i18n" }
+luft-daylight = { git = "https://github.com/Lantharos/Luft" }
 luft-i18n = { git = "https://github.com/Lantharos/Luft" }
 rustix = { version = "1.1", features = ["event", "fs", "pipe", "process"] }
 futures-lite = "2"

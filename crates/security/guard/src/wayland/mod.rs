@@ -1,9 +1,14 @@
 mod abandoned;
 mod idle;
 mod inhibit;
+mod power;
 
 use std::time::Duration;
 
+use kestrel_protocols::display_power::client::kestrel_display_power_manager_v1::KestrelDisplayPowerManagerV1;
+use kestrel_protocols::display_power::client::kestrel_display_power_v1::{
+    KestrelDisplayPowerV1, Mode,
+};
 use kestrel_protocols::lock::client::kestrel_lock_manager_v1::KestrelLockManagerV1;
 use kestrel_protocols::shortcuts::client::kestrel_shortcut_inhibit_prompter_v1::KestrelShortcutInhibitPrompterV1;
 use kestrel_protocols::shortcuts::client::kestrel_shortcut_inhibit_request_v1::KestrelShortcutInhibitRequestV1;
@@ -24,9 +29,15 @@ pub(crate) struct Asked {
     pub(crate) pid: u32,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Watch {
+    Dim,
+    Blank,
+}
+
 #[derive(Default)]
 pub(crate) struct Heard {
-    pub(crate) idled: Option<bool>,
+    pub(crate) idled: Vec<(Watch, bool)>,
     pub(crate) abandoned: bool,
     pub(crate) asked: Vec<Asked>,
     pub(crate) cancelled: Vec<KestrelShortcutInhibitRequestV1>,
@@ -37,7 +48,9 @@ pub(crate) struct Desk {
     heard: Heard,
     notifier: ExtIdleNotifierV1,
     seat: wl_seat::WlSeat,
-    notification: Option<ExtIdleNotificationV1>,
+    dim: Option<ExtIdleNotificationV1>,
+    blank: Option<ExtIdleNotificationV1>,
+    power: Option<KestrelDisplayPowerV1>,
     _prompter: Option<KestrelShortcutInhibitPrompterV1>,
     _lock: KestrelLockManagerV1,
 }
@@ -47,6 +60,10 @@ impl Desk {
         let connection = Connection::connect_to_env()?;
         let (globals, queue) = registry_queue_init::<Heard>(&connection)?;
         let handle = queue.handle();
+        let power = globals
+            .bind::<KestrelDisplayPowerManagerV1, _, _>(&handle, 1..=1, ())
+            .ok()
+            .map(|manager| manager.get_power(&handle, ()));
         Ok(Self {
             notifier: globals.bind(&handle, 1..=2, ())?,
             seat: globals.bind(&handle, 1..=9, ())?,
@@ -54,19 +71,35 @@ impl Desk {
             _lock: globals.bind(&handle, 2..=2, ())?,
             queue,
             heard: Heard::default(),
-            notification: None,
+            dim: None,
+            blank: None,
+            power,
         })
     }
 
-    pub(crate) fn watch(&mut self, after: Option<Duration>) {
-        if let Some(previous) = self.notification.take() {
+    pub(crate) fn watch(&mut self, watch: Watch, after: Option<Duration>) {
+        let notification = after.map(|after| {
+            let milliseconds = u32::try_from(after.as_millis()).unwrap_or(u32::MAX);
+            self.notifier.get_idle_notification(
+                milliseconds,
+                &self.seat,
+                &self.queue.handle(),
+                watch,
+            )
+        });
+        let slot = match watch {
+            Watch::Dim => &mut self.dim,
+            Watch::Blank => &mut self.blank,
+        };
+        if let Some(previous) = std::mem::replace(slot, notification) {
             previous.destroy();
         }
-        self.notification = after.map(|after| {
-            let milliseconds = u32::try_from(after.as_millis()).unwrap_or(u32::MAX);
-            self.notifier
-                .get_idle_notification(milliseconds, &self.seat, &self.queue.handle(), ())
-        });
+    }
+
+    pub(crate) fn set_displays(&self, on: bool) {
+        if let Some(power) = &self.power {
+            power.set_mode(if on { Mode::On } else { Mode::Off });
+        }
     }
 
     pub(crate) fn prepare(&mut self) -> Result<ReadEventsGuard, Error> {

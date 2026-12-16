@@ -1,9 +1,11 @@
 use std::env;
+use std::io::ErrorKind;
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use settings::{Locking, Watcher};
+use wayland_client::backend::WaylandError;
 use zbus::Connection;
 
 use crate::locker::{Ended, Locker};
@@ -12,10 +14,12 @@ use crate::requests::{self, Inbox, Request};
 use crate::screensaver::{self, Shield};
 use crate::service::idle;
 use crate::usb::UsbProtection;
-use crate::wayland::{Desk, Error};
+use crate::wayland::{Desk, Error, Watch};
 
 const LOCKER: &str = "monument";
 const PROMPT: &str = "prompt";
+const BLANK_WHILE_LOCKED: Duration = Duration::from_secs(30);
+const SHORTEST_DIM: Duration = Duration::from_secs(10);
 
 pub(crate) struct Guard {
     bus: Connection,
@@ -53,7 +57,8 @@ impl Guard {
         let settings = Watcher::new()?;
         let locking = settings.locking();
         let mut desk = Desk::connect()?;
-        desk.watch(locking.idle);
+        desk.watch(Watch::Dim, dim_after(&locking));
+        desk.watch(Watch::Blank, locking.idle);
         Ok(Self {
             prompts: Prompts::new(here.join(PROMPT), buses.session.clone()),
             bus: buses.session,
@@ -82,10 +87,13 @@ impl Guard {
             if heard.abandoned {
                 self.locker.lock(false)?;
             }
-            match heard.idled {
-                Some(true) if !self.locker.engaged() => self.dim(),
-                Some(false) => self.brighten(),
-                _ => {}
+            for (watch, idled) in heard.idled {
+                match (watch, idled) {
+                    (Watch::Dim, true) if !self.locker.engaged() => self.dim(),
+                    (Watch::Blank, true) => self.blank(),
+                    (_, false) => self.brighten(),
+                    _ => {}
+                }
             }
             for request in &heard.cancelled {
                 self.prompts.cancel(request);
@@ -107,6 +115,7 @@ impl Guard {
             if self.locker.engaged() != engaged {
                 screensaver::announce(&self.bus, &self.shield, self.locker.engaged());
                 self.usb.set(self.locker.engaged());
+                self.watch_blank();
             }
         }
     }
@@ -141,7 +150,12 @@ impl Guard {
             watched.map(|fd| fd.is_some() && fired.next() == Some(true));
         let prompted = fired.any(|woke| woke);
         if wayland_woke {
-            wayland.read()?;
+            match wayland.read() {
+                Err(WaylandError::Io(error)) if error.kind() == ErrorKind::WouldBlock => {}
+                read => {
+                    read?;
+                }
+            }
         }
         Ok(Woke {
             requests,
@@ -167,8 +181,18 @@ impl Guard {
         let locking = self.settings.locking();
         if locking != self.locking {
             self.locking = locking;
-            self.desk.watch(locking.idle);
+            self.desk.watch(Watch::Dim, dim_after(&locking));
+            self.watch_blank();
         }
+    }
+
+    fn watch_blank(&mut self) {
+        let after = if self.locker.engaged() {
+            Some(BLANK_WHILE_LOCKED)
+        } else {
+            self.locking.idle
+        };
+        self.desk.watch(Watch::Blank, after);
     }
 
     fn answer_requests(&mut self) -> Result<(), Error> {
@@ -181,7 +205,8 @@ impl Guard {
                         self.locker.hold_sleep_until_locked(inhibitor);
                     }
                 }
-                Request::Sleeping(_) => {}
+                Request::Sleeping(_) => self.desk.set_displays(false),
+                Request::Woke => self.desk.set_displays(true),
             }
         }
         Ok(())
@@ -192,7 +217,11 @@ impl Guard {
             self.dimmed = true;
             idle::announce(&self.bus, true);
         }
-        if self.locking.enabled {
+    }
+
+    fn blank(&mut self) {
+        self.desk.set_displays(false);
+        if self.locking.enabled && !self.locker.engaged() {
             self.lock_at = Some(Instant::now() + self.locking.grace);
         }
     }
@@ -210,4 +239,11 @@ impl Guard {
             idle::announce(&self.bus, false);
         }
     }
+}
+
+fn dim_after(locking: &Locking) -> Option<Duration> {
+    locking
+        .idle
+        .map(|idle| idle / 2)
+        .filter(|&dim| dim >= SHORTEST_DIM)
 }

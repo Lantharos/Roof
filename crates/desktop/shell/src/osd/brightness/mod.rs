@@ -33,8 +33,13 @@ const SCALING_FLOOR: f64 = 0.01;
 
 type Reading = (String, u32, Result<(u32, u32), String>);
 
+pub(crate) struct Shown {
+    pub(crate) name: String,
+    pub(crate) color_mode: String,
+}
+
 pub(crate) enum Brightness {
-    Outputs(Vec<String>),
+    Outputs(Vec<Shown>),
     Step(Step, Option<String>),
     Dimmed(bool),
     Light(Light),
@@ -61,7 +66,7 @@ struct Displays {
     osd: Osd,
     system: Connection,
     sender: Sender<Brightness>,
-    outputs: Vec<String>,
+    outputs: Vec<Shown>,
     scales: Vec<Scale>,
     global: Option<(f64, u32)>,
     ddc: HashMap<String, DdcDisplay>,
@@ -208,6 +213,7 @@ impl Displays {
     fn without_backlight(&self) -> Vec<String> {
         self.outputs
             .iter()
+            .map(|output| &output.name)
             .filter(|output| {
                 !self.scales.iter().any(|scale| {
                     &scale.output == *output && matches!(scale.control, Control::Backlight(_))
@@ -240,7 +246,7 @@ impl Displays {
             .without_backlight()
             .into_iter()
             .map(|output| {
-                let monitor = Identity::of(&output).ddc_name();
+                let monitor = Identity::of(&output, "").ddc_name();
                 (output, monitor)
             })
             .collect();
@@ -313,9 +319,14 @@ impl Displays {
 
     fn rebuild(&mut self) {
         let mut kept = std::mem::take(&mut self.scales);
-        for output in &self.outputs {
+        for Shown {
+            name: output,
+            color_mode,
+        } in &self.outputs
+        {
             let reused = kept.iter().position(|scale| {
                 &scale.output == output
+                    && scale.identity.color_mode == *color_mode
                     && match scale.control {
                         Control::Backlight(_) => true,
                         Control::Ddc => self.ddc.contains_key(output),
@@ -325,7 +336,7 @@ impl Displays {
                 self.scales.push(kept.swap_remove(index));
                 continue;
             }
-            let identity = Identity::of(output);
+            let identity = Identity::of(output, color_mode);
             if backlight::internal(output)
                 && let Some(found) = backlight::find(output)
             {
