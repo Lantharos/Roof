@@ -14,6 +14,7 @@ use zbus::Connection;
 pub(crate) use queue::Prompts;
 
 use crate::screensaver::Shield;
+use crate::service::OnScreen;
 
 const NAME: &str = "com.lantharos.Kestrel";
 
@@ -23,8 +24,9 @@ pub(crate) async fn serve(
     bus: &Connection,
     prompt: PathBuf,
     shield: Arc<Shield>,
+    on_screen: OnScreen,
 ) -> zbus::Result<Prompts> {
-    let (queue, prompts) = queue::Queue::new(prompt, shield);
+    let (queue, prompts) = queue::Queue::new(prompt, shield, on_screen);
     let server = bus.object_server();
     server
         .at(prompter::PATH, prompter::Prompter(queue.clone()))

@@ -10,6 +10,7 @@ use rustix::process::{Pid, PidfdFlags, pidfd_open};
 use zbus::OwnedVariant;
 use zbus::proxy;
 
+use crate::service::{OnScreen, Shown};
 use crate::wayland::{Asked, Error};
 
 const TABLE: &str = "gnome";
@@ -46,12 +47,14 @@ struct Showing {
     child: Child,
     exited: OwnedFd,
     remembered_as: Option<String>,
+    _shown: Shown,
 }
 
 pub(crate) struct Prompts {
     program: PathBuf,
     bus: zbus::Connection,
     showing: Vec<Showing>,
+    on_screen: OnScreen,
 }
 
 fn own_app(asked: &Asked) -> bool {
@@ -70,11 +73,12 @@ fn answer(request: &KestrelShortcutInhibitRequestV1, allow: bool) {
 }
 
 impl Prompts {
-    pub(crate) fn new(program: PathBuf, bus: zbus::Connection) -> Self {
+    pub(crate) fn new(program: PathBuf, bus: zbus::Connection, on_screen: OnScreen) -> Self {
         Self {
             program,
             bus,
             showing: Vec::new(),
+            on_screen,
         }
     }
 
@@ -105,6 +109,7 @@ impl Prompts {
             child,
             exited,
             remembered_as,
+            _shown: self.on_screen.show(),
         });
         Ok(())
     }

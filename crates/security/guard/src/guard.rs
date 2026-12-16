@@ -64,7 +64,11 @@ impl Guard {
         desk.watch(Watch::Dim, dim_after(&locking));
         desk.watch(Watch::Blank, locking.idle);
         Ok(Self {
-            prompts: Prompts::new(here.join(PROMPT), buses.session.clone()),
+            prompts: Prompts::new(
+                here.join(PROMPT),
+                buses.session.clone(),
+                shared.on_screen.clone(),
+            ),
             bus: buses.session,
             system: buses.system,
             usb,
