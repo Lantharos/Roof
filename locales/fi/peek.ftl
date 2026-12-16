@@ -4,7 +4,6 @@ peek-use-request = Sallitaanko käynnistämäsi ohjelman nähdä ja käyttää i
 peek-use-description = Se näkee kaikki avoimet ikkunasi ja voi napsauttaa ja kirjoittaa niissä aivan kuin olisit itse.
 peek-deny = Älä salli
 peek-allow-once = Salli kerran
-peek-allow-until-quit = Salli, kunnes se suljetaan
 peek-error-declined-until-quit = Tietokoneen käyttäjä kieltäytyi. Ohjelma voi pyytää uudelleen, kun se on sulkeutunut.
 peek-error-not-allowed = Tietokoneen käyttäjä ei sallinut tätä
 peek-error-sandboxed = Hiekkalaatikossa toimivat sovellukset eivät voi nähdä tai käyttää muita ikkunoita

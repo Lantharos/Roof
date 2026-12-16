@@ -4,7 +4,6 @@ peek-use-request = Toestaan dat een programma dat je hebt gestart je vensters zi
 peek-use-description = Het kan dan elk geopend venster zien en erin klikken en typen alsof jij het bent.
 peek-deny = Niet toestaan
 peek-allow-once = Eenmalig toestaan
-peek-allow-until-quit = Toestaan tot het stopt
 peek-error-declined-until-quit = Degene die deze computer gebruikt heeft dit geweigerd. Het programma kan het opnieuw vragen nadat het is gestopt.
 peek-error-not-allowed = Degene die deze computer gebruikt heeft dit niet toegestaan
 peek-error-sandboxed = Apps in een sandbox kunnen andere vensters niet zien of gebruiken

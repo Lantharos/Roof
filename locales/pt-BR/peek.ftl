@@ -4,7 +4,6 @@ peek-use-request = Permitir que um programa que você abriu veja e use suas jane
 peek-use-description = Ele poderá ver qualquer janela que você tiver aberta e clicar e digitar nela como se fosse você.
 peek-deny = Não permitir
 peek-allow-once = Permitir uma vez
-peek-allow-until-quit = Permitir até que seja fechado
 peek-error-declined-until-quit = A pessoa que usa este computador recusou. O programa pode pedir de novo depois de ser fechado.
 peek-error-not-allowed = A pessoa que usa este computador não permitiu
 peek-error-sandboxed = Apps em sandbox não podem ver nem usar outras janelas

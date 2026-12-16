@@ -4,7 +4,6 @@ peek-use-request = Leisti jūsų paleistai programai matyti ir naudoti jūsų la
 peek-use-description = Galės matyti bet kurį atidarytą langą, spustelėti jame ir rašyti, tarsi tai būtumėte jūs.
 peek-deny = Neleisti
 peek-allow-once = Leisti vieną kartą
-peek-allow-until-quit = Leisti, kol neužsidarys
 peek-error-declined-until-quit = Šio kompiuterio naudotojas tai atmetė. Programa galės paprašyti dar kartą, kai baigs darbą.
 peek-error-not-allowed = Šio kompiuterio naudotojas to neleido
 peek-error-sandboxed = Programos smėlio dėžėje negali matyti ar naudoti kitų langų

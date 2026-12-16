@@ -4,7 +4,6 @@ peek-use-request = Dozvoliti programu koji ste pokrenuli da vidi i koristi vaše
 peek-use-description = Moći će da vidi svaki prozor koji imate otvoren i da u njemu klikće i kuca kao da ste to vi.
 peek-deny = Ne dozvoli
 peek-allow-once = Dozvoli jednom
-peek-allow-until-quit = Dozvoli dok se ne zatvori
 peek-error-declined-until-quit = Osoba koja koristi ovaj računar je ovo odbila. Program može ponovo da pita kada se zatvori.
 peek-error-not-allowed = Osoba koja koristi ovaj računar to nije dozvolila
 peek-error-sandboxed = Aplikacije u izolovanom okruženju ne mogu da vide niti da koriste druge prozore

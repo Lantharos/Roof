@@ -4,7 +4,6 @@ peek-use-request = Ceadaigh do chlár a thosaigh tú d’fhuinneoga a fheiceáil
 peek-use-description = Beidh sé in ann aon fhuinneog atá oscailte agat a fheiceáil, agus cliceáil agus clóscríobh inti amhail is gur tusa a bhí ann.
 peek-deny = Ná ceadaigh
 peek-allow-once = Ceadaigh uair amháin
-peek-allow-until-quit = Ceadaigh go dtí go scoirfidh sé
 peek-error-declined-until-quit = Dhiúltaigh an duine atá ag úsáid an ríomhaire seo dó seo. Féadfaidh an clár iarraidh arís tar éis dó scor.
 peek-error-not-allowed = Níor cheadaigh an duine atá ag úsáid an ríomhaire seo é
 peek-error-sandboxed = Ní féidir le haipeanna i mbosca gainimh fuinneoga eile a fheiceáil ná a úsáid

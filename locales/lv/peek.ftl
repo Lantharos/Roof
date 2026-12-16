@@ -4,7 +4,6 @@ peek-use-request = Atļaut jūsu palaistai programmai redzēt un izmantot jūsu 
 peek-use-description = Tā varēs redzēt jebkuru atvērto logu un tajā klikšķināt un rakstīt jūsu vietā.
 peek-deny = Neatļaut
 peek-allow-once = Atļaut vienreiz
-peek-allow-until-quit = Atļaut līdz aizvēršanai
 peek-error-declined-until-quit = Šī datora lietotājs to noraidīja. Programma var jautāt vēlreiz pēc tam, kad būs aizvērta.
 peek-error-not-allowed = Šī datora lietotājs to neatļāva
 peek-error-sandboxed = Lietotnes smilškastē nevar redzēt un izmantot citus logus

@@ -4,7 +4,6 @@ peek-use-request = Permiteți unui program pe care l-ați pornit să vă vadă �
 peek-use-description = Va putea vedea orice fereastră deschisă și va putea face clic și tasta în ea ca și cum ați face-o personal.
 peek-deny = Nu permite
 peek-allow-once = Permite o dată
-peek-allow-until-quit = Permite până la închidere
 peek-error-declined-until-quit = Persoana care folosește acest computer a refuzat. Programul poate cere din nou după ce se închide.
 peek-error-not-allowed = Persoana care folosește acest computer nu a permis acest lucru
 peek-error-sandboxed = Aplicațiile dintr-un mediu izolat nu pot vedea sau folosi alte ferestre

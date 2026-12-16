@@ -4,7 +4,6 @@ peek-use-request = Başlattığınız bir programın pencerelerinizi görmesine 
 peek-use-description = Açık olan her pencereyi görebilecek ve sizmiş gibi tıklayıp yazabilecek.
 peek-deny = İzin verme
 peek-allow-once = Bir kez izin ver
-peek-allow-until-quit = Kapanana kadar izin ver
 peek-error-declined-until-quit = Bu bilgisayarı kullanan kişi bunu reddetti. Program kapandıktan sonra yeniden sorabilir.
 peek-error-not-allowed = Bu bilgisayarı kullanan kişi buna izin vermedi
 peek-error-sandboxed = Korumalı alandaki uygulamalar başka pencereleri göremez ve kullanamaz

@@ -4,7 +4,6 @@ peek-use-request = Tippermetti li programm li bdejt jara u juża t-twieqi?
 peek-use-description = Ikun jista’ jara kwalunkwe tieqa miftuħa, u jikklikkja u jittajpja fiha bħallikieku int.
 peek-deny = Tippermettix
 peek-allow-once = Ippermetti darba
-peek-allow-until-quit = Ippermetti sakemm jingħalaq
 peek-error-declined-until-quit = Il-persuna li qed tuża dan il-kompjuter irrifjutat. Il-programm jista’ jerġa’ jitlob wara li jingħalaq.
 peek-error-not-allowed = Il-persuna li qed tuża dan il-kompjuter ma ppermettietx
 peek-error-sandboxed = Apps f’sandbox ma jistgħux jaraw jew jużaw twieqi oħra

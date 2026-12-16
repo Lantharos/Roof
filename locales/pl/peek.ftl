@@ -4,7 +4,6 @@ peek-use-request = Pozwolić uruchomionemu przez ciebie programowi widzieć twoj
 peek-use-description = Zyska możliwość oglądania każdego otwartego okna oraz klikania i pisania w nim tak jak ty.
 peek-deny = Nie zezwalaj
 peek-allow-once = Zezwól raz
-peek-allow-until-quit = Zezwól do zamknięcia programu
 peek-error-declined-until-quit = Osoba korzystająca z tego komputera odmówiła. Program może zapytać ponownie po zakończeniu działania.
 peek-error-not-allowed = Osoba korzystająca z tego komputera nie zezwoliła na to
 peek-error-sandboxed = Aplikacje w piaskownicy nie mogą widzieć innych okien ani z nich korzystać

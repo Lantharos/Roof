@@ -4,7 +4,6 @@ peek-use-request = Vil du la eit program du har starta, sjå og bruke vindauga d
 peek-use-description = Appen kan då sjå alle vindauga du har opne, og klikke og skrive i dei som om det var deg.
 peek-deny = Ikkje tillat
 peek-allow-once = Tillat éin gong
-peek-allow-until-quit = Tillat til appen blir avslutta
 peek-error-declined-until-quit = Den som brukar denne datamaskinen, avslo dette. Programmet kan spørje igjen når det er avslutta.
 peek-error-not-allowed = Den som brukar denne datamaskinen, tillét det ikkje
 peek-error-sandboxed = Appar i sandkasse kan ikkje sjå eller bruke andre vindauge

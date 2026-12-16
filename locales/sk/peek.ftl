@@ -4,7 +4,6 @@ peek-use-request = Povoliť programu, ktorý ste spustili, vidieť a používať
 peek-use-description = Bude vidieť každé otvorené okno a bude v ňom môcť klikať a písať, akoby ste to boli vy.
 peek-deny = Nepovoliť
 peek-allow-once = Povoliť raz
-peek-allow-until-quit = Povoliť do ukončenia
 peek-error-declined-until-quit = Používateľ tohto počítača to zamietol. Program sa môže znova opýtať po svojom ukončení.
 peek-error-not-allowed = Používateľ tohto počítača to nepovolil
 peek-error-sandboxed = Aplikácie v izolovanom prostredí nemôžu vidieť ani používať iné okná

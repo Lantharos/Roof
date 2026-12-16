@@ -4,7 +4,6 @@ peek-use-request = Engedélyezi, hogy egy Ön által elindított program lássa 
 peek-use-description = Látni fog minden megnyitott ablakot, és kattinthat, illetve gépelhet bennük, mintha saját maga tenné.
 peek-deny = Elutasítás
 peek-allow-once = Engedélyezés egyszer
-peek-allow-until-quit = Engedélyezés kilépésig
 peek-error-declined-until-quit = A számítógép használója ezt elutasította. A program a kilépése után újra kérheti.
 peek-error-not-allowed = A számítógép használója ezt nem engedélyezte
 peek-error-sandboxed = A homokozóban futó alkalmazások nem láthatják és nem használhatják a többi ablakot

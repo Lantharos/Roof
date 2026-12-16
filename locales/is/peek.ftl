@@ -4,7 +4,6 @@ peek-use-request = Leyfa forriti sem þú ræstir að sjá og nota gluggana þí
 peek-use-description = Forritið getur þá séð alla glugga sem þú hefur opna og smellt og skrifað í þá eins og það væri þú.
 peek-deny = Ekki leyfa
 peek-allow-once = Leyfa einu sinni
-peek-allow-until-quit = Leyfa þar til forritið hættir
 peek-error-declined-until-quit = Notandi tölvunnar hafnaði þessu. Forritið getur spurt aftur eftir að það hættir.
 peek-error-not-allowed = Notandi tölvunnar leyfði þetta ekki
 peek-error-sandboxed = Forrit í sandkassa geta hvorki séð né notað aðra glugga

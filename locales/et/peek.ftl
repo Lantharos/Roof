@@ -4,7 +4,6 @@ peek-use-request = Kas lubad sinu käivitatud programmil sinu aknaid näha ja ka
 peek-use-description = See näeb kõiki sinu avatud aknaid ning saab neis klõpsata ja tippida nagu sina ise.
 peek-deny = Ära luba
 peek-allow-once = Luba üks kord
-peek-allow-until-quit = Luba kuni sulgemiseni
 peek-error-declined-until-quit = Selle arvuti kasutaja keeldus. Programm saab pärast sulgemist uuesti küsida.
 peek-error-not-allowed = Selle arvuti kasutaja ei lubanud seda
 peek-error-sandboxed = Liivakastis töötavad rakendused ei saa teisi aknaid näha ega kasutada

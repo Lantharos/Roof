@@ -21,7 +21,7 @@ export function Peek(props: { prompt: PeekPrompt }) {
       choices={[
         { label: t("peek-deny"), pick: () => answer("deny") },
         { label: t("peek-allow-once"), pick: () => answer("once") },
-        { label: t("peek-allow-until-quit"), pick: () => answer("until-quit"), suggested: true },
+        { label: t("peek-until-quit"), pick: () => answer("until-quit"), suggested: true },
       ]}
     />
   );
