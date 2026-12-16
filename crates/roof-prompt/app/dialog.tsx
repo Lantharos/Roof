@@ -27,6 +27,7 @@ export interface DialogProps {
   description?: string;
   choices: Choice[] | Accessor<Choice[]>;
   size?: keyof typeof cards;
+  dismiss?: () => void;
   children?: Child;
 }
 
@@ -37,7 +38,7 @@ export function Dialog(props: DialogProps) {
   onKey((key) => {
     const listed = choices();
     const confirm = listed[listed.length - 1];
-    if (key.key === "Escape") listed[0].pick();
+    if (key.key === "Escape") (props.dismiss ?? listed[0].pick)();
     if ((key.key === "Return" || key.key === "KP_Enter") && usable(confirm)) confirm.pick();
   });
   return (

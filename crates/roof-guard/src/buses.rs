@@ -14,8 +14,8 @@ pub(crate) struct Buses {
 }
 
 /// Serves Roof on the session bus, and polkit's agent on the system bus, from
-/// a thread of their own that runs their connections for as long as the
-/// guard lives.
+/// a thread of their own that runs their connections, and the keyring's
+/// prompts, for as long as the guard lives.
 pub(crate) fn serve(
     requests: Requests,
     shield: Arc<Shield>,
@@ -29,15 +29,24 @@ pub(crate) fn serve(
             zbus::block_on(async {
                 let buses = async {
                     let bus = screensaver::serve(requests, shield.clone()).await?;
-                    let system = crate::service::serve(&bus, prompt, session, shield).await?;
-                    zbus::Result::Ok(Buses {
+                    let served = crate::service::serve(&bus, prompt, session, shield).await?;
+                    let buses = Buses {
                         session: bus,
-                        system,
-                    })
+                        system: served.system,
+                    };
+                    zbus::Result::Ok((buses, served.keyring))
                 };
-                let failed = served.send(buses.await).is_err();
-                if !failed {
-                    futures_lite::future::pending::<()>().await;
+                let (buses, keyring) = match buses.await {
+                    Ok((buses, keyring)) => (Ok(buses), keyring),
+                    Err(error) => (Err(error), None),
+                };
+                let failed = buses.is_err();
+                if served.send(buses).is_err() || failed {
+                    return;
+                }
+                match keyring {
+                    Some(keyring) => keyring.run().await,
+                    None => futures_lite::future::pending().await,
                 }
             })
         })

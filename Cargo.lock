@@ -1844,6 +1844,9 @@ dependencies = [
 name = "roof-guard"
 version = "0.1.0"
 dependencies = [
+ "async-channel",
+ "async-io",
+ "async-lock",
  "async-process",
  "event-listener",
  "futures-lite",

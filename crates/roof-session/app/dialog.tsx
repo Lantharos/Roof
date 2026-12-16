@@ -1,7 +1,7 @@
 import { createSignal, hideLayer, onKey, onKeyRelease, post, symbol, tw } from "@lantharos/adler";
 
 import { palette } from "../../../app/palette.ts";
-import { Checkbox } from "./checkbox.tsx";
+import { Checkbox } from "../../../app/checkbox.tsx";
 import { CONTENT, shownSeconds, updateLabel } from "./content.ts";
 import { countdown } from "./countdown.ts";
 import type { Kind, Session, Signal } from "./feeds.ts";

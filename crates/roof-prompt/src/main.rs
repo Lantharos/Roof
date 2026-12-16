@@ -13,7 +13,8 @@ fn main() -> Result<(), adler::Error> {
     let mut feeds: Vec<Box<dyn Feed>> = vec![Box::new(DesktopFeed::new()?)];
     match prompt.kind() {
         "account" => feeds.push(Box::new(Account)),
-        "apps" => feeds.push(Box::new(updates::Updates::listen()?)),
+        "apps" => feeds.push(Box::new(updates::Updates::listen("choices")?)),
+        "keyring" => feeds.push(Box::new(updates::Updates::listen("keyring")?)),
         "wallpaper" => feeds.push(Box::new(preview::Preview::start(prompt.picture())?)),
         _ => {}
     }

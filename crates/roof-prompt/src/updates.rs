@@ -4,17 +4,21 @@ use std::os::fd::{AsFd, BorrowedFd};
 use adler::{Feed, Update};
 use rustix::fs::{OFlags, fcntl_getfl, fcntl_setfl};
 
+/// The lines roof-guard writes to the prompt while it's shown, each read
+/// under `topic`.
 pub(crate) struct Updates {
+    topic: &'static str,
     stdin: Stdin,
     open: bool,
     pending: Vec<u8>,
 }
 
 impl Updates {
-    pub(crate) fn listen() -> io::Result<Self> {
+    pub(crate) fn listen(topic: &'static str) -> io::Result<Self> {
         let stdin = io::stdin();
         fcntl_setfl(&stdin, fcntl_getfl(&stdin)? | OFlags::NONBLOCK)?;
         Ok(Self {
+            topic,
             stdin,
             open: true,
             pending: Vec::new(),
@@ -46,12 +50,10 @@ impl Feed for Updates {
         let complete: Vec<u8> = self.pending.drain(..=end).collect();
         String::from_utf8_lossy(&complete)
             .lines()
-            .last()
             .map(|json| Update {
-                topic: "choices",
+                topic: self.topic,
                 json: json.to_owned(),
             })
-            .into_iter()
             .collect()
     }
 }

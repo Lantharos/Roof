@@ -1,5 +1,6 @@
 import { feed } from "@lantharos/adler";
 
+import type { KeyringPrompt } from "./keyring/request.ts";
 import type { PrintDetails } from "./print/printers.ts";
 
 export interface ShortcutsPrompt {
@@ -110,6 +111,7 @@ export interface Loupe {
 
 export type Prompt =
   | ShortcutsPrompt
+  | KeyringPrompt
   | CapturePrompt
   | AccessPrompt
   | PolkitPrompt

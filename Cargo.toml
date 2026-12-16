@@ -11,6 +11,8 @@ repository = "https://github.com/Lantharos/Roof"
 
 [workspace.dependencies]
 async-channel = "2.5"
+async-io = "2.6"
+async-lock = "3.5"
 async-process = "2.6"
 event-listener = "5.4"
 adler = { path = "../adler/crates/adler" }

@@ -1,5 +1,5 @@
 use std::env;
-use std::io::Write;
+use std::io::{BufRead, Write};
 use std::os::fd::BorrowedFd;
 
 use adler::{Feed, Update};
@@ -63,6 +63,14 @@ impl Prompt {
                     "multiple": args.next().as_deref() == Some("multiple"),
                 })
             }
+            "keyring" => {
+                let mut first = String::new();
+                std::io::stdin().lock().read_line(&mut first).ok()?;
+                let mut shown: Value = serde_json::from_str::<Value>(&first).ok()?["show"].take();
+                shown["shown"] = shown["kind"].take();
+                shown["kind"] = json!("keyring");
+                shown
+            }
             "polkit" => {
                 let (shown, feeds) = crate::polkit::read()?;
                 companions = feeds;
@@ -123,14 +131,22 @@ impl Feed for Prompt {
                 answer(&picked.to_string())
             }
             ("answer", _) => answer(json),
+            ("say", _) => {
+                say(json);
+                false
+            }
             _ => false,
         }
     }
 }
 
-fn answer(json: &str) -> ! {
+fn say(json: &str) {
     let mut stdout = std::io::stdout().lock();
     let _ = writeln!(stdout, "{json}");
     let _ = stdout.flush();
+}
+
+fn answer(json: &str) -> ! {
+    say(json);
     std::process::exit(0);
 }
