@@ -1,6 +1,10 @@
+mod part;
+
 use std::env;
 use std::io;
-use std::process::{Child, Command};
+
+use part::Part;
+use rustix::process::{WaitOptions, wait};
 
 const SURFACES: [&str; 7] = [
     "roof-wallpaper",
@@ -17,19 +21,21 @@ fn main() -> io::Result<()> {
         .parent()
         .expect("an executable lives in a folder")
         .to_owned();
-    let mut children: Vec<Child> = SURFACES
+    let mut parts: Vec<Part> = SURFACES
         .iter()
-        .map(|surface| Command::new(here.join(surface)).spawn())
-        .chain([input_methods()])
+        .map(|surface| Part::start(here.join(surface), &[]))
+        .chain([Part::start("ibus".into(), &["start", "--type", "wayland"])])
         .collect::<io::Result<_>>()?;
-    for child in &mut children {
-        child.wait()?;
+    while !parts.is_empty() {
+        let Some((pid, status)) = wait(WaitOptions::empty())? else {
+            continue;
+        };
+        let Some(index) = parts.iter().position(|part| part.pid() == pid) else {
+            continue;
+        };
+        if status.exit_status() == Some(0) || !parts[index].restart()? {
+            parts.swap_remove(index);
+        }
     }
     Ok(())
-}
-
-fn input_methods() -> io::Result<Child> {
-    Command::new("ibus")
-        .args(["start", "--type", "wayland"])
-        .spawn()
 }

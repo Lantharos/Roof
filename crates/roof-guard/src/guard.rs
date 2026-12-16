@@ -85,6 +85,9 @@ impl Guard {
                 self.reread_settings();
             }
             let heard = self.desk.heard()?;
+            if heard.abandoned {
+                self.locker.lock(false)?;
+            }
             match heard.idled {
                 Some(true) if !self.locker.engaged() => self.dim()?,
                 Some(false) => self.brighten()?,

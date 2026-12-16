@@ -1123,7 +1123,7 @@ dependencies = [
 [[package]]
 name = "kestrel-protocols"
 version = "0.1.0"
-source = "git+https://github.com/Lantharos/Kestrel#1bd3c284f65b4352a05edbd6e4e54009db6493d5"
+source = "git+https://github.com/Lantharos/Kestrel#aca89d36562538aefb80b36ade576948007e15b5"
 dependencies = [
  "bitflags",
  "wayland-backend",
@@ -1817,6 +1817,9 @@ dependencies = [
 [[package]]
 name = "roof"
 version = "0.1.0"
+dependencies = [
+ "rustix 1.1.6",
+]
 
 [[package]]
 name = "roof-auth"

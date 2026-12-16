@@ -48,6 +48,7 @@ fn main() -> Result<(), adler::Error> {
             width: 0,
             height: 0,
             list_toplevels: false,
+            reopen_lost: false,
         },
         include_str!(concat!(env!("OUT_DIR"), "/main.js")),
         vec![Box::new(Fade(Some(fade)))],

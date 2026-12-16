@@ -1,8 +1,10 @@
+mod abandoned;
 mod idle;
 mod inhibit;
 
 use std::time::Duration;
 
+use kestrel_protocols::lock::client::kestrel_lock_manager_v1::KestrelLockManagerV1;
 use kestrel_protocols::shortcuts::client::kestrel_shortcut_inhibit_prompter_v1::KestrelShortcutInhibitPrompterV1;
 use kestrel_protocols::shortcuts::client::kestrel_shortcut_inhibit_request_v1::KestrelShortcutInhibitRequestV1;
 use wayland_client::backend::ReadEventsGuard;
@@ -25,6 +27,7 @@ pub(crate) struct Asked {
 #[derive(Default)]
 pub(crate) struct Heard {
     pub(crate) idled: Option<bool>,
+    pub(crate) abandoned: bool,
     pub(crate) asked: Vec<Asked>,
     pub(crate) cancelled: Vec<KestrelShortcutInhibitRequestV1>,
 }
@@ -36,6 +39,7 @@ pub(crate) struct Desk {
     seat: wl_seat::WlSeat,
     notification: Option<ExtIdleNotificationV1>,
     _prompter: Option<KestrelShortcutInhibitPrompterV1>,
+    _lock: KestrelLockManagerV1,
 }
 
 impl Desk {
@@ -47,6 +51,7 @@ impl Desk {
             notifier: globals.bind(&handle, 1..=2, ())?,
             seat: globals.bind(&handle, 1..=9, ())?,
             _prompter: globals.bind(&handle, 1..=1, ()).ok(),
+            _lock: globals.bind(&handle, 2..=2, ())?,
             queue,
             heard: Heard::default(),
             notification: None,

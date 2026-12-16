@@ -18,6 +18,7 @@ fn main() -> Result<(), adler::Error> {
             width: 1,
             height: 1,
             list_toplevels: true,
+            reopen_lost: false,
         },
         include_str!(concat!(env!("OUT_DIR"), "/main.js")),
         vec![Box::new(DesktopFeed::new()?)],
