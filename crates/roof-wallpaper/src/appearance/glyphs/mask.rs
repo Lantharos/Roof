@@ -184,7 +184,7 @@ pub(super) fn symbolic(image: &Image) -> Mask {
             .iter()
             .map(|pixel| f32::from(pixel[3]) / 255.0)
             .collect(),
-        level: vec![1.0; pixels.rgba.len()],
+        level: pixels.rgba.iter().map(|&pixel| tone_of(pixel)).collect(),
         bounds: Bounds {
             left: 0,
             top: 0,

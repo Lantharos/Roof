@@ -21,6 +21,8 @@ const DERIVED_FILL: f32 = 0.86;
 const DERIVED_OVERSAMPLE: u32 = 4;
 const SETTLE: Duration = Duration::from_secs(2);
 const SOURCES: &str = ".sources.json";
+const LAYERS: &str = ".success { fill: #000 !important }
+    path[d], rect[width], circle[r], ellipse[rx], ellipse[ry], polygon[points] { fill: #fff !important }";
 
 pub(crate) fn directory() -> PathBuf {
     env::var_os("XDG_CACHE_HOME")
@@ -114,11 +116,17 @@ impl Source {
 
     fn render(&self) -> Result<Vec<u8>, adler::Error> {
         let pixels = GLYPH_SIZE as u32;
-        let symbolic =
-            |image: Image| place::place(&mask::symbolic(&image), GLYPH_SIZE as f32, GLYPH_SIZE);
+        let symbolic = |svg: &[u8]| -> Result<Vec<u8>, adler::Error> {
+            let image = Image::styled_svg(svg, pixels, LAYERS)?;
+            Ok(place::place(
+                &mask::symbolic(&image),
+                GLYPH_SIZE as f32,
+                GLYPH_SIZE,
+            ))
+        };
         Ok(match self {
-            Self::Glyph(path) => symbolic(Image::open(path, pixels)?),
-            Self::Shipped(_, svg) => symbolic(Image::svg(svg, pixels)?),
+            Self::Glyph(path) => symbolic(&fs::read(path)?)?,
+            Self::Shipped(_, svg) => symbolic(svg)?,
             Self::Derived(path) => {
                 let image = Image::open(path, pixels * DERIVED_OVERSAMPLE)?;
                 place::place(
