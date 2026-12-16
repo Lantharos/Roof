@@ -197,7 +197,17 @@ capture-this-app-subject = This app
 capture-this-app-object = this app
 capture-screenshot-title = Let { $appName } take a screenshot?
 capture-screenshot-description = { $appName } will get a picture of what you choose.
-capture-remote-description = { $appName } will see what you choose and can use your mouse and keyboard.
+screen-share-remote-desktop-with-screen = { $appName } will be able to see what you choose and use the devices you allow.
+screen-share-remote-desktop-description = { $appName } will be able to use the devices you allow.
+# Heading above the input devices an app may use
+screen-share-devices = Devices
+screen-share-device-keyboard = Keyboard
+screen-share-device-pointer = Mouse and touchpad
+screen-share-device-touchscreen = Touchscreen
+screen-share-clipboard = Share the clipboard
+screen-share-clipboard-description = Copy and paste in both directions
+screen-share-remember = Remember my choice
+screen-share-remember-description = { $appName } won’t have to ask again
 # A display in the list of what to share; the main one of several
 capture-main-display = { $name } (main)
 shortcuts-restore = Press Super+Esc to get them back.
@@ -210,3 +220,21 @@ keyring-cancel = Cancel
 keyring-unlock = Unlock
 # Shown instead of the user name "root"
 polkit-administrator = Administrator
+
+## App permissions
+
+# $app is the name of the app asking to record windows
+window-capture-request = Allow { $app } to see your windows?
+window-capture-description = It can record any window and show notes over full-screen games without asking again.
+location-dialog-title = Allow location access?
+# $appName is the name of the app asking for the location
+location-dialog-description = { $appName } wants to know where you are.
+location-dialog-info = You can change this anytime in Settings, under Privacy.
+# $app is the app asking, $drive the drive's name
+drive-access-title = Let { $app } use { $drive }?
+drive-access-title-unnamed = Let { $app } use this drive?
+# $size is the drive's size, such as 500 GB
+drive-access-body = It’s a { $size } drive. { $app } can read and change everything on it, from the next time it opens.
+# $app is the app or program listening for connections
+firewall-app-title = { $app } wants to accept connections from other devices
+firewall-app-body = Devices on your home networks, VPNs and virtual machines could connect to it. If you’re not sure, don’t allow it: { $app } keeps working on this computer.

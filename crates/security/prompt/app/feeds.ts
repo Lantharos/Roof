@@ -16,6 +16,9 @@ export interface CapturePrompt {
   displays: boolean;
   windows: boolean;
   multiple: boolean;
+  devices: number;
+  clipboard: boolean;
+  remember: boolean | null;
 }
 
 export interface AccessPrompt {
@@ -27,6 +30,13 @@ export interface AccessPrompt {
   grant: string;
   deny: string;
   icon: string;
+  choices: AccessChoice[];
+}
+
+export interface AccessChoice {
+  id: string;
+  label: string;
+  checked: boolean;
 }
 
 export interface Administrator {
@@ -110,6 +120,30 @@ export interface HeadsetPrompt {
 
 export type HeadsetChoice = "headphones" | "headset" | "microphone";
 
+export interface WindowCapturePrompt {
+  kind: "window-capture";
+  appId: string;
+}
+
+export interface DrivePrompt {
+  kind: "drive";
+  appId: string;
+  label: string;
+  size: number;
+}
+
+export interface LocationPrompt {
+  kind: "location";
+  appId: string;
+  reason: string;
+}
+
+export interface FirewallPrompt {
+  kind: "firewall";
+  listener: "app" | "program";
+  id: string;
+}
+
 export interface Loupe {
   grid: string[];
   color: string;
@@ -129,7 +163,11 @@ export type Prompt =
   | PrintPrompt
   | TurnPagesPrompt
   | HeadsetPrompt
-  | CrashPrompt;
+  | CrashPrompt
+  | WindowCapturePrompt
+  | DrivePrompt
+  | LocationPrompt
+  | FirewallPrompt;
 
 export interface Desktop {
   dark: boolean;

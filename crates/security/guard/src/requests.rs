@@ -8,6 +8,7 @@ pub(crate) enum Request {
     Lock,
     Sleeping(Option<OwnedFd>),
     Woke,
+    StopRecording(u64),
 }
 
 #[derive(Clone)]

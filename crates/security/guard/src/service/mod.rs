@@ -10,15 +10,16 @@ mod showing;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use showing::Showing;
+pub(crate) use showing::Showing;
 
-use crate::screensaver::Shield;
+use crate::permissions::{self, Shared};
 
 const NAME: &str = "com.lantharos.Roof";
 
 pub(crate) struct Served {
     pub(crate) system: Option<zbus::Connection>,
     pub(crate) keyring: Option<keyring::Prompts>,
+    pub(crate) following: permissions::Following,
 }
 
 /// Serves Roof's prompts on the session bus, and polkit's agent on the
@@ -26,8 +27,9 @@ pub(crate) struct Served {
 pub(crate) async fn serve(
     bus: &zbus::Connection,
     prompt: PathBuf,
-    shield: Arc<Shield>,
+    shared: &Shared,
 ) -> zbus::Result<Served> {
+    let shield = shared.shield.clone();
     let showing = Arc::new(Showing::new(prompt.clone(), shield.clone()));
     let server = bus.object_server();
     server.at(activation::PATH, activation::Activation).await?;
@@ -35,7 +37,14 @@ pub(crate) async fn serve(
         .at(capture::PATH, capture::Capture(showing.clone()))
         .await?;
     server
-        .at(access::PATH, access::Access(showing.clone()))
+        .at(
+            access::PATH,
+            access::Access {
+                showing: showing.clone(),
+                focus: shared.focus.clone(),
+                open: Default::default(),
+            },
+        )
         .await?;
     server
         .at(dialogs::PATH, dialogs::Dialogs(showing.clone()))
@@ -46,9 +55,17 @@ pub(crate) async fn serve(
         .await
         .inspect_err(|error| eprintln!("guard: keyring prompts can't be shown: {error}"))
         .ok();
-    let system = polkit::register(showing)
-        .await
-        .inspect_err(|error| eprintln!("guard: polkit's agent isn't running: {error}"))
-        .ok();
-    Ok(Served { system, keyring })
+    let system = match polkit::register(showing.clone()).await {
+        Ok(system) => Some(system),
+        Err(error) => {
+            eprintln!("guard: polkit's agent isn't running: {error}");
+            zbus::Connection::system().await.ok()
+        }
+    };
+    let following = permissions::serve(bus, system.as_ref(), showing, shared).await?;
+    Ok(Served {
+        system,
+        keyring,
+        following,
+    })
 }

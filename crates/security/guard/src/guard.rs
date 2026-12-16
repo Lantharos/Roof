@@ -9,6 +9,7 @@ use wayland_client::backend::WaylandError;
 use zbus::Connection;
 
 use crate::locker::{Ended, Locker};
+use crate::permissions::{self, Recordings, Shared};
 use crate::prompts::Prompts;
 use crate::requests::{self, Inbox, Request};
 use crate::screensaver::{self, Shield};
@@ -23,7 +24,7 @@ const SHORTEST_DIM: Duration = Duration::from_secs(10);
 
 pub(crate) struct Guard {
     bus: Connection,
-    _system: Option<Connection>,
+    system: Option<Connection>,
     usb: UsbProtection,
     shield: Arc<Shield>,
     inbox: Inbox,
@@ -34,6 +35,8 @@ pub(crate) struct Guard {
     dimmed: bool,
     prompts: Prompts,
     lock_at: Option<Instant>,
+    shared: Shared,
+    recordings: Recordings,
 }
 
 struct Woke {
@@ -50,19 +53,20 @@ impl Guard {
         let here = here.parent().expect("an executable lives in a folder");
         let (requests, inbox) = requests::channel()?;
         let shield = Arc::new(Shield::default());
-        let buses = crate::buses::serve(requests.clone(), shield.clone(), here.join(PROMPT))?;
+        let shared = Shared::new(requests.clone(), shield.clone());
+        let buses = crate::buses::serve(shared.clone(), here.join(PROMPT))?;
         crate::login::follow(requests)?;
         let usb = UsbProtection::follow()?;
         usb.set(false);
         let settings = Watcher::new()?;
         let locking = settings.locking();
-        let mut desk = Desk::connect()?;
+        let mut desk = Desk::connect(shared.focus.clone())?;
         desk.watch(Watch::Dim, dim_after(&locking));
         desk.watch(Watch::Blank, locking.idle);
         Ok(Self {
             prompts: Prompts::new(here.join(PROMPT), buses.session.clone()),
             bus: buses.session,
-            _system: buses.system,
+            system: buses.system,
             usb,
             shield,
             inbox,
@@ -72,6 +76,8 @@ impl Guard {
             locker: Locker::new(here.join(LOCKER)),
             dimmed: false,
             lock_at: None,
+            recordings: Recordings::new(shared.sharing.clone()),
+            shared,
         })
     }
 
@@ -100,6 +106,12 @@ impl Guard {
             }
             for asked in heard.asked {
                 self.prompts.ask(asked)?;
+            }
+            for (recording, app) in heard.recordings {
+                self.recordings.started(&self.bus, recording, &app);
+            }
+            for recording in &heard.ended {
+                self.recordings.ended(&self.bus, recording);
             }
             if woke.prompted {
                 self.prompts.reap();
@@ -184,6 +196,9 @@ impl Guard {
             self.desk.watch(Watch::Dim, dim_after(&locking));
             self.watch_blank();
         }
+        if let Some(system) = &self.system {
+            permissions::location_settings_changed(system, &self.shared.location_level);
+        }
     }
 
     fn watch_blank(&mut self) {
@@ -207,6 +222,7 @@ impl Guard {
                 }
                 Request::Sleeping(_) => self.desk.set_displays(false),
                 Request::Woke => self.desk.set_displays(true),
+                Request::StopRecording(key) => self.recordings.stop(key),
             }
         }
         Ok(())

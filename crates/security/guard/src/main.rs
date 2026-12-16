@@ -2,6 +2,7 @@ mod buses;
 mod guard;
 mod locker;
 mod login;
+mod permissions;
 mod prompts;
 mod requests;
 mod screensaver;

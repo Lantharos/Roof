@@ -1,17 +1,52 @@
 use std::sync::Arc;
 
-use serde_json::Value;
+use std::collections::HashMap;
+
+use serde_json::{Value, json};
 use zbus::message::Header;
-use zbus::{fdo, interface};
+use zbus::{OwnedVariant, fdo, interface};
 
 use super::showing::Showing;
 use status::peer::refuse_sandboxed;
 
 pub(crate) const PATH: &str = "/com/lantharos/Roof/Capture";
 
+const DISPLAYS: u32 = 1;
+const WINDOWS: u32 = 2;
+
 pub(crate) struct Capture(pub(crate) Arc<Showing>);
 
-fn chosen(said: &Value) -> Vec<(String, String, String, String)> {
+type Sources = Vec<(String, String, String, String)>;
+type Extras = HashMap<String, OwnedVariant>;
+
+fn extra<T: TryFrom<OwnedVariant>>(extras: &Extras, key: &str) -> Option<T> {
+    extras
+        .get(key)
+        .and_then(|value| T::try_from(value.clone()).ok())
+}
+
+fn answered(said: &Value) -> Extras {
+    let owned = |value: zbus::Variant<'_>| {
+        OwnedVariant::try_from(value).expect("plain values have no file descriptors")
+    };
+    if said["confirmed"] != true {
+        return Extras::new();
+    }
+    let devices = said["devices"].as_u64().unwrap_or(0) as u32;
+    HashMap::from([
+        ("devices".to_owned(), owned(devices.into())),
+        (
+            "clipboard".to_owned(),
+            owned((said["clipboard"] == true).into()),
+        ),
+        (
+            "remember".to_owned(),
+            owned((said["remember"] == true).into()),
+        ),
+    ])
+}
+
+fn chosen(said: &Value) -> Sources {
     said["sources"]
         .as_array()
         .into_iter()
@@ -35,17 +70,28 @@ impl Capture {
         request: String,
         app_id: String,
         wanted: (String, u32, bool),
+        extras: Extras,
         #[zbus(header)] header: Header<'_>,
         #[zbus(connection)] connection: &zbus::Connection,
-    ) -> fdo::Result<Vec<(String, String, String, String)>> {
+    ) -> fdo::Result<(Sources, Extras)> {
         refuse_sandboxed(&header, connection, "Sandboxed apps can't open the picker").await?;
         let (purpose, types, multiple) = wanted;
-        let types = types.to_string();
-        let mut args = vec!["capture", &purpose, &app_id, &types];
-        if multiple {
-            args.push("multiple");
-        }
-        Ok(chosen(&self.0.show(&request, &args, None).await?))
+        let asked = json!({
+            "kind": "capture",
+            "purpose": purpose,
+            "appId": app_id,
+            "displays": types & DISPLAYS != 0,
+            "windows": types & WINDOWS != 0,
+            "multiple": multiple,
+            "devices": extra::<u32>(&extras, "devices").unwrap_or(0),
+            "clipboard": extra::<bool>(&extras, "clipboard").unwrap_or(false),
+            "remember": extra::<bool>(&extras, "remember"),
+        });
+        let said = self
+            .0
+            .show(&request, &["dialog", &asked.to_string()], None)
+            .await?;
+        Ok((chosen(&said), answered(&said)))
     }
 
     async fn pick_color(

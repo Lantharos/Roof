@@ -25,6 +25,19 @@ crates/desktop/wallpaper/src/appearance/glyphs/theme/index.rs	Icon Theme
 crates/desktop/wallpaper/src/appearance/service.rs	Sandboxed apps can't import a theme
 crates/desktop/wallpaper/src/appearance/service.rs	The caller is unknown
 crates/security/auth/src/polkit.rs	Confirm with (
+crates/security/guard/src/permissions/drives.rs	Another drive is being asked about
+crates/security/guard/src/permissions/drives.rs	Only Schelf from the system image can ask whether an app may use a drive
+crates/security/guard/src/permissions/drives.rs	Only the app in front, or one used a moment ago, can be asked about
+crates/security/guard/src/permissions/drives.rs	Sandboxed apps can't ask for drives
+crates/security/guard/src/permissions/drives.rs	That drive isn't mounted
+crates/security/guard/src/permissions/drives.rs	The process handed over isn't in a sandbox
+crates/security/guard/src/permissions/drives.rs	The prompt closed without an answer
+crates/security/guard/src/permissions/drives.rs	The screen is locked
+crates/security/guard/src/permissions/drives.rs	This app was asked about drives too often in the last minute
+crates/security/guard/src/permissions/sharing/service.rs	Sandboxed apps can't see or change what is shared
+crates/security/guard/src/permissions/sharing/service.rs	The caller is unknown
+crates/security/guard/src/service/access.rs	Another app is already asking for access
+crates/security/guard/src/service/access.rs	Only the app in front can ask for access
 crates/security/guard/src/service/access.rs	Sandboxed apps can't ask for access
 crates/security/guard/src/service/activation.rs	Only the app in front can bring another window forward
 crates/security/guard/src/service/activation.rs	Sandboxed apps can't ask for activation tokens

@@ -9,3 +9,11 @@ usb-protection-refused-settings = Settings
 
 # Why the screen locker holds back sleep for a moment, shown in power settings
 lock-before-sleep-reason = Locks the screen before sleeping
+
+## Recording windows
+
+# Errors apps get back when they ask to record windows
+window-capture-error-unknown-app = Luft can’t tell which app is asking
+window-capture-error-declined = The person using this computer declined this. The app can ask again after it restarts.
+window-capture-error-not-allowed = The person using this computer didn’t allow it
+window-capture-error-managed = Your organization turned off screen recording

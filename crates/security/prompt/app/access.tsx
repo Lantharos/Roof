@@ -1,5 +1,6 @@
-import { post, symbol } from "@lantharos/adler";
+import { createSignal, post, symbol } from "@lantharos/adler";
 
+import { Checkbox } from "../../../../app/checkbox.tsx";
 import { t } from "../../../../app/i18n/index.ts";
 import { Dialog } from "./dialog.tsx";
 import type { AccessPrompt } from "./feeds.ts";
@@ -11,7 +12,9 @@ function iconOf(asked: string): string {
 
 export function Access(props: { prompt: AccessPrompt }) {
   const { prompt } = props;
-  const answer = (allow: boolean) => post("answer", { allow });
+  const [checked, setChecked] = createSignal(Object.fromEntries(prompt.choices.map((choice) => [choice.id, choice.checked])));
+  const flip = (id: string) => setChecked({ ...checked(), [id]: !checked()[id] });
+  const answer = (allow: boolean) => post("answer", { allow, choices: checked() });
   return (
     <Dialog
       icon={iconOf(prompt.icon)}
@@ -21,8 +24,17 @@ export function Access(props: { prompt: AccessPrompt }) {
         { label: prompt.deny || t("access-dialog-deny"), pick: () => answer(false) },
         { label: prompt.grant || t("access-dialog-allow"), pick: () => answer(true) },
       ]}
+      options={
+        prompt.choices.length > 0 && (
+          <view class="flex-col">
+            {prompt.choices.map((choice) => (
+              <Checkbox label={choice.label} checked={() => checked()[choice.id]} toggle={() => flip(choice.id)} />
+            ))}
+          </view>
+        )
+      }
     >
-      {prompt.body && <view class="text-sm text-muted">{prompt.body}</view>}
+      {prompt.body ? <view class="text-sm text-muted">{prompt.body}</view> : null}
     </Dialog>
   );
 }

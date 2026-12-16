@@ -7,9 +7,6 @@ use serde_json::{Value, json};
 
 use crate::pick::Screenshot;
 
-const DISPLAYS: u32 = 1;
-const WINDOWS: u32 = 2;
-
 pub(crate) struct Prompt {
     kind: String,
     picture: String,
@@ -35,34 +32,8 @@ impl Prompt {
                 "appId": args.next().unwrap_or_default(),
                 "title": args.next().unwrap_or_default(),
             }),
-            "access" => {
-                let mut next = || args.next().unwrap_or_default();
-                json!({
-                    "kind": "access",
-                    "appId": next(),
-                    "title": next(),
-                    "subtitle": next(),
-                    "body": next(),
-                    "grant": next(),
-                    "deny": next(),
-                    "icon": next(),
-                })
-            }
             "dialog" => serde_json::from_str(&args.next()?).ok()?,
             "headset" => json!({ "kind": "headset", "choices": args.collect::<Vec<_>>() }),
-            "capture" => {
-                let purpose = args.next()?;
-                let app_id = args.next().unwrap_or_default();
-                let types: u32 = args.next()?.parse().ok()?;
-                json!({
-                    "kind": "capture",
-                    "purpose": purpose,
-                    "appId": app_id,
-                    "displays": types & DISPLAYS != 0,
-                    "windows": types & WINDOWS != 0,
-                    "multiple": args.next().as_deref() == Some("multiple"),
-                })
-            }
             "keyring" => {
                 let mut first = String::new();
                 std::io::stdin().lock().read_line(&mut first).ok()?;

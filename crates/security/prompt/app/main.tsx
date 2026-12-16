@@ -3,7 +3,7 @@ import { render, tw } from "@lantharos/adler";
 import { followScheme } from "../../../../app/scheme.ts";
 import { desktop, prompt, type Prompt } from "./feeds.ts";
 import { Access } from "./access.tsx";
-import { Capture } from "./capture.tsx";
+import { Capture } from "./capture/capture.tsx";
 import { Crash } from "./crash.tsx";
 import { Headset } from "./headset.tsx";
 import { Pick } from "./pick.tsx";
@@ -15,6 +15,10 @@ import { Print, TurnPages } from "./print/print.tsx";
 import { Keyring } from "./keyring/keyring.tsx";
 import { Polkit } from "./polkit/polkit.tsx";
 import { Shortcuts } from "./shortcuts.tsx";
+import { Drive } from "./permissions/drive.tsx";
+import { Firewall } from "./permissions/firewall.tsx";
+import { Location } from "./permissions/location.tsx";
+import { WindowCapture } from "./permissions/windows.tsx";
 
 followScheme(desktop);
 
@@ -52,6 +56,14 @@ function Shown(props: { prompt: Prompt }) {
       return <Headset prompt={shown} />;
     case "crash":
       return <Crash prompt={shown} />;
+    case "window-capture":
+      return <WindowCapture prompt={shown} />;
+    case "drive":
+      return <Drive prompt={shown} />;
+    case "location":
+      return <Location prompt={shown} />;
+    case "firewall":
+      return <Firewall prompt={shown} />;
   }
 }
 
