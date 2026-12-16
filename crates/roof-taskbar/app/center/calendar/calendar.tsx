@@ -1,5 +1,6 @@
 import { after, createMemo, createSignal, For, tw, untrack } from "@lantharos/adler";
 
+import { accent } from "../../../../../app/accent.ts";
 import { formats, t } from "../../../../../app/i18n/index.ts";
 import { palette } from "../../../../../app/palette.ts";
 import { wheelSteps } from "../../../../../app/wheel.ts";
@@ -17,7 +18,7 @@ const monthButton = tw("px-2 py-[7px] rounded-full hover:bg-fill-10 active:squee
 const pageButton = tw("p-2 rounded-[10px] hover:bg-fill-10 active:bg-fill-24");
 const viewport = tw("relative w-full h-[196px] overflow-hidden");
 const cellRest = tw("w-[34px] h-[31px] flex-col items-center pt-1.5 rounded-[17px] hover:bg-fill-10");
-const cellSelected = tw("w-[34px] h-[31px] flex-col items-center pt-1.5 rounded-[17px] bg-ink-94");
+const cellSelected = { ...tw("w-[34px] h-[31px] flex-col items-center pt-1.5 rounded-[17px]"), background: accent.buttonHover };
 const number = tw("text-[13px]");
 const dot = tw("size-1 mt-0.5 rounded-sm");
 const heading = tw("grow flex justify-center pt-0.5 pb-1.5 text-[11px] font-medium text-ink-50");
@@ -39,12 +40,13 @@ interface DayProps {
 function Day(props: DayProps) {
   const date = dateOf(props.day);
   const chosen = () => props.selected() === props.day;
-  const color = () => (chosen() ? palette.paper : monthIndex(date) !== props.month() ? palette["ink-30"] : palette.ink);
+  const color = () =>
+    chosen() ? accent.onButton : monthIndex(date) !== props.month() ? palette["ink-30"] : props.day === props.today ? accent.primary : palette.ink;
   return (
     <view class="grow flex justify-center">
       <view style={() => (chosen() ? cellSelected : cellRest)} onClick={() => props.pick(props.day)}>
         <view style={() => ({ ...number, color: color(), fontWeight: chosen() || props.day === props.today ? 600 : 400 })}>{date.getDate()}</view>
-        <view style={() => ({ ...dot, opacity: props.mark() ? 1 : 0, background: chosen() ? palette.paper : (props.mark() ?? palette.dot) })} />
+        <view style={() => ({ ...dot, opacity: props.mark() ? 1 : 0, background: chosen() ? accent.onButton : (props.mark() ?? palette.dot) })} />
       </view>
     </view>
   );

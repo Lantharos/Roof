@@ -1,12 +1,18 @@
 import { onKey, symbol, tw, type Accessor, type Child } from "@lantharos/adler";
 
+import { accent } from "../../../app/accent.ts";
 import { palette } from "../../../app/palette.ts";
 
 const button = tw("h-[39px] w-0 grow items-center justify-center rounded-full bg-button hover:bg-button-hover active:bg-button-pressed");
-const suggested = tw("h-[39px] w-0 grow items-center justify-center rounded-full bg-fill-24 hover:bg-fill-32 active:bg-fill-34");
+const suggested = {
+  ...tw("h-[39px] w-0 grow items-center justify-center rounded-full"),
+  background: accent.button,
+  hover: { background: accent.buttonHover },
+  pressed: { background: accent.buttonPressed },
+};
 const unusable = tw("h-[39px] w-0 grow items-center justify-center rounded-full bg-button opacity-50");
 const label = tw("text-sm font-medium text-ink");
-const strongLabel = tw("text-sm font-semibold text-ink");
+const strongLabel = { ...tw("text-sm font-semibold"), color: accent.onButton };
 const cards = {
   narrow: tw("w-[392px] flex-col gap-6 p-6 rounded-3xl glass bg-glass-deep starting:opacity-0"),
   wide: tw("w-[420px] flex-col gap-6 p-6 rounded-3xl glass bg-glass-deep starting:opacity-0"),

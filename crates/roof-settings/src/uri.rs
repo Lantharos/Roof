@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-pub(crate) fn to_path(uri: &str) -> Option<PathBuf> {
+pub fn to_path(uri: &str) -> Option<PathBuf> {
     uri.strip_prefix("file://")
         .map(|path| PathBuf::from(decode(path)))
 }

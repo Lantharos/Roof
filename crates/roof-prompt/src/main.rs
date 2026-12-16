@@ -7,6 +7,7 @@ mod updates;
 use adler::{AppOptions, Edges, Feed, KeyboardMode, Layer, LayerOptions, Role, run_script};
 use roof_i18n::{LocaleFeed, Localizer, localizer};
 use roof_settings::{Account, DesktopFeed};
+use roof_status::appearance::AppearanceFeed;
 
 static L10N: Localizer = localizer!("../../locales", ["prompt", "sign-in", "shell"]);
 
@@ -16,6 +17,7 @@ fn main() -> Result<(), adler::Error> {
     let mut feeds: Vec<Box<dyn Feed>> = vec![
         Box::new(LocaleFeed::new(&L10N)?),
         Box::new(DesktopFeed::new()?),
+        Box::new(AppearanceFeed::start()?),
     ];
     match prompt.kind() {
         "account" => feeds.push(Box::new(Account)),

@@ -1,5 +1,6 @@
 import { createMemo, symbol, tw, type Accessor, type Style } from "@lantharos/adler";
 
+import { accent } from "../accent.ts";
 import { palette } from "../palette.ts";
 
 const tool = tw("size-8 shrink-0 mr-0.5 items-center justify-center rounded-full hover:bg-fill-12 active:bg-fill-16");
@@ -30,6 +31,8 @@ export function Field(props: FieldProps) {
     direction: "row",
     align: "center",
     background: palette["fill-20"],
+    borderWidth: 2,
+    borderColor: focused() ? accent.focus : "#00000000",
     opacity: props.waiting() ? 0.55 : 1,
     x: props.offset(),
     settle: "snappy",

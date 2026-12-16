@@ -34,3 +34,5 @@ crates/roof-system/src/memory/mod.rs	Only kestrel-settings can report low memory
 crates/roof-taskbar/src/feeds/quick/audio.rs	Roof controls
 crates/roof-taskbar/src/feeds/status/sound.rs	PulseAudio refused a context
 crates/roof-taskbar/src/feeds/status/sound.rs	PulseAudio's main loop failed to start
+crates/roof-wallpaper/src/appearance/service.rs	Sandboxed apps can't import a theme
+crates/roof-wallpaper/src/appearance/service.rs	The caller is unknown

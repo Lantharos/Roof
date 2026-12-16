@@ -23,6 +23,7 @@ pub use notices::LockScreenNotice;
 pub use recent::remember_sources;
 pub use snapshot::Snapshot;
 pub use taskbar::Taskbar;
+pub use uri::to_path;
 
 use std::env;
 use std::fs;

@@ -1,5 +1,6 @@
 import { symbol, tw } from "@lantharos/adler";
 
+import { accent } from "./accent.ts";
 import { palette } from "./palette.ts";
 
 export interface Notice {
@@ -32,7 +33,7 @@ function Level(props: { level: () => number; max: () => number }) {
   const ease = { settle: "smooth" as const, settleDuration: FADE_MS };
   return (
     <view style={{ ...rail, width: BAR }}>
-      <view style={() => ({ position: "absolute", inset: [0, null, 0, 0], width: normal(), ...round, background: palette.ink, ...ease })} />
+      <view style={() => ({ position: "absolute", inset: [0, null, 0, 0], width: normal(), ...round, background: accent.primary, ...ease })} />
       {() =>
         props.max() > 1 && (
           <view style={{ position: "absolute", inset: [0, null, 0, width(1)], width: 2, background: palette["fill-38"] }} />

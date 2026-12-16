@@ -1,6 +1,6 @@
 import { after, createSignal, tw } from "@lantharos/adler";
 
-import { palette } from "../../../../app/palette.ts";
+import { accent } from "../../../../app/accent.ts";
 import { Glyph } from "../glyph.tsx";
 
 const BUBBLE_MS = 900;
@@ -54,8 +54,8 @@ export function Slider(props: SliderProps) {
           }}
         >
           <view style={rail} />
-          <view style={() => ({ position: "absolute", inset: [8, null, null, 0], width: left(), height: 6, radius: 3, background: palette.ink })} />
-          <view style={() => ({ position: "absolute", inset: [3, null, null, left() - KNOB / 2], width: KNOB, height: KNOB, radius: KNOB / 2, background: palette.ink })} />
+          <view style={() => ({ position: "absolute", inset: [8, null, null, 0], width: left(), height: 6, radius: 3, background: accent.primary })} />
+          <view style={() => ({ position: "absolute", inset: [3, null, null, left() - KNOB / 2], width: KNOB, height: KNOB, radius: KNOB / 2, background: accent.primary })} />
           {() => showing() && <view style={() => ({ ...bubble, inset: [-30, null, null, left() - 18] })}>{() => String(Math.round(shown() * 100))}</view>}
         </view>
       </view>

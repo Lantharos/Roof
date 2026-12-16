@@ -1,3 +1,4 @@
+pub mod appearance;
 pub mod battery;
 pub mod bus;
 mod notifier;

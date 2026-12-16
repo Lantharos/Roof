@@ -28,6 +28,7 @@ fn main() -> Result<(), adler::Error> {
         vec![
             Box::new(LocaleFeed::new(&L10N)?),
             Box::new(DesktopFeed::new()?),
+            Box::new(roof_status::appearance::AppearanceFeed::start()?),
             Box::new(Session::start(asked)?),
         ],
     )

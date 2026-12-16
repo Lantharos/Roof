@@ -1,5 +1,6 @@
 import { after, createMemo, createSignal, feed, onCleanup, type Style } from "@lantharos/adler";
 
+import { accent } from "../../../../app/accent.ts";
 import { palette } from "../../../../app/palette.ts";
 import { bare } from "../groups.ts";
 import type { Edge } from "./arrangement/model.ts";
@@ -77,7 +78,7 @@ export function Progress(props: { fraction: number; size: number; edge: Edge }) 
     width: upright ? PROGRESS_THICKNESS : fill,
     height: upright ? fill : PROGRESS_THICKNESS,
     radius: 999,
-    background: palette.ink,
+    background: accent.primary,
     settle: "smooth",
     settleDuration: 200,
   };

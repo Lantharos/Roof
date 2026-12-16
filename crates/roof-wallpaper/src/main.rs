@@ -1,3 +1,5 @@
+mod appearance;
+
 use std::path::{Path, PathBuf};
 
 use adler::taffy::prelude::*;
@@ -6,6 +8,8 @@ use adler::{
     Picture, Role, Scene, Visual, Wake,
 };
 use roof_settings::Watcher;
+
+use appearance::Appearance;
 
 const SVG_SIZE: u32 = 2048;
 
@@ -19,19 +23,24 @@ fn fill() -> Style {
     }
 }
 
-fn picture(path: Option<&Path>) -> Option<Picture> {
+fn open(path: Option<&Path>) -> Option<Image> {
     let path = path?;
-    match Image::open(path, SVG_SIZE) {
-        Ok(image) => Some(Picture {
+    Image::open(path, SVG_SIZE)
+        .inspect_err(|error| eprintln!("roof-wallpaper: couldn't open {}: {error}", path.display()))
+        .ok()
+}
+
+fn show(scene: &mut Scene, node: Node, appearance: &mut Appearance, path: Option<&Path>) {
+    let image = open(path);
+    appearance.sample(image.as_ref());
+    scene.set_image(
+        node,
+        image.map(|image| Picture {
             image,
             fit: Fit::Cover,
             tint: None,
         }),
-        Err(error) => {
-            eprintln!("roof-wallpaper: couldn't open {}: {error}", path.display());
-            None
-        }
-    }
+    );
 }
 
 fn main() -> Result<(), adler::Error> {
@@ -39,7 +48,9 @@ fn main() -> Result<(), adler::Error> {
     let mut shown: Option<PathBuf> = watcher.settings().wallpaper;
     let mut scene = Scene::new(fill(), Visual::default());
     let wallpaper: Node = scene.add(scene.root(), Element::new(fill()));
-    scene.set_image(wallpaper, picture(shown.as_deref()));
+    let mut appearance = Appearance::start()?;
+    show(&mut scene, wallpaper, &mut appearance, shown.as_deref());
+    appearance.update(&watcher.snapshot());
     let mut app = App::new(
         AppOptions {
             role: Role::Layer(LayerOptions {
@@ -64,9 +75,10 @@ fn main() -> Result<(), adler::Error> {
             watcher.drain();
             let wanted = watcher.settings().wallpaper;
             if wanted != shown {
-                app.scene().set_image(wallpaper, picture(wanted.as_deref()));
+                show(app.scene(), wallpaper, &mut appearance, wanted.as_deref());
                 shown = wanted;
             }
+            appearance.update(&watcher.snapshot());
         }
         app.present()?;
     }

@@ -8,7 +8,13 @@ repository.workspace = true
 
 [dependencies]
 adler.workspace = true
+png.workspace = true
 roof-settings.workspace = true
+rustix.workspace = true
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
+tar.workspace = true
+zbus.workspace = true
 
 [lints]
 workspace = true
