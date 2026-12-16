@@ -2,7 +2,7 @@ use std::os::fd::BorrowedFd;
 use std::sync::{Arc, Mutex};
 
 use adler::{Feed, Update};
-use roof_settings::{MediaKeys, Watcher};
+use roof_settings::{MediaKeys, Snapshot, Watcher};
 use serde_json::{Value, json};
 
 const ELSEWHERE: &[&str] = &["search"];
@@ -46,9 +46,13 @@ const REPEATING: &[&str] = &[
 
 pub(crate) type Shared = Arc<Mutex<Option<MediaKeys>>>;
 
+const DICTATION_ENABLED: &str = "/com/lantharos/kestrel/dictation/enabled";
+const DICTATE: &str = "/com/lantharos/kestrel/keybindings/dictate";
+
 pub(crate) struct KeysFeed {
     watcher: Watcher,
     keys: Shared,
+    dictation: Option<String>,
 }
 
 impl KeysFeed {
@@ -56,6 +60,7 @@ impl KeysFeed {
         Ok(Self {
             watcher: Watcher::new()?,
             keys: Shared::default(),
+            dictation: None,
         })
     }
 
@@ -71,18 +76,34 @@ impl Feed for KeysFeed {
 
     fn read(&mut self) -> Vec<Update> {
         self.watcher.drain();
-        let keys = self.watcher.snapshot().media_keys();
-        let mut known = self.keys.lock().expect("never poisoned");
-        if known.as_ref() == Some(&keys) {
-            return Vec::new();
+        let snapshot = self.watcher.snapshot();
+        let mut updates = Vec::new();
+        let dictation = dictation(&snapshot).to_string();
+        if self.dictation.as_ref() != Some(&dictation) {
+            self.dictation = Some(dictation.clone());
+            updates.push(Update {
+                topic: "dictation-settings",
+                json: dictation,
+            });
         }
-        let json = bound(&keys).to_string();
-        *known = Some(keys);
-        vec![Update {
-            topic: "keys",
-            json,
-        }]
+        let keys = snapshot.media_keys();
+        let mut known = self.keys.lock().expect("never poisoned");
+        if known.as_ref() != Some(&keys) {
+            updates.push(Update {
+                topic: "keys",
+                json: bound(&keys).to_string(),
+            });
+            *known = Some(keys);
+        }
+        updates
     }
+}
+
+fn dictation(settings: &Snapshot) -> Value {
+    json!({
+        "enabled": settings.flag(DICTATION_ENABLED, false),
+        "dictate": settings.list(DICTATE).unwrap_or_else(|| vec!["<Super><Alt>".into()]),
+    })
 }
 
 fn bound(keys: &MediaKeys) -> Value {

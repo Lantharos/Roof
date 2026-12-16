@@ -10,7 +10,7 @@ use crate::desktop::{accessibility, devices, launch::Launcher};
 use crate::idle;
 use crate::keys::Shared;
 use crate::notice::{Notice, Osd};
-use crate::sound::{self, Change, Volume};
+use crate::sound::{self, Change, Chime, Sound, Volume};
 use crate::system::{self, Ending, Job, Radio};
 
 const LOCK_KEYS: [(&str, &str, &str); 2] = [
@@ -23,7 +23,7 @@ pub(crate) struct Actions {
     inbox: Inbox,
     keys: Shared,
     launcher: Launcher,
-    sound: Sender<Volume>,
+    sound: Sender<Sound>,
     system: Sender<Job>,
     brightness: Sender<Brightness>,
     locks: Option<Value>,
@@ -119,7 +119,7 @@ impl Actions {
     }
 
     fn volume(&self, volume: Volume) {
-        let _ = self.sound.send(volume);
+        let _ = self.sound.send(Sound::Volume(volume));
     }
 
     fn brightness(&self, step: Step, output: Option<String>) {
@@ -191,6 +191,14 @@ impl Feed for Actions {
                 }
             }
             "lockKeys" => self.lock_keys(value),
+            "chime" => {
+                let chime = match value.as_str() {
+                    Some("recording-started") => Chime::RecordingStarted,
+                    Some("recording-stopped") => Chime::RecordingStopped,
+                    _ => return false,
+                };
+                let _ = self.sound.send(Sound::Chime(chime));
+            }
             "outputs" => {
                 let names = value
                     .as_array()

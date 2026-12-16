@@ -1,8 +1,8 @@
+mod chime;
 mod device;
 mod headset;
 mod sample;
 mod theme;
-mod tick;
 
 use std::sync::mpsc::{self, Sender};
 use std::thread;
@@ -14,8 +14,9 @@ use roof_settings::Snapshot;
 use roof_status::pulse;
 
 use crate::notice::{Notice, Osd};
+pub(crate) use chime::Chime;
+use chime::Chimes;
 use device::Device;
-use tick::Tick;
 
 const STEP: f64 = 0.06;
 const PRECISE_STEP: f64 = 0.02;
@@ -41,6 +42,11 @@ pub(crate) enum Change {
     Up,
 }
 
+pub(crate) enum Sound {
+    Volume(Volume),
+    Chime(Chime),
+}
+
 pub(crate) struct Volume {
     pub(crate) output: bool,
     pub(crate) change: Change,
@@ -51,33 +57,36 @@ pub(crate) struct Volume {
 struct Server {
     mainloop: Mainloop,
     context: Context,
-    tick: Tick,
+    chimes: Chimes,
 }
 
-pub(crate) fn start(osd: Osd) -> Result<Sender<Volume>, adler::Error> {
-    let (sender, received) = mpsc::channel::<Volume>();
+pub(crate) fn start(osd: Osd) -> Result<Sender<Sound>, adler::Error> {
+    let (sender, received) = mpsc::channel::<Sound>();
     headset::follow();
     thread::Builder::new()
         .name("roof-osd-sound".into())
         .spawn(move || {
             let mut server = None;
-            for volume in received {
+            for sound in received {
                 let connected = server
                     .take()
                     .filter(|server: &Server| server.context.get_state() == State::Ready)
                     .or_else(|| {
-                        let (mainloop, context) = pulse::connect("Roof volume keys")?;
+                        let (mainloop, context) = pulse::connect("Roof sounds")?;
                         Some(Server {
                             mainloop,
                             context,
-                            tick: Tick::default(),
+                            chimes: Chimes::default(),
                         })
                     });
                 let Some(mut connected) = connected else {
-                    eprintln!("roof-osd: the sound server refused the volume keys");
+                    eprintln!("roof-osd: the sound server refused Roof's sounds");
                     continue;
                 };
-                connected.change(&osd, volume);
+                match sound {
+                    Sound::Volume(volume) => connected.change(&osd, volume),
+                    Sound::Chime(chime) => connected.chime(chime),
+                }
                 server = Some(connected);
             }
         })?;
@@ -85,6 +94,12 @@ pub(crate) fn start(osd: Osd) -> Result<Sender<Volume>, adler::Error> {
 }
 
 impl Server {
+    fn chime(&mut self, chime: Chime) {
+        let settings = Snapshot::current();
+        self.chimes
+            .play(&mut self.mainloop, &mut self.context, &settings, chime);
+    }
+
     fn change(&mut self, osd: &Osd, asked: Volume) {
         let Some(device) = Device::current(&mut self.mainloop, &self.context, asked.output) else {
             return;
@@ -115,8 +130,12 @@ impl Server {
         });
         let changed = muted != device.muted || level_changed;
         if asked.output && changed && !asked.quiet && !muted && !device.running && !osd.locked() {
-            self.tick
-                .play(&mut self.mainloop, &mut self.context, &settings);
+            self.chimes.play(
+                &mut self.mainloop,
+                &mut self.context,
+                &settings,
+                Chime::Volume,
+            );
         }
     }
 }

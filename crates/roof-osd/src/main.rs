@@ -1,6 +1,7 @@
 mod actions;
 mod brightness;
 mod desktop;
+mod dictation;
 mod idle;
 mod keys;
 mod notice;
@@ -12,6 +13,7 @@ use roof_settings::DesktopFeed;
 use roof_status::outbox;
 
 use actions::Actions;
+use dictation::DictationFeed;
 use keys::KeysFeed;
 use notice::Osd;
 
@@ -21,6 +23,7 @@ fn main() -> Result<(), adler::Error> {
     let (outbox, inbox) = outbox::channel()?;
     let osd = Osd::start(outbox.clone())?;
     let keys = KeysFeed::new()?;
+    let (dictation, speech) = DictationFeed::connect()?;
     let actions = Actions::start(osd, outbox, inbox, keys.shared())?;
     run_script(
         AppOptions {
@@ -46,6 +49,8 @@ fn main() -> Result<(), adler::Error> {
             Box::new(DesktopFeed::new()?),
             Box::new(keys),
             Box::new(actions),
+            Box::new(dictation),
+            Box::new(speech),
         ],
     )
 }
