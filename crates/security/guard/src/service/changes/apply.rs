@@ -10,6 +10,13 @@ fn text(s: &str) -> OwnedVariant {
     OwnedVariant::try_from(Variant::from(s)).expect("text is a D-Bus value")
 }
 
+fn explanation(error: zbus::Error) -> String {
+    match error {
+        zbus::Error::MethodError(_, Some(message), _) => message,
+        other => other.to_string(),
+    }
+}
+
 async fn system(batch: &Batch, previous: &mut Vec<Record>) -> Result<(), String> {
     let Some(bus) = &batch.system else {
         return Ok(());
@@ -25,11 +32,11 @@ async fn system(batch: &Batch, previous: &mut Vec<Record>) -> Result<(), String>
                 .map(|name| (name, &change.sent))
         })
         .collect();
-    let service = proxy(bus).await.map_err(|e| e.to_string())?;
+    let service = proxy(bus).await.map_err(explanation)?;
     let (old, error): (Vec<(String, OwnedVariant)>, String) = service
         .call_with_flags("Apply", MethodFlags::ALLOW_INTERACTIVE_AUTH, &(sent,))
         .await
-        .map_err(|e| e.to_string())?
+        .map_err(explanation)?
         .ok_or_else(|| i18n::t!(crate::L10N, "changes-error-service"))?;
     for (name, value) in old {
         let change = batch
@@ -104,9 +111,7 @@ pub(super) async fn reviewed(
     let mut personal = Vec::new();
     for change in batch.changes {
         if change.setting.service.is_some() {
-            reports(bus, &change, previous)
-                .await
-                .map_err(|e| e.to_string())?;
+            reports(bus, &change, previous).await.map_err(explanation)?;
         } else if change.setting.system.is_none() {
             personal.push(change);
         }
