@@ -1,0 +1,52 @@
+import { onSwipe, settleWorkspaces, slideWorkspaces, workspaces } from "@lantharos/adler";
+
+import { desktop, locked } from "../../feeds.ts";
+import { followTaskView, opened, progress, settleTaskView } from "./state.ts";
+
+const FLING = 0.4;
+const PROJECTION_SECONDS = 0.332;
+
+function destination(start: number, position: number, velocity: number, last: number) {
+  let target = Math.round(position + velocity * PROJECTION_SECONDS);
+  if (target === start && Math.abs(velocity) >= FLING) target += Math.sign(velocity);
+  return Math.max(0, Math.min(last, target));
+}
+
+export function followSwipes() {
+  let direction = 1;
+  let start = 0;
+  let active = false;
+  onSwipe(3, "horizontal", (phase, distance, velocity) => {
+    if (phase === "begin") {
+      active = !locked() && !opened();
+      start = workspaces().active;
+      direction = desktop()?.naturalScroll === false ? 1 : -1;
+      return;
+    }
+    if (!active) return;
+    const position = start + distance * direction;
+    if (phase === "update" && !locked()) return slideWorkspaces(position);
+    active = false;
+    const last = workspaces().count - 1;
+    if (phase === "cancel" || locked()) return settleWorkspaces(Math.min(start, last), 0);
+    const speed = velocity * direction;
+    settleWorkspaces(destination(start, position, speed, last), position < 0 || position > last ? 0 : speed);
+  });
+  onSwipe(4, "vertical", (phase, distance, velocity) => {
+    if (phase === "begin") {
+      active = !locked();
+      start = progress();
+      direction = desktop()?.naturalScroll === false ? 1 : -1;
+      return;
+    }
+    if (!active) return;
+    const position = Math.max(0, Math.min(1, start + distance * direction));
+    if (phase === "update" && !locked()) {
+      if (position > 0 || opened()) followTaskView(position);
+      return;
+    }
+    active = false;
+    const target = phase === "cancel" ? start : destination(start, position, velocity * direction, 1);
+    settleTaskView(!locked() && target === 1);
+  });
+}

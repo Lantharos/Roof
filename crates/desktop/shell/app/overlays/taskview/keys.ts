@@ -1,6 +1,7 @@
 import { createEffect, createMemo, onCleanup, onKey, shortcut } from "@lantharos/adler";
 
 import { desktop } from "../../feeds.ts";
+import { followSwipes } from "./swipes.ts";
 import { activate, closeWindow } from "./card.tsx";
 import { closeTaskView, focused, opened, placed, progress, setFocused, toggleTaskView } from "./state.ts";
 
@@ -29,6 +30,7 @@ function nearest([dx, dy]: [number, number]): number {
 }
 
 export function followTaskViewKeys() {
+  followSwipes();
   onKey((key) => {
     if (!opened() || progress() === 0) return;
     const count = placed().length;

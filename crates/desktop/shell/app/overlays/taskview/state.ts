@@ -1,4 +1,4 @@
-import { after, createEffect, createMemo, createSignal, measureToplevels, peek, toplevels, untrack, workspaces, type Toplevel } from "@lantharos/adler";
+import { after, createEffect, createMemo, createSignal, measureToplevels, motion, peek, toplevels, untrack, workspaces, type Toplevel } from "@lantharos/adler";
 
 import { onActiveWorkspace } from "../switchers/switchable.ts";
 import { windowSlots, type Rect } from "./grid.ts";
@@ -8,7 +8,6 @@ export const CARD_HEADER = 30;
 const MARGIN = 40;
 const SPACING = 28;
 const CLOSE_MS = 300;
-const PEEK_FADE_MS = 167;
 
 export interface Placed {
   window: Toplevel;
@@ -56,7 +55,7 @@ createEffect(() => {
 export function openTaskView() {
   stopClosing();
   setFocused(0);
-  if (!opened()) peek(true);
+  if (!opened()) peek("hide");
   setOpened(true);
   setFollowing(false);
   setProgress(1);
@@ -67,12 +66,12 @@ export function closeTaskView() {
   setFollowing(false);
   setProgress(0);
   stopClosing();
-  const showWindows = after(CLOSE_MS - PEEK_FADE_MS, () => peek(false));
-  const unmount = after(CLOSE_MS, () => setOpened(false));
-  stopClosing = () => {
-    showWindows();
-    unmount();
+  const finish = () => {
+    peek(false);
+    setOpened(false);
   };
+  if (motion() === "off") finish();
+  else stopClosing = after(CLOSE_MS, finish);
 }
 
 export function toggleTaskView() {
@@ -83,7 +82,7 @@ export function toggleTaskView() {
 export function followTaskView(shown: number) {
   stopClosing();
   if (!opened()) {
-    peek(true);
+    peek("hide");
     setFocused(0);
     setOpened(true);
   }

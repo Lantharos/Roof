@@ -35,6 +35,7 @@ impl Feed for DesktopFeed {
                 "pinned": settings.pinned,
                 "start": serde_json::from_str::<serde_json::Value>(&settings.start).ok(),
                 "webEngine": settings.web_engine,
+                "naturalScroll": settings.natural_scroll,
                 "twelveHour": settings.twelve_hour,
                 "showSeconds": settings.show_seconds,
                 "dark": settings.dark,

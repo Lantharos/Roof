@@ -8,12 +8,14 @@ export const thumbnailWidth = createMemo(() => {
   return screen ? Math.round((THUMBNAIL_HEIGHT * screen.width) / screen.height) : 0;
 });
 
-export const thumbnailRects = createMemo<Rect[]>(() => {
+export type ThumbnailRect = Rect & { index: number };
+
+export const thumbnailRects = createMemo<ThumbnailRect[]>(() => {
   const screen = screenOutput();
   if (!screen) return [];
   const count = workspaces().count;
   const width = thumbnailWidth() + 2 * ITEM_PADDING;
   const total = count * width + (count - 1) * ITEM_GAP;
   const left = Math.round((screen.width - total) / 2);
-  return Array.from({ length: count }, (_, index) => ({ x: left + index * (width + ITEM_GAP), y: stripTop(), width, height: ITEM_HEIGHT }));
+  return Array.from({ length: count }, (_, index) => ({ index, x: left + index * (width + ITEM_GAP), y: stripTop(), width, height: ITEM_HEIGHT }));
 });

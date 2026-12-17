@@ -37,6 +37,7 @@ use rustix::fs::inotify::{self, CreateFlags, WatchFlags};
 
 const COLOR_SCHEME: &str = "/org/gnome/desktop/interface/color-scheme";
 const CLOCK_FORMAT: &str = "/org/gnome/desktop/interface/clock-format";
+const NATURAL_SCROLL: &str = "/org/gnome/desktop/peripherals/touchpad/natural-scroll";
 const CLOCK_SECONDS: &str = "/org/gnome/desktop/interface/clock-show-seconds";
 const PICTURE: &str = "/org/gnome/desktop/background/picture-uri";
 const PICTURE_DARK: &str = "/org/gnome/desktop/background/picture-uri-dark";
@@ -66,6 +67,7 @@ pub struct Settings {
     pub start: String,
     pub web_engine: String,
     pub twelve_hour: bool,
+    pub natural_scroll: bool,
     pub show_seconds: bool,
     pub dark: bool,
     pub week_start: Option<String>,
@@ -148,6 +150,7 @@ impl Watcher {
             start: string(START).unwrap_or_else(|| DEFAULT_START.into()),
             web_engine: string(WEB_ENGINE).unwrap_or_else(|| "duckduckgo".into()),
             twelve_hour: string(CLOCK_FORMAT).as_deref() == Some("12h"),
+            natural_scroll: table.get::<bool>(NATURAL_SCROLL).unwrap_or(true),
             show_seconds: table.get::<bool>(CLOCK_SECONDS).unwrap_or(false),
             dark,
             week_start: string(WEEK_START).filter(|start| start != "automatic"),
@@ -192,6 +195,7 @@ impl AsFd for Watcher {
 impl Settings {
     fn defaults() -> Self {
         Self {
+            natural_scroll: true,
             show_banners: true,
             tiles_removed: default_removed(),
             enlarged_apps: default_enlarged(),

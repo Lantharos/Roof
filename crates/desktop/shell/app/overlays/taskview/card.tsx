@@ -1,4 +1,4 @@
-import { controlToplevel, createSignal, symbol, type Accessor, type Style } from "@lantharos/adler";
+import { controlToplevel, createSignal, motion, symbol, type Accessor, type Style } from "@lantharos/adler";
 
 import { palette } from "../../../../../../app/palette.ts";
 import { glyphs } from "../../../../../../app/window-glyphs.ts";
@@ -30,7 +30,8 @@ export function Card(props: { placed: Accessor<Placed>; index: Accessor<number> 
   };
   const frame = (): Style => {
     const { slot, origin, window } = props.placed();
-    const away = 1 - progress();
+    const fade = window.minimized || motion() !== "full";
+    const away = fade ? 0 : 1 - progress();
     const offset = moved();
     return {
       position: "absolute",
@@ -43,17 +44,18 @@ export function Card(props: { placed: Accessor<Placed>; index: Accessor<number> 
       x: offset ? offset[0] : origin.x * away,
       y: offset ? offset[1] : origin.y * away,
       scale: offset ? 1 : 1 + (origin.scale - 1) * away,
-      opacity: offset ? 0.35 : window.minimized ? progress() : 1,
+      opacity: offset ? 0.35 : fade ? progress() : 1,
       background: focused() === props.index() ? palette.button : undefined,
       hover: { background: palette.button },
       settle: offset ? "follow" : settle(),
-      starting: { x: origin.x, y: origin.y, scale: origin.scale, opacity: window.minimized ? 0 : 1 },
+      starting: fade ? { opacity: 0 } : origin,
     };
   };
   return (
     <view
       style={frame}
       onClick={() => activate(props.placed())}
+      onMiddleClick={() => closeWindow(props.placed())}
       onHover={setHovered}
       onDrag={{
         start: (x, y) => startDrag(props.placed(), x, y),
