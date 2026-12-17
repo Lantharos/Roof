@@ -46,7 +46,14 @@ pub(super) async fn follow(
         MessageStream::for_match_rule(changes, &connection, None).await?,
     );
     loop {
-        let player = chosen(&connection).await.to_string();
+        let players = available(&connection).await;
+        let player = players
+            .iter()
+            .find(|player| player["playing"] == true)
+            .or(players.last())
+            .unwrap_or(&Value::Null)
+            .to_string();
+        notifier.publish("players", Value::Array(players).to_string());
         let changed = {
             let mut media = shown.media.lock().expect("never poisoned");
             let changed = *media != player;
@@ -70,7 +77,7 @@ pub(super) async fn control(connection: &Connection, bus: &str, method: &str) {
         .await;
 }
 
-async fn chosen(connection: &Connection) -> Value {
+async fn available(connection: &Connection) -> Vec<Value> {
     let Ok(reply) = connection
         .call_method(
             Some(BUS),
@@ -81,7 +88,7 @@ async fn chosen(connection: &Connection) -> Value {
         )
         .await
     else {
-        return Value::Null;
+        return Vec::new();
     };
     let names: Vec<String> = reply.body().deserialize().unwrap_or_default();
     let mut players = Vec::new();
@@ -91,11 +98,6 @@ async fn chosen(connection: &Connection) -> Value {
         }
     }
     players
-        .iter()
-        .find(|player| player["playing"] == true)
-        .or(players.last())
-        .cloned()
-        .unwrap_or(Value::Null)
 }
 
 async fn player(connection: &Connection, bus: &str) -> Option<Value> {
@@ -127,6 +129,10 @@ async fn player(connection: &Connection, bus: &str) -> Option<Value> {
     };
     Some(json!({
         "bus": bus,
+        "album": field("xesam:album"),
+        "track": metadata.get("mpris:trackid").and_then(|v| zbus::ObjectPath::try_from(v.try_clone().ok()?).ok()).map(|id| id.to_string()),
+        "length": metadata.get("mpris:length").and_then(|v| i64::try_from(v).ok()).unwrap_or_default(),
+        "seek": flag(&player, "CanSeek"),
         "title": field("xesam:title"),
         "artists": artists.join(", "),
         "cover": cover.strip_prefix("file://"),

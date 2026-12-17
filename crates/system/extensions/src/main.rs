@@ -1,6 +1,8 @@
+mod decoder;
 mod engine;
 mod inbox;
 mod ops;
+mod sandbox;
 mod service;
 
 use std::sync::Arc;
@@ -39,35 +41,48 @@ fn report(handled: Result<(), Error>) {
 }
 
 fn main() -> Result<(), Error> {
-    i18n::translate(&L10N);
+    let mode = std::env::args().nth(1);
+    if mode.as_deref() == Some("--decode") {
+        return decoder::run();
+    }
+    if mode.as_deref() == Some("--isolate") {
+        return sandbox::isolate();
+    }
     let (outbox, inbox) = inbox::channel()?;
-    let executor = Arc::new(Executor::new());
-    let running = executor.clone();
-    thread::Builder::new()
-        .name("roof-extensions-bus".into())
-        .spawn(move || zbus::block_on(running.run(futures_lite::future::pending::<()>())))?;
-    let answers = Arc::new(Answers::default());
-    let extensions = Extensions::new(
-        outbox.clone(),
-        answers.clone(),
-        API_VERSIONS.to_vec(),
-        SANDBOX_LEAVES_OUT.map(String::from).to_vec(),
-    );
-    let session = zbus::block_on(
-        connection::Builder::session()
-            .serve_at(service::PATH, extensions)
-            .build(),
-    )?;
-    let buses = Buses::new(executor, session.clone());
-    let ops = Ops::new(outbox, buses, answers);
-    let mut engine = Engine::new(RUNTIME, ops)?;
-    zbus::block_on(session.request_name(service::NAME))?;
+    let mut engine = if mode.as_deref() == Some("--host") {
+        let ops = Ops::new(outbox, None, Arc::default());
+        Engine::new(include_str!(concat!(env!("OUT_DIR"), "/host.js")), ops)?
+    } else {
+        i18n::translate(&L10N);
+        let executor = Arc::new(Executor::new());
+        let running = executor.clone();
+        thread::Builder::new()
+            .name("roof-extensions-bus".into())
+            .spawn(move || zbus::block_on(running.run(futures_lite::future::pending::<()>())))?;
+        let answers = Arc::new(Answers::default());
+        let extensions = Extensions::new(
+            outbox.clone(),
+            answers.clone(),
+            API_VERSIONS.to_vec(),
+            SANDBOX_LEAVES_OUT.map(String::from).to_vec(),
+        );
+        let session = zbus::block_on(
+            connection::Builder::session()
+                .serve_at(service::PATH, extensions)
+                .build(),
+        )?;
+        let buses = Buses::new(executor, session.clone());
+        let ops = Ops::new(outbox, Some(buses), answers);
+        let engine = Engine::new(RUNTIME, ops)?;
+        zbus::block_on(session.request_name(service::NAME))?;
+        engine
+    };
     loop {
         let timeout = engine
             .next_deadline()
             .map(|deadline| deadline.saturating_duration_since(Instant::now()))
             .map(|left| Timespec::try_from(left).expect("timers are near"));
-        let (woken, changed, jumped) = {
+        let (woken, changed, jumped, visual) = {
             let ops = engine.ops();
             let mut fds = vec![
                 PollFd::from_borrowed_fd(inbox.fd(), PollFlags::IN),
@@ -76,9 +91,17 @@ fn main() -> Result<(), Error> {
             if let Some(clock) = &ops.clock {
                 fds.push(PollFd::from_borrowed_fd(clock.fd(), PollFlags::IN));
             }
+            if let Some(socket) = &ops.graphics {
+                fds.push(PollFd::new(socket, PollFlags::IN));
+            }
             poll(&mut fds, timeout.as_ref())?;
             let ready = |index: usize| fds.get(index).is_some_and(|fd| !fd.revents().is_empty());
-            (ready(0), ready(1), ready(2))
+            (
+                ready(0),
+                ready(1),
+                ops.clock.is_some() && ready(2),
+                ops.graphics.is_some() && ready(fds.len() - 1),
+            )
         };
         let mut messages = Vec::new();
         if jumped && let Some(clock) = &engine.ops().clock {
@@ -92,6 +115,17 @@ fn main() -> Result<(), Error> {
                     .into_iter()
                     .map(|id| Message::Event(id, "null".into())),
             );
+        }
+        if visual {
+            let ops = engine.ops();
+            let mut buf = [0u8; 65536];
+            let socket = ops.graphics.as_ref().expect("polled");
+            while let Ok(n) = socket.recv(&mut buf) {
+                messages.push(Message::Event(
+                    ops.visuals,
+                    String::from_utf8(buf[..n].to_vec())?,
+                ));
+            }
         }
         if woken {
             messages.extend(inbox.drain());

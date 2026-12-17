@@ -1,4 +1,5 @@
-import { createMemo, type AppInfo } from "@lantharos/adler";
+import { act, controls } from "../../extensions/state.ts";
+import { createMemo, createEffect, symbol, type AppInfo } from "@lantharos/adler";
 
 import { t } from "../../../../../../app/i18n/index.ts";
 import type { Row } from "../apps.ts";
@@ -20,6 +21,10 @@ export function searchResults(installed: () => AppInfo[]) {
   const settings = new SettingsResults(closeStart);
   const windows = new WindowResults(closeStart);
   let indexed: AppInfo[] = [];
+  const providers = createMemo(() => JSON.stringify(controls()?.filter(item => item.kind === "search").map(item => item.control) ?? []));
+  createEffect(() => {
+    for (const control of JSON.parse(providers()) as number[]) act(control, "search", query().trim());
+  });
   const calculation = createMemo(() => calculate(query().trim()));
   return createMemo<Row[]>(() => {
     const text = query().trim();
@@ -41,6 +46,14 @@ export function searchResults(installed: () => AppInfo[]) {
     const items = found.map(({ item }) => item);
     const answer = calculation();
     if (answer) items.unshift(answer);
+    for (const provider of controls() ?? []) {
+      if (provider.kind !== "search" || provider.query !== text) continue;
+      provider.results.forEach((result, index) => items.push({
+        key: provider.extension + "/" + index, title: result.title, description: result.description ?? "",
+        icon: { src: result.icon ?? symbol("system-search"), symbolic: true },
+        activate() { act(provider.control, "activate", index); closeStart(); },
+      }));
+    }
     items.push(webItem(text, closeStart));
     const rows: Row[] = [{ kind: "group", title: t("gust-search-best-match") }];
     for (const [index, item] of items.entries()) {

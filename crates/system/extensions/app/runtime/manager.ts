@@ -1,3 +1,4 @@
+import { runSandboxedTurnedOffHelper } from '../sandbox/shell/launch.ts';
 import type { SettingValue } from '@luft/extension-api';
 
 import { runTurnedOffHelper } from '../api/v1/core/helper.ts';
@@ -153,7 +154,7 @@ export class ExtensionManager {
     const installed = this.installed.find(candidate => candidate.id === id);
     if (!installed || !hasManifest(installed) || !this.runs(installed)) return;
     if (installed.inShell) runTurnedOffHelper(installed.path, installed.manifest);
-    else this.services.desktop.sandbox.turnedOff(installed.path, installed.manifest);
+    else runSandboxedTurnedOffHelper(installed.path, installed.manifest);
   }
 
   private erase(id: string): void {
@@ -194,10 +195,10 @@ export class ExtensionManager {
     const disabled = this.store.disabled;
     for (const instance of this.instances.values()) {
       const wanted = !disabled.has(instance.id) && this.runs(instance.installed);
-      if (wanted && !instance.running) this.start(instance);
-      else if (!wanted && instance.running) instance.stop();
+      if (wanted && !instance.started) this.start(instance);
+      else if (!wanted && instance.started) instance.stop();
     }
-    this.crashes.running([...this.instances.values()].filter(instance => instance.running).map(instance => instance.id));
+    this.crashes.running([...this.instances.values()].filter(instance => instance.started).map(instance => instance.id));
     this.changed();
   }
 

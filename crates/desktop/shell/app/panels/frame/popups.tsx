@@ -1,3 +1,4 @@
+import { ExtensionPanel } from "../../extensions/views.tsx";
 import { withScheme } from "@lantharos/adler";
 
 import { center, NotificationCenter } from "../center.tsx";
@@ -21,6 +22,7 @@ function PanelOf(props: { element: string; place: () => PanelPlace }) {
       return (
         <>
           {() => privacy.shown() && <PrivacyPanel place={props.place()} />}
+          <ExtensionPanel place={props.place} />
           <PrintPanel place={props.place} />
         </>
       );

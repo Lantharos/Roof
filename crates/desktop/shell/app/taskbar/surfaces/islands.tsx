@@ -1,3 +1,4 @@
+import { trackBar } from "../../extensions/surfaces.ts";
 import { createMemo, createSignal, For, outputs, type LayerPlace, type Style } from "@lantharos/adler";
 
 import { MenuAnchor, type MenuAt } from "../../panels/quick/anchor.tsx";
@@ -45,6 +46,7 @@ function IslandLayer(props: { output: number; index: number; island: Island; box
   const edge = edgeOf(island.spot);
   const across = vertical(edge);
   const { metrics } = current;
+  trackBar(output, island.spot, edge, metrics.radius, () => hide.revealed() ? props.box() : undefined);
   const padding = (metrics.thickness - metrics.button) / 2;
   const [menuAt, setMenuAt] = createSignal<MenuAt | null>(null);
   const fallback: IslandBox = { spot: island.spot, edge, x: 0, y: 0, width: metrics.thickness, height: metrics.thickness };

@@ -1,3 +1,4 @@
+import { extensionTiles } from "../../extensions/tiles.tsx";
 import { createEffect, createMemo, createSignal, tw } from "@lantharos/adler";
 
 import { t } from "../../../../../../app/i18n/index.ts";
@@ -23,7 +24,8 @@ export const quick = createPanel();
 const [expanded, setExpanded] = createSignal<string | null>(null);
 createEffect(() => quick.shown() || setExpanded(null));
 
-const specs = tileSpecs();
+const builtIn = tileSpecs();
+const specs = createMemo<TileSpec[]>(() => [...builtIn, ...extensionTiles()]);
 
 function tileEntries(tile: TileSpec): MenuEntry[] {
   const entries: MenuEntry[] = [];
@@ -34,7 +36,7 @@ function tileEntries(tile: TileSpec): MenuEntry[] {
 
 function surfaceEntries(): MenuEntry[] {
   const entries: MenuEntry[] = [];
-  const addable = specs.filter((tile) => removed().has(tile.id) && tile.shown());
+  const addable = specs().filter((tile) => removed().has(tile.id) && tile.shown());
   if (addable.length > 0) {
     entries.push({ label: t("quick-settings-add"), children: () => addable.map((tile) => ({ label: tile.name(), run: () => restoreTile(tile.id) })) });
   }
@@ -46,14 +48,14 @@ export function QuickSettings(props: { place: PanelPlace }) {
   const [menuAt, setMenuAt] = createSignal<MenuAt | null>(null);
   const visible = createMemo(() => {
     const hidden = removed();
-    const byId = new Map(specs.map((tile) => [tile.id, tile]));
-    return ordered(specs.map((tile) => tile.id))
+    const byId = new Map(specs().map((tile) => [tile.id, tile]));
+    return ordered(specs().map((tile) => tile.id))
       .filter((id) => !hidden.has(id))
       .map((id) => byId.get(id)!)
       .filter((tile) => tile.shown());
   });
   const reorder = (ids: string[]) => {
-    const absent = ordered(specs.map((tile) => tile.id)).filter((id) => !ids.includes(id));
+    const absent = ordered(specs().map((tile) => tile.id)).filter((id) => !ids.includes(id));
     saveOrder([...ids, ...absent]);
   };
   const toggleMenu = (id: string) => setExpanded(expanded() === id ? null : id);

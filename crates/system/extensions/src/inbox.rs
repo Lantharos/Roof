@@ -4,15 +4,23 @@ use std::sync::{Arc, Mutex};
 use rustix::pipe::{PipeFlags, pipe_with};
 
 pub enum Message {
+    Graphics(std::os::unix::net::UnixDatagram),
     Reply(u64, String),
     Failed(u64, String),
     Event(u64, String),
     Service(u64, String),
 }
 
+#[derive(Default)]
+struct Queue {
+    messages: Vec<Message>,
+    bytes: usize,
+    lines: usize,
+}
+
 #[derive(Clone)]
 pub struct Outbox {
-    messages: Arc<Mutex<Vec<Message>>>,
+    messages: Arc<Mutex<Queue>>,
     wake: Arc<OwnedFd>,
 }
 
@@ -31,8 +39,24 @@ pub fn channel() -> rustix::io::Result<(Outbox, Inbox)> {
 }
 
 impl Outbox {
+    pub fn process_line(&self, id: u64, line: String) -> bool {
+        let mut queue = self.messages.lock().expect("never poisoned");
+        if queue.bytes + line.len() > 32 << 20 || queue.lines >= 4096 {
+            return false;
+        }
+        queue.bytes += line.len();
+        queue.lines += 1;
+        queue.messages.push(Message::Event(id, line));
+        let _ = rustix::io::write(&*self.wake, &[1]);
+        true
+    }
+
     pub fn send(&self, message: Message) {
-        self.messages.lock().expect("never poisoned").push(message);
+        self.messages
+            .lock()
+            .expect("never poisoned")
+            .messages
+            .push(message);
         let _ = rustix::io::write(&*self.wake, &[1]);
     }
 
@@ -52,6 +76,6 @@ impl Inbox {
     pub fn drain(&self) -> Vec<Message> {
         let mut buffer = [0u8; 256];
         while rustix::io::read(&self.woken, &mut buffer).is_ok_and(|read| read > 0) {}
-        std::mem::take(&mut *self.outbox.messages.lock().expect("never poisoned"))
+        std::mem::take(&mut *self.outbox.messages.lock().expect("never poisoned")).messages
     }
 }

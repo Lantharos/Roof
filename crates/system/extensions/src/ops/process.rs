@@ -1,5 +1,5 @@
 use std::collections::HashMap;
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::os::unix::process::ExitStatusExt;
 use std::process::{Command, Stdio};
 use std::sync::mpsc;
@@ -21,7 +21,7 @@ pub struct Spawn {
 
 struct Running {
     pid: Pid,
-    input: Option<mpsc::Sender<String>>,
+    input: Option<mpsc::SyncSender<String>>,
 }
 
 #[derive(Default)]
@@ -49,7 +49,7 @@ impl Processes {
             Err(error) => return outbox.answer(id, Err(error.to_string())),
         };
         let pid = Pid::from_child(&child);
-        let (sender, lines) = mpsc::channel::<String>();
+        let (sender, lines) = mpsc::sync_channel::<String>(512);
         let mut stdin = child.stdin.take().expect("piped");
         thread::spawn(move || {
             for line in lines {
@@ -65,9 +65,22 @@ impl Processes {
         let stdout = child.stdout.take().expect("piped");
         let events = outbox.clone();
         thread::spawn(move || {
-            for line in BufReader::new(stdout).lines() {
-                let Ok(line) = line else { break };
-                events.send(Message::Event(id, json!({ "line": line }).to_string()));
+            let mut reader = BufReader::new(stdout);
+            loop {
+                let mut line = String::new();
+                match reader.by_ref().take((8 << 20) + 1).read_line(&mut line) {
+                    Ok(0) => break,
+                    Ok(n) if n <= 8 << 20 => {
+                        let event =
+                            json!({ "line": line.trim_end_matches(['\r', '\n']) }).to_string();
+                        if events.process_line(id, event) {
+                            continue;
+                        }
+                    }
+                    _ => {}
+                }
+                let _ = child.kill();
+                break;
             }
             let status = child.wait().ok().and_then(|status| {
                 status
@@ -91,8 +104,9 @@ impl Processes {
             .running
             .get(&id)
             .and_then(|running| running.input.as_ref())
+            && input.try_send(line).is_err()
         {
-            let _ = input.send(line);
+            self.stop(id);
         }
     }
 

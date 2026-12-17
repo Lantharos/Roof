@@ -18,6 +18,7 @@ export class Scope {
       },
     };
     this.owned.add(thing);
+    if (this.closed) thing.dispose();
     return thing;
   }
 

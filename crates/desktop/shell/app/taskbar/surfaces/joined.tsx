@@ -1,4 +1,5 @@
-import { createMemo, createSignal, type Accessor, type LayerPlace, type Style } from "@lantharos/adler";
+import { trackBar } from "../../extensions/surfaces.ts";
+import { outputs, createMemo, createSignal, type Accessor, type LayerPlace, type Style } from "@lantharos/adler";
 
 import { palette } from "../../../../../../app/palette.ts";
 import { MenuAnchor, type MenuAt } from "../../panels/quick/anchor.tsx";
@@ -112,6 +113,17 @@ export function Frame(props: { current: TaskbarLayout; style: () => Style }) {
 function Bar(props: { output: number; current: TaskbarLayout; hide: AutoHide }) {
   const { output, current, hide } = props;
   const box = frameBox(current);
+  const { margin, thickness, radius } = current.metrics;
+  trackBar(output, "joined", current.edge, radius, () => {
+    const screen = outputs().find(item => item.id === output);
+    if (!screen || !hide.revealed()) return;
+    return {
+      x: current.edge === "right" ? screen.width - margin - thickness : margin,
+      y: current.edge === "bottom" ? screen.height - margin - thickness : margin,
+      width: current.vertical ? thickness : screen.width - 2 * margin,
+      height: current.vertical ? screen.height - 2 * margin : thickness,
+    };
+  });
   const blurred = current.settings.look === "glass" || current.settings.look === "accent";
   const slid = (): Style => ({
     width: "100%",

@@ -1,8 +1,12 @@
+import { graphics } from '../desktop/visuals.ts';
 import type { Manifest } from '@luft/extension-api';
 
 import { API_VERSIONS } from '../api/versions.ts';
 import type { ApiContext } from '../api/v1/core/context.ts';
 import type { Desktop } from '../desktop/desktop.ts';
+import { HostConnection } from "../sandbox/shell/connection.ts";
+import type { Api } from "../sandbox/shell/served.ts";
+import { grantedCapabilities } from "../api/v1/core/granted.ts";
 import { natives } from '../platform/native.ts';
 import { join, readText } from '../platform/files.ts';
 import type { Running } from '../platform/process.ts';
@@ -62,7 +66,9 @@ export class ExtensionInstance {
     return this.translations.has('extension-description') ? this.translations.t('extension-description') : this.manifest.description ?? '';
   }
 
-  get running(): boolean {
+  running = false;
+
+  get started(): boolean {
     return this.scope !== null;
   }
 
@@ -71,9 +77,11 @@ export class ExtensionInstance {
     const scope = this.scope = new Scope(error => this.services.failed(this.id, error));
     try {
       await this.services.desktopReady;
+      if (this.installed.inShell && this.manifest.permissions?.some(p => p === "wallpaper" || p === "screen-effects")) await graphics(scope);
       if (this.scope !== scope) return;
       if (this.installed.inShell) await this.runInShell(scope);
       else await this.runSandboxed(scope);
+      if (this.scope === scope) this.running = true;
     } catch (error) {
       if (this.scope !== scope) return;
       this.stop();
@@ -89,7 +97,10 @@ export class ExtensionInstance {
 
   private async runSandboxed(scope: Scope): Promise<void> {
     const context = this.context(scope);
-    await this.services.desktop.sandbox.start(context, scope.guard(error => this.services.failed(this.id, error)));
+    const api = API_VERSIONS[this.manifest.api](context) as unknown as Api;
+    const host = new HostConnection(api, context, new Set(grantedCapabilities(this.manifest)), error => this.services.failed(this.id, error));
+    scope.disposable(() => host.stop());
+    await host.start();
   }
 
   private context(scope: Scope): ApiContext {
@@ -118,6 +129,7 @@ export class ExtensionInstance {
   stop(): void {
     const scope = this.scope;
     this.scope = null;
+    this.running = false;
     scope?.dispose();
     this.stored.flush();
   }

@@ -1,3 +1,5 @@
+import { DesktopWidgets } from "./extensions/views.tsx";
+import { followExtensions } from "./extensions/state.ts";
 import { hideLayer, render } from "@lantharos/adler";
 
 import { followScheme } from "../../../../app/scheme.ts";
@@ -22,6 +24,7 @@ import { Taskbars } from "./taskbar/surfaces/bars.tsx";
 import { Titlebars } from "./titlebars/titlebar.tsx";
 
 followScheme(desktop);
+followExtensions();
 followRecent();
 bindShortcuts();
 bounceLaunches();
@@ -38,6 +41,7 @@ followCapture();
 hideLayer();
 render(() => (
   <view>
+    <DesktopWidgets />
     <Taskbars />
     <Titlebars />
     <Alerts />

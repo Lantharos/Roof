@@ -1,7 +1,7 @@
 import type { ChoiceOption, ListenPort, Manifest, Permission, SettingCondition, SettingDescription, SettingsPageId, SettingValue, ShortcutDescription, SliderRange } from '@luft/extension-api';
 import { parseLuftVersion } from '../system/luftVersion.ts';
 
-const ID = /^[A-Za-z][A-Za-z0-9_-]*(\.[A-Za-z][A-Za-z0-9_-]*){2,}$/;
+export const ID = /^[A-Za-z][A-Za-z0-9_-]*(\.[A-Za-z][A-Za-z0-9_-]*){2,}$/;
 const KEY = /^[a-z][a-z0-9-]*$/;
 const MESSAGE = /^[a-zA-Z][\w-]*$/;
 const HEX = /^#[0-9a-f]{6}$/i;

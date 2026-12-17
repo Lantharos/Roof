@@ -13,10 +13,10 @@ const rail = tw("absolute inset-x-0 top-2 h-1.5 rounded-full bg-fill-16");
 const bubble = tw("absolute px-[9px] py-1 rounded-full bg-bubble text-xs font-semibold text-ink starting:opacity-0");
 
 export interface SliderProps {
-  icon: () => string;
+  icon?: () => string;
   value: () => number;
   set: (value: number) => void;
-  toggle: () => void;
+  toggle?: () => void;
   menu?: { open: () => boolean; toggle: () => void };
 }
 
@@ -37,10 +37,10 @@ export function Slider(props: SliderProps) {
   };
   const left = () => shown() * width();
   return (
-    <view class="flex items-center">
-      <view style={iconButton} onClick={props.toggle}>
-        {() => <Glyph name={props.icon()} />}
-      </view>
+    <view class="flex grow items-center">
+      {props.icon && <view style={iconButton} onClick={props.toggle}>
+        {() => <Glyph name={props.icon!()} />}
+      </view>}
       <view class="grow p-2">
         <view
           class="relative w-full h-[22px]"
@@ -67,7 +67,7 @@ export function Slider(props: SliderProps) {
           </view>
         </view>
       ) : (
-        <view class="size-9" />
+        props.icon && <view class="size-9" />
       )}
     </view>
   );

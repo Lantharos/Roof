@@ -47,7 +47,10 @@ fn run(notifier: Notifier) -> Result<(), adler::Error> {
         .borrow_mut()
         .set_subscribe_callback(Some(Box::new(move |_, _, _| refresh())));
     context.borrow_mut().subscribe(
-        InterestMaskSet::SINK | InterestMaskSet::SOURCE | InterestMaskSet::SERVER,
+        InterestMaskSet::SINK_INPUT
+            | InterestMaskSet::SINK
+            | InterestMaskSet::SOURCE
+            | InterestMaskSet::SERVER,
         |_| {},
     );
     loop {
@@ -90,6 +93,9 @@ struct Devices {
     default_input: String,
     outputs: Option<Vec<Value>>,
     inputs: Option<Vec<Value>>,
+    monitor: Option<String>,
+    sink: Option<u32>,
+    playing: Option<Vec<u32>>,
 }
 
 fn device(name: Option<&str>, description: Option<&str>, volume: Volume, muted: bool) -> Value {
@@ -122,15 +128,36 @@ fn publish_devices(introspect: &Rc<Introspector>, notifier: Notifier) {
         let sinks_done = notifier.clone();
         let mut collected = Vec::new();
         lists.get_sink_info_list(move |result| match result {
-            ListResult::Item(sink) => collected.push(device(
-                sink.name.as_deref(),
-                sink.description.as_deref(),
-                sink.volume.avg(),
-                sink.mute,
-            )),
+            ListResult::Item(sink) => {
+                let mut devices = outputs.borrow_mut();
+                if sink.name.as_deref() == Some(devices.default_output.as_str()) && !sink.mute {
+                    devices.sink = Some(sink.index);
+                    devices.monitor = sink.monitor_source_name.as_deref().map(str::to_owned);
+                }
+                collected.push(device(
+                    sink.name.as_deref(),
+                    sink.description.as_deref(),
+                    sink.volume.avg(),
+                    sink.mute,
+                ));
+            }
             _ => {
                 outputs.borrow_mut().outputs = Some(std::mem::take(&mut collected));
                 finish(&outputs, &sinks_done);
+            }
+        });
+        let streams = Rc::clone(&devices);
+        let streams_done = notifier.clone();
+        let mut playing = Vec::new();
+        lists.get_sink_input_info_list(move |result| match result {
+            ListResult::Item(stream) => {
+                if !stream.corked && !stream.mute {
+                    playing.push(stream.sink);
+                }
+            }
+            _ => {
+                streams.borrow_mut().playing = Some(std::mem::take(&mut playing));
+                finish(&streams, &streams_done);
             }
         });
         let inputs = Rc::clone(&devices);
@@ -154,10 +181,13 @@ fn publish_devices(introspect: &Rc<Introspector>, notifier: Notifier) {
 
 fn finish(devices: &Rc<RefCell<Devices>>, notifier: &Notifier) {
     let devices = devices.borrow();
-    let (Some(outputs), Some(inputs)) = (&devices.outputs, &devices.inputs) else {
+    let (Some(outputs), Some(inputs), Some(playing)) =
+        (&devices.outputs, &devices.inputs, &devices.playing)
+    else {
         return;
     };
     let json = json!({
+        "monitor": devices.monitor.as_ref().filter(|_|devices.sink.is_some_and(|id|playing.contains(&id))),
         "output": devices.default_output,
         "input": devices.default_input,
         "outputs": outputs,

@@ -22,7 +22,13 @@ impl Engine {
             v8::V8::initialize_platform(v8::new_default_platform(0, false).make_shared());
             v8::V8::initialize();
         });
-        let mut isolate = v8::Isolate::new(v8::CreateParams::default());
+        let mut params = v8::CreateParams::default();
+        if ops.isolated() {
+            params = params
+                .heap_limits(0, 192 << 20)
+                .set_code_range_size_in_bytes(64 << 20);
+        }
+        let mut isolate = v8::Isolate::new(params);
         isolate.set_microtasks_policy(v8::MicrotasksPolicy::Explicit);
         isolate.set_slot(ops);
         isolate.set_slot(Timers::default());
@@ -69,6 +75,10 @@ impl Engine {
 
     pub fn receive(&mut self, message: Message) -> Result<(), Error> {
         let (kind, id, json) = match message {
+            Message::Graphics(socket) => {
+                self.ops().graphics = Some(socket);
+                ("event", self.ops().visuals, r#"{"connected":true}"#.into())
+            }
             Message::Reply(id, json) => ("reply", id, json),
             Message::Failed(id, error) => ("failed", id, serde_json::to_string(&error)?),
             Message::Event(id, json) => ("event", id, json),

@@ -7,9 +7,10 @@ use std::path::Path;
 use part::Part;
 use rustix::process::{WaitOptions, wait};
 
-const DESKTOP: [&str; 8] = [
+const DESKTOP: [&str; 9] = [
     "wallpaper",
     "shell",
+    "roof-extensions",
     "keyboard",
     "guard",
     "notices",

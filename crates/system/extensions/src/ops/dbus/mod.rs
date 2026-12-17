@@ -115,32 +115,48 @@ impl Buses {
 }
 
 async fn send(connection: &Connection, call: Call) -> Result<String, String> {
-    let body = convert::arguments(&call.signature, &call.args)?
-        .build()
-        .map_err(|error| error.to_string())?;
+    let body = if call.args.is_empty() && call.signature.is_empty() {
+        None
+    } else {
+        Some(
+            convert::arguments(&call.signature, &call.args)?
+                .build()
+                .map_err(|error| error.to_string())?,
+        )
+    };
     let timeout = call
         .timeout
         .map_or(DEFAULT_TIMEOUT, Duration::from_secs_f64);
     let answered = async {
         if call.interactive {
             let proxy = Proxy::new(connection, call.destination, call.path, call.interface).await?;
-            proxy
-                .call_with_flags::<_, _, ()>(
-                    call.method,
-                    MethodFlags::ALLOW_INTERACTIVE_AUTH,
-                    &body,
-                )
-                .await?;
+            if let Some(body) = body {
+                proxy
+                    .call_with_flags::<_, _, ()>(
+                        call.method,
+                        MethodFlags::ALLOW_INTERACTIVE_AUTH,
+                        &body,
+                    )
+                    .await?;
+            } else {
+                proxy
+                    .call_with_flags::<_, _, ()>(
+                        call.method,
+                        MethodFlags::ALLOW_INTERACTIVE_AUTH,
+                        &(),
+                    )
+                    .await?;
+            }
             return Ok(json!([]));
         }
-        let reply = if call.args.is_empty() {
+        let reply = if let Some(body) = body {
             connection
                 .call_method(
                     Some(call.destination),
                     call.path,
                     Some(call.interface),
                     call.method,
-                    &(),
+                    &body,
                 )
                 .await?
         } else {
@@ -150,7 +166,7 @@ async fn send(connection: &Connection, call: Call) -> Result<String, String> {
                     call.path,
                     Some(call.interface),
                     call.method,
-                    &body,
+                    &(),
                 )
                 .await?
         };

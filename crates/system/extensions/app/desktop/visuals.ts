@@ -1,0 +1,383 @@
+import { state, watch } from './state.ts';
+import type { Layer, LayerOptions, Rect } from '@luft/extension-api';
+import { shader } from './graphics/shader.ts';
+import type { DesktopPointerEvent, Disposable, PointerFollowOptions, Sprite, SpriteOptions, SpritePlace, SpriteSheet, Sprites, SurfaceDisplay, Wallpaper } from '@luft/extension-api';
+import { confinedPath, reachableFolders } from '../api/v1/core/confined.ts';
+import type { ApiContext } from '../api/v1/core/context.ts';
+import { after, command, stream, sync } from '../platform/native.ts';
+
+interface Graphic {
+  id: number;
+  sheet: number;
+  display: number;
+  rect: number[];
+  uv: number[];
+  opacity: number;
+  lifted: boolean;
+  spin: number[];
+  pressable: boolean;
+}
+
+interface Input extends Omit<DesktopPointerEvent, 'sprite'> { sprite: number }
+interface Update { program?: number; error?: string;  connected?: boolean; screens?: SurfaceDisplay[]; time?: number; pointer?: Input }
+const send = (batch: object) => command('visual', 0, batch);
+const changes = new Set<() => void>();
+const frames = new Set<(time: number) => void>();
+type Follow = PointerFollowOptions & { inside: Set<number>; owner: ApiContext };
+const pointers = new Set<Follow>();
+const handlers = new Map<number, { owner: ApiContext; input(event: Input): void }>();
+const regions = () => send({ areas: [...pointers].flatMap(p => p.areas) });
+const placed = new Map<number, Graphic>();
+const sprites = new Map<number, Sprite>();
+const sheets = new Map<number, string>();
+const dirty = new Set<number>();
+let screens: SurfaceDisplay[] = [];
+let next = 0;
+let scheduled = 0;
+let pending = false;
+let subscribers = 0;
+let ready = Promise.withResolvers<void>();
+
+export function graphics(scope: ApiContext['scope']) {
+  if (++subscribers === 1) send({ listen: true });
+  scope.disposable(() => {
+    if (--subscribers) return;
+    send({ listen: false });
+    screens = [];
+    ready.resolve();
+    ready = Promise.withResolvers<void>();
+  });
+  return ready.promise;
+}
+
+function paint() {
+  scheduled = 0;
+  const frame = !pending && frames.size > 0;
+  const sprites: Graphic[] = [];
+  const remove: number[] = [];
+  for (const id of dirty) {
+    const current = placed.get(id);
+    if (current) sprites.push(current);
+    else remove.push(id);
+  }
+  dirty.clear();
+  if (frame || sprites.length || remove.length) send({ frame, sprites, remove });
+  pending ||= frame;
+}
+
+function schedule(id?: number) {
+  if (id !== undefined) dirty.add(id);
+  scheduled ||= after(0, paint);
+}
+
+let lastTaskbar = '';
+function taskbars() {
+  if (!state()) return;
+  lastTaskbar = JSON.stringify(state().taskbar);
+  screens = screens.map(screen => ({ ...screen, taskbar: state().taskbar.filter(part => part.output === screen.id) }));
+}
+watch(() => {
+  if (!screens.length || JSON.stringify(state().taskbar) === lastTaskbar) return;
+  taskbars();
+  for (const change of [...changes]) change();
+});
+
+function update({ program, error, connected, screens: layout, time, pointer }: Update) {
+  if (program) programs.get(program)?.compiled(error);
+  if (connected) {
+    pending = false;
+    regions();
+    for (const layer of programs.values()) layer.reconnect();
+    send({ listen: subscribers > 0, sheets: [...sheets] });
+    for (const id of placed.keys()) schedule(id);
+    if (frames.size) schedule();
+  }
+  if (subscribers && layout?.length) {
+    screens = layout;
+    taskbars();
+    ready.resolve();
+    for (const change of [...changes]) change();
+  }
+  if (time !== undefined) {
+    pending = false;
+    for (const step of [...frames]) step(time);
+    if (frames.size) schedule();
+  }
+  if (pointer) {
+    const handler = handlers.get(pointer.sprite);
+    handler?.input(pointer);
+    for (const follow of pointers) {
+      const own = handler?.owner === follow.owner;
+      const inside = pointer.phase !== 'gone' && (!handler || own) && follow.areas.some(a => a.display === pointer.display &&
+        pointer.x >= a.x && pointer.y >= a.y && pointer.x < a.x + a.width && pointer.y < a.y + a.height);
+      if (inside) {
+        follow.inside.add(pointer.id);
+        follow.onPointer({ ...pointer, sprite: own ? sprites.get(pointer.sprite)! : null });
+        if (pointer.kind === 'touch' && pointer.phase === 'up') follow.inside.delete(pointer.id);
+      } else if (follow.inside.delete(pointer.id)) follow.onPointer({ ...pointer, phase: 'gone', sprite: null });
+    }
+  }
+}
+
+stream('graphics', null, value => update(value as Update));
+
+function collection(context: ApiContext): Sprites {
+  let lifted = false;
+  const loaded = new Map<SpriteSheet, number>();
+  const children = new Set<Disposable>();
+  function own(dispose: () => void) {
+    const handle = { dispose() { if (children.delete(handle)) dispose(); } };
+    children.add(handle);
+    return handle;
+  }
+  function add(options: SpriteOptions): Sprite {
+    const { sheet, height, pivot = [0.5, 1] } = options;
+    const source = loaded.get(sheet);
+    if (!source) throw new Error('Unknown sprite sheet');
+    const id = ++next;
+    const handle = own(() => { placed.delete(id); sprites.delete(id); handlers.delete(id); changes.delete(reposition); schedule(id); });
+    let last: SpritePlace | undefined;
+    const sprite: Sprite = {
+      ...handle,
+      describe(label) { send({ label: [id, label] }); },
+      sizeOn(display) {
+        const scale = screens.find(s => s.index === display)!.scale;
+        return options.smooth ? height : Math.max(1, Math.round(height * scale / sheet.cell)) * sheet.cell / scale;
+      },
+      place(place) {
+        if (!children.has(handle)) return;
+        last = place;
+        const { display, x, y, frame, flipped, on, opacity = 1, scaleX = 1, scaleY = 1, rotation = 0 } = place;
+        const size = sprite.sizeOn(display);
+        const w = size * scaleX, h = size * scaleY;
+        const window = on ? screens.find(s => s.index === display)?.windows.find(w => w.id === on) : undefined;
+        const { columns, rows } = sheet;
+        const angle = rotation * Math.PI / 180;
+        const c = Math.cos(angle), s = Math.sin(angle);
+        const dx = (0.5 - pivot[0]) * w, dy = (0.5 - pivot[1]) * h;
+        const rect = [x + (window?.x ?? 0) + dx * c - dy * s - w / 2, y + (window?.y ?? 0) + dy * c + dx * s - h / 2, w, h];
+        const uv = [(frame % columns + Number(!!flipped)) / columns, Math.floor(frame / columns) / rows, (flipped ? -1 : 1) / columns, 1 / rows];
+        placed.set(id, { id, sheet: source, display, rect, uv, opacity, lifted, spin: [c, s], pressable: !!(options.pressable || options.onClick || options.onPicked) });
+        schedule(id);
+      },
+    };
+    sprites.set(id, sprite);
+    const reposition = () => { if (last) sprite.place(last); };
+    changes.add(reposition);
+    let down: Input | undefined;
+    let carried = false;
+    handlers.set(id, { owner: context, input: context.scope.guard(event => {
+      if (options.smooth || !last) return;
+      if (event.phase === 'down') { down = event; return; }
+      if (!down || event.id !== down.id) return;
+      if (!carried && options.onPicked && Math.hypot(event.x - down.x, event.y - down.y) > 5) {
+        carried = true;
+        options.onPicked();
+      }
+      if (carried) {
+        const point = { display: event.display, x: event.x, y: event.y + sprite.sizeOn(event.display) / 2 };
+        sprite.place({ ...last, ...point, on: undefined });
+        placed.get(id)!.lifted = event.phase !== 'up' || lifted;
+        if (event.phase === 'up') options.onDropped?.(point);
+        else options.onCarried?.(point);
+      } else if (event.phase === 'up' && options.onClick) context.fromPerson(options.onClick)();
+      if (event.phase === 'up') { down = undefined; carried = false; }
+    }) });
+    return sprite;
+  }
+  return {
+    ...context.scope.disposable(() => {
+      for (const child of children) child.dispose();
+      send({ forget: [...loaded.values()] });
+      for (const id of loaded.values()) sheets.delete(id);
+      loaded.clear();
+    }),
+    loadSheet({ path, cell }) {
+      const file = confinedPath(reachableFolders(context), path);
+      const [width, height] = sync<[number, number]>('sheetSize', file);
+      if (!Number.isInteger(cell) || cell <= 0 || width % cell || height % cell || !width || !height || width * height > 8388608) throw new Error('Invalid sprite dimensions');
+      const sheet = { columns: width / cell, rows: height / cell, cell };
+      const id = ++next;
+      loaded.set(sheet, id);
+      sheets.set(id, file);
+      send({ sheets: [[id, file]] });
+      return sheet;
+    },
+    add,
+    lift(value) {
+      lifted = value;
+      for (const graphic of placed.values()) if ([...loaded.values()].includes(graphic.sheet)) {
+        graphic.lifted = lifted;
+        schedule(graphic.id);
+      }
+    },
+    onFrame(step) {
+      let last: number | undefined;
+      const callback = (time: number) => {
+        const elapsed = last === undefined ? 0 : time - last;
+        last = time;
+        if (!context.scope.run(() => step(elapsed))) handle.dispose();
+      };
+      const handle = own(() => frames.delete(callback));
+      frames.add(callback);
+      schedule();
+      return handle;
+    },
+  };
+}
+
+export function wallpaper(context: ApiContext): Wallpaper {
+  return {
+    get surfaces() { return screens; },
+    onSurfacesChanged(changed) {
+      const listener = context.scope.guard(changed);
+      changes.add(listener);
+      return context.scope.disposable(() => changes.delete(listener));
+    },
+    addSprites: () => collection(context),
+    followPointer(options) {
+      const follow = { ...options, owner: context, inside: new Set<number>(), onPointer: context.scope.guard(options.onPointer) };
+      pointers.add(follow);
+      regions();
+      return { ...context.scope.disposable(() => { pointers.delete(follow); regions(); }), setAreas(areas) { follow.areas = areas; regions(); } };
+    },
+    addLayer: options => addLayer(context, options),
+  };
+}
+
+const programs = new Map<number, { compiled(error?: string): void; reconnect(): void }>();
+
+function addLayer(context: ApiContext, options: LayerOptions): Layer {
+  const id = ++next;
+  let active = false;
+  let compiled = false;
+  let requested = false;
+  let previous: number | undefined;
+  const above = options.depth !== 'below-windows';
+  type Atlas = { file: string; pictures: number[]; count: number; grid: [number,number]; id: number; name: string };
+  let atlas: Atlas | undefined;
+  function forget() {
+    if (!atlas) return;
+    sheets.delete(atlas.id);
+    send({ forget: [atlas.id] });
+    command('dropAtlas', atlas.id);
+    atlas = undefined;
+  }
+  const names = options.atlases ?? [];
+  const texture = names.length ? 'layout(set=0,binding=0) uniform texture2D roof_picture;\nlayout(set=0,binding=1) uniform sampler roof_sampler;\n' : '';
+  const fields = names.map(name => `uniform vec2 ${name}_grid; uniform float ${name}_count; uniform vec4 ${name}_pictures[8];`).join('\n');
+  const declarations = (options.declarations ?? '').replace(/texture2D\(\w+,/g, 'texture(sampler2D(roof_picture, roof_sampler),');
+  const program = shader('uniform vec2 layer_size;\nuniform vec4 layer_area;\n' + texture + fields + '\n' + declarations,
+    'vec2 layer_position = layer_area.xy + roof_uv * layer_area.zw;\nvec4 layer_color = vec4(0.0);\n{\n' + options.shader + '\n}\nroof_out = layer_color;');
+  function reshape() {
+    return screens.filter(s => !s.fullscreen).flatMap(screen => {
+      const { index, primary, width, height, windows } = screen;
+      const area = options.area ? options.area(screen) : { x: 0, y: 0, width, height };
+      const areas: readonly Rect[] = !area ? [] : Array.isArray(area) ? area : [area as Rect];
+      return areas.map(({ x, y, width: w, height: h }, part) => {
+        const rect = [x, y, w, h];
+        const buffer = program.buffer();
+        buffer.uniform('layer_size', width, height);
+        buffer.uniform('layer_area', ...rect);
+        if (atlas) {
+          buffer.uniform(atlas.name + '_grid', ...atlas.grid);
+          buffer.uniform(atlas.name + '_count', atlas.count);
+          buffer.uniformArray(atlas.name + '_pictures', 4, atlas.pictures);
+        }
+        const taskbarOutlines = state().taskbar.filter(part => part.output === screen.id);
+        return { index, primary, width, height, windows, taskbar: taskbarOutlines[0] ?? null, taskbarOutlines, part, rect, ...buffer };
+      });
+    });
+  }
+  let displays: ReturnType<typeof reshape> = [];
+  const draw = context.scope.guard((time: number) => {
+    const elapsed = previous === undefined ? 0 : Math.min(0.1, time - previous);
+    previous = time;
+    options.frame({ time, elapsed, displays });
+    if (active) send({ layers: [[id, displays.map(({ index, rect, data }) => ({ display: index, atlas: atlas?.id, above, rect, data }))]] });
+  });
+  function syncLayer() {
+    frames.delete(draw);
+    if (!active || !displays.length) {
+      previous = undefined;
+      send({ layers: [[id, []]] });
+    } else if (compiled) {
+      frames.add(draw);
+      schedule();
+    } else if (!requested) {
+      requested = true;
+      send({ program: [id, program.source] });
+    }
+  }
+  const resize = context.scope.guard(() => {
+    if (active) { displays = reshape(); syncLayer(); }
+  });
+  programs.set(id, {
+    compiled: context.scope.guard(error => {
+      if (error) throw new Error(error);
+      compiled = true;
+      syncLayer();
+    }),
+    reconnect() { compiled = requested = false; syncLayer(); },
+  });
+  changes.add(resize);
+  const layer: Layer = {
+    ...context.scope.disposable(() => {
+      active = false;
+      frames.delete(draw);
+      changes.delete(resize);
+      programs.delete(id);
+      forget();
+      if (requested) send({ unload: [id] });
+    }),
+    get active() { return active; },
+    set active(value) {
+      if (value === active) return;
+      active = value;
+      displays = value ? reshape() : [];
+      syncLayer();
+    },
+    reshape: resize,
+    setPictures(name, paths) {
+      if (!names.includes(name)) throw new Error('Unknown atlas ' + name);
+      forget();
+      if (!paths.length) return 0;
+      const id = ++next;
+      const files = paths.map(path => confinedPath(reachableFolders(context), path));
+      atlas = { ...sync<Omit<Atlas, 'id' | 'name'>>('atlas', [id, files]), name, id };
+      sheets.set(id, atlas.file);
+      send({ sheets: [[id, atlas.file]] });
+      resize();
+      return atlas.count;
+    },
+  };
+  layer.active = options.active ?? true;
+  return layer;
+}
+
+export function graphicsProgram(context: ApiContext, source: string, ready: (error?: string) => void) {
+  const id = ++next;
+  const reconnect = () => send({ program: [id, source] });
+  programs.set(id, { reconnect, compiled: context.scope.guard(ready) });
+  reconnect();
+  return {
+    id,
+    draw: (parts: object[]) => send({ layers: [[id, parts]] }),
+    dispose() { programs.delete(id); send({ unload: [id] }); },
+  };
+}
+
+export function graphicUpdates(repaint: (time: number) => void) {
+  const repaintOnce = () => {
+    frames.delete(repaint);
+    frames.add(repaint);
+    schedule();
+  };
+  changes.add(repaintOnce);
+  return {
+    repaintOnce,
+    pause() { frames.delete(repaint); },
+    dispose() { changes.delete(repaintOnce); frames.delete(repaint); },
+    get screens() { return screens; },
+  };
+}

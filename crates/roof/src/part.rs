@@ -55,7 +55,11 @@ impl Part {
             "roof: {} stopped, so it's starting again",
             self.program.display()
         );
-        self.child = Command::new(&self.program).args(self.args).spawn()?;
+        let mut command = Command::new(&self.program);
+        if self.program.ends_with("roof-extensions") {
+            command.env("ROOF_EXTENSIONS_RESTARTED", "1");
+        }
+        self.child = command.args(self.args).spawn()?;
         Ok(true)
     }
 }

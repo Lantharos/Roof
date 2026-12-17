@@ -12,7 +12,7 @@ export function settingsApi({ values, scope }: ApiContext): Settings {
   };
 }
 
-function timer(scope: ApiContext['scope'], milliseconds: number, callback: () => void, repeat: boolean): Disposable {
+export function timer(scope: ApiContext['scope'], milliseconds: number, callback: () => void, repeat: boolean): Disposable {
   let id = 0;
   const handle = scope.disposable(() => cancel(id));
   const arm = () => {

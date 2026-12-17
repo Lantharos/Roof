@@ -1,3 +1,4 @@
+import { Elements } from "../extensions/views.tsx";
 import { withScheme, type Child } from "@lantharos/adler";
 
 import { Apps, StartButton, type Slot } from "./dock/dock.tsx";
@@ -26,9 +27,10 @@ export function Anchored(props: { slot: Slot; element: string; children: Child }
   );
 }
 
-function TrayElement(props: { vertical: boolean }) {
+function TrayElement(props: { vertical: boolean; output: number }) {
   return (
     <view style={() => ({ direction: props.vertical ? "column" : "row", align: "center", ...statusHalo() })}>
+      <Elements output={props.output} />
       <Privacy />
       <PrintIndicator />
       <Recording />
@@ -52,7 +54,7 @@ export function Element(props: { name: string; slot: Slot; vertical: boolean }) 
     case "tray":
       return (
         <Anchored slot={slot} element="tray">
-          <TrayElement vertical={vertical} />
+          <TrayElement output={slot.output} vertical={vertical} />
         </Anchored>
       );
     case "status":

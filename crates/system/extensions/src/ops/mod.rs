@@ -1,8 +1,11 @@
+mod atlas;
 mod clock;
 pub mod dbus;
 pub mod dconf;
 mod files;
+mod levels;
 mod process;
+pub mod sound;
 mod translations;
 mod watch;
 
@@ -23,8 +26,13 @@ use translations::Translations;
 use watch::FileWatches;
 
 pub struct Ops {
+    pub graphics: Option<std::os::unix::net::UnixDatagram>,
+    pub visuals: u64,
     outbox: Outbox,
-    buses: Buses,
+    buses: Option<Buses>,
+    sounds: sound::Sounds,
+    levels: levels::Levels,
+    atlases: atlas::Atlases,
     processes: Processes,
     translations: Translations,
     answers: Arc<Answers>,
@@ -42,10 +50,18 @@ fn done(result: Result<(), String>) -> Result<String, String> {
 }
 
 impl Ops {
-    pub fn new(outbox: Outbox, buses: Buses, answers: Arc<Answers>) -> Self {
+    pub fn isolated(&self) -> bool {
+        self.buses.is_none()
+    }
+    pub fn new(outbox: Outbox, buses: Option<Buses>, answers: Arc<Answers>) -> Self {
         Self {
             outbox,
             buses,
+            graphics: None,
+            visuals: 0,
+            sounds: sound::Sounds::default(),
+            levels: Default::default(),
+            atlases: Default::default(),
             processes: Processes::default(),
             translations: Translations::default(),
             answers,
@@ -57,6 +73,38 @@ impl Ops {
 
     pub fn sync(&mut self, op: &str, json: &str) -> Result<String, String> {
         let answer = match op {
+            "atlas" if self.buses.is_some() => {
+                let (id, paths) = parse(json)?;
+                self.atlases.pack(id, paths).map_err(|e| e.to_string())?
+            }
+            "checkShader" if self.buses.is_some() => {
+                let source = parse::<String>(json)?;
+                let result = naga::front::glsl::Frontend::default().parse(
+                    &naga::front::glsl::Options::from(naga::ShaderStage::Fragment),
+                    &source,
+                );
+                match result {
+                    Err(e) => Value::String(e.emit_to_string(&source)),
+                    Ok(module) => {
+                        let mut validator = naga::valid::Validator::new(
+                            naga::valid::ValidationFlags::all(),
+                            naga::valid::Capabilities::empty(),
+                        );
+                        serde_json::json!(validator.validate(&module).err().map(|e| e.to_string()))
+                    }
+                }
+            }
+            "sheetSize" if self.buses.is_some() => {
+                let mut header = [0u8; 24];
+                let mut file =
+                    std::fs::File::open(parse::<String>(json)?).map_err(|e| e.to_string())?;
+                std::io::Read::read_exact(&mut file, &mut header).map_err(|e| e.to_string())?;
+                if !header.starts_with(b"\x89PNG\r\n\x1a\n") {
+                    return Err("expected a PNG sheet".into());
+                }
+                let parts = header.as_chunks::<4>().0;
+                serde_json::json!([u32::from_be_bytes(parts[4]), u32::from_be_bytes(parts[5])])
+            }
             "sandboxLeavesOut" => serde_json::json!(crate::SANDBOX_LEAVES_OUT),
             "turnedOff" => {
                 let (name, kind): (String, String) = parse(json)?;
@@ -68,6 +116,22 @@ impl Ops {
                 };
                 serde_json::json!([title, body])
             }
+            "busName" => Value::from(
+                self.buses
+                    .as_ref()
+                    .ok_or("no desktop bus")?
+                    .session()
+                    .unique_name()
+                    .ok_or("no connection")?
+                    .as_str()
+                    .to_owned(),
+            ),
+            "executable" => Value::from(
+                env::current_exe()
+                    .map_err(|e| e.to_string())?
+                    .to_string_lossy()
+                    .into_owned(),
+            ),
             "read" => files::read(&parse::<String>(json)?),
             "toml" => files::toml(&parse::<String>(json)?),
             "kind" => files::kind(&parse::<String>(json)?),
@@ -137,6 +201,66 @@ impl Ops {
 
     fn dispatch(&mut self, op: &str, id: u64, json: &str) -> Result<(), String> {
         match op {
+            "spectrum" if self.buses.is_some() => {
+                let (source, bands) = parse(json)?;
+                self.levels.start(id, source, bands, self.outbox.clone());
+            }
+            "dropAtlas" => self.atlases.forget(id),
+            "silence" => self.levels.stop(id),
+            "graphics" if self.buses.is_some() => self.visuals = id,
+            "visual" if self.buses.is_some() => {
+                if let Some(socket) = &self.graphics {
+                    socket.send(json.as_bytes()).map_err(|e| e.to_string())?;
+                }
+            }
+            "play" if self.buses.is_some() => {
+                self.sounds.start(id, parse(json)?, self.outbox.clone())?
+            }
+            "volume" => self.sounds.volume(id, parse(json)?),
+            "ended" => self.sounds.end(id),
+            "samples" if self.buses.is_some() => {
+                let (generation, files): (u64, sound::Files) = parse(json)?;
+                let shared = self.answers.clone();
+                let outbox = self.outbox.clone();
+                thread::spawn(move || {
+                    let result = match sound::samples(files) {
+                        Ok(samples) => {
+                            let mut input = shared.input.lock().expect("never poisoned");
+                            if input.generation == generation {
+                                input.clips = samples;
+                            }
+                            Value::Null
+                        }
+                        Err(path) => Value::String(path),
+                    };
+                    outbox.answer(id, Ok(result.to_string()));
+                });
+            }
+            "levels" if self.buses.is_some() => {
+                let (generation, keys, clicks, clear): (u64, f64, f64, bool) = parse(json)?;
+                let mut input = self.answers.input.lock().expect("never poisoned");
+                input.generation = generation;
+                input.keys = keys;
+                input.clicks = clicks;
+                if clear {
+                    input.clips.clear();
+                }
+            }
+            "incoming" if self.buses.is_none() => crate::sandbox::incoming(self.outbox.clone(), id),
+            "outgoing" if self.buses.is_none() => println!("{json}"),
+            "quit" if self.buses.is_none() => std::process::exit(0),
+            "pick" if self.buses.is_some() => {
+                let (paths, data, kind) = parse(json)?;
+                let outbox = self.outbox.clone();
+                thread::spawn(move || {
+                    outbox.answer(
+                        id,
+                        files::pick(paths, data, kind)
+                            .map(|v| serde_json::json!(v).to_string())
+                            .map_err(|e| e.to_string()),
+                    );
+                });
+            }
             "write" => {
                 let (path, text): (String, String) = parse(json)?;
                 let outbox = self.outbox.clone();
@@ -147,9 +271,19 @@ impl Ops {
                     );
                 });
             }
-            "call" => self.buses.call(&self.outbox, id, parse(json)?),
-            "watch" => self.buses.watch(&self.outbox, id, parse(json)?),
-            "unwatch" => self.buses.unwatch(id),
+            "call" => {
+                self.buses
+                    .as_mut()
+                    .ok_or("no desktop bus")?
+                    .call(&self.outbox, id, parse(json)?)
+            }
+            "watch" => {
+                self.buses
+                    .as_mut()
+                    .ok_or("no desktop bus")?
+                    .watch(&self.outbox, id, parse(json)?)
+            }
+            "unwatch" => self.buses.as_mut().ok_or("no desktop bus")?.unwatch(id),
             "spawn" => self.processes.spawn(&self.outbox, id, parse(json)?),
             "input" => self.processes.write(id, parse(json)?),
             "closeInput" => self.processes.close(id),
@@ -166,22 +300,25 @@ impl Ops {
             "writeDconf" => {
                 let (key, value): (String, Value) = parse(json)?;
                 let change = dconf::change(&key, &value)?;
-                let connection = self.buses.session();
+                let connection = self.buses.as_mut().ok_or("no desktop bus")?.session();
                 let outbox = self.outbox.clone();
-                self.buses.spawn(async move {
-                    let written = connection
-                        .call_method(
-                            Some("ca.desrt.dconf"),
-                            "/ca/desrt/dconf/Writer/user",
-                            Some("ca.desrt.dconf.Writer"),
-                            "Change",
-                            &(change.as_slice()),
-                        )
-                        .await
-                        .map(|_| "null".to_owned())
-                        .map_err(|error| error.to_string());
-                    outbox.answer(id, written);
-                });
+                self.buses
+                    .as_mut()
+                    .ok_or("no desktop bus")?
+                    .spawn(async move {
+                        let written = connection
+                            .call_method(
+                                Some("ca.desrt.dconf"),
+                                "/ca/desrt/dconf/Writer/user",
+                                Some("ca.desrt.dconf.Writer"),
+                                "Change",
+                                &(change.as_slice()),
+                            )
+                            .await
+                            .map(|_| "null".to_owned())
+                            .map_err(|error| error.to_string());
+                        outbox.answer(id, written);
+                    });
             }
             "answer" => {
                 let answered: Value = parse(json)?;
@@ -193,12 +330,15 @@ impl Ops {
             }
             "emit" => {
                 let signal: Value = parse(json)?;
-                let connection = self.buses.session();
-                self.buses.spawn(async move {
-                    if let Err(error) = service::emit(&connection, &signal).await {
-                        eprintln!("roof-extensions: {signal} wasn't announced: {error}");
-                    }
-                });
+                let connection = self.buses.as_mut().ok_or("no desktop bus")?.session();
+                self.buses
+                    .as_mut()
+                    .ok_or("no desktop bus")?
+                    .spawn(async move {
+                        if let Err(error) = service::emit(&connection, &signal).await {
+                            eprintln!("roof-extensions: {signal} wasn't announced: {error}");
+                        }
+                    });
             }
             _ => return Err(format!("{op} isn't something the runtime offers")),
         }

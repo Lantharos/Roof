@@ -31,6 +31,7 @@ const same = (one: unknown, other: unknown) => JSON.stringify(one) === JSON.stri
 
 export class ExtensionStore {
   private state: Keys;
+  private readonly saving = new Set<keyof Keys>();
   private readonly listeners = { values: new Set<(id: string) => void>(), states: new Set<() => void>(), shortcuts: new Set<() => void>() };
 
   constructor() {
@@ -45,7 +46,9 @@ export class ExtensionStore {
 
   private reread(): void {
     const previous = this.state;
-    this.state = this.read();
+    const current = this.read();
+    for (const key of this.saving) Object.assign(current, { [key]: previous[key] });
+    this.state = current;
     this.announce(previous);
   }
 
@@ -60,8 +63,19 @@ export class ExtensionStore {
   private write<Key extends keyof Keys>(key: Key, value: Keys[Key]): void {
     const previous = this.state;
     this.state = { ...this.state, [key]: value };
-    void writeKey(key, value).catch(error => console.warn(`${key} couldn't be saved: ${(error as Error).message}`));
+    if (!this.saving.has(key)) void this.save(key);
     this.announce(previous);
+  }
+
+  private async save(key: keyof Keys): Promise<void> {
+    this.saving.add(key);
+    let value;
+    do {
+      value = this.state[key];
+      await writeKey(key, value).catch(error => console.warn(`${key} couldn't be saved: ${(error as Error).message}`));
+    } while (value !== this.state[key]);
+    this.saving.delete(key);
+    this.reread();
   }
 
   watchValues(changed: (id: string) => void): () => void {
@@ -80,7 +94,7 @@ export class ExtensionStore {
   }
 
   get shortcutChoices(): ShortcutChoices {
-    return structuredClone(this.state[SHORTCUTS]);
+    return { ...this.state[SHORTCUTS] };
   }
 
   setShortcut(id: string, key: string, accelerators: string[] | null): void {

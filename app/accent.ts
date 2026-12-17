@@ -10,7 +10,7 @@ interface Appearance {
 
 type Rgb = [number, number, number];
 
-const appearance = feed<Appearance>("appearance");
+export const appearance = feed<Appearance>("appearance");
 const WHITE: Rgb = [255, 255, 255];
 const INK: Rgb = [27, 27, 31];
 const SOLID_TILE = [0.86, 0.92, 0.97];

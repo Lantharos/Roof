@@ -128,18 +128,16 @@ pub fn copy(from: &str, to: &str) -> Result<(), String> {
 pub fn write_whole(path: &str, contents: &[u8]) -> Result<(), String> {
     let path = Path::new(path);
     let folder = path.parent().ok_or("a file needs a folder")?;
-    let name = path.file_name().ok_or("a file needs a name")?;
-    let temporary = folder.join(format!(".{}.writing", name.to_string_lossy()));
-    let written = OpenOptions::new()
+    let temporary = folder.join(uuid::Uuid::new_v4().to_string());
+    let mut file = OpenOptions::new()
         .write(true)
-        .create(true)
-        .truncate(true)
+        .create_new(true)
         .mode(0o600)
         .open(&temporary)
-        .and_then(|mut file| {
-            file.write_all(contents)?;
-            file.sync_all()
-        })
+        .map_err(|error| error.to_string())?;
+    let written = file
+        .write_all(contents)
+        .and_then(|()| file.sync_all())
         .and_then(|()| fs::rename(&temporary, path));
     if written.is_err() {
         let _ = fs::remove_file(&temporary);
@@ -162,4 +160,90 @@ pub fn mime(path: &str) -> Value {
         "elf": read == 4 && head == *b"\x7fELF",
         "script": read >= 2 && head[..2] == *b"#!",
     })
+}
+
+fn picked_folder(parent: &File, name: &str) -> std::io::Result<File> {
+    use rustix::fs::{Mode, OFlags, mkdirat, openat};
+    match mkdirat(parent, name, Mode::RWXU) {
+        Ok(()) | Err(rustix::io::Errno::EXIST) => (),
+        Err(error) => return Err(error.into()),
+    }
+    Ok(openat(
+        parent,
+        name,
+        OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+        Mode::empty(),
+    )?
+    .into())
+}
+
+fn copy_picked(source: &Path, parent: &File, name: &Path, limit: u64) -> std::io::Result<bool> {
+    use rustix::fs::{Mode, OFlags, openat};
+    use std::io::Read;
+    let input = OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+        .open(source)?;
+    let info = input.metadata()?;
+    if !info.is_file() || info.len() > limit {
+        return Ok(false);
+    }
+    let flags = OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW | OFlags::CLOEXEC;
+    let mut file = File::from(openat(parent, name, flags, Mode::RUSR | Mode::WUSR)?);
+    std::io::copy(&mut input.take(limit), &mut file)?;
+    Ok(true)
+}
+
+pub fn pick(paths: Vec<String>, data: String, kind: String) -> std::io::Result<Vec<String>> {
+    let root = OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_DIRECTORY | libc::O_NOFOLLOW)
+        .open(&data)?;
+    let target = picked_folder(&root, "picked")?;
+    let mut result = Vec::new();
+    for source in paths {
+        let source = Path::new(&source);
+        let id = uuid::Uuid::new_v4().to_string();
+        let mut name = Path::new(&id).to_owned();
+        if kind == "folder" {
+            let folder = picked_folder(&target, &id)?;
+            let mut count = 0;
+            for entry in fs::read_dir(source)? {
+                let entry = entry?;
+                if entry.file_type()?.is_file()
+                    && copy_picked(
+                        &entry.path(),
+                        &folder,
+                        Path::new(&entry.file_name()),
+                        8 << 20,
+                    )?
+                {
+                    count += 1;
+                    if count == 32 {
+                        break;
+                    }
+                }
+            }
+        } else {
+            if let Some(ext) = source.extension() {
+                name.set_extension(ext);
+            }
+            if !copy_picked(
+                source,
+                &target,
+                &name,
+                if kind == "text" { 1 << 20 } else { u64::MAX },
+            )? {
+                continue;
+            }
+        }
+        result.push(
+            Path::new(&data)
+                .join("picked")
+                .join(name)
+                .to_string_lossy()
+                .into_owned(),
+        );
+    }
+    Ok(result)
 }

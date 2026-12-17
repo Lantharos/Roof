@@ -1,3 +1,4 @@
+import { controls } from "../../extensions/state.ts";
 import { createMemo, feed } from "@lantharos/adler";
 
 import { formats, t } from "../../../../../../app/i18n/index.ts";
@@ -35,11 +36,13 @@ const service = feed<{ calendars: ServiceCalendar[]; events: ServiceEvent[] }>("
 
 export const events = createMemo<CalendarEvent[]>(() => {
   const loaded = service();
-  if (!loaded) return [];
+  const provided = controls()?.filter(item => item.kind === "calendar").flatMap(item => item.events) ?? [];
+  if (!loaded) return provided;
   const colors = new Map(loaded.calendars.filter((calendar) => calendar.shown).map((calendar) => [calendar.id, calendar.color]));
   return loaded.events
     .filter((event) => colors.has(event.calendarId))
     .map(({ calendarId, ...event }) => ({ ...event, color: colors.get(calendarId)! }))
+    .concat(provided)
     .sort((a, b) => a.start - b.start || a.end - b.end);
 });
 

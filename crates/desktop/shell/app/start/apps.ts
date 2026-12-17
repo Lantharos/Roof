@@ -1,4 +1,6 @@
-import { apps, createMemo, createSignal, type AppInfo } from "@lantharos/adler";
+import { createMemo, type AppInfo } from "@lantharos/adler";
+import { installed } from "./installed.ts";
+export { refreshApps } from "./installed.ts";
 
 import type { SearchItem } from "./search/item.ts";
 import { searchResults } from "./search/results.ts";
@@ -9,16 +11,11 @@ export type Cell = { kind: "app"; app: AppInfo } | { kind: "folder"; id: string;
 export type Row = { kind: "result"; item: SearchItem } | { kind: "group"; title: string } | { kind: "app"; app: AppInfo };
 
 const bare = (id: string) => id.replace(/\.desktop$/, "");
-const [listed, setListed] = createSignal(0);
-const installed = createMemo(() => (listed(), apps().filter((entry) => entry.launchable)));
 const byId = createMemo(() => new Map(installed().map((entry) => [bare(entry.id), entry])));
 const LETTER = /\p{L}/u;
 
 const find = (id: string) => byId().get(bare(id));
 
-export function refreshApps() {
-  setListed(listed() + 1);
-}
 
 export const cells = createMemo<Cell[]>(() => {
   const layout = desktop()?.start ?? { items: [], folders: {} };

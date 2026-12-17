@@ -18,7 +18,16 @@ pub const NAME: &str = "com.lantharos.Roof.Extensions";
 pub const PATH: &str = "/com/lantharos/Roof/Extensions";
 
 #[derive(Default)]
+pub struct Input {
+    pub generation: u64,
+    pub clips: crate::ops::sound::Samples,
+    pub keys: f64,
+    pub clicks: f64,
+}
+
+#[derive(Default)]
 pub struct Answers {
+    pub input: Mutex<Input>,
     next: AtomicU64,
     waiting: Mutex<HashMap<u64, async_channel::Sender<Result<Value, String>>>>,
 }
@@ -85,8 +94,78 @@ impl Extensions {
     }
 }
 
+async fn compositor(connection: &Connection, header: &Header<'_>) -> fdo::Result<()> {
+    let bus = fdo::DBusProxy::new(connection).await?;
+    let owner = bus
+        .get_name_owner(BusName::try_from("com.lantharos.Kestrel").expect("valid name"))
+        .await?;
+    if header.sender().map(|s| s.as_str()) != Some(owner.as_str()) {
+        return Err(fdo::Error::AccessDenied(
+            "only the compositor can connect here".into(),
+        ));
+    }
+    Ok(())
+}
+
 #[interface(name = "com.lantharos.Roof.Extensions")]
 impl Extensions {
+    async fn connect_graphics(
+        &self,
+        socket: zbus::OwnedFd,
+        #[zbus(connection)] connection: &Connection,
+        #[zbus(header)] header: Header<'_>,
+    ) -> fdo::Result<()> {
+        compositor(connection, &header).await?;
+        let fd: std::os::fd::OwnedFd = socket.into();
+        self.outbox.send(Message::Graphics(fd.into()));
+        Ok(())
+    }
+
+    async fn input_samples(
+        &self,
+        #[zbus(connection)] connection: &Connection,
+        #[zbus(header)] header: Header<'_>,
+    ) -> fdo::Result<(crate::ops::sound::Samples, f64, f64)> {
+        compositor(connection, &header).await?;
+        let input = self.answers.input.lock().expect("never poisoned");
+        Ok((input.clips.clone(), input.keys, input.clicks))
+    }
+
+    #[zbus(signal)]
+    pub async fn input_samples_changed(emitter: &SignalEmitter<'_>) -> zbus::Result<()>;
+
+    async fn desktop(
+        &self,
+        #[zbus(connection)] connection: &Connection,
+        #[zbus(header)] header: Header<'_>,
+        event: &str,
+    ) -> fdo::Result<String> {
+        let bus = fdo::DBusProxy::new(connection).await?;
+        let owner = bus
+            .get_name_owner(BusName::try_from("com.lantharos.Roof.Shell").expect("valid name"))
+            .await?;
+        if header.sender().map(|name| name.as_str()) != Some(owner.as_str()) {
+            return Err(fdo::Error::AccessDenied(
+                "only the desktop can send events".into(),
+            ));
+        }
+        let event: Value =
+            serde_json::from_str(event).map_err(|e| fdo::Error::InvalidArgs(e.to_string()))?;
+        let views = self
+            .ask(
+                connection,
+                &header,
+                "send desktop events",
+                "desktop",
+                json!([event]),
+            )
+            .await?;
+        Ok(views.to_string())
+    }
+
+    #[zbus(signal)]
+    pub async fn views_changed(emitter: &SignalEmitter<'_>) -> zbus::Result<()>;
+
     async fn list(
         &self,
         #[zbus(connection)] connection: &Connection,
@@ -308,6 +387,8 @@ impl Extensions {
 pub async fn emit(connection: &Connection, signal: &Value) -> zbus::Result<()> {
     let emitter = SignalEmitter::new(connection, PATH)?;
     match signal["signal"].as_str() {
+        Some("InputSamplesChanged") => Extensions::input_samples_changed(&emitter).await,
+        Some("ViewsChanged") => Extensions::views_changed(&emitter).await,
         Some("ExtensionsChanged") => Extensions::extensions_changed(&emitter).await,
         Some("PageChanged") => {
             Extensions::page_changed(&emitter, signal["id"].as_str().unwrap_or_default()).await

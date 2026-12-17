@@ -3,7 +3,7 @@ import type { Manifest } from '@luft/extension-api';
 import { folders, join, kindOf, readToml } from '../../platform/files.ts';
 import { dataDir, stateDir } from '../../platform/system.ts';
 import { MANIFEST } from '../layout.ts';
-import { parseManifest } from '../manifest.ts';
+import { ID, parseManifest } from '../manifest.ts';
 import { onlySystemCanChange, sources, unreviewed, vouchedFor, type Origin, type Source } from './origins.ts';
 import { approvedFolders } from './unreviewed.ts';
 
@@ -54,6 +54,7 @@ function collect(found: Map<string, Installed>, id: string, source: Source, look
 }
 
 export function findOne(id: string, unreviewedInShell: boolean): Installed | null {
+  if (!ID.test(id)) throw new Error("Invalid extension ID");
   const found = new Map<string, Installed>();
   const looking = { folders: approvedFolders(), unreviewedInShell };
   for (const source of sources())

@@ -15,12 +15,22 @@ fluent-syntax = "0.12"
 futures-lite.workspace = true
 unic-langid = "0.9"
 gvdb.workspace = true
+gstreamer.workspace = true
+image = { workspace = true, features = ["gif"] }
+tempfile = "3"
+libpulse-binding.workspace = true
+rustfft = "6.4.1"
+naga = { version = "31", features = ["glsl-in"] }
+libpulse-simple-binding = "2.29.0"
+libseccomp = "0.4"
+libc.workspace = true
 i18n.workspace = true
-rustix = { workspace = true, features = ["time"] }
+rustix = { workspace = true, features = ["time", "fs"] }
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 toml.workspace = true
 v8.workspace = true
+uuid = { version = "1", features = ["v4"] }
 zbus.workspace = true
 zgvariant.workspace = true
 zvariant = { version = "5.9", default-features = false, features = ["gvariant"] }

@@ -1,3 +1,4 @@
+import { event } from '../desktop/state.ts';
 import type { SettingValue } from '@luft/extension-api';
 
 import { after, command, serve } from '../platform/native.ts';
@@ -10,6 +11,7 @@ type Method = (...args: never[]) => unknown;
 
 export function serveExtensions(manager: ExtensionManager): void {
   const methods: Record<string, Method> = {
+    desktop: event,
     list: () => manager.all.map(installed => listed(installed, manager)),
     enable: (id: string) => manager.enable(id),
     disable: (id: string) => manager.disable(id),

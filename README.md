@@ -1,6 +1,6 @@
 # Roof
 
-Roof is the shell of [Luft](https://luft.computer): the wallpaper, the taskbar, the lock screen and everything else around your windows. Each part is its own [Adler](https://github.com/Lantharos/Adler) program, and Roof talks to the compositor, [Kestrel](https://github.com/Lantharos/Kestrel), only through Wayland.
+Roof is the shell of [Luft](https://luft.computer): the wallpaper, the taskbar, the lock screen and everything else around your windows. Each part is its own [Adler](https://github.com/Lantharos/Adler) program, and Roof talks to the compositor, [Kestrel](https://github.com/Lantharos/Kestrel) through Wayland. The extension service also uses a private socket for graphics and supplies input sounds to Kestrel over the session bus.
 
 ## Try it
 

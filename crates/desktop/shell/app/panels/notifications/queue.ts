@@ -1,3 +1,4 @@
+import { held } from "../../extensions/state.ts";
 import { after, batch, createEffect, createSignal, post, toplevels, untrack } from "@lantharos/adler";
 
 import { desktop, locked } from "../../feeds.ts";
@@ -29,7 +30,7 @@ const noticeOf = (id: number) => untrack(notices)?.find((notice) => notice.id ==
 
 function bannerAllowed(notice: Notice): boolean {
   if (notice.urgency === LOW) return false;
-  return (untrack(desktop)?.showBanners ?? true) || notice.urgency === CRITICAL;
+  return ((untrack(desktop)?.showBanners ?? true) && !held(notice.name)) || notice.urgency === CRITICAL;
 }
 
 const playingFullscreenGame = () => untrack(toplevels).some((window) => window.activated && window.fullscreen && window.game);
@@ -37,7 +38,7 @@ const busy = () => untrack(sharing) || playingFullscreenGame();
 
 function chime(notice: Notice) {
   if (!notice.sound || untrack(locked) || busy()) return;
-  if (!(untrack(desktop)?.showBanners ?? true) && notice.urgency !== CRITICAL) return;
+  if (!((untrack(desktop)?.showBanners ?? true) && !held(notice.name)) && notice.urgency !== CRITICAL) return;
   post("chime", { notification: notice.sound, sender: soundSender(notice) });
 }
 

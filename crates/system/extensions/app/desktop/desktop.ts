@@ -1,4 +1,4 @@
-import type { Basics, Capabilities, Capability, Manifest } from '@luft/extension-api';
+import type { Basics, Capabilities, Capability } from '@luft/extension-api';
 
 import type { ApiContext } from '../api/v1/core/context.ts';
 
@@ -9,8 +9,4 @@ export interface Desktop {
   watch(changed: () => void): () => void;
   services(context: ApiContext): PanelServices;
   capability<K extends Exclude<Capability, 'helper'>>(name: K, context: ApiContext): Capabilities[K];
-  sandbox: {
-    start(context: ApiContext, failed: (error: unknown) => void): Promise<void>;
-    turnedOff(path: string, manifest: Manifest): void;
-  };
 }

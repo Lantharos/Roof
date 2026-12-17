@@ -77,6 +77,7 @@ function state(installed: Installed, manager: ExtensionManager): string {
   const instance = manager.instance(installed.id);
   if (!instance) return 'invalid';
   if (instance.running) return 'running';
+  if (instance.started) return 'starting';
   if (!manager.fitsLuft(installed)) return 'needs-newer-luft';
   if (!installed.inShell && unsupportedInSandbox(instance.manifest)) return 'store-only';
   const problem = manager.store.problem(installed.id);
