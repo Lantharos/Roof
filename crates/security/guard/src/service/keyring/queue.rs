@@ -88,6 +88,9 @@ impl Queue {
         prompt: Value,
         secret: Option<Secret>,
     ) -> (u32, bool) {
+        if crate::service::kiosk::kiosk() {
+            return (DISMISSED, false);
+        }
         let (answer, answered) = async_channel::bounded(1);
         let call = Call {
             key,
