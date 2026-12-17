@@ -42,7 +42,7 @@ export function navigateWithKeyboard() {
 
   onKey((key) => {
     const current = focusedEntry();
-    const edge = layout()?.edge;
+    const edge = layout(current?.output)?.edge;
     if (!current || !edge) return;
     const card = cardFocus();
     if (card !== null) return onCard(key.key, edge, card);

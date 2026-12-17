@@ -95,3 +95,5 @@ quick-settings-awake-reason = Keep awake
 airplane-mode-title = Airplane mode
 auto-rotate-title = Auto-rotate
 quick-settings-screenshot = Screenshot
+
+displays-configuration-unavailable = The display configuration is no longer available.

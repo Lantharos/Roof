@@ -2,7 +2,7 @@ mod previews;
 mod transfer;
 
 use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::thread;
 
 use adler::{Feed, Image, Update};
@@ -63,7 +63,18 @@ fn follow(watcher: &Watcher, notifier: &Notifier) -> rustix::io::Result<()> {
     loop {
         let wanted = watcher.settings().wallpaper;
         if shown.as_ref() != Some(&wanted) {
-            notifier.publish("floor", samples(wanted.as_deref()));
+            let image = wanted
+                .as_ref()
+                .and_then(|path| Image::open(path, SVG_SIZE).ok());
+            notifier.publish("floor", samples(image.as_ref()));
+            let preview = image.as_ref().and_then(thumbnail);
+            notifier.publish(
+                "workspace-picture",
+                serde_json::json!({
+                    "source": wanted, "preview": preview,
+                })
+                .to_string(),
+            );
             shown = Some(wanted);
         }
         poll(&mut [PollFd::new(&watcher.fd(), PollFlags::IN)], None)?;
@@ -71,8 +82,8 @@ fn follow(watcher: &Watcher, notifier: &Notifier) -> rustix::io::Result<()> {
     }
 }
 
-fn samples(path: Option<&Path>) -> String {
-    let Some(image) = path.and_then(|path| Image::open(path, SVG_SIZE).ok()) else {
+fn samples(image: Option<&Image>) -> String {
+    let Some(image) = image else {
         return "[]".into();
     };
     let (width, height) = (image.width as usize, image.height as usize);
@@ -87,4 +98,26 @@ fn samples(path: Option<&Path>) -> String {
         }
     }
     serde_json::to_string(&channels).expect("numbers serialize")
+}
+
+fn thumbnail(image: &Image) -> Option<PathBuf> {
+    let pixels = image::ImageBuffer::<image::Rgba<u8>, _>::from_raw(
+        image.width,
+        image.height,
+        &*image.pixels,
+    )?;
+    let scale = (image.height as f64 / 252.0)
+        .max(image.width as f64 / 672.0)
+        .max(1.0);
+    let size = |n: u32| (n as f64 / scale).round().max(1.0) as u32;
+    let mut preview = image::imageops::thumbnail(&pixels, size(image.width), size(image.height));
+    for pixel in preview.pixels_mut() {
+        let a = u16::from(pixel[3]);
+        if a > 0 && a < 255 {
+            for component in &mut pixel.0[..3] {
+                *component = ((u16::from(*component) * 255 + a / 2) / a).min(255) as u8;
+            }
+        }
+    }
+    super::picture::store_rgba(preview.width(), preview.height(), &preview)
 }

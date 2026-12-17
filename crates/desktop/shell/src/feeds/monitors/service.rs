@@ -1,0 +1,231 @@
+use std::sync::{Arc, Mutex};
+use zbus::runtime::traits::TaskHandle;
+
+use super::{Head, Layout, Manager, Resolution, head::AdaptiveSyncState};
+use luft_identity::caller;
+use wayland_client::{Connection, QueueHandle, protocol::wl_output::Transform};
+use zbus::{fdo, message::Header, object_server::SignalEmitter};
+
+const NAME: &str = "com.lantharos.Roof.Displays";
+const PATH: &str = "/com/lantharos/Roof/Displays";
+
+type Identity = (String, String, String, String);
+type Mode = (String, i32, i32, i32, bool, bool, bool);
+type Position = (i32, i32, f64, u32);
+type Monitor = (Identity, bool, bool, bool, Position, Vec<Mode>);
+type Group = (i32, i32, f64, u32, Vec<(String, String)>);
+pub(super) type Reply = Option<async_channel::Sender<bool>>;
+
+pub(super) struct Service {
+    layout: Arc<Mutex<Layout>>,
+    bus: zbus::Connection,
+}
+
+struct Displays {
+    layout: Arc<Mutex<Layout>>,
+    queue: QueueHandle<Layout>,
+    manager: Manager,
+    connection: Connection,
+}
+
+impl Service {
+    pub(super) fn start(
+        queue: QueueHandle<Layout>,
+        manager: Manager,
+        connection: Connection,
+    ) -> zbus::Result<Self> {
+        let layout = Arc::new(Mutex::new(Layout::default()));
+        let displays = Displays {
+            layout: layout.clone(),
+            queue,
+            manager,
+            connection,
+        };
+        let bus = zbus::block_on(
+            zbus::connection::Builder::session()
+                .serve_at(PATH, displays)
+                .name(NAME)
+                .build(),
+        )?;
+        Ok(Self { layout, bus })
+    }
+
+    pub(super) fn publish(&self, layout: &Layout) {
+        self.layout
+            .lock()
+            .expect("display snapshot")
+            .clone_from(layout);
+        let bus = self.bus.clone();
+        self.bus
+            .spawn("display-change", async move {
+                let emitter = SignalEmitter::new(&bus, PATH).expect("display service path");
+                let _ = Displays::changed(&emitter).await;
+            })
+            .detach();
+    }
+}
+
+impl Head {
+    fn variants(&self) -> impl Iterator<Item = (Mode, &Resolution)> {
+        self.modes
+            .iter()
+            .enumerate()
+            .flat_map(move |(index, mode)| {
+                let current = self.current.as_ref() == Some(&mode.resolution);
+                [false, true]
+                    .into_iter()
+                    .filter(move |variable| !variable || self.adaptive.is_some())
+                    .map(move |variable| {
+                        let id = format!("{index}:{}", u8::from(variable));
+                        let selected = current && self.adaptive.unwrap_or(false) == variable;
+                        (
+                            (
+                                id,
+                                mode.size.0,
+                                mode.size.1,
+                                mode.refresh,
+                                mode.preferred,
+                                selected,
+                                variable,
+                            ),
+                            &mode.resolution,
+                        )
+                    })
+            })
+    }
+
+    fn report(&self, direct: bool) -> Monitor {
+        let identity = (
+            self.name.clone(),
+            self.make.clone(),
+            self.model.clone(),
+            self.serial.clone(),
+        );
+        let position = (
+            self.position.0,
+            self.position.1,
+            self.scale,
+            self.transform as u32,
+        );
+        (
+            identity,
+            self.built_in,
+            self.enabled,
+            direct,
+            position,
+            self.variants().map(|(mode, _)| mode).collect(),
+        )
+    }
+}
+
+struct Enabled<'a> {
+    head: &'a Head,
+    mode: &'a Resolution,
+    variable: bool,
+    position: (i32, i32),
+    transform: Transform,
+    scale: f64,
+}
+
+fn invalid() -> fdo::Error {
+    fdo::Error::InvalidArgs(i18n::t!(crate::L10N, "displays-configuration-unavailable"))
+}
+
+impl Layout {
+    fn resolve(&self, serial: u32, groups: Vec<Group>) -> fdo::Result<Vec<Enabled<'_>>> {
+        if self.serial != serial || groups.is_empty() {
+            return Err(invalid());
+        }
+        let mut enabled = Vec::new();
+        for (x, y, scale, rotation, outputs) in groups {
+            if !(scale > 0. && scale <= 4.) || outputs.is_empty() {
+                return Err(invalid());
+            }
+            let transform = Transform::try_from(rotation).map_err(|_| invalid())?;
+            for (name, id) in outputs {
+                let head = self
+                    .heads
+                    .iter()
+                    .find(|h| h.name == name)
+                    .ok_or_else(invalid)?;
+                if enabled.iter().any(|e: &Enabled| e.head.name == name) {
+                    return Err(invalid());
+                }
+                let ((.., variable), mode) = head
+                    .variants()
+                    .find(|(m, _)| m.0 == id)
+                    .ok_or_else(invalid)?;
+                enabled.push(Enabled {
+                    head,
+                    mode,
+                    variable,
+                    position: (x, y),
+                    transform,
+                    scale,
+                });
+            }
+        }
+        Ok(enabled)
+    }
+}
+
+#[zbus::interface(name = "com.lantharos.Roof.Displays")]
+impl Displays {
+    fn state(&self) -> (u32, bool, Vec<Monitor>) {
+        let layout = self.layout.lock().expect("display snapshot");
+        let monitors = layout
+            .heads
+            .iter()
+            .map(|h| h.report(layout.direct.contains(&h.name)))
+            .collect();
+        (layout.serial, layout.orientation_managed, monitors)
+    }
+
+    #[zbus(signal)]
+    async fn changed(emitter: &SignalEmitter<'_>) -> zbus::Result<()>;
+
+    async fn apply(
+        &self,
+        serial: u32,
+        groups: Vec<Group>,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] bus: &zbus::Connection,
+    ) -> fdo::Result<()> {
+        caller::refuse_sandboxed(bus, &header).await?;
+        let (tx, rx) = async_channel::bounded(1);
+        {
+            let layout = self.layout.lock().expect("display snapshot");
+            let enabled = layout.resolve(serial, groups)?;
+            let config = self
+                .manager
+                .create_configuration(serial, &self.queue, Some(tx));
+            for item in &enabled {
+                let head = config.enable_head(&item.head.display, &self.queue, ());
+                head.set_mode(item.mode);
+                head.set_position(item.position.0, item.position.1);
+                head.set_scale(item.scale);
+                head.set_transform(item.transform);
+                if item.head.adaptive.is_some() {
+                    head.set_adaptive_sync(if item.variable {
+                        AdaptiveSyncState::Enabled
+                    } else {
+                        AdaptiveSyncState::Disabled
+                    });
+                }
+            }
+            for head in &layout.heads {
+                if !enabled.iter().any(|e| e.head.display == head.display) {
+                    config.disable_head(&head.display);
+                }
+            }
+            config.apply();
+            self.connection
+                .flush()
+                .map_err(|error| fdo::Error::Failed(error.to_string()))?;
+        }
+        if rx.recv().await != Ok(true) {
+            return Err(invalid());
+        }
+        Ok(())
+    }
+}

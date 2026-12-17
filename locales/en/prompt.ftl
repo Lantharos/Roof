@@ -330,3 +330,11 @@ machines-review-program = a program
 machines-review-once = This allows it once.
 machines-review-decline = Don’t allow
 machines-review-approve = Allow
+
+administrator-managed = This computer is managed
+administrator-choose = Choose what to do as an administrator.
+administrator-restart = Start over
+administrator-settings = Settings
+administrator-leave = Leave kiosk
+administrator-sign-out = Sign out
+administrator-cancel = Cancel

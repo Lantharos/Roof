@@ -8,7 +8,7 @@ const SENSOR = 1;
 export function EdgeLayer(props: { output: number; edge: Edge; hide: AutoHide }) {
   const { output, edge, hide } = props;
   const place = () => {
-    const current = layout()!;
+    const current = layout(output)!;
     const strut = current.autoHide === "never" && current.shown && current.edge === edge;
     const sensing = hide.hiding() && !hide.revealed();
     return alongEdge(output, edge, SENSOR, 0, { exclusiveZone: strut ? current.reserved : -1, input: sensing });

@@ -21,12 +21,12 @@ export interface Touching {
   end: boolean;
 }
 
-export function panelSide(edge: Edge = layout()?.edge ?? "bottom") {
+export function panelSide(edge: Edge = layout(panelOutput() ?? undefined)?.edge ?? "bottom") {
   return SIDES[edge];
 }
 
 export function panelGap() {
-  const current = layout();
+  const current = layout(panelOutput() ?? undefined);
   return current?.shown ? GAP + (current.metrics.thickness - current.metrics.button) / 2 : GAP;
 }
 
@@ -45,5 +45,5 @@ export function centredOnScreen(edge: Edge, middle: number, screenWidth: number)
 
 export function panelRoom() {
   const screen = outputs().find((output) => output.id === panelOutput());
-  return Math.max(0, (screen?.height ?? 0) - (layout()?.reserved ?? 0) - GAP - FAR_MARGIN);
+  return Math.max(0, (screen?.height ?? 0) - (layout(panelOutput() ?? undefined)?.reserved ?? 0) - GAP - FAR_MARGIN);
 }

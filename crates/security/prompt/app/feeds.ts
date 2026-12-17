@@ -181,6 +181,7 @@ export interface WifiPrompt {
 }
 
 export type Prompt =
+  | { kind: "administrator"; kiosk: boolean }
   | import("./review.tsx").ReviewPrompt
   | WifiPrompt
   | ShortcutsPrompt

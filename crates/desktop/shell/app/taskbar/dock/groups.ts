@@ -1,5 +1,6 @@
 import { app, launching, toplevels, workspaces, type AppInfo, type Toplevel } from "@lantharos/adler";
 
+import { allowed } from "../../start/search/access.ts";
 import { alertingApps } from "../../overlays/alerts/alerting.ts";
 
 export interface Group {
@@ -19,7 +20,7 @@ const onCurrentWorkspace = (window: Toplevel) => window.workspace === null || wi
 
 export function groups(pinned: string[], shown: Shown): Group[] {
   const listed = new Map<string, Group>();
-  for (const id of pinned) listed.set(bare(id), { key: bare(id), app: app(id), windows: [] });
+  for (const id of pinned.filter(allowed)) listed.set(bare(id), { key: bare(id), app: app(id), windows: [] });
   for (const window of toplevels()) {
     if (shown.output !== null && window.output !== shown.output) continue;
     if (shown.currentWorkspace && !onCurrentWorkspace(window)) continue;
@@ -29,7 +30,7 @@ export function groups(pinned: string[], shown: Shown): Group[] {
     group.windows.push(window);
   }
   for (const id of [...launching(), ...alertingApps()]) {
-    if (!listed.has(bare(id))) listed.set(bare(id), { key: bare(id), app: app(id), windows: [] });
+    if (allowed(id) && !listed.has(bare(id))) listed.set(bare(id), { key: bare(id), app: app(id), windows: [] });
   }
   return [...listed.values()].filter((group) => group.windows.length > 0 || group.app.launchable);
 }

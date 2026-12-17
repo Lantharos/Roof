@@ -1,3 +1,8 @@
+mod input;
+mod service;
+
+use kestrel_protocols::input_mode::client::kestrel_input_mode_v1::KestrelInputModeV1;
+use std::collections::{BTreeMap, BTreeSet};
 use std::os::fd::{AsFd, BorrowedFd};
 
 use adler::{Feed, Update};
@@ -20,16 +25,26 @@ pub(crate) struct Monitors {
     queue: EventQueue<Layout>,
     manager: Manager,
     layout: Layout,
+    service: service::Service,
+    _input: KestrelInputModeV1,
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Layout {
+    direct: BTreeSet<String>,
+    orientation_managed: bool,
     heads: Vec<Head>,
     serial: u32,
     changed: bool,
 }
 
+#[derive(Clone)]
 struct Head {
+    name: String,
+    make: String,
+    model: String,
+    serial: String,
+    adaptive: Option<bool>,
     display: Display,
     built_in: bool,
     enabled: bool,
@@ -40,6 +55,7 @@ struct Head {
     current: Option<Resolution>,
 }
 
+#[derive(Clone)]
 struct Mode {
     resolution: Resolution,
     size: (i32, i32),
@@ -63,6 +79,23 @@ impl Head {
 }
 
 impl Layout {
+    fn describe(&self) -> String {
+        let active = || self.heads.iter().filter(|h| h.enabled);
+        let built_in: Vec<_> = active().filter(|h| h.built_in).map(|h| &h.name).collect();
+        let mirrored: Vec<_> = active()
+            .filter(|h| active().any(|other| h.name != other.name && h.position == other.position))
+            .map(|h| &h.name)
+            .collect();
+        let direct: BTreeMap<_, _> = active()
+            .filter(|h| {
+                !h.built_in && self.direct.contains(&h.name) && !mirrored.contains(&&h.name)
+            })
+            .map(|h| (&h.name, format!("{}:{}:{}", h.make, h.model, h.serial)))
+            .collect();
+        json!({"serial":self.serial,"choices":self.choices(),"current":self.current(),
+            "primary":active().next().map(|h|&h.name),"direct":direct,"builtIn":built_in,"mirrored":mirrored}).to_string()
+    }
+
     fn common_size(&self) -> Option<(i32, i32)> {
         self.heads
             .first()?
@@ -117,13 +150,17 @@ impl Monitors {
     pub(crate) fn connect() -> Result<Self, adler::Error> {
         let connection = Connection::connect_to_env()?;
         let (globals, queue) = registry_queue_init::<Layout>(&connection)?;
-        let manager = globals.bind(&queue.handle(), 4..=4, ())?;
+        let manager: Manager = globals.bind(&queue.handle(), 4..=4, ())?;
+        let input = input::listen(&globals, &queue.handle())?;
+        let service = service::Service::start(queue.handle(), manager.clone(), connection.clone())?;
         connection.flush()?;
         Ok(Self {
             connection,
             queue,
             manager,
             layout: Layout::default(),
+            service,
+            _input: input,
         })
     }
 
@@ -136,7 +173,7 @@ impl Monitors {
         };
         let leaving_mirror = layout.current() == "mirror";
         let qh = self.queue.handle();
-        let config = self.manager.create_configuration(layout.serial, &qh, ());
+        let config = self.manager.create_configuration(layout.serial, &qh, None);
         let mut left = 0;
         let shared_scale = layout
             .heads
@@ -193,9 +230,10 @@ impl Feed for Monitors {
         if !std::mem::take(&mut self.layout.changed) {
             return Vec::new();
         }
+        self.service.publish(&self.layout);
         vec![Update {
             topic: "monitors",
-            json: json!({ "serial": self.layout.serial, "choices": self.layout.choices(), "current": self.layout.current() }).to_string(),
+            json: self.layout.describe(),
         }]
     }
 
@@ -228,6 +266,11 @@ impl Dispatch<Manager, ()> for Layout {
         match event {
             manager::Event::Head { head } => layout.heads.push(Head {
                 display: head,
+                name: String::new(),
+                make: String::new(),
+                model: String::new(),
+                serial: String::new(),
+                adaptive: None,
                 built_in: false,
                 enabled: false,
                 position: (0, 0),
@@ -267,8 +310,15 @@ impl Dispatch<Display, ()> for Layout {
             head::Event::Name { name } => {
                 head.built_in = ["eDP", "LVDS", "DSI"]
                     .iter()
-                    .any(|prefix| name.starts_with(prefix))
+                    .any(|prefix| name.starts_with(prefix));
+                head.name = name;
             }
+            head::Event::Make { make } => head.make = make,
+            head::Event::Model { model } => head.model = model,
+            head::Event::SerialNumber { serial_number } => head.serial = serial_number,
+            head::Event::AdaptiveSync {
+                state: WEnum::Value(state),
+            } => head.adaptive = Some(state == head::AdaptiveSyncState::Enabled),
             head::Event::Mode { mode } => head.modes.push(Mode {
                 resolution: mode,
                 size: (0, 0),
@@ -323,16 +373,18 @@ impl Dispatch<Resolution, ()> for Layout {
     }
 }
 
-impl Dispatch<Configuration, ()> for Layout {
+impl Dispatch<Configuration, service::Reply> for Layout {
     fn event(
         _: &mut Self,
         config: &Configuration,
         event: config::Event,
-        _: &(),
+        reply: &service::Reply,
         _: &Connection,
         _: &QueueHandle<Self>,
     ) {
-        if matches!(event, config::Event::Failed) {
+        if let Some(reply) = reply {
+            let _ = reply.try_send(matches!(event, config::Event::Succeeded));
+        } else if matches!(event, config::Event::Failed) {
             eprintln!("shell: display configuration failed");
         }
         config.destroy();

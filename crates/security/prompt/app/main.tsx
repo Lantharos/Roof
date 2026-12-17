@@ -2,6 +2,7 @@ import { render, tw } from "@lantharos/adler";
 
 import { followScheme } from "../../../../app/scheme.ts";
 import { desktop, prompt, type Prompt } from "./feeds.ts";
+import { Administrator } from "./administrator.tsx";
 import { Access } from "./access.tsx";
 import { Capture } from "./capture/capture.tsx";
 import { Review } from "./review.tsx";
@@ -33,6 +34,8 @@ const picking = tw("w-full h-full");
 function Shown(props: { prompt: Prompt }) {
   const { prompt: shown } = props;
   switch (shown.kind) {
+    case "administrator":
+      return <Administrator kiosk={shown.kiosk} />;
     case "pick":
       return <Pick />;
     case "shortcuts":

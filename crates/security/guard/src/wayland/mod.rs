@@ -48,6 +48,9 @@ pub(crate) enum Watch {
 
 #[derive(Default)]
 pub(crate) struct Heard {
+    pub(crate) windows: isize,
+    pub(crate) admin: bool,
+    pub(crate) reset: bool,
     pub(crate) idled: Vec<(Watch, bool)>,
     pub(crate) abandoned: bool,
     pub(crate) asked: Vec<Asked>,
@@ -88,7 +91,7 @@ impl Desk {
             notifier: globals.bind(&handle, 1..=2, ())?,
             seat: globals.bind(&handle, 1..=9, ())?,
             _prompter: globals.bind(&handle, 1..=1, ()).ok(),
-            _lock: globals.bind(&handle, 2..=2, ())?,
+            _lock: globals.bind(&handle, 4..=4, ())?,
             _windows: windows,
             _recordings: globals.bind(&handle, 1..=1, ()).ok(),
             queue,

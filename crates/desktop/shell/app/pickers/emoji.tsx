@@ -25,6 +25,29 @@ function remembered(text: string): Item {
   return { text, face: text, toned: null, kind: item?.kind ?? "emoji", name: item?.name ?? text, order: -1, keywords: "", aliases: [] };
 }
 
+interface Browser {
+  catalog: Tab[];
+  recent: string;
+  tabs: Tab[];
+  layout: GridLayout;
+}
+
+let browser: Browser | undefined;
+function browse(): Browser {
+  const catalog = emojis()?.items.tabs ?? [];
+  const entries = recent();
+  const key = JSON.stringify(entries);
+  if (browser && browser.catalog === catalog && browser.recent === key) return browser;
+  const tabs = entries.length
+    ? [{ id: "recent", title: t("emoji-recently-used"), icon: "document-open-recent", sections: [] }, ...catalog]
+    : catalog;
+  const layout = new GridLayout(tabs.flatMap((section) => section.id === "recent"
+    ? [{ title: section.title, tab: section, items: entries.map(remembered) }]
+    : GridLayout.sections(section.sections)));
+  browser = { catalog, recent: key, tabs, layout };
+  return browser;
+}
+
 export function Emoji(): Panel {
   const [query, search] = createSignal("");
   const [zone, focus] = createSignal<Zone>("grid");
@@ -34,17 +57,11 @@ export function Emoji(): Panel {
   const [choice, choose] = createSignal(0);
   const [offset, scroll] = createSignal(0);
   const [room, measure] = createSignal(272);
-  const tabs = createMemo<Tab[]>(() => {
-    const sections = emojis()?.items.tabs ?? [];
-    if (!recent().length) return sections;
-    return [{ id: "recent", title: t("emoji-recently-used"), icon: "document-open-recent", sections: [] }, ...sections];
-  });
-  const sections = createMemo(() => new GridLayout(tabs().flatMap((section) => section.id === "recent"
-    ? [{ title: section.title, tab: section, items: recent().map(remembered) }]
-    : GridLayout.sections(section.sections))));
+  const groups = createMemo(browse);
+  const tabs = () => groups().tabs;
   const layout = createMemo(() => query()
     ? new GridLayout([{ title: null, tab: null, items: emojis()?.index.search(query()) ?? [] }])
-    : sections());
+    : groups().layout);
   const length = () => layout().height;
   const clamp = (value: number) => Math.max(0, Math.min(value, length() - room()));
   const visible = createMemo(() => {
@@ -79,7 +96,7 @@ export function Emoji(): Panel {
     const tab = tabs()[index];
     if (!tab) return;
     search("");
-    const grid = sections();
+    const grid = groups().layout;
     const row = grid.tabRows.get(tab) ?? 0;
     const top = grid.rows[row]?.y ?? 0;
     scroll(Math.min(top, Math.max(0, grid.height - room())));

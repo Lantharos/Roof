@@ -5,6 +5,7 @@ mod changes;
 mod dialogs;
 pub(crate) mod idle;
 mod keyring;
+pub(crate) mod kiosk;
 mod polkit;
 mod shortcuts;
 mod showing;
@@ -24,6 +25,7 @@ use crate::permissions::{self, Shared};
 const NAME: &str = "com.lantharos.Roof";
 
 pub(crate) struct Served {
+    pub(crate) visitor: Option<kiosk::Visitor>,
     pub(crate) system: Option<zbus::Connection>,
     pub(crate) keyring: keyring::Prompts,
     pub(crate) following: permissions::Following,
@@ -42,6 +44,18 @@ pub(crate) async fn serve(
         shield.clone(),
         shared.on_screen.clone(),
     ));
+    let keyring = keyring::serve(bus, prompt, shield.clone(), shared.on_screen.clone()).await?;
+    if kiosk::kiosk() {
+        bus.request_name(NAME).await?;
+        let system = polkit::register(showing.clone()).await?;
+        let (visitor, following) = kiosk::start(bus.clone(), system.clone(), showing, shield)?;
+        return Ok(Served {
+            system: Some(system),
+            visitor: Some(visitor),
+            keyring,
+            following,
+        });
+    }
     let server = bus.object_server();
     server
         .at(
@@ -70,7 +84,7 @@ pub(crate) async fn serve(
         .at(shortcuts::PATH, shortcuts::Shortcuts(showing.clone()))
         .await?;
     server.at(idle::PATH, idle::Idle).await?;
-    let keyring = keyring::serve(bus, prompt, shield, shared.on_screen.clone()).await?;
+
     bus.request_name(NAME).await?;
     let system = match polkit::register(showing.clone()).await {
         Ok(system) => Some(system),
@@ -80,7 +94,16 @@ pub(crate) async fn serve(
         }
     };
     let mut following = permissions::serve(bus, system.as_ref(), showing.clone(), shared).await?;
+    let mut visitor = None;
     if let Some(system) = system.clone() {
+        if std::env::var_os("KESTREL_ONE_APP").is_some() {
+            let (session, escape) =
+                kiosk::start(bus.clone(), system.clone(), showing.clone(), shield)?;
+            visitor = Some(session);
+            following = Box::pin(async move {
+                futures_lite::future::zip(following, escape).await;
+            });
+        }
         system
             .object_server()
             .at(wifi::PATH, wifi::Agent(showing))
@@ -90,6 +113,7 @@ pub(crate) async fn serve(
         });
     }
     Ok(Served {
+        visitor,
         system,
         keyring,
         following,

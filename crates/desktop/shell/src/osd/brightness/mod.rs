@@ -5,6 +5,7 @@ mod light;
 mod ramp;
 mod saved;
 mod scale;
+mod service;
 mod session;
 
 use std::collections::HashMap;
@@ -49,6 +50,7 @@ pub(crate) enum Brightness {
         generation: u64,
         found: Vec<Reading>,
         unanswered: bool,
+        unsupported: Vec<String>,
     },
     Wrote {
         bus: u32,
@@ -65,6 +67,9 @@ struct Detection {
 }
 
 struct Displays {
+    service: service::Service,
+    unsupported: Vec<String>,
+    unresponsive: Vec<String>,
     osd: Osd,
     outbox: Outbox,
     system: Connection,
@@ -84,6 +89,9 @@ pub(crate) fn start(osd: Osd, outbox: Outbox) -> Result<Sender<Brightness>, adle
     let (sender, received) = mpsc::channel();
     let system = zbus::block_on(Connection::system())?;
     let mut displays = Displays {
+        service: service::Service::start(sender.clone())?,
+        unresponsive: Vec::new(),
+        unsupported: Vec::new(),
         osd,
         outbox,
         system,
@@ -143,6 +151,8 @@ impl Displays {
         match asked {
             Brightness::Outputs(outputs) => {
                 self.outputs = outputs;
+                self.unsupported.clear();
+                self.unresponsive.clear();
                 self.detect_later(0);
                 self.rebuild();
             }
@@ -166,10 +176,15 @@ impl Displays {
                 generation,
                 found,
                 unanswered,
-            } => self.detected(generation, found, unanswered),
+                unsupported,
+            } => self.detected(generation, found, unanswered, unsupported),
             Brightness::Wrote { bus, value, result } => {
                 if let Some(display) = self.ddc.values_mut().find(|display| display.bus == bus) {
+                    let was = display.unresponsive();
                     display.wrote(value, result);
+                    if was != display.unresponsive() {
+                        self.report_levels();
+                    }
                 }
             }
         }
@@ -270,6 +285,7 @@ impl Displays {
             };
             let mut found = Vec::new();
             let mut unanswered = false;
+            let mut unsupported = Vec::new();
             for (output, monitor) in wanted {
                 let matched = detected
                     .iter()
@@ -280,6 +296,12 @@ impl Displays {
                         })
                     });
                 let Some(matched) = matched else {
+                    if detected.iter().any(|d| {
+                        d.connector.as_deref() == Some(&output)
+                            || d.monitor.as_deref() == Some(&monitor)
+                    }) {
+                        unsupported.push(output);
+                    }
                     continue;
                 };
                 let reading = if known.get(&output) == Some(&matched.bus) {
@@ -294,14 +316,23 @@ impl Displays {
                 generation,
                 found,
                 unanswered,
+                unsupported,
             });
         });
     }
 
-    fn detected(&mut self, generation: u64, found: Vec<Reading>, unanswered: bool) {
+    fn detected(
+        &mut self,
+        generation: u64,
+        found: Vec<Reading>,
+        unanswered: bool,
+        unsupported: Vec<String>,
+    ) {
         if generation != self.detection.generation {
             return;
         }
+        self.unsupported = unsupported;
+        self.unresponsive.clear();
         let mut known = std::mem::take(&mut self.ddc);
         for (output, bus, reading) in found {
             match (known.remove(&output), reading) {
@@ -311,7 +342,7 @@ impl Displays {
                 (_, Ok(reading)) if reading.1 > 0 => {
                     self.ddc.insert(output, DdcDisplay::new(bus, reading));
                 }
-                _ => {}
+                _ => self.unresponsive.push(output),
             }
         }
         self.rebuild();
@@ -372,6 +403,7 @@ impl Displays {
     }
 
     fn publish(&self) {
+        self.report_levels();
         let levels = self
             .scales
             .iter()

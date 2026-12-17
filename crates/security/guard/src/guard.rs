@@ -23,6 +23,8 @@ const BLANK_WHILE_LOCKED: Duration = Duration::from_secs(30);
 const SHORTEST_DIM: Duration = Duration::from_secs(10);
 
 pub(crate) struct Guard {
+    visitor: Option<crate::service::kiosk::Visitor>,
+    kiosk: bool,
     bus: Connection,
     system: Option<Connection>,
     usb: UsbProtection,
@@ -55,20 +57,27 @@ impl Guard {
         let shield = Arc::new(Shield::default());
         let shared = Shared::new(requests.clone(), shield.clone());
         let buses = crate::buses::serve(shared.clone(), here.join(PROMPT))?;
-        crate::login::follow(requests)?;
+        let kiosk = crate::service::kiosk::kiosk();
+        if !kiosk {
+            crate::login::follow(requests)?;
+        }
         let usb = UsbProtection::follow()?;
         usb.set(false);
         let settings = Watcher::new()?;
         let locking = settings.locking();
         let mut desk = Desk::connect(shared.focus.clone())?;
-        desk.watch(Watch::Dim, dim_after(&locking));
-        desk.watch(Watch::Blank, locking.idle);
+        if !kiosk {
+            desk.watch(Watch::Dim, dim_after(&locking));
+            desk.watch(Watch::Blank, locking.idle);
+        }
         Ok(Self {
             prompts: Prompts::new(
                 here.join(PROMPT),
                 buses.session.clone(),
                 shared.on_screen.clone(),
             ),
+            visitor: buses.visitor,
+            kiosk,
             bus: buses.session,
             system: buses.system,
             usb,
@@ -94,6 +103,9 @@ impl Guard {
                 self.reread_settings();
             }
             let heard = self.desk.heard()?;
+            if let Some(visitor) = &self.visitor {
+                visitor.update(heard.windows, heard.admin, heard.reset);
+            }
             if heard.abandoned {
                 self.locker.lock(false)?;
             }
@@ -109,7 +121,12 @@ impl Guard {
                 self.prompts.cancel(request);
             }
             for asked in heard.asked {
-                self.prompts.ask(asked)?;
+                if self.kiosk {
+                    asked.request.deny();
+                    asked.request.destroy();
+                } else {
+                    self.prompts.ask(asked)?;
+                }
             }
             for (recording, app) in heard.recordings {
                 self.recordings.started(&self.bus, recording, &app);
@@ -195,7 +212,7 @@ impl Guard {
     fn reread_settings(&mut self) {
         self.settings.drain();
         let locking = self.settings.locking();
-        if locking != self.locking {
+        if !self.kiosk && locking != self.locking {
             self.locking = locking;
             self.desk.watch(Watch::Dim, dim_after(&locking));
             self.watch_blank();
@@ -217,6 +234,7 @@ impl Guard {
     fn answer_requests(&mut self) -> Result<(), Error> {
         for request in self.inbox.drain() {
             match request {
+                Request::Lock if self.kiosk => {}
                 Request::Lock => self.locker.lock(false)?,
                 Request::Sleeping(inhibitor) if self.locking.enabled => {
                     self.locker.lock(false)?;

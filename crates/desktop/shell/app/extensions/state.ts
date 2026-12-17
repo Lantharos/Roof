@@ -5,7 +5,7 @@ import { installed } from "../start/installed.ts";
 import { edgeOf, isVerticalEdge } from "../taskbar/frame/model.ts";
 import { TRAY_ICON_SIZE } from "../taskbar/frame/size.ts";
 import { controls } from "./catalog.ts";
-import { layout, shownOutputs } from "../taskbar/frame/screens.ts";
+import { layout, primaryOutput, workArea } from "../taskbar/frame/screens.ts";
 import { notices } from "../panels/notifications/store.ts";
 import { createEffect, toplevels, outputs, post, feed, createMemo, shortcut, onCleanup } from "@lantharos/adler";
 import { appearance } from "../../../../../app/accent.ts";
@@ -43,14 +43,7 @@ export function followExtensions() {
       privacy: privacy()?.map(item => item.uses).flat() ?? [],
       saving: profiles()?.active === "power-saver",
       onBattery: !!battery()?.present && !battery()?.charging,
-      screens: screens.map(screen => {
-        const reserve = bar.shown && bar.autoHide === "never" && shownOutputs().includes(screen) ? bar.reserved : 0;
-        const work = {
-          x: bar.edge === "left" ? reserve : 0, y: bar.edge === "top" ? reserve : 0,
-          width: screen.width - (bar.vertical ? reserve : 0), height: screen.height - (bar.vertical ? 0 : reserve),
-        };
-        return { ...screen, work };
-      }),
+      screens: screens.map(screen => ({ ...screen, main: screen === primaryOutput(), work: workArea(screen) })),
       taskbar: surfaces(),
       panels: panels(),
       barElements: bar.shown ? bar.arrangement.flatMap(island => island.elements) : [],

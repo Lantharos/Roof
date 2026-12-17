@@ -9,6 +9,7 @@ use crate::permissions::Shared;
 use crate::screensaver;
 
 pub(crate) struct Buses {
+    pub(crate) visitor: Option<crate::service::kiosk::Visitor>,
     pub(crate) session: Connection,
     pub(crate) system: Option<Connection>,
 }
@@ -28,6 +29,7 @@ pub(crate) fn serve(shared: Shared, prompt: PathBuf) -> zbus::Result<Buses> {
                     let served = crate::service::serve(&bus, prompt, &shared).await?;
                     let buses = Buses {
                         session: bus,
+                        visitor: served.visitor,
                         system: served.system,
                     };
                     zbus::Result::Ok((buses, served.keyring, served.following))

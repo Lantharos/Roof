@@ -44,7 +44,12 @@ fn main() -> io::Result<()> {
 }
 
 fn desktop(here: &Path) -> io::Result<()> {
-    let mut parts: Vec<Part> = DESKTOP
+    let programs: &[&str] = if env::var_os("KESTREL_KIOSK").is_some() {
+        &["guard", "keyboard"]
+    } else {
+        &DESKTOP
+    };
+    let mut parts: Vec<Part> = programs
         .iter()
         .map(|part| Part::start(here.join(part), &[]))
         .chain([Part::start("ibus".into(), &["start", "--type", "wayland"])])

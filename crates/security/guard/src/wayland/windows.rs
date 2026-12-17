@@ -39,7 +39,7 @@ fn sandbox_of(pid: u32) -> Option<String> {
 
 impl Dispatch<ExtForeignToplevelListV1, Windows> for Heard {
     fn event(
-        _: &mut Self,
+        heard: &mut Self,
         _: &ExtForeignToplevelListV1,
         event: ext_foreign_toplevel_list_v1::Event,
         windows: &Windows,
@@ -49,6 +49,7 @@ impl Dispatch<ExtForeignToplevelListV1, Windows> for Heard {
         let ext_foreign_toplevel_list_v1::Event::Toplevel { toplevel } = event else {
             return;
         };
+        heard.windows += 1;
         let window = Arc::new(Window::default());
         let focus = windows.focus.clone();
         let control =
@@ -71,7 +72,7 @@ impl Dispatch<ExtForeignToplevelListV1, Windows> for Heard {
 
 impl Dispatch<ExtForeignToplevelHandleV1, Tracked> for Heard {
     fn event(
-        _: &mut Self,
+        heard: &mut Self,
         toplevel: &ExtForeignToplevelHandleV1,
         event: ext_foreign_toplevel_handle_v1::Event,
         tracked: &Tracked,
@@ -84,6 +85,7 @@ impl Dispatch<ExtForeignToplevelHandleV1, Tracked> for Heard {
         match event {
             ext_foreign_toplevel_handle_v1::Event::AppId { app_id } => tracking.window.name(app_id),
             ext_foreign_toplevel_handle_v1::Event::Closed => {
+                heard.windows -= 1;
                 tracking.focus.activated(&tracking.window, false);
                 tracking.control.destroy();
                 toplevel.destroy();

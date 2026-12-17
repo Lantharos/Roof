@@ -46,7 +46,7 @@ export function Element(props: { name: string; slot: Slot; vertical: boolean }) 
     case "gust":
       return (
         <Anchored slot={slot} element="gust">
-          {() => layout()?.startButton && <StartButton slot={slot} />}
+          {() => layout(slot.output)?.startButton && <StartButton slot={slot} />}
         </Anchored>
       );
     case "dock":

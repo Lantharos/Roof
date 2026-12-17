@@ -133,6 +133,10 @@ pub(super) struct DdcDisplay {
 }
 
 impl DdcDisplay {
+    pub(super) fn unresponsive(&self) -> bool {
+        self.failures >= ALLOWED_FAILURES
+    }
+
     pub(super) fn new(bus: u32, (current, most): (u32, u32)) -> Self {
         Self {
             bus,

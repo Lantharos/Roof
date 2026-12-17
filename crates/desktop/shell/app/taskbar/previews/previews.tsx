@@ -42,7 +42,7 @@ function sizes(group: Group, slot: Slot) {
   const width = Math.min(CARD_WIDTH, Math.floor((screen.width - 40) / Math.min(count, MOST_COLUMNS)) - 12);
   const columns = Math.max(1, Math.floor((screen.width - 24) / (width + 12)));
   const vertical = slot.edge === "left" || slot.edge === "right";
-  const room = screen.height - (vertical ? 24 : (layout()?.clearance ?? 0) + 36);
+  const room = screen.height - (vertical ? 24 : (layout(slot.output)?.clearance ?? 0) + 36);
   return { width, columns, room };
 }
 

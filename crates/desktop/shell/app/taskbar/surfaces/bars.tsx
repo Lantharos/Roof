@@ -36,12 +36,13 @@ function Shown(props: { output: number; primary: boolean; current: TaskbarLayout
 
 function OnOutput(props: { output: number }) {
   const primary = () => primaryOutput()?.id === props.output;
-  const [held, setHeld] = createSignal(untrack(layout));
+  const currentLayout = createMemo(() => layout(props.output));
+  const [held, setHeld] = createSignal(untrack(currentLayout));
   const [leaving, setLeaving] = createSignal(false);
   let swapped = false;
   let stopFade = () => {};
   createEffect(() => {
-    const next = layout();
+    const next = currentLayout();
     if (untrack(leaving)) return;
     const shown = untrack(held);
     if (!next || !shown || shapeOf(shown) === shapeOf(next)) {
@@ -52,7 +53,7 @@ function OnOutput(props: { output: number }) {
     stopFade = after(FADE_OUT, () => {
       swapped = true;
       setLeaving(false);
-      setHeld(layout());
+      setHeld(currentLayout());
     });
   });
   onCleanup(() => stopFade());

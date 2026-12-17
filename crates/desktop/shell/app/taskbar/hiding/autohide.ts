@@ -26,20 +26,21 @@ function band(screen: { width: number; height: number }, edge: Edge, depth: numb
 export interface AutoHide {
   revealed: () => boolean;
   hiding: () => boolean;
+  active: () => boolean;
   hover(over: boolean): void;
 }
 
 export function createAutoHide(output: number, edge: Edge): AutoHide {
-  const mode = () => layout()?.autoHide ?? "never";
+  const mode = () => layout(output)?.autoHide ?? "never";
   const [hovered, setHovered] = createSignal(0);
   const screen = createMemo(() => outputs().find((candidate) => candidate.id === output));
   const watched = createMemo(() => {
     const shown = screen();
-    const clearance = layout()?.clearance ?? 0;
+    const clearance = layout(output)?.clearance ?? 0;
     return mode() === "windows" && shown ? band(shown, edge, clearance) : null;
   });
   const windows = windowsOver(() => output, watched);
-  const active = () => panelOutput() === output && layout()?.edge === edge && (startShown() || center.shown() || quick.shown());
+  const active = () => panelOutput() === output && layout(output)?.edge === edge && (startShown() || center.shown() || quick.shown());
   const wanted = () => mode() === "never" || hovered() > 0 || active() || focusedOutput() === output || (mode() === "windows" && windows().length === 0);
   const [revealed, setRevealed] = createSignal(true);
   let waiting = () => {};
@@ -51,6 +52,7 @@ export function createAutoHide(output: number, edge: Edge): AutoHide {
   });
   return {
     revealed,
+    active,
     hiding: () => mode() !== "never",
     hover: (over) => setHovered((count) => count + (over ? 1 : -1)),
   };

@@ -157,7 +157,7 @@ function Bar(props: { output: number; current: TaskbarLayout; hide: AutoHide }) 
 
 export function JoinedSurface(props: { output: number; primary: boolean; current: Accessor<TaskbarLayout>; hide: AutoHide; fade: Fade }) {
   const { output, hide } = props;
-  const tablet = createTablet(props.current);
+  const tablet = createTablet(props.current, hide.active);
   const place = (): LayerPlace => {
     const current = props.current();
     const keyboard = focusedOutput() === output ? "exclusive" : "none";

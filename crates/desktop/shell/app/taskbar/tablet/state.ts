@@ -1,4 +1,4 @@
-import { after, createEffect, createMemo, createSignal, toplevels, untrack, type Accessor, type Drag } from "@lantharos/adler";
+import { after, createEffect, createMemo, createSignal, onCleanup, toplevels, untrack, type Accessor, type Drag } from "@lantharos/adler";
 
 import type { TaskbarLayout } from "../frame/layout.ts";
 import { STRIP_HEIGHT } from "../frame/layout.ts";
@@ -23,7 +23,7 @@ export interface Tablet {
   drag: Drag;
 }
 
-export function createTablet(current: Accessor<TaskbarLayout>): Tablet {
+export function createTablet(current: Accessor<TaskbarLayout>, panelShown: Accessor<boolean>): Tablet {
   const thickness = () => current().metrics.thickness;
   const travel = () => thickness() - STRIP_HEIGHT;
   const [expanded, setExpanded] = createSignal(false);
@@ -55,14 +55,31 @@ export function createTablet(current: Accessor<TaskbarLayout>): Tablet {
     if (expand) {
       stopSettling();
       setOpen(true);
-      stopIdle = after(IDLE_COLLAPSE, () => settle(false));
     } else hold();
   };
+
+  const active = createMemo(() => current().touch && panelShown());
+  let wasOpen = false;
+  createEffect(() => {
+    if (!expanded()) {
+      wasOpen = false;
+      return;
+    }
+    const shown = active();
+    if (shown) stopIdle();
+    else if (wasOpen) settle(false);
+    else stopIdle = after(IDLE_COLLAPSE, () => settle(false));
+    wasOpen = shown;
+  });
+  onCleanup(() => {
+    stopIdle();
+    stopSettling();
+  });
 
   const focused = createMemo(() => toplevels().find((window) => window.activated)?.id);
   createEffect(() => {
     focused();
-    if (untrack(expanded)) settle(false);
+    if (untrack(expanded) && !untrack(active)) settle(false);
   });
 
   return {

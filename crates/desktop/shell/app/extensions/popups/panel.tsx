@@ -47,7 +47,7 @@ export function ExtensionPanel(props: { anchor: string; place: () => PanelPlace 
 }
 
 function taskbarAnchor(output: number, anchor: string | undefined) {
-  const bar = layout();
+  const bar = layout(output);
   if (!anchor || !bar) return;
   const spot = bar.arrangement.find(island => island.elements.includes(anchor))?.spot;
   if (!spot) return;

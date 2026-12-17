@@ -1,5 +1,6 @@
 import { createSignal, createEffect, feed, For, onCleanup, open, peek, post, untrack } from "@lantharos/adler";
 import { t } from "../../../../../app/i18n/index.ts";
+import { unrestricted } from "../start/search/access.ts";
 import { remember } from "./places.ts";
 import { naming } from "./name.tsx";
 import { desktopMenu } from "./menu.tsx";
@@ -51,7 +52,7 @@ export function Home() {
     }
   });
   return <>
-    <For each={screens} by={screen => screen.id}>
+    <For each={() => unrestricted() ? screens() : []} by={screen => screen.id}>
       {screen => <Desktop output={screen().id} />}
     </For>
     {() => editing() && !arranging() && <Customise arrange={() => arrange(true)} />}

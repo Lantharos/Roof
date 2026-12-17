@@ -1,4 +1,4 @@
-import { activateWorkspace, createMemo, For, toplevels, workspaces, type Accessor } from "@lantharos/adler";
+import { activateWorkspace, createMemo, feed, For, toplevels, workspaces, type Accessor } from "@lantharos/adler";
 
 import { t } from "../../../../../../app/i18n/index.ts";
 import { palette } from "../../../../../../app/palette.ts";
@@ -9,6 +9,8 @@ import { progress } from "./state.ts";
 import { thumbnailRects, thumbnailWidth, type ThumbnailRect } from "./strip-layout.ts";
 
 const TAP_MS = 83;
+const picture = feed<{ source: string | null; preview: string | null }>("workspace-picture");
+const wallpaper = createMemo(() => picture()?.source === desktop()?.wallpaper ? picture()?.preview : null);
 
 function Windows(props: { index: Accessor<number> }) {
   const scale = () => thumbnailWidth() / (screenOutput()?.width ?? 1);
@@ -61,7 +63,7 @@ function Thumbnail(props: { rect: Accessor<ThumbnailRect> }) {
       onClick={() => activateWorkspace(index())}
     >
       <view style={() => ({ width: thumbnailWidth(), height: THUMBNAIL_HEIGHT, radius: 8, clip: true })}>
-        {() => desktop()?.wallpaper && <image class="w-full h-full" src={desktop()!.wallpaper!} fit="cover" />}
+        {() => wallpaper() && <image class="w-full h-full" src={wallpaper()!} fit="cover" />}
         <Windows index={index} />
       </view>
       <view style={{ height: LABEL_HEIGHT, fontSize: 12, color: palette.ink, textAlign: "center", justify: "center" }}>{() => t("task-view-desktop", { number: index() + 1 })}</view>
