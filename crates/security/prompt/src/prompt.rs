@@ -34,6 +34,14 @@ impl Prompt {
             }),
             "dialog" => serde_json::from_str(&args.next()?).ok()?,
             "headset" => json!({ "kind": "headset", "choices": args.collect::<Vec<_>>() }),
+            "review" => {
+                let mut first = String::new();
+                std::io::stdin().lock().read_line(&mut first).ok()?;
+                let mut review: Value = serde_json::from_str(&first).ok()?;
+                let pid = u32::try_from(review["pid"].as_u64()?).ok()?;
+                review["launchers"] = json!(crate::polkit::subject::parents(pid));
+                review
+            }
             "wifi" => {
                 let mut first = String::new();
                 std::io::stdin().lock().read_line(&mut first).ok()?;

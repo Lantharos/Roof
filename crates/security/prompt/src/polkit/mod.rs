@@ -1,5 +1,5 @@
 mod people;
-mod subject;
+pub(crate) mod subject;
 
 use std::io::BufRead;
 

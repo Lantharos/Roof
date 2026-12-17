@@ -4,6 +4,7 @@ import { followScheme } from "../../../../app/scheme.ts";
 import { desktop, prompt, type Prompt } from "./feeds.ts";
 import { Access } from "./access.tsx";
 import { Capture } from "./capture/capture.tsx";
+import { Review } from "./review.tsx";
 import { Crash } from "./crash.tsx";
 import { Headset } from "./headset.tsx";
 import { Pick } from "./pick.tsx";
@@ -40,6 +41,9 @@ function Shown(props: { prompt: Prompt }) {
       return <AllowShortcuts prompt={shown} />;
     case "record-shortcuts":
       return <RecordShortcuts prompt={shown} />;
+    case "changes":
+    case "machine":
+      return <Review prompt={shown} />;
     case "access":
       return <Access prompt={shown} />;
     case "capture":

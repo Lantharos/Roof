@@ -281,3 +281,52 @@ network-agent-wifi-secrets = Enter the password for the Wi-Fi network “{ $netw
 network-agent-connect = Connect
 network-agent-cancel = Cancel
 network-agent-password = Password
+
+## Reviewing changes luft was asked to make, often by an AI agent working for you
+
+# { $count } is how many settings would change
+changes-title = { $count ->
+    [one] Change this setting?
+   *[other] Change these { $count } settings?
+}
+# { $requester } is the app or program that asked, such as a terminal or an AI agent; { $count } is how many settings would change
+changes-asked-by = { $count ->
+    [one] { $requester } wants to change this setting.
+   *[other] { $requester } wants to change these settings.
+}
+# { $count } is how many settings would change
+changes-asked = { $count ->
+    [one] A program wants to change this setting.
+   *[other] A program wants to change these settings.
+}
+changes-administrator = Approving asks for an administrator’s password next.
+# A setting with the page of Settings it is on, as Settings' search shows it, such as "Taskbar and Gust · Size"
+changes-setting = { $page } · { $setting }
+# A setting going from its current value to the new one, such as "Off → On"
+changes-from-to = { $from } → { $to }
+changes-on = On
+changes-off = Off
+changes-unknown = Not known
+changes-seconds = { $count ->
+    [one] { $count } second
+   *[other] { $count } seconds
+}
+changes-milliseconds = { $count } ms
+changes-pixels = { $count } px
+changes-decline = Don’t change
+changes-approve = Change
+
+## Asking whether a program, often an AI agent, may do something to one of your virtual machines
+## { $requester } is the app or program that asked; { $machine } is the name of the virtual machine
+
+machines-review-stop = Let { $requester } stop { $machine }?
+machines-review-delete = Let { $requester } delete { $machine }?
+machines-review-run = Let { $requester } work inside { $machine }?
+machines-review-drive = Let { $requester } use { $machine }’s screen?
+machines-review-restore = Let { $requester } put { $machine } back to a snapshot?
+machines-review-change = Let { $requester } change { $machine }?
+# Stands in for { $requester } when it isn't known who asked
+machines-review-program = a program
+machines-review-once = This allows it once.
+machines-review-decline = Don’t allow
+machines-review-approve = Allow

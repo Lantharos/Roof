@@ -13,6 +13,9 @@ async-lock.workspace = true
 async-process.workspace = true
 event-listener.workspace = true
 futures-lite.workspace = true
+blocking = "1.6"
+gio = "0.22"
+serde = { workspace = true, features = ["derive"] }
 i18n.workspace = true
 kestrel-protocols.workspace = true
 luft-identity.workspace = true

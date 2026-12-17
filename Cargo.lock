@@ -1261,6 +1261,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "gio"
+version = "0.22.11"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "536990682bab3b8bf68a78d298ccae69702a114290b096edf2bec6eb2e4013b3"
+dependencies = [
+ "futures-channel",
+ "futures-core",
+ "futures-io",
+ "futures-util",
+ "gio-sys",
+ "glib",
+ "libc",
+ "pin-project-lite",
+ "smallvec",
+]
+
+[[package]]
 name = "gio-sys"
 version = "0.22.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1489,14 +1506,17 @@ dependencies = [
  "async-io",
  "async-lock",
  "async-process",
+ "blocking",
  "event-listener",
  "futures-lite",
+ "gio",
  "i18n",
  "kestrel-protocols",
  "luft-identity",
  "luft-shelter",
  "nix",
  "rustix 1.1.6",
+ "serde",
  "serde_json",
  "settings",
  "status",

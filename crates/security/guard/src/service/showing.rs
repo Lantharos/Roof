@@ -60,6 +60,22 @@ impl Showing {
         }
     }
 
+    pub(super) async fn review(&self, asked: &Value) -> std::io::Result<Value> {
+        use futures_lite::io::AsyncWriteExt;
+        let mut child = Command::new(&self.program)
+            .arg("review")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .kill_on_drop(true)
+            .spawn()?;
+        let _shown = self.on_screen.show();
+        let mut input = child.stdin.take().expect("piped prompt input");
+        input.write_all(asked.to_string().as_bytes()).await?;
+        drop(input);
+        let output = child.output().await?;
+        Ok(serde_json::from_slice(&output.stdout).unwrap_or(Value::Null))
+    }
+
     pub(crate) fn prompting(&self) -> bool {
         self.on_screen.any()
     }

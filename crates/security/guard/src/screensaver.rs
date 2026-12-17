@@ -15,6 +15,7 @@ const PATH: &str = "/org/gnome/ScreenSaver";
 pub(crate) struct Shield {
     since: Mutex<Option<Instant>>,
     lifted: Event,
+    locking: Event,
 }
 
 impl Shield {
@@ -24,6 +25,13 @@ impl Shield {
 
     pub(crate) fn locked(&self) -> bool {
         self.since().is_some()
+    }
+
+    pub(crate) async fn wait_for_lock(&self) {
+        let locking = self.locking.listen();
+        if !self.locked() {
+            locking.await;
+        }
     }
 
     /// Waits until the screen isn't locked, so nothing asks for attention
@@ -80,7 +88,9 @@ pub(crate) async fn serve(requests: Requests, shield: Arc<Shield>) -> zbus::Resu
 
 pub(crate) fn announce(connection: &Connection, shield: &Shield, active: bool) {
     *shield.since.lock().expect("never poisoned") = active.then(Instant::now);
-    if !active {
+    if active {
+        shield.locking.notify(usize::MAX);
+    } else {
         shield.lifted.notify(usize::MAX);
     }
     let emitted = zbus::block_on(async {

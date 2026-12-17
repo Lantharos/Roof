@@ -181,6 +181,7 @@ export interface WifiPrompt {
 }
 
 export type Prompt =
+  | import("./review.tsx").ReviewPrompt
   | WifiPrompt
   | ShortcutsPrompt
   | BindShortcutsPrompt

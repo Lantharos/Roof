@@ -1,6 +1,7 @@
 mod access;
 mod activation;
 mod capture;
+mod changes;
 mod dialogs;
 pub(crate) mod idle;
 mod keyring;
@@ -42,6 +43,12 @@ pub(crate) async fn serve(
         shared.on_screen.clone(),
     ));
     let server = bus.object_server();
+    server
+        .at(
+            changes::PATH,
+            changes::Review::new(showing.clone(), shield.clone()),
+        )
+        .await?;
     server.at(activation::PATH, activation::Activation).await?;
     server
         .at(capture::PATH, capture::Capture(showing.clone()))

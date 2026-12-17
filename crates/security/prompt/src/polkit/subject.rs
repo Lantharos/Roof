@@ -15,6 +15,12 @@ const SHELLS: [&str; 9] = [
 /// launcher first and the process itself last, each an app its sandbox names
 /// or a program, so the interface can tell which app asked.
 pub(super) fn launchers(subject: u32) -> Vec<Value> {
+    let mut found = parents(subject);
+    found.extend(identify(subject));
+    found
+}
+
+pub(crate) fn parents(subject: u32) -> Vec<Value> {
     let mut found = Vec::new();
     let mut current = parent_of(subject);
     for _ in 0..FURTHEST_LAUNCHER {
@@ -25,7 +31,6 @@ pub(super) fn launchers(subject: u32) -> Vec<Value> {
         }
         current = parent_of(pid);
     }
-    found.extend(identify(subject));
     found
 }
 
