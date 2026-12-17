@@ -1,5 +1,5 @@
 import { t } from "../../../../../../app/i18n/index.ts";
-import { after, createEffect, createMemo, createSignal, tw, untrack, type Color } from "@lantharos/adler";
+import { after, createEffect, createMemo, createSignal, For, onCleanup, tw, untrack, type Color } from "@lantharos/adler";
 
 import { palette } from "../../../../../../app/palette.ts";
 import { center } from "../center.tsx";
@@ -134,26 +134,25 @@ function Card(props: { view: () => View; leaving: () => boolean }) {
 
 export function PrintPanel() {
   const allowed = () => !quick.shown() && !center.shown() && !startShown();
-  const wanted = () => view() !== null && allowed();
-  const [last, setLast] = createSignal<View | null>(null);
+  const [cards, setCards] = createSignal<View[]>([]);
   const [leaving, setLeaving] = createSignal(false);
-  let finish = () => {};
   createEffect(() => {
-    const current = view();
-    if (current) setLast(current);
+    const current = allowed() && view();
+    if (current) {
+      setLeaving(false);
+      setCards([current]);
+    } else if (untrack(cards).length) {
+      setLeaving(true);
+      onCleanup(after(LEAVE_MS, () => setCards([])));
+    }
   });
-  createEffect(() => {
-    finish();
-    if (wanted()) return setLeaving(false);
-    if (!untrack(last)) return;
-    setLeaving(true);
-    finish = after(LEAVE_MS, () => setLast(null));
-  });
-  const opened = createMemo(() => last() !== null);
-  return () =>
-    opened() && (
-      <popup side="top" align="end" grab={false} class="pb-3">
-        <Card view={() => last()!} leaving={leaving} />
-      </popup>
-    );
+  return (
+    <For each={cards} by={() => "printing"}>
+      {(card) => (
+        <popup side="top" align="end" grab={false} class="pb-3">
+          <Card view={card} leaving={leaving} />
+        </popup>
+      )}
+    </For>
+  );
 }
