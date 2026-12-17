@@ -16,7 +16,8 @@ function launch(path: string, manifest: Manifest, args: string[], events: Omit<S
     ...events,
     argv: [
       '/usr/bin/systemd-run', '--user', '--quiet', '--scope', '--collect', '--slice=app.slice',
-      `--unit=app-roof-extension-${manifest.id.replaceAll('-', '_')}-${Date.now()}-${++sequence}.scope`,
+      `--unit=roof-extension-${manifest.id.replaceAll('-', '_')}-${Date.now()}-${++sequence}.scope`,
+      '-p', 'PartOf=kestrel.service', '-p', 'Before=kestrel.service',
       '-p', 'MemoryMax=768M', '-p', 'MemorySwapMax=0', '-p', 'TasksMax=64', '-p', 'CPUWeight=20',
       '--', sync<string>('executable'), '--isolate', path, data, ...args,
     ],
