@@ -1,8 +1,8 @@
-import { createEffect, createMemo, onCleanup, shortcut, type ShortcutHandlers, type ShortcutOptions } from "@lantharos/adler";
+import { createEffect, createMemo, feed, launch, onCleanup, shortcut, untrack, type ShortcutHandlers, type ShortcutOptions } from "@lantharos/adler";
 
 import { open as openScreenshot, snapScreen, snapWindow, toggleRecording } from "./overlays/screenshot/state.ts";
 import { center } from "./panels/center.tsx";
-import { desktop, type Keys } from "./feeds.ts";
+import { desktop, locked, type Keys } from "./feeds.ts";
 import { quick } from "./panels/quick/quick.tsx";
 import { toggleStart } from "./start/start.tsx";
 
@@ -11,6 +11,19 @@ function bind(accelerators: string[], handlers: ShortcutHandlers, options?: Shor
 }
 
 export function bindShortcuts() {
+  const pen = feed<{ actions: string[] }>("pen-actions");
+  createEffect(() => {
+    const update = pen();
+    if (!update || untrack(locked)) return;
+    untrack(() => {
+      for (const action of update.actions) {
+        if (action === "start") toggleStart();
+        if (action === "notes") launch("com.lantharos.heft.desktop");
+        if (action === "screenshot") openScreenshot();
+      }
+    });
+  });
+
   const keys = createMemo(() => JSON.stringify(desktop()?.keys ?? null));
   createEffect(() => {
     const chosen = JSON.parse(keys()) as Keys | null;

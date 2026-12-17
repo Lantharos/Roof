@@ -108,3 +108,13 @@ export function quickAction(action: string, details: object) {
   actions.push({ kind: 'quickAction', control: ++next, request: { action, input: false, ...details } });
   refresh();
 }
+
+export function builtIn(kind: string, render: () => object, act: Entry['act']) {
+  const control = ++next;
+  entries.set(control, { render: () => ({ control, kind, ...render() }), act });
+  refresh();
+  return () => {
+    entries.delete(control);
+    refresh();
+  };
+}

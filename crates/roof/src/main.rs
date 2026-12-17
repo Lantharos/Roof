@@ -26,10 +26,20 @@ fn main() -> io::Result<()> {
         .parent()
         .expect("an executable lives in a folder")
         .to_owned();
-    if env::args().nth(1).as_deref() == Some(GREETER) {
-        login_screen(&here)
-    } else {
-        desktop(&here)
+    match env::args().nth(1).as_deref() {
+        Some(GREETER) => foreground(
+            Part::start(here.join(LOGIN_SCREEN), &[GREETER])?,
+            vec![Part::start(here.join("keyboard"), &[])?],
+        ),
+        Some("--setup") => foreground(
+            Part::start("setup".into(), &[])?,
+            vec![
+                Part::start(here.join("wallpaper"), &[])?,
+                Part::start(here.join("keyboard"), &[])?,
+                Part::start(here.join("guard"), &[])?,
+            ],
+        ),
+        _ => desktop(&here),
     }
 }
 
@@ -50,23 +60,17 @@ fn desktop(here: &Path) -> io::Result<()> {
     Ok(())
 }
 
-/// The login screen with the on-screen keyboard beside it, until someone
-/// signs in and the login screen ends.
-fn login_screen(here: &Path) -> io::Result<()> {
-    let login_screen = here.join(LOGIN_SCREEN);
-    let mut parts = vec![
-        Part::start(login_screen.clone(), &[GREETER])?,
-        Part::start(here.join("keyboard"), &[])?,
-    ];
+fn foreground(app: Part, mut parts: Vec<Part>) -> io::Result<()> {
+    parts.insert(0, app);
     loop {
         let Some((index, finished)) = next_stopped(&parts)? else {
             continue;
         };
-        let ended = parts[index].runs(&login_screen) && finished;
-        if finished || !parts[index].restart()? {
-            parts.swap_remove(index);
+        if !finished && parts[index].restart()? {
+            continue;
         }
-        if ended || !parts.iter().any(|part| part.runs(&login_screen)) {
+        parts.swap_remove(index);
+        if index == 0 {
             parts.iter_mut().for_each(Part::stop);
             return Ok(());
         }

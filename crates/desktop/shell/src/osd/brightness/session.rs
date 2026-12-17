@@ -20,8 +20,8 @@ pub(super) async fn follow(sender: &Sender<Brightness>) -> zbus::Result<()> {
             Some(LOGIN),
             LOGIN_PATH,
             Some(MANAGER),
-            "GetSessionByPID",
-            &(std::process::id()),
+            "GetSession",
+            &std::env::var("XDG_SESSION_ID").unwrap_or_default(),
         )
         .await?
         .body()

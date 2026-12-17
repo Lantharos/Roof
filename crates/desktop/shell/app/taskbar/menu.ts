@@ -3,7 +3,7 @@ import { app, apps, launch } from "@lantharos/adler";
 
 import { t } from "../../../../../app/i18n/index.ts";
 import type { MenuEntry } from "../../../../../app/menu/entries.ts";
-import { openSettings } from "../panels/quick/state.ts";
+import { customise } from "../home/state.ts";
 import { toggleDesktop } from "./hiding/peek.ts";
 
 const BAROMETER = "com.lantharos.barometer";
@@ -19,6 +19,6 @@ export function taskbarMenu(output: number): MenuEntry[] {
     { label: t("taskbar-show-desktop"), run: toggleDesktop },
     ...(available() ? [{ label: t("widgets-add"), run: () => openWidgets(output) }] : []),
     ...(monitor ? [{ label: t("taskbar-system-monitor"), run: () => launch(monitor) }] : []),
-    { label: t("taskbar-settings"), run: () => openSettings("appearance/taskbar") },
+    { label: t("taskbar-settings"), run: () => customise("taskbar", output) },
   ];
 }

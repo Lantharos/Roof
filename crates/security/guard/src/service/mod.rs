@@ -19,7 +19,7 @@ const NAME: &str = "com.lantharos.Roof";
 
 pub(crate) struct Served {
     pub(crate) system: Option<zbus::Connection>,
-    pub(crate) keyring: Option<keyring::Prompts>,
+    pub(crate) keyring: keyring::Prompts,
     pub(crate) following: permissions::Following,
 }
 
@@ -58,11 +58,8 @@ pub(crate) async fn serve(
         .at(shortcuts::PATH, shortcuts::Shortcuts(showing.clone()))
         .await?;
     server.at(idle::PATH, idle::Idle).await?;
+    let keyring = keyring::serve(bus, prompt, shield, shared.on_screen.clone()).await?;
     bus.request_name(NAME).await?;
-    let keyring = keyring::serve(bus, prompt, shield, shared.on_screen.clone())
-        .await
-        .inspect_err(|error| eprintln!("guard: keyring prompts can't be shown: {error}"))
-        .ok();
     let system = match polkit::register(showing.clone()).await {
         Ok(system) => Some(system),
         Err(error) => {

@@ -24,3 +24,5 @@ dictation-unsupported-title = Dictation in { $language } isn’t available on th
 dictation-unsupported-body = Its processor can’t run the speech recognizer { $language } needs. You can dictate in another language.
 # Notification button
 dictation-settings-action = Dictation settings
+
+sound-invalid-name = Choose a sound by name

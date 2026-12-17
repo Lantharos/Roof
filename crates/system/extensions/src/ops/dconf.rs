@@ -132,3 +132,43 @@ fn setting_value(value: &Value) -> Option<Variant<'static>> {
         _ => return None,
     })
 }
+
+pub fn look(values: HashMap<String, Value>) -> Result<Vec<u8>, String> {
+    let mut changes = HashMap::new();
+    for (key, value) in values {
+        let variant = if value.is_null() {
+            None
+        } else {
+            let invalid = || format!("{key} has an invalid setting");
+            Some(match key.as_str() {
+                "/com/lantharos/kestrel/taskbar-size" => Variant::I32(
+                    value
+                        .as_i64()
+                        .and_then(|n| n.try_into().ok())
+                        .ok_or_else(invalid)?,
+                ),
+                "/com/lantharos/kestrel/wallpaper-shuffle-every" => Variant::U32(
+                    value
+                        .as_u64()
+                        .and_then(|n| n.try_into().ok())
+                        .ok_or_else(invalid)?,
+                ),
+                "/com/lantharos/kestrel/wallpaper-focus"
+                | "/com/lantharos/kestrel/wallpaper-focus-dark" => {
+                    let pair: (f64, f64) = serde_json::from_value(value).map_err(|_| invalid())?;
+                    Variant::from(pair)
+                }
+                "/com/lantharos/kestrel/taskbar-arrangement" => {
+                    let islands: Vec<(String, Vec<String>)> =
+                        serde_json::from_value(value).map_err(|_| invalid())?;
+                    Variant::from(islands)
+                }
+                _ => setting_value(&value).ok_or_else(invalid)?,
+            })
+        };
+        changes.insert(key, variant);
+    }
+    to_bytes(Context::new(Endian::Little, 0), &changes)
+        .map(|bytes| bytes.bytes().to_vec())
+        .map_err(|error| error.to_string())
+}

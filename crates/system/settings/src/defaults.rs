@@ -8,16 +8,19 @@ use zvariant::Value;
 const DEFAULT_DATA_FOLDERS: &str = "/usr/local/share:/usr/share";
 const BACKGROUND: &str = "org.gnome.desktop.background";
 
-/// The light and dark wallpapers the system's schemas give an account that
-/// hasn't picked any.
-pub(crate) fn wallpapers() -> &'static (Option<String>, Option<String>) {
-    static WALLPAPERS: OnceLock<(Option<String>, Option<String>)> = OnceLock::new();
-    WALLPAPERS.get_or_init(|| {
-        (
-            schema_default(BACKGROUND, "picture-uri"),
-            schema_default(BACKGROUND, "picture-uri-dark"),
-        )
-    })
+pub(crate) fn text(key: &str) -> Option<String> {
+    static LIGHT: OnceLock<Option<String>> = OnceLock::new();
+    static DARK: OnceLock<Option<String>> = OnceLock::new();
+    static COLOR: OnceLock<Option<String>> = OnceLock::new();
+    match key {
+        crate::PICTURE => LIGHT.get_or_init(|| schema_default(BACKGROUND, "picture-uri")),
+        crate::PICTURE_DARK => DARK.get_or_init(|| schema_default(BACKGROUND, "picture-uri-dark")),
+        crate::COLOR_SCHEME => {
+            COLOR.get_or_init(|| schema_default("org.gnome.desktop.interface", "color-scheme"))
+        }
+        _ => return None,
+    }
+    .clone()
 }
 
 fn schema_default(schema: &str, key: &str) -> Option<String> {

@@ -56,7 +56,7 @@ impl Session {
         json!({
             "id": self.id,
             "name": self.name,
-            "command": ["systemd-cat", format!("--identifier={}", self.id), "sh", "-c", format!("exec {}", self.exec)],
+            "command": ["systemd-cat", format!("--identifier={}", self.id), self.exec],
             "environment": [
                 "XDG_SESSION_TYPE=wayland",
                 format!("XDG_SESSION_DESKTOP={}", self.id),

@@ -1,3 +1,4 @@
+mod audio;
 mod capture;
 mod feeds;
 mod osd;
@@ -72,6 +73,7 @@ fn main() -> Result<(), adler::Error> {
             Box::new(feeds::Floor::start()?),
             Box::new(feeds::Focus::start()?),
             Box::new(keys),
+            Box::new(osd::pens::Pens::connect()?),
             Box::new(actions),
             Box::new(dictation),
             Box::new(speech),

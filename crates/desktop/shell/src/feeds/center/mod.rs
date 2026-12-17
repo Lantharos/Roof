@@ -5,6 +5,7 @@ mod markup;
 mod media;
 mod screensaver;
 mod sharing;
+mod sound;
 mod store;
 
 use std::env;

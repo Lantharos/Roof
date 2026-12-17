@@ -64,6 +64,27 @@ impl Appearance {
         self.0.wallpaper_chroma
     }
 
+    async fn customise(
+        &self,
+        part: String,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] connection: &Connection,
+        #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
+    ) -> fdo::Result<()> {
+        refuse_sandboxed(&header, connection).await?;
+        if !matches!(
+            part.as_str(),
+            "" | "wallpaper" | "taskbar" | "colour" | "themes" | "lock"
+        ) {
+            return Err(fdo::Error::InvalidArgs(part));
+        }
+        Self::customise_requested(&emitter, &part).await?;
+        Ok(())
+    }
+
+    #[zbus(signal)]
+    async fn customise_requested(emitter: &SignalEmitter<'_>, part: &str) -> zbus::Result<()>;
+
     async fn import_theme(
         &self,
         uri: String,

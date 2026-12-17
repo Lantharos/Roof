@@ -64,6 +64,9 @@ export function followExtensions() {
 }
 
 export interface Control {
+  builtin?: string;
+  options?: Record<string, string>;
+  data?: unknown;
   id: string;
   label: string;
   anchor?: string;

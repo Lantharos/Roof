@@ -15,9 +15,9 @@ use feeds::Notifier;
 
 pub(super) const PATH: &str = "/org/freedesktop/Notifications";
 pub(super) const INTERFACE: &str = "org.freedesktop.Notifications";
-const LOW: u8 = 0;
+pub(super) const LOW: u8 = 0;
 const NORMAL: u8 = 1;
-const CRITICAL: u8 = 2;
+pub(super) const CRITICAL: u8 = 2;
 
 pub(super) enum Closed {
     Expired = 1,
@@ -81,9 +81,16 @@ impl Notifications {
         summary: String,
         body: String,
         actions: Vec<String>,
-        hints: HashMap<String, OwnedVariant>,
+        mut hints: HashMap<String, OwnedVariant>,
         _expire_timeout: i32,
     ) -> u32 {
+        if hints.contains_key("sound-file")
+            && luft_identity::caller::refuse_sandboxed(connection, &header)
+                .await
+                .is_err()
+        {
+            hints.remove("sound-file");
+        }
         let pid = match header.sender() {
             Some(name) => process_of(connection, name).await,
             None => None,
@@ -174,14 +181,21 @@ fn entry(
         .get("urgency")
         .and_then(|value| u8::try_from(value).ok())
         .unwrap_or(NORMAL);
-    let requested = text("sound-file")
-        .map(|file| file.trim_start_matches("file://").to_owned())
-        .or_else(|| text("sound-name"));
-    let unrequested = requested.is_none();
-    let sound = (!flag("suppress-sound"))
-        .then(|| requested.unwrap_or_else(|| fallback_sound(urgency).to_owned()));
+    let app = text("desktop-entry").unwrap_or_else(|| app_name.clone());
+    let requested = text("sound-name")
+        .filter(|name| !name.contains('/') && !name.is_empty())
+        .or_else(|| {
+            let file = text("sound-file")?;
+            if file.starts_with("file://") {
+                let (path, host) = gstreamer::glib::filename_from_uri(&file).ok()?;
+                return host.is_none().then(|| path.to_string_lossy().into_owned());
+            }
+            file.starts_with('/').then_some(file)
+        });
+    let (sound, fallback_sound) =
+        super::sound::select(&app, urgency, flag("suppress-sound"), requested);
     Entry {
-        app: text("desktop-entry").unwrap_or_else(|| app_name.clone()),
+        app,
         name: app_name,
         icon: picture_for(app_icon),
         title: summary,
@@ -193,7 +207,7 @@ fn entry(
         }),
         urgency,
         sound,
-        fallback_sound: unrequested,
+        fallback_sound,
         pid: None,
         resident: flag("resident"),
         transient: flag("transient"),
@@ -214,14 +228,6 @@ async fn process_of(connection: &Connection, name: &zbus::names::UniqueName<'_>)
         .get_connection_unix_process_id(name.clone().into())
         .await
         .ok()
-}
-
-fn fallback_sound(urgency: u8) -> &'static str {
-    match urgency {
-        LOW => "dialog-information",
-        CRITICAL => "dialog-warning",
-        _ => "message-new-instant",
-    }
 }
 
 fn picture_for(name: &str) -> Option<PathBuf> {

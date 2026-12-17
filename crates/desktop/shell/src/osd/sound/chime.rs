@@ -29,6 +29,8 @@ pub(crate) enum Chime {
     Screenshot,
     Warning,
     Notification(String),
+    Named(String),
+    Preview(String),
 }
 
 impl Chime {
@@ -40,7 +42,7 @@ impl Chime {
             Self::Bell => "dialog-error",
             Self::Screenshot => "screen-capture",
             Self::Warning => "dialog-warning",
-            Self::Notification(sound) => sound,
+            Self::Notification(sound) | Self::Preview(sound) | Self::Named(sound) => sound,
         }
     }
 
@@ -67,6 +69,22 @@ impl Chime {
             Self::Screenshot => SCREENSHOTS,
             Self::Warning => EVENT_SOUNDS,
             Self::Notification(_) => NOTIFICATIONS,
+            Self::Preview(_) => return true,
+            Self::Named(name) => match name.as_str() {
+                "message-new-email" | "message-new-instant" | "dialog-information" => NOTIFICATIONS,
+                "device-added" | "device-removed" | "power-plug" | "battery-low" => {
+                    "/com/lantharos/kestrel/sounds/devices"
+                }
+                "desktop-login" => "/com/lantharos/kestrel/sounds/sign-in",
+                "keyboard-tap" | "keyboard-tap-delete" | "keyboard-tap-space" => {
+                    return settings.flag(EVENT_SOUNDS, true)
+                        && settings.flag("/com/lantharos/kestrel/sounds/keyboard", false);
+                }
+                "screen-capture" => SCREENSHOTS,
+                "audio-volume-change" => FEEDBACK,
+                "recording-started" | "recording-stopped" => RECORDING,
+                _ => EVENT_SOUNDS,
+            },
         };
         settings.flag(EVENT_SOUNDS, true) && settings.flag(category, true)
     }
@@ -74,7 +92,7 @@ impl Chime {
 
 #[derive(Default)]
 pub(super) struct Chimes {
-    uploaded: HashMap<Chime, PathBuf>,
+    uploaded: HashMap<String, PathBuf>,
 }
 
 impl Chimes {
@@ -92,11 +110,11 @@ impl Chimes {
             return;
         };
         let cached = chime.cached();
-        if self.uploaded.get(&chime) != Some(&path) {
+        if self.uploaded.get(&cached) != Some(&path) {
             if !upload(mainloop, context, &cached, &path) {
                 return;
             }
-            self.uploaded.insert(chime, path);
+            self.uploaded.insert(cached.clone(), path);
         }
         let loudness = Volume::from(VolumeLinear(settings.number(LOUDNESS, 1.0)));
         let done = Rc::new(Cell::new(false));
@@ -117,7 +135,7 @@ fn upload(
     cached: &str,
     path: &std::path::Path,
 ) -> bool {
-    let Some(sample) = sample::decode(path) else {
+    let Ok(sample) = sample::decode(path) else {
         eprintln!("shell: {} isn't a sound it can play", path.display());
         return false;
     };

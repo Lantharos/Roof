@@ -82,6 +82,11 @@ pub struct Settings {
     pub recent_sources: Vec<(String, String)>,
     pub screen_keyboard: bool,
     pub enlarged_apps: Vec<String>,
+    pub tiling_mode: String,
+    pub tiling_layout: String,
+    pub tiling_gap: String,
+    pub tiling_new: String,
+    pub floating_apps: Vec<String>,
     pub see_through_apps: Vec<String>,
     pub windows_from_workspace: bool,
     pub group_from_workspace: bool,
@@ -123,7 +128,12 @@ impl Watcher {
         let Ok(table) = file.hash_table() else {
             return Settings::defaults();
         };
-        let string = |key: &str| table.get::<String>(key).ok();
+        let string = |key: &str| {
+            table
+                .get::<String>(key)
+                .ok()
+                .or_else(|| defaults::text(key))
+        };
         let xkb = |key: &str| -> Vec<String> {
             table
                 .get::<Vec<(String, String)>>(key)
@@ -134,14 +144,7 @@ impl Watcher {
                 .collect()
         };
         let dark = string(COLOR_SCHEME).as_deref() == Some("prefer-dark");
-        let (light, dark_picture) = match (string(PICTURE), string(PICTURE_DARK)) {
-            (None, None) => defaults::wallpapers().clone(),
-            chosen => chosen,
-        };
-        let wallpaper = dark
-            .then_some(dark_picture)
-            .flatten()
-            .or(light)
+        let wallpaper = string(if dark { PICTURE_DARK } else { PICTURE })
             .and_then(|picture| uri::to_path(&picture));
         let chosen = xkb(INPUT_SOURCES);
         Settings {
@@ -176,6 +179,17 @@ impl Watcher {
             enlarged_apps: table
                 .get::<Vec<String>>(ENLARGED_APPS)
                 .unwrap_or_else(|_| default_enlarged()),
+            tiling_mode: string("/com/lantharos/kestrel/window-tiling")
+                .unwrap_or_else(|| "off".into()),
+            tiling_layout: string("/com/lantharos/kestrel/tiling-layout")
+                .unwrap_or_else(|| "dwindle".into()),
+            tiling_gap: string("/com/lantharos/kestrel/tiling-gaps")
+                .unwrap_or_else(|| "medium".into()),
+            tiling_new: string("/com/lantharos/kestrel/tiling-new-windows")
+                .unwrap_or_else(|| "beside-focused".into()),
+            floating_apps: table
+                .get::<Vec<String>>("/com/lantharos/kestrel/floating-apps")
+                .unwrap_or_default(),
             see_through_apps: table
                 .get::<Vec<String>>(SEE_THROUGH_APPS)
                 .unwrap_or_default(),
@@ -194,7 +208,12 @@ impl AsFd for Watcher {
 
 impl Settings {
     fn defaults() -> Self {
+        let dark = defaults::text(COLOR_SCHEME).as_deref() == Some("prefer-dark");
         Self {
+            dark,
+            wallpaper: defaults::text(if dark { PICTURE_DARK } else { PICTURE })
+                .and_then(|picture| uri::to_path(&picture)),
+            tiling_mode: "off".into(),
             natural_scroll: true,
             show_banners: true,
             tiles_removed: default_removed(),

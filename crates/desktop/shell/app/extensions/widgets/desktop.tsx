@@ -1,7 +1,10 @@
+import { Builtin } from "../../home/widgets/widget.tsx";
+import { editable, Options } from "../../home/widgets/options.tsx";
+import { customise, editing } from "../../home/state.ts";
 import { createEffect, createMemo, createSignal, displaysOn, For, windowsOver, type LayerPlace } from "@lantharos/adler";
 import { t } from "../../../../../../app/i18n/index.ts";
 import type { MenuEntry } from "../../../../../../app/menu/entries.ts";
-import { Menu } from "../../../../../../app/menu/menu.tsx";
+import { desktopMenu } from "../../home/menu.tsx";
 import { locked } from "../../feeds.ts";
 import { uncovered } from "../coverage.ts";
 import { act, controls, type Control } from "../state.ts";
@@ -13,15 +16,19 @@ import { sizeName } from "./size.ts";
 import { openWidgets, WidgetPicker } from "./picker.tsx";
 
 function Widget({ current }: { current: () => Control }) {
-  const { control, plain } = current();
+  const { control, plain, builtin } = current();
   const { output, width, height, top, left } = current().box!;
   const area = { x: left, y: top, width, height };
   const windows = windowsOver(() => output, () => area);
   const visible = createMemo(() => displaysOn() && !locked() && uncovered(area, windows()));
   createEffect(() => act(control, "visible", visible()));
 
-  const [menu, showMenu] = createSignal(false);
+  const [options, showOptions] = createSignal(false);
+  const configure = () => showOptions(true);
+  const canEdit = !!builtin && editable(builtin);
   const entries = (): MenuEntry[] => [
+    { label: t("home-customise"), run: () => customise("", output) },
+    ...(canEdit ? [{ label: t("widget-options"), run: configure }] : []),
     { label: t("widgets-add"), run: () => openWidgets(output) },
     { label: t("widgets-size"), children: () => current().sizes!.map(size => ({
       label: sizeName(size), checked: size === current().size, run: () => act(control, "resize", size),
@@ -30,6 +37,7 @@ function Widget({ current }: { current: () => Control }) {
     { label: t("widgets-remove"), run: () => act(control, "remove") },
     ...(current().menu?.length ? ["separator" as const, ...actions(current())] : []),
   ];
+  const menu = desktopMenu(output, entries);
   const edit = editor();
   const place = (): LayerPlace => ({
     output, level: "bottom", anchor: ["top", "left"], width, height, exclusiveZone: -1,
@@ -38,18 +46,21 @@ function Widget({ current }: { current: () => Control }) {
   const moving = movingSurface(place, offset => act(control, "move", offset));
   const body = (copy: boolean) => (
     <view class="w-full h-full relative items-center justify-center rounded-3xl overflow-hidden text-ink"
-      onMenu={() => showMenu(true)} onDrag={moving.drag}>
+      onMenu={(x, y) => menu.open(x + left, y + top)} onDrag={moving.drag} onClick={canEdit ? () => { if (editing()) configure(); } : undefined}>
       {!plain && <view class="absolute inset-0 rounded-3xl glass bg-glass" />}
-      {() => visible() && <Tree current={current} edit={copy ? editor() : edit} />}
-      {() => menu() && <Menu atPointer entries={entries} onClose={() => showMenu(false)} />}
+      {() => visible() && (builtin ? <Builtin current={current} edit={configure} /> : <Tree current={current} edit={copy ? editor() : edit} />)}
+      {() => editing() && <view class="absolute size-6 rounded-full items-center justify-center bg-fill-20 hover:bg-fill-32"
+        style={{ inset: [7, 7, null, null] }} onClick={() => act(control, "remove")}>×</view>}
     </view>
   );
-  return <>
+  return <view>
     <layer class="w-full h-full" place={place} style={moving.opacity} onKey={key => edit.key(key)}>
       {body(false)}
     </layer>
+    {() => options() && !locked() && <Options current={current} close={() => showOptions(false)} />}
+    {menu.layer}
     {moving.copy(() => body(true))}
-  </>;
+  </view>;
 }
 
 export function DesktopWidgets() {

@@ -25,14 +25,20 @@ impl FileWatches {
     }
 
     pub fn watch(&mut self, id: u64, path: &Path) -> Result<(), String> {
-        let folder = path.parent().ok_or("a file needs a folder")?;
-        let name = path.file_name().ok_or("a file needs a name")?;
-        let _ = fs::create_dir_all(folder);
+        let (folder, name) = if path.is_dir() {
+            (path, OsStr::new(""))
+        } else {
+            let folder = path.parent().ok_or("a file needs a folder")?;
+            let name = path.file_name().ok_or("a file needs a name")?;
+            let _ = fs::create_dir_all(folder);
+            (folder, name)
+        };
         let descriptor = inotify::add_watch(
             &self.inotify,
             folder,
             WatchFlags::CLOSE_WRITE
                 | WatchFlags::MOVED_TO
+                | WatchFlags::MOVED_FROM
                 | WatchFlags::CREATE
                 | WatchFlags::DELETE,
         )
@@ -62,7 +68,8 @@ impl FileWatches {
                 .file_name()
                 .map(|name| OsStr::from_bytes(name.to_bytes()));
             for (id, wanted) in watchers {
-                if name.is_some_and(|name| name.as_bytes() == wanted.as_slice())
+                if (wanted.is_empty()
+                    || name.is_some_and(|name| name.as_bytes() == wanted.as_slice()))
                     && !changed.contains(id)
                 {
                     changed.push(*id);

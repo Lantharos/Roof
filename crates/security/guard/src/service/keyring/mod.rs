@@ -16,10 +16,8 @@ pub(crate) use queue::Prompts;
 use crate::screensaver::Shield;
 use crate::service::OnScreen;
 
-const NAME: &str = "com.lantharos.Kestrel";
-
 /// Asks for the passwords and confirmations Luft Keyring and luft-pinentry
-/// need, one prompt at a time, under the name both of them call.
+/// need, one prompt at a time, on Roof’s session bus.
 pub(crate) async fn serve(
     bus: &Connection,
     prompt: PathBuf,
@@ -32,6 +30,5 @@ pub(crate) async fn serve(
         .at(prompter::PATH, prompter::Prompter(queue.clone()))
         .await?;
     server.at(pinentry::PATH, pinentry::Pinentry(queue)).await?;
-    bus.request_name(NAME).await?;
     Ok(prompts)
 }

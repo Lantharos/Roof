@@ -8,7 +8,7 @@ use super::callers::refuse_all_but_keyring;
 use super::queue::{Queue, Secret};
 use super::request::{Kind, Options, prompt};
 
-pub(super) const PATH: &str = "/com/lantharos/Kestrel/KeyringPrompter";
+pub(super) const PATH: &str = "/com/lantharos/Roof/KeyringPrompter";
 
 pub(super) struct Prompter(pub(super) Queue);
 
@@ -20,7 +20,7 @@ pub(super) fn key(header: &Header<'_>, handle: &str) -> String {
     format!("{sender} {handle}")
 }
 
-#[interface(name = "com.lantharos.Kestrel.KeyringPrompter")]
+#[interface(name = "com.lantharos.Roof.KeyringPrompter")]
 impl Prompter {
     async fn access(
         &self,

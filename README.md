@@ -4,10 +4,11 @@ Roof is the shell of [Luft](https://luft.computer): the wallpaper, the taskbar, 
 
 ## Try it
 
-Roof builds against Adler checked out beside it, and its TSX parts need Bun.
+Roof builds against Adler and Luft’s extension API in sibling checkouts. Its TSX parts need Bun.
 
 ```sh
 git clone https://github.com/Lantharos/Adler ../adler
+git clone https://github.com/Lantharos/Luft ../luft
 bun install && cargo build
 kestrel sh -c "target/debug/roof & gtk3-widget-factory"
 ```
@@ -18,7 +19,7 @@ kestrel sh -c "target/debug/roof & gtk3-widget-factory"
 
 | Path | Holds |
 | --- | --- |
-| `crates/roof` | `roof`, which starts every part, or the login screen with `--greeter` |
+| `crates/roof` | `roof`, which starts every part, the login screen with `--greeter`, or Install Luft with `--setup` |
 | `crates/desktop` | The shell, the wallpaper and the on-screen keyboard |
 | `crates/security` | The lock and login screen, the guard, the prompts and signing in, each in a process of its own |
 | `crates/system` | The settings, system state and translations every part shares, the feeds only the interface parts use, the notices about the system and the night light |

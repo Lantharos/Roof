@@ -49,11 +49,16 @@ struct Worker {
     power: Power,
 }
 
-pub(crate) fn start(osd: Osd, launcher: Launcher) -> Result<Sender<Job>, adler::Error> {
+pub(crate) fn start(
+    osd: Osd,
+    launcher: Launcher,
+    sound: Sender<super::Sound>,
+) -> Result<Sender<Job>, adler::Error> {
     let (sender, received) = mpsc::channel::<Job>();
     let (session, system) = zbus::block_on(async {
         Ok::<_, zbus::Error>((Connection::session().await?, Connection::system().await?))
     })?;
+    zbus::block_on(super::sound::serve(&session, osd.clone(), sound))?;
     let mut worker = Worker {
         players: Players::follow(session.clone()),
         power: Power::follow(system.clone()),

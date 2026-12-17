@@ -37,7 +37,7 @@ impl Snapshot {
     }
 
     pub fn text(&self, key: &str) -> Option<String> {
-        read!(self, key, String)
+        read!(self, key, String).or_else(|| crate::defaults::text(key))
     }
 
     pub fn list(&self, key: &str) -> Option<Vec<String>> {

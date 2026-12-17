@@ -15,6 +15,7 @@ export interface Placement {
   display: string;
   column: number;
   row: number;
+  options?: Record<string, string>;
   material: 'plain' | 'glass';
 }
 
@@ -78,7 +79,16 @@ export const newWidget = (kind: string, size: WidgetSize, display: string) => ({
 
 export function save(item: Placement, remove = false) {
   const others = positions.filter(p => p.id !== item.id);
-  positions = remove ? others : [...others, item];
+  commit(remove ? others : [...others, item]);
+}
+
+export function rememberWidgets() {
+  const before = positions;
+  return () => commit(before);
+}
+
+function commit(next: Placement[]) {
+  positions = next;
   const data = JSON.stringify(positions);
   saved = data;
   announce();

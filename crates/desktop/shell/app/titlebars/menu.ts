@@ -30,6 +30,8 @@ function seeThroughEntries(window: Toplevel): MenuEntry[] {
 export function windowMenu(window: Toplevel): MenuEntry[] {
   return [
     { label: t("title-bar-menu-screenshot"), run: () => post("screenshot", { do: "snap", window: window.identifier }) },
+    { label: t("title-bar-menu-move"), enabled: !window.maximized && !window.fullscreen, run: () => controlToplevel(window.id, "move") },
+    { label: t("title-bar-menu-resize"), enabled: window.tileable && !window.maximized && !window.fullscreen, run: () => controlToplevel(window.id, "resize") },
     { label: t("title-bar-menu-hide"), run: () => controlToplevel(window.id, "minimize") },
     { label: window.maximized ? t("title-bar-menu-restore") : t("title-bar-menu-maximize"), run: () => controlToplevel(window.id, "maximize") },
     {

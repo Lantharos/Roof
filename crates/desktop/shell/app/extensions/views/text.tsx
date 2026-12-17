@@ -63,7 +63,7 @@ export function editor() {
   };
 }
 
-export function Entry(props: { node: () => Node; control: number; edit: ReturnType<typeof editor> }) {
+export function Entry(props: { node: () => Node; control?: number; edit: ReturnType<typeof editor>; change?: (text: string) => void }) {
   const { node, control, edit } = props;
   const [text, setText] = createSignal("");
   const [caret, move] = createSignal(0);
@@ -90,7 +90,7 @@ export function Entry(props: { node: () => Node; control: number; edit: ReturnTy
         case "End": move(value.length); return;
         case "Return":
         case "KP_Enter":
-          if (node().onSubmit) act(control, node().onSubmit, text());
+          if (control && node().onSubmit) act(control, node().onSubmit, text());
           return;
         case "BackSpace":
           if (!at) return;
@@ -107,7 +107,8 @@ export function Entry(props: { node: () => Node; control: number; edit: ReturnTy
           move(at + [...event.text].length);
       }
       setText(value.join(""));
-      if (node().onChanged) {
+      props.change?.(text());
+      if (control && node().onChanged) {
         if (pending.length >= 32) pending.shift();
         pending.push(text());
         act(control, node().onChanged, text());

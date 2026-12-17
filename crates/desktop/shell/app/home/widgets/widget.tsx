@@ -1,0 +1,48 @@
+import { createSignal, every, onCleanup, untrack } from "@lantharos/adler";
+import { t } from "../../../../../../app/i18n/index.ts";
+import { act } from "../../extensions/state.ts";
+import { Calendar } from "./calendar.tsx";
+import { Clock, Moon } from "./clocks.tsx";
+import { Data } from "./data.tsx";
+import type { Widget } from "./model.ts";
+
+function Photo({ current }: Widget) {
+  const { control, options, builtin, kind } = current();
+  const [index, set] = createSignal(0);
+  if (builtin === "stack" && kind === "widget") onCleanup(every(Number(options?.interval ?? 5) * 60_000, () => {
+    act(control, "sample");
+    set(i => i + 1);
+  }));
+  const pictures = () => (current().data as string[] | undefined) ?? [];
+  return <view class="w-full h-full items-center justify-center" onFiles={kind === "widget" ? {
+    drop: uris => {
+      if (uris[0]) act(control, "options", { ...options, source: uris[0] });
+    },
+  } : undefined}>
+    {() => pictures().length
+      ? <image class="w-full h-full" src={() => pictures()[index() % pictures().length]!} fit="cover" />
+      : <view class="text-xs text-quiet">{t("widget-drop")}</view>}
+  </view>;
+}
+
+export function Builtin({ current, edit }: Widget & { edit?: () => void }) {
+  return untrack(() => {
+    const { builtin, control, options, kind } = current();
+    if (builtin === "photo" || builtin === "stack") return <Photo current={current} />;
+    function body() {
+      switch (builtin) {
+        case "clock": case "analog": case "world": return <Clock current={current} />;
+        case "moon": return <Moon />;
+        case "month": case "agenda": case "countdown": return <Calendar current={current} />;
+        case "sticky": case "quick": return <view class="flex-col w-full h-full gap-1">
+          <view class="grow text-sm" onClick={edit}>{options?.text || t("widget-write")}</view>
+          {kind !== "catalog" && builtin === "quick" && options?.text &&
+            <view class="size-7 items-center justify-center rounded-full bg-fill-14 hover:bg-fill-20"
+              onClick={() => act(control, "pin", options.text)}>+</view>}
+        </view>;
+        default: return <Data current={current} />;
+      }
+    }
+    return <view class="w-full h-full flex-col p-4 items-center justify-center text-ink">{body()}</view>;
+  });
+}

@@ -42,13 +42,7 @@ pub(crate) fn serve(shared: Shared, prompt: PathBuf) -> zbus::Result<Buses> {
                 if served.send(Ok(buses)).is_err() {
                     return;
                 }
-                let prompting = async {
-                    match keyring {
-                        Some(keyring) => keyring.run().await,
-                        None => future::pending().await,
-                    }
-                };
-                future::zip(prompting, following).await;
+                future::zip(keyring.run(), following).await;
             })
         })
         .map_err(|error| zbus::Error::Failure(error.to_string()))?;

@@ -11,12 +11,12 @@ use super::prompter::{key, remembered};
 use super::queue::{Queue, Secret};
 use super::request::{Kind, Options, prompt};
 
-pub(super) const PATH: &str = "/com/lantharos/Kestrel/Pinentry";
+pub(super) const PATH: &str = "/com/lantharos/Roof/Pinentry";
 const ICON: &str = "dialog-password";
 
 pub(super) struct Pinentry(pub(super) Queue);
 
-#[interface(name = "com.lantharos.Kestrel.Pinentry")]
+#[interface(name = "com.lantharos.Roof.Pinentry")]
 impl Pinentry {
     async fn password(
         &self,

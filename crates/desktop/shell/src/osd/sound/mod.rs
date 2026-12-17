@@ -1,8 +1,9 @@
 mod chime;
-mod device;
 mod headset;
 mod playback;
 mod sample;
+mod service;
+pub(super) use service::serve;
 mod theme;
 
 use std::sync::mpsc::{self, Sender};
@@ -14,10 +15,10 @@ use libpulse_binding::volume::Volume as Level;
 use settings::Snapshot;
 use status::pulse;
 
+use crate::audio::Client;
 use crate::osd::notice::{Notice, Osd};
 pub(crate) use chime::Chime;
 use chime::Chimes;
-use device::Device;
 pub(crate) use playback::Origin;
 use playback::Playbacks;
 
@@ -72,7 +73,29 @@ pub(crate) fn start(osd: Osd) -> Result<Sender<Sound>, adler::Error> {
         .name("osd-sound".into())
         .spawn(move || {
             let mut server = None;
+            let mut volume = None;
             for sound in received {
+                let chime = match sound {
+                    Sound::Volume(asked) => {
+                        if !volume.as_ref().is_some_and(Client::ready) {
+                            volume = Client::connect(c"Roof volume");
+                        }
+                        let Some(client) = volume.as_mut() else {
+                            continue;
+                        };
+                        if !change(client, &osd, asked) {
+                            continue;
+                        }
+                        Chime::Volume
+                    }
+                    Sound::Chime(chime) => chime,
+                    Sound::UnlessOriginPlays(chime, origin) => {
+                        if playbacks.origin_plays(&origin) {
+                            continue;
+                        }
+                        chime
+                    }
+                };
                 let connected = server
                     .take()
                     .filter(|server: &Server| server.context.get_state() == State::Ready)
@@ -88,15 +111,7 @@ pub(crate) fn start(osd: Osd) -> Result<Sender<Sound>, adler::Error> {
                     eprintln!("shell: the sound server refused Roof's sounds");
                     continue;
                 };
-                match sound {
-                    Sound::Volume(volume) => connected.change(&osd, volume),
-                    Sound::Chime(chime) => connected.chime(chime),
-                    Sound::UnlessOriginPlays(chime, origin) => {
-                        if !playbacks.origin_plays(&origin) {
-                            connected.chime(chime);
-                        }
-                    }
-                }
+                connected.chime(chime);
                 server = Some(connected);
             }
         })?;
@@ -109,45 +124,38 @@ impl Server {
         self.chimes
             .play(&mut self.mainloop, &mut self.context, &settings, chime);
     }
+}
 
-    fn change(&mut self, osd: &Osd, asked: Volume) {
-        let Some(device) = Device::current(&mut self.mainloop, &self.context, asked.output) else {
-            return;
-        };
-        let settings = Snapshot::current();
-        let max = if asked.output && settings.flag(ABOVE_FULL, false) {
-            f64::from(Level::ui_max().0) / f64::from(Level::NORMAL.0)
-        } else {
-            1.0
-        };
-        let step = if asked.precise { PRECISE_STEP } else { STEP };
-        let old = device.level();
-        let (level, muted) = match asked.change {
-            Change::Mute => (old, !device.muted),
-            Change::Down if old <= step => (0.0, true),
-            Change::Down => (old - step, device.muted),
-            Change::Up if !device.muted || old == 0.0 => ((old + step).min(max), false),
-            Change::Up => (old, false),
-        };
-        if muted != device.muted {
-            device.mute(&mut self.mainloop, &self.context, muted);
-        }
-        let level_changed = device.set_level(&mut self.mainloop, &self.context, level);
-        let shown = if muted { 0.0 } else { level.min(max) };
-        osd.show(Notice {
-            label: device.label.clone(),
-            ..Notice::level(icon(asked.output, muted, shown), shown, max)
-        });
-        let changed = muted != device.muted || level_changed;
-        if asked.output && changed && !asked.quiet && !muted && !device.running && !osd.locked() {
-            self.chimes.play(
-                &mut self.mainloop,
-                &mut self.context,
-                &settings,
-                Chime::Volume,
-            );
-        }
+fn change(client: &mut Client, osd: &Osd, asked: Volume) -> bool {
+    let Some(device) = client.current(asked.output) else {
+        return false;
+    };
+    let settings = Snapshot::current();
+    let max = if asked.output && settings.flag(ABOVE_FULL, false) {
+        f64::from(Level::ui_max().0) / f64::from(Level::NORMAL.0)
+    } else {
+        1.0
+    };
+    let step = if asked.precise { PRECISE_STEP } else { STEP };
+    let old = device.level();
+    let (level, muted) = match asked.change {
+        Change::Mute => (old, !device.muted),
+        Change::Down if old <= step => (0.0, true),
+        Change::Down => (old - step, device.muted),
+        Change::Up if !device.muted || old == 0.0 => ((old + step).min(max), false),
+        Change::Up => (old, false),
+    };
+    if muted != device.muted {
+        client.mute(&device, muted);
     }
+    let level_changed = client.set_level(&device, level);
+    let shown = if muted { 0.0 } else { level.min(max) };
+    osd.show(Notice {
+        label: device.label.clone(),
+        ..Notice::level(icon(asked.output, muted, shown), shown, max)
+    });
+    let changed = muted != device.muted || level_changed;
+    asked.output && changed && !asked.quiet && !muted && !device.running && !osd.locked()
 }
 
 fn icon(output: bool, muted: bool, level: f64) -> &'static str {

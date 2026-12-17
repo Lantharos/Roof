@@ -48,7 +48,7 @@ impl Actions {
         sound: Sender<Sound>,
     ) -> Result<Self, adler::Error> {
         let launcher = Launcher::new(outbox.clone());
-        let system = system::start(osd.clone(), launcher.clone())?;
+        let system = system::start(osd.clone(), launcher.clone(), sound.clone())?;
         let brightness = brightness::start(osd.clone())?;
         let (dimming, dimming_screens) = (system.clone(), brightness.clone());
         idle::follow(move |dimmed| {

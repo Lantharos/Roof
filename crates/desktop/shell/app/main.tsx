@@ -1,3 +1,6 @@
+import { WindowTools } from "./windows/picker.tsx";
+import { followWindows } from "./windows/tiling.ts";
+import { Home } from "./home/home.tsx";
 import { DesktopWidgets } from "./extensions/widgets/desktop.tsx";
 import { FloatingPopups } from "./extensions/popups/panel.tsx";
 import { followExtensions } from "./extensions/state.ts";
@@ -27,6 +30,7 @@ import { Titlebars } from "./titlebars/titlebar.tsx";
 followScheme(desktop);
 followExtensions();
 followRecent();
+followWindows();
 bindShortcuts();
 bounceLaunches();
 navigateWithKeyboard();
@@ -42,10 +46,12 @@ followCapture();
 hideLayer();
 render(() => (
   <view>
+    <Home />
     <DesktopWidgets />
     <FloatingPopups />
     <Taskbars />
     <Titlebars />
+    <WindowTools />
     <Alerts />
     <OsdLayers />
     <LayoutSwitcher />

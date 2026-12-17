@@ -1,5 +1,6 @@
 import { onSwipe, settleWorkspaces, slideWorkspaces, workspaces } from "@lantharos/adler";
 
+import { panStrip } from "../../windows/tiling.ts";
 import { desktop, locked } from "../../feeds.ts";
 import { followTaskView, opened, progress, settleTaskView } from "./state.ts";
 
@@ -16,7 +17,7 @@ export function followSwipes() {
   let direction = 1;
   let start = 0;
   let active = false;
-  onSwipe(3, "horizontal", (phase, distance, velocity) => {
+  const slide: Parameters<typeof onSwipe>[2] = (phase, distance, velocity) => {
     if (phase === "begin") {
       active = !locked() && !opened();
       start = workspaces().active;
@@ -31,6 +32,13 @@ export function followSwipes() {
     if (phase === "cancel" || locked()) return settleWorkspaces(Math.min(start, last), 0);
     const speed = velocity * direction;
     settleWorkspaces(destination(start, position, speed, last), position < 0 || position > last ? 0 : speed);
+  };
+  onSwipe(3, "horizontal", (phase, distance, velocity) => {
+    if (!opened() && panStrip(phase, distance, velocity)) return;
+    slide(phase, distance, velocity);
+  });
+  onSwipe(4, "horizontal", (phase, distance, velocity) => {
+    if (desktop()?.tiling.mode === "scrolling") slide(phase, distance, velocity);
   });
   onSwipe(4, "vertical", (phase, distance, velocity) => {
     if (phase === "begin") {

@@ -5,6 +5,7 @@ mod dictation;
 mod idle;
 mod keys;
 mod notice;
+pub(crate) mod pens;
 pub(crate) mod sound;
 mod system;
 

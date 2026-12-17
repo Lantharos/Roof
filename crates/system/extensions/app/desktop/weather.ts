@@ -81,7 +81,7 @@ let timer = 0;
 let cached: WeatherReport | null = null;
 let at = 0;
 let pending: Promise<WeatherReport | null> | null = null;
-async function current() {
+export async function current() {
   if (!allowed()) return null;
   if (cached && monotonicMs() - at < interval) return cached;
   return pending ??= fetchWeather().catch(() => null).then(value => {

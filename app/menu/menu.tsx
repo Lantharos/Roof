@@ -25,6 +25,7 @@ export interface MenuProps {
   entries: () => MenuEntry[];
   onClose: () => void;
   atPointer?: boolean;
+  inline?: boolean;
 }
 
 export function Menu(props: MenuProps) {
@@ -93,15 +94,7 @@ export function Menu(props: MenuProps) {
   });
 
   const idle = () => {};
-  return (
-    <popup
-      side={props.atPointer ? "bottom" : "top"}
-      align="start"
-      gap={props.atPointer ? 0 : 10}
-      fromCenter={!props.atPointer}
-      onClose={close}
-      style={() => (props.atPointer ? (leaving() ? fadingOut : fadingIn) : leaving() ? closing : shown)}
-    >
+  const children = <>
       {() => {
         const style = arrival;
         arrival = still;
@@ -122,6 +115,19 @@ export function Menu(props: MenuProps) {
           )
         );
       }}
+  </>;
+  const style = () => props.atPointer ? (leaving() ? fadingOut : fadingIn) : leaving() ? closing : shown;
+  if (props.inline) return <view style={style}>{children}</view>;
+  return (
+    <popup
+      side={props.atPointer ? "bottom" : "top"}
+      align="start"
+      gap={props.atPointer ? 0 : 10}
+      fromCenter={!props.atPointer}
+      onClose={close}
+      style={style}
+    >
+      {children}
     </popup>
   );
 }

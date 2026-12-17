@@ -1,59 +1,79 @@
-use std::fs::{self, File};
 use std::path::Path;
 
-use lewton::inside_ogg::OggStreamReader;
+use gst::prelude::*;
+use gstreamer as gst;
+use gstreamer_app::AppSink;
 use libpulse_binding::sample::{Format, Spec};
+
+const SECONDS: usize = 10;
+const RATE: u32 = 48000;
+const CHANNELS: u8 = 2;
+const MAX_BYTES: usize = RATE as usize * CHANNELS as usize * size_of::<i16>() * SECONDS;
 
 pub(super) struct Sample {
     pub(super) spec: Spec,
     pub(super) bytes: Vec<u8>,
 }
 
-pub(super) fn decode(path: &Path) -> Option<Sample> {
-    if path.extension().is_some_and(|extension| extension == "wav") {
-        return wav(&fs::read(path).ok()?);
-    }
-    let mut reader = OggStreamReader::new(File::open(path).ok()?).ok()?;
-    let spec = Spec {
-        format: Format::S16NE,
-        rate: reader.ident_hdr.audio_sample_rate,
-        channels: reader.ident_hdr.audio_channels,
-    };
-    let mut bytes = Vec::new();
-    while let Some(packet) = reader.read_dec_packet_itl().ok()? {
-        bytes.extend(packet.iter().flat_map(|sample| sample.to_ne_bytes()));
-    }
-    Some(Sample { spec, bytes })
+pub(super) enum Error {
+    Unplayable,
+    TooLong,
 }
 
-fn wav(data: &[u8]) -> Option<Sample> {
-    let read16 = |at: usize| Some(u16::from_le_bytes(data.get(at..at + 2)?.try_into().ok()?));
-    let read32 = |at: usize| Some(u32::from_le_bytes(data.get(at..at + 4)?.try_into().ok()?));
-    if data.get(..4)? != b"RIFF" || data.get(8..12)? != b"WAVE" {
-        return None;
+pub(super) fn decode(path: &Path) -> Result<Sample, Error> {
+    use Error::Unplayable;
+    if !path.is_absolute() || !path.is_file() {
+        return Err(Unplayable);
     }
-    let mut at = 12;
-    let mut spec = None;
-    while at + 8 <= data.len() {
-        let size = read32(at + 4)? as usize;
-        let body = at + 8;
-        match data.get(at..at + 4)? {
-            b"fmt " if read16(body)? == 1 && read16(body + 14)? == 16 => {
-                spec = Some(Spec {
-                    format: Format::S16le,
-                    rate: read32(body + 4)?,
-                    channels: read16(body + 2)? as u8,
-                });
-            }
-            b"data" => {
-                return Some(Sample {
-                    spec: spec?,
-                    bytes: data.get(body..body + size)?.to_vec(),
-                });
-            }
-            _ => {}
+    gst::init().map_err(|_| Unplayable)?;
+    let pipeline = gst::parse::launch(
+        "filesrc name=source ! decodebin caps=audio/x-raw ! audioconvert ! audioresample ! appsink name=audio sync=false max-buffers=2"
+    ).map_err(|_| Unplayable)?.downcast::<gst::Pipeline>().map_err(|_| Unplayable)?;
+    pipeline
+        .by_name("source")
+        .ok_or(Unplayable)?
+        .set_property("location", path);
+    let sink = pipeline
+        .by_name("audio")
+        .ok_or(Unplayable)?
+        .downcast::<AppSink>()
+        .map_err(|_| Unplayable)?;
+    sink.set_caps(Some(
+        &gst::Caps::builder("audio/x-raw")
+            .field("format", "S16LE")
+            .field("layout", "interleaved")
+            .field("channels", i32::from(CHANNELS))
+            .field("rate", RATE as i32)
+            .build(),
+    ));
+    let sample = read(&pipeline, &sink);
+    let _ = pipeline.set_state(gst::State::Null);
+    sample
+}
+
+fn read(pipeline: &gst::Pipeline, sink: &AppSink) -> Result<Sample, Error> {
+    use Error::Unplayable;
+    pipeline
+        .set_state(gst::State::Playing)
+        .map_err(|_| Unplayable)?;
+    let mut bytes = Vec::new();
+    while let Some(sample) = sink.try_pull_sample(gst::ClockTime::from_seconds(2)) {
+        let buffer = sample.buffer().ok_or(Unplayable)?;
+        if bytes.len() + buffer.size() > MAX_BYTES {
+            return Err(Error::TooLong);
         }
-        at = body + size + size % 2;
+        let data = buffer.map_readable().map_err(|_| Unplayable)?;
+        bytes.extend_from_slice(&data);
     }
-    None
+    if bytes.is_empty() || !sink.is_eos() {
+        return Err(Unplayable);
+    }
+    Ok(Sample {
+        spec: Spec {
+            format: Format::S16le,
+            rate: RATE,
+            channels: CHANNELS,
+        },
+        bytes,
+    })
 }

@@ -67,6 +67,17 @@ pub(super) async fn carry_out(buses: &Buses, choice: Choice) -> String {
             install,
             boot_options,
         } => {
+            if let Some(bus) = &buses.session {
+                let _: Option<()> = call(
+                    bus,
+                    "com.lantharos.Kestrel",
+                    "/com/lantharos/Kestrel/OpenWindows",
+                    "com.lantharos.Kestrel.OpenWindows",
+                    "SaveSession",
+                    &(install,),
+                )
+                .await;
+            }
             if install {
                 install_update(buses).await;
             }

@@ -27,6 +27,14 @@ export interface Desktop {
   tilesRemoved: string[];
   tilesCustomized: boolean;
   enlargedApps: string[];
+  tiling: {
+    mode: "off" | "tiling" | "scrolling";
+    layout: "master" | "dwindle";
+    gap: "none" | "small" | "medium" | "large";
+    newWindows: string;
+    floating: string[];
+    keys: Record<string, string[]>;
+  };
   seeThroughApps: string[];
   keys: Keys;
   layoutNames: LayoutName[];

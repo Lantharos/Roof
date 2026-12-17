@@ -1,3 +1,6 @@
+import { Builtin } from "../../home/widgets/widget.tsx";
+import { title } from "../../home/widgets/model.ts";
+import { Entry, editor } from "../views/text.tsx";
 import { sizeName } from "./size.ts";
 import { createEffect, createMemo, createSignal, displaysOn, For, onCleanup, outputs, untrack } from "@lantharos/adler";
 import { accent } from "../../../../../../app/accent.ts";
@@ -21,11 +24,19 @@ export function WidgetPicker() {
   return () => {
     const output = screen();
     if (!output) return null;
+    const fields = editor();
+    const [query, find] = createSignal("");
+    const filtered = () => catalog().filter(item => title(item).toLowerCase().includes(query().toLowerCase()));
     const first = untrack(catalog)[0]!;
     const [choice, choose] = createSignal({ id: first.control, size: first.sizes![0]! });
     const selected = () => catalog().find(item => item.control === choice().id);
     const [display, on] = createSignal(output.name);
-    createEffect(() => { if (!selected()) close(); });
+    createEffect(() => {
+      const items = filtered();
+      if (items.length && !items.some(item => item.control === choice().id)) {
+        choose({ id: items[0]!.control, size: items[0]!.sizes![0]! });
+      }
+    });
     createEffect(() => {
       if (!displaysOn()) return;
       const { id, size } = choice();
@@ -33,14 +44,14 @@ export function WidgetPicker() {
       onCleanup(() => act(id, "preview", null));
     });
     const add = () => {
-      if (!selected()?.fits) return;
+      if (!filtered().length || !selected()?.fits) return;
       act(choice().id, "place");
       close();
     };
     return <layer class="relative w-full h-full items-center justify-center" place={() => ({
       output: output.id, anchor: ["top", "left", "bottom", "right"], exclusiveZone: -1, width: 0, height: 0,
       level: "overlay", keyboard: "exclusive",
-    })} onKey={key => { if (key.key === "Escape") close(); else if (key.key === "Return") add(); }}>
+    })} onKey={key => { if (key.key === "Escape") close(); else if (key.key === "Return") add(); else fields.key(key); }}>
       <view class="absolute inset-0" onClick={close} />
       <view class="flex-col gap-4 rounded-3xl glass bg-glass p-5 border border-ink/10"
         style={{ maxHeight: output.height - 48, maxWidth: output.width - 48 }}>
@@ -51,12 +62,13 @@ export function WidgetPicker() {
           </view>
         </view>
         <view class="flex gap-5 min-h-0">
-          <view class="flex-col w-[180px]">
+          <view class="flex-col w-[180px] gap-2" style={{ height: Math.min(422, output.height - 170) }}>
+            <Entry edit={fields} node={() => ({ type: "entry", placeholder: t("widget-search") })} change={find} />
             <Scroller>
-              <For each={catalog} by={item => item.control}>
+              <For each={filtered} by={item => item.control}>
                 {item => <view class="rounded-xl px-3 py-2.5 hover:bg-fill-10 text-sm text-ink truncate"
                   style={() => ({ background: choice().id === item().control ? palette.plate : undefined })}
-                  onClick={() => choose({ id: item().control, size: item().sizes![0]! })}>{() => item().name}</view>}
+                  onClick={() => choose({ id: item().control, size: item().sizes![0]! })}>{() => title(item())}</view>}
               </For>
             </Scroller>
           </view>
@@ -69,10 +81,10 @@ export function WidgetPicker() {
               </For>
             </view>
             <view class="grow items-center justify-center min-h-[182px]">
-              <For each={() => catalog().filter(item => item.control === choice().id && item.box)} by={item => item.control}>
+              <For each={() => filtered().filter(item => item.control === choice().id && item.box)} by={item => String(item.control) + item.size}>
                 {item => <view class="rounded-3xl bg-fill-10 items-center justify-center overflow-hidden"
                   style={() => ({ width: item().box!.width, height: item().box!.height })}>
-                  <Tree current={item} />
+                  {item().builtin ? <Builtin current={item} /> : <Tree current={item} />}
                 </view>}
               </For>
             </view>

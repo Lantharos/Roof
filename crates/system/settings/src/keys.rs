@@ -5,6 +5,7 @@ const WM_KEYBINDINGS: &str = "/org/gnome/desktop/wm/keybindings/";
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Keys {
+    pub tiling: std::collections::BTreeMap<String, Vec<String>>,
     pub start: Vec<String>,
     pub notifications: Vec<String>,
     pub quick: Vec<String>,
@@ -51,6 +52,42 @@ impl Keys {
         };
         let overlay = string(OVERLAY_KEY).unwrap_or_else(|| "Super_L".into());
         Self {
+            tiling: [
+                ("snap-layouts", &["<Super>z"][..]),
+                ("tiling-focus-left", &["<Super>Left"][..]),
+                ("tiling-focus-right", &["<Super>Right"][..]),
+                ("tiling-focus-up", &["<Super>Up"][..]),
+                ("tiling-focus-down", &["<Super>Down"][..]),
+                ("tiling-move-left", &["<Super><Shift>Left"][..]),
+                ("tiling-move-right", &["<Super><Shift>Right"][..]),
+                ("tiling-move-up", &["<Super><Shift>Up"][..]),
+                ("tiling-move-down", &["<Super><Shift>Down"][..]),
+                ("tiling-resize-left", &["<Super><Control>Left"][..]),
+                ("tiling-resize-right", &["<Super><Control>Right"][..]),
+                ("tiling-resize-up", &["<Super><Control>Up"][..]),
+                ("tiling-resize-down", &["<Super><Control>Down"][..]),
+                ("tiling-toggle-floating", &["<Super>f"][..]),
+                ("tiling-cycle-width", &["<Super>r"][..]),
+                ("tiling-center-column", &["<Super>c"][..]),
+                ("tiling-maximize-column", &["<Super><Shift>f"][..]),
+                ("tiling-expand-column", &["<Super><Control>f"][..]),
+                ("tiling-focus-first", &["<Super>Home"][..]),
+                ("tiling-focus-last", &["<Super>End"][..]),
+                ("tiling-move-first", &["<Super><Shift>Home"][..]),
+                ("tiling-move-last", &["<Super><Shift>End"][..]),
+                ("tiling-overview", &["<Super>w"][..]),
+                (
+                    "tiling-stack-left",
+                    &["<Super><Control><Shift>Left", "<Super>bracketleft"][..],
+                ),
+                (
+                    "tiling-stack-right",
+                    &["<Super><Control><Shift>Right", "<Super>bracketright"][..],
+                ),
+            ]
+            .into_iter()
+            .map(|(name, defaults)| (name.into(), keys(name, defaults)))
+            .collect(),
             start: std::iter::once(overlay)
                 .chain(keys("toggle-gust", &[]))
                 .filter(|key| !key.is_empty())

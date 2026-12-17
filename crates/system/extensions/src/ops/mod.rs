@@ -5,6 +5,7 @@ pub mod dbus;
 pub mod dconf;
 mod descriptions;
 mod files;
+mod home;
 mod icon;
 mod levels;
 mod network;
@@ -375,9 +376,25 @@ impl Ops {
             "watchClock" => {
                 self.clock = Some(ClockWatch::new(id).map_err(|error| error.to_string())?)
             }
-            "writeDconf" => {
-                let (key, value): (String, Value) = parse(json)?;
-                let change = dconf::change(&key, &value)?;
+            "desktopFiles" | "desktopSample" | "desktopPhotos" if self.buses.is_some() => {
+                let input = parse(json)?;
+                let op = op.to_owned();
+                let outbox = self.outbox.clone();
+                self.buses
+                    .as_mut()
+                    .ok_or("no desktop bus")?
+                    .spawn(async move {
+                        let result = blocking::unblock(move || home::read(&op, input)).await;
+                        outbox.answer(id, Ok(result.to_string()));
+                    });
+            }
+            "writeDconf" | "desktopLook" => {
+                let change = if op == "desktopLook" {
+                    dconf::look(parse(json)?)?
+                } else {
+                    let (key, value): (String, Value) = parse(json)?;
+                    dconf::change(&key, &value)?
+                };
                 let connection = self.buses.as_mut().ok_or("no desktop bus")?.session();
                 let outbox = self.outbox.clone();
                 self.buses
