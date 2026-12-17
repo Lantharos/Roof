@@ -3520,7 +3520,6 @@ dependencies = [
  "adler-apps",
  "async-channel",
  "async-io",
- "async-process",
  "blocking",
  "feeds",
  "futures-lite",

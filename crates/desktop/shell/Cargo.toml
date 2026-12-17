@@ -11,7 +11,6 @@ adler.workspace = true
 adler-apps.workspace = true
 async-channel.workspace = true
 async-io.workspace = true
-async-process.workspace = true
 feeds.workspace = true
 blocking = "1.7"
 gstreamer.workspace = true
