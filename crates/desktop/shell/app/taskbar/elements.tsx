@@ -6,7 +6,6 @@ import { onButton } from "../panels/frame/placement.ts";
 import { PanelPopups } from "../panels/frame/popups.tsx";
 import { Layouts } from "../tray/layouts.tsx";
 import { PrintIndicator } from "../panels/printing/indicator.tsx";
-import { PrintPanel } from "../panels/printing/panel.tsx";
 import { Privacy } from "../tray/privacy.tsx";
 import { Recording } from "../tray/recording.tsx";
 import { Tray } from "../tray/tray.tsx";
@@ -22,7 +21,7 @@ export function Anchored(props: { slot: Slot; element: string; children: Child }
   return (
     <view style={{ align: "center" }}>
       {props.children}
-      {vertical(slot.edge) && <PanelPopups output={slot.output} elements={[props.element]} place={() => onButton(slot.edge)} />}
+      {vertical(slot.edge) && !slot.island && <PanelPopups output={slot.output} elements={[props.element]} place={() => onButton(slot.edge)} />}
     </view>
   );
 }
@@ -32,7 +31,6 @@ function TrayElement(props: { vertical: boolean }) {
     <view style={() => ({ direction: props.vertical ? "column" : "row", align: "center", ...statusHalo() })}>
       <Privacy />
       <PrintIndicator />
-      <PrintPanel />
       <Recording />
       <Layouts />
       <Tray />
@@ -52,7 +50,11 @@ export function Element(props: { name: string; slot: Slot; vertical: boolean }) 
     case "dock":
       return <Apps slot={slot} />;
     case "tray":
-      return <TrayElement vertical={vertical} />;
+      return (
+        <Anchored slot={slot} element="tray">
+          <TrayElement vertical={vertical} />
+        </Anchored>
+      );
     case "status":
       return (
         <Anchored slot={slot} element="status">

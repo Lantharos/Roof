@@ -94,15 +94,13 @@ impl App {
             shuffle: Shuffle::new(&snapshot),
             login: Login::new(),
             wakeups: shuffle::follow_wakeups()?,
-            lives: Mode::ALL.map(|mode| mode.live(&snapshot)),
+            lives: Default::default(),
             pictures: Mode::ALL.map(|mode| mode.picture(&snapshot)),
             snapshot,
             watcher,
         };
         let mut changes = HashMap::new();
-        for mode in Mode::ALL {
-            app.show_still(mode, &mut changes)?;
-        }
+        app.follow_settings(&[], &mut changes)?;
         app.write(changes);
         Ok(app)
     }
