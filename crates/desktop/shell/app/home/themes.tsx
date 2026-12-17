@@ -1,8 +1,7 @@
-import { createSignal, symbol } from "@lantharos/adler";
+import { createSignal, feed, symbol } from "@lantharos/adler";
 import { accent } from "../../../../../app/accent.ts";
 import { t } from "../../../../../app/i18n/index.ts";
 import { palette } from "../../../../../app/palette.ts";
-import { desktop } from "../feeds.ts";
 import { editor, Entry } from "../extensions/views/text.tsx";
 import { Preview, requestPreviews } from "./previews.tsx";
 import { MenuAnchor, type MenuAt } from "../panels/quick/anchor.tsx";
@@ -10,6 +9,14 @@ import { apply, change, display, home, type Theme } from "./state.ts";
 
 type Edit = { action: "create" | "rename" | "delete" | "duplicate"; theme?: Theme };
 const page = 4;
+const defaults = feed<Theme["settings"]>("theme-defaults");
+
+function wallpaper(theme: Theme) {
+  const base = defaults()!;
+  const dark = (theme.settings.scheme ?? base.scheme) === "prefer-dark";
+  const key = dark ? "wallpaper-dark" : "wallpaper";
+  return String(theme.settings[key] ?? base[key] ?? "");
+}
 
 function Name({ item, close }: { item: Edit; close: () => void }) {
   const fields = editor();
@@ -52,10 +59,8 @@ export function Themes() {
   const listed = () => home()?.themes ?? [];
   const first = () => Math.min(offset(), Math.max(0, listed().length - page));
   const [menu, show] = createSignal<(MenuAt & { id: string }) | null>(null);
-  const visible = () => listed().slice(first(), first() + page);
-  const path = (theme: Theme) => String((desktop()?.dark && theme.settings["wallpaper-dark"]) || theme.settings.wallpaper ||
-    "file:///usr/share/backgrounds/luft/Luft/Sand.jpg").replace(/^file:\/\//, "");
-  requestPreviews(() => visible().map(path));
+  const visible = () => defaults() ? listed().slice(first(), first() + page) : [];
+  requestPreviews(() => visible().map(wallpaper));
   function preview(theme: Theme) {
     return <view class="flex-col items-center w-[114px] p-1 gap-1 rounded-xl hover:bg-fill-12"
       onClick={() => apply(theme.settings)} onMenu={(x, y) => show({ x, y, id: theme.id, entries: () => [
@@ -66,7 +71,7 @@ export function Themes() {
           { label: t("home-theme-delete"), run: () => edit({ action: "delete", theme }) },
         ] : []),
       ] })}>
-      <view class="rounded-lg overflow-hidden"><Preview path={path(theme)} width={106} height={54} /></view>
+      <view class="rounded-lg overflow-hidden"><Preview path={wallpaper(theme)} width={106} height={54} /></view>
       <view class="text-[13px] text-ink truncate">{theme.name}</view>
       {() => {
         const at = menu();

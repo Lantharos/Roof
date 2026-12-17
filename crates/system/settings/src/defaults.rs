@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use std::sync::OnceLock;
 
 use gvdb::read::File;
+use serde_json::json;
 use zvariant::Value;
 
 const DEFAULT_DATA_FOLDERS: &str = "/usr/local/share:/usr/share";
@@ -21,6 +22,14 @@ pub(crate) fn text(key: &str) -> Option<String> {
         _ => return None,
     }
     .clone()
+}
+
+pub fn theme_defaults() -> serde_json::Value {
+    json!({
+        "scheme": text(crate::COLOR_SCHEME),
+        "wallpaper": text(crate::PICTURE),
+        "wallpaper-dark": text(crate::PICTURE_DARK),
+    })
 }
 
 fn schema_default(schema: &str, key: &str) -> Option<String> {

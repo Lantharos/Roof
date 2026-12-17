@@ -24,6 +24,7 @@ impl Previews {
         thread::Builder::new()
             .name("shell-wallpaper-previews".into())
             .spawn(move || {
+                notifier.publish("theme-defaults", settings::theme_defaults().to_string());
                 let mut cache = HashMap::new();
                 while let Ok(paths) = pending.recv_blocking() {
                     let mut shown = HashMap::new();
@@ -53,6 +54,8 @@ impl Previews {
 }
 
 fn lookup(cache: &mut HashMap<PathBuf, (SystemTime, PathBuf)>, path: &Path) -> Option<PathBuf> {
+    let source = path.to_str().and_then(settings::to_path);
+    let path = source.as_deref().unwrap_or(path);
     let meta = fs::metadata(path).ok()?;
     if !meta.is_file() {
         return None;
