@@ -1,6 +1,9 @@
 ## Notifications
 
 notifications-title = Notifications
+notifications-open = Open
+notifications-dismiss = Dismiss
+notifications-settings = Notification settings
 notifications-clear-all = Clear all
 notifications-show-less = Show less
 # Button that expands a group of notifications; $count is how many are hidden

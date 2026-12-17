@@ -1,7 +1,8 @@
-import { createMemo, createSignal, For, tw, untrack } from "@lantharos/adler";
+import { app, createMemo, createSignal, For, spawn, tw, untrack } from "@lantharos/adler";
 
 import { t } from "../../../../../../app/i18n/index.ts";
 import { Glyph } from "../../glyph.tsx";
+import { MenuAnchor, type MenuAt } from "../quick/anchor.tsx";
 import { Field } from "./field.tsx";
 import { activate, invoke, reply, type Notice } from "./store.ts";
 import { whenActive, type Swipe } from "./swipe.ts";
@@ -69,25 +70,46 @@ function Actions(props: { notice: () => Notice; close: () => void }) {
 }
 
 export function Card(props: { notice: () => Notice; swipe: () => Swipe; moves: () => boolean; close: () => void }) {
+  const [menu, setMenu] = createSignal<MenuAt | null>(null);
+  const openNotice = () => {
+    props.close();
+    activate(props.notice());
+  };
+  const dismiss = () => props.swipe().dismiss();
+  const entries = () => {
+    const items = [
+      { label: t("notifications-open"), run: openNotice },
+      { label: t("notifications-dismiss"), run: dismiss },
+    ];
+    const id = props.notice().app;
+    if (id && app(id).launchable) {
+      items.push({
+        label: t("notifications-settings"),
+        run: () => {
+          props.close();
+          spawn("gio", "open", `schelf:app?${encodeURIComponent(id)}`);
+        },
+      });
+    }
+    return items;
+  };
   const style = () => (props.moves() ? { ...cardStyle, ...props.swipe().offset() } : cardStyle);
   return (
-    <view style={style} onDrag={whenActive(props.moves, () => props.swipe().drag)}>
+    <view style={style} onDrag={whenActive(props.moves, () => props.swipe().drag)} onMenu={(x, y) => setMenu({ x, y, entries })}>
       <view class="flex items-start">
-        <view
-          style={open}
-          onClick={() => {
-            props.close();
-            activate(props.notice());
-          }}
-        >
+        <view style={open} onClick={openNotice}>
           <view class="text-[13px] font-semibold text-ink">{() => props.notice().title}</view>
           {() => props.notice().body && <view class="text-xs text-ink-65">{props.notice().body}</view>}
         </view>
-        <view style={dismissButton} onClick={() => props.swipe().dismiss()}>
+        <view style={dismissButton} onClick={dismiss}>
           <Glyph name="window-close" />
         </view>
       </view>
       <Actions notice={props.notice} close={props.close} />
+      {() => {
+        const at = menu();
+        return at && <MenuAnchor at={at} close={() => setMenu(null)} />;
+      }}
     </view>
   );
 }
