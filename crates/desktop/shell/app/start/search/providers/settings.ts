@@ -1,3 +1,4 @@
+import { createMemo } from "@lantharos/adler";
 import { t } from "../../../../../../../app/i18n/index.ts";
 import { openSettings } from "../../../panels/quick/state.ts";
 import { recordLaunch } from "../history.ts";
@@ -15,7 +16,7 @@ const keywords = (page: SettingsPage) =>
     .map((word) => word.trim())
     .filter(Boolean);
 
-const pages = () => SETTINGS_PAGES.map((page) => searchable({ page }, `setting:${page.id}`, t(page.title), keywords(page)));
+const pages = createMemo(() => SETTINGS_PAGES.map((page) => searchable({ page }, `setting:${page.id}`, t(page.title), keywords(page))));
 
 export class SettingsResults {
   constructor(private readonly close: () => void) {}

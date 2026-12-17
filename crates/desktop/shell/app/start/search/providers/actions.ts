@@ -1,3 +1,4 @@
+import { createMemo } from "@lantharos/adler";
 import { t } from "../../../../../../../app/i18n/index.ts";
 import { desktop } from "../../../feeds.ts";
 import { awake, keepAwake } from "../../../panels/quick/pages/power.tsx";
@@ -99,16 +100,16 @@ interface ActionEntry extends Searchable {
 const entry = (key: string, title: string, icon: string, keywords: string[], run: () => void, shown: () => boolean): ActionEntry =>
   searchable({ title, icon, run, shown }, key, title, keywords);
 
-const entries = (): ActionEntry[] => [
+const entries = createMemo<ActionEntry[]>(() => [
   ...TOGGLES.flatMap((toggle) =>
     [false, true].map((on) =>
       entry(`action:${toggle.key}`, t(on ? toggle.turnOff : toggle.turnOn), toggle.icon, words(toggle.keywords), toggle.flip, () => toggle.shown() && toggle.on() === on),
     ),
   ),
   ...ACTIONS.map(({ action, icon, label }) =>
-    entry(`action:${action}`, label, icon, words(SESSION_KEYWORDS[action]!), () => run(action), () => true),
+    entry(`action:${action}`, t(label), icon, words(SESSION_KEYWORDS[action]!), () => run(action), () => true),
   ),
-];
+]);
 
 export class ActionResults {
   constructor(private readonly close: () => void) {}
