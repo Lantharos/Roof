@@ -7,7 +7,6 @@ use zbus::Connection;
 
 const ON_TRIAL: &str =
     "/sys/firmware/efi/efivars/LoaderBootCountPath-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f";
-const CONFIRMED: &str = "/run/trustd/startup-confirmed";
 const TRUST: &str = "com.lantharos.Trust1";
 
 pub struct Startup {
@@ -17,7 +16,7 @@ pub struct Startup {
 impl Default for Startup {
     fn default() -> Self {
         Self {
-            pending: Path::new(ON_TRIAL).exists() && !Path::new(CONFIRMED).exists(),
+            pending: Path::new(ON_TRIAL).exists(),
         }
     }
 }
