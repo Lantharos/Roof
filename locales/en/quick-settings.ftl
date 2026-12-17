@@ -66,6 +66,8 @@ night-light-settings = Night light settings
 backlight-title = Keyboard backlight
 # Keyboard backlight level, shown under its button
 backlight-off = Off
+backlight-low = Low
+backlight-high = High
 # Header of the sound input menu
 volume-input-title = Sound input
 # Header of the sound output menu

@@ -29,10 +29,11 @@ export class WindowResults {
       .map(({ entry, score }) => ({ item: this.item(entry.window), score }));
   }
 
-  private item(window: Toplevel): SearchItem {
+  item(window: Toplevel): SearchItem {
     const source = window.icon || window.windowIcon;
     return {
       key: `window:${window.id}`,
+      preview: { window: window.id },
       title: window.title || window.name,
       description: window.name,
       icon: source ? { src: source, symbolic: false } : symbolIcon("application-x-executable"),

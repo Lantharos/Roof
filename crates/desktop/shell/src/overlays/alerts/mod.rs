@@ -1,9 +1,11 @@
+mod access;
 mod listen;
 
 use std::os::fd::{AsFd, BorrowedFd};
 use std::sync::mpsc::Sender;
 
 use adler::{Feed, Update};
+use kestrel_protocols::access::client::kestrel_access_v1::KestrelAccessV1;
 use kestrel_protocols::alert_shell::client::kestrel_alert_shell_v1::KestrelAlertShellV1;
 use serde::Deserialize;
 use wayland_client::globals::registry_queue_init;
@@ -28,6 +30,7 @@ pub(crate) struct Alerts {
     heard: Heard,
     sound: Sender<Sound>,
     _shell: KestrelAlertShellV1,
+    _access: KestrelAccessV1,
 }
 
 impl Alerts {
@@ -35,6 +38,7 @@ impl Alerts {
         let connection = Connection::connect_to_env()?;
         let (globals, queue) = registry_queue_init::<Heard>(&connection)?;
         let shell = globals.bind(&queue.handle(), 1..=1, ())?;
+        let access = globals.bind(&queue.handle(), 1..=1, ())?;
         connection.flush()?;
         Ok(Self {
             connection,
@@ -42,6 +46,7 @@ impl Alerts {
             heard: Heard::default(),
             sound,
             _shell: shell,
+            _access: access,
         })
     }
 
@@ -68,13 +73,20 @@ impl Feed for Alerts {
         for _ in 0..std::mem::take(&mut self.heard.bells) {
             let _ = self.sound.send(Sound::Chime(Chime::Bell));
         }
-        if !std::mem::take(&mut self.heard.changed) {
-            return Vec::new();
+        let mut updates = Vec::new();
+        if std::mem::take(&mut self.heard.changed) {
+            updates.push(Update {
+                topic: "alerts",
+                json: serde_json::to_string(&self.shown()).unwrap_or_default(),
+            });
         }
-        vec![Update {
-            topic: "alerts",
-            json: serde_json::to_string(&self.shown()).unwrap_or_default(),
-        }]
+        if let Some(toggled) = self.heard.toggled.take() {
+            updates.push(Update {
+                topic: "keyboard-access",
+                json: toggled,
+            });
+        }
+        updates
     }
 
     fn receive(&mut self, topic: &str, json: &str) -> bool {

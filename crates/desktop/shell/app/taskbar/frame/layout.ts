@@ -1,4 +1,4 @@
-import { completeArrangement, isVerticalEdge, mainEdge, moveBar, parseArrangement, type Arrangement, type Edge } from "./model.ts";
+import { BUILT_IN_ELEMENTS, completeArrangement, presentIn, isVerticalEdge, mainEdge, moveBar, parseArrangement, type Arrangement, type Edge } from "./model.ts";
 import { taskbarSize, type TaskbarSize } from "./size.ts";
 import type { TaskbarSettings } from "../../feeds.ts";
 
@@ -49,7 +49,8 @@ function metricsOf(settings: TaskbarSettings, touch: boolean, style: TaskbarSett
 }
 
 export function taskbarLayout(settings: TaskbarSettings, touch: boolean, extensions: string[]): TaskbarLayout {
-  const stored = completeArrangement(parseArrangement(settings.arrangement), extensions);
+  const elements = [...BUILT_IN_ELEMENTS, ...extensions];
+  const stored = completeArrangement(presentIn(parseArrangement(settings.arrangement), id => elements.includes(id)), elements);
   const edge: Edge = touch ? "bottom" : mainEdge(stored);
   const style = touch ? "bar" : settings.style;
   const joined = style !== "separate";

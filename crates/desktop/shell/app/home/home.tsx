@@ -1,8 +1,9 @@
-import { createEffect, createMemo, For, onCleanup, open, peek, spawn } from "@lantharos/adler";
+import { createSignal, createEffect, createMemo, For, onCleanup, open, peek, spawn } from "@lantharos/adler";
 import { t } from "../../../../../app/i18n/index.ts";
 import { naming } from "./name.tsx";
 import { desktopMenu } from "./menu.tsx";
 import { openWidgets } from "../extensions/widgets/picker.tsx";
+import { Arrange } from "./arrange.tsx";
 import { Customise } from "./customise.tsx";
 import { iconSelection, Icons } from "./icons.tsx";
 import { apply, change, customise, editing, home, pref, primary, screens } from "./state.ts";
@@ -16,6 +17,7 @@ function Desktop({ output }: { output: number }) {
     { label: t("home-customise"), run: () => customise("", output) },
     { label: t("widgets-add"), run: () => openWidgets(output) },
     { label: t("home-icons"), checked: !!pref("desktop/icons"), run: () => apply({ "desktop/icons": !pref("desktop/icons") }) },
+    { label: t("gust-search-paste"), enabled: chosen.canPaste(), run: () => chosen.paste() },
     { label: t("home-new-folder"), enabled: !!folder(), run: () => name.show("new") },
     { label: t("home-open-folder"), enabled: !!folder(), run: () => open(folder()!) },
   ];
@@ -35,16 +37,18 @@ function Desktop({ output }: { output: number }) {
 }
 
 export function Home() {
+  const [arranging, arrange] = createSignal(false);
   createEffect(() => {
     if (editing()) {
       peek(true);
-      onCleanup(() => peek(false));
+      onCleanup(() => { arrange(false); peek(false); });
     }
   });
   return <>
     <For each={screens} by={screen => screen.id}>
       {screen => <Desktop output={screen().id} />}
     </For>
-    {() => editing() && <Customise />}
+    {() => editing() && !arranging() && <Customise arrange={() => arrange(true)} />}
+    {() => editing() && arranging() && <Arrange close={() => arrange(false)} />}
   </>;
 }

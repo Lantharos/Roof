@@ -53,7 +53,12 @@ impl Quick {
         watch("rotation", notifier.clone(), rotation::follow);
         watch("bluez", notifier.clone(), bluetooth::follow);
         watch("profiles", notifier.clone(), power::follow_profiles);
-        watch("keyboard", notifier.clone(), power::follow_backlight);
+        watch_on(
+            Bus::Session,
+            "keyboard",
+            notifier.clone(),
+            power::follow_backlight,
+        );
         watch_on(
             Bus::Session,
             "night light",
@@ -188,10 +193,10 @@ async fn run(
             notifier.publish("wifi", wifi::snapshot(connection, on).await.to_string());
         }
         Command::Disconnect => wifi::disconnect(connection).await,
-        Command::Bluetooth(on) => bluetooth::set_powered(connection, on).await,
+        Command::Bluetooth(on) => bluetooth::set_powered(connection, session, on).await,
         Command::Device(path, on) => bluetooth::link(connection, &path, on).await,
         Command::Profile(profile) => power::set_profile(connection, &profile).await,
-        Command::Backlight(level) => power::set_backlight(connection, level).await,
+        Command::Backlight(level) => power::set_backlight(session, level).await,
         Command::Awake(on) => {
             *held = if on {
                 awake::inhibit(connection).await

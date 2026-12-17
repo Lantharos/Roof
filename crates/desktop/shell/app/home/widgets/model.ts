@@ -22,3 +22,5 @@ export function clock(seconds: () => boolean = () => false) {
   });
   return now;
 }
+
+export const papers = { yellow: "#f6e27a", pink: "#f5b8c8", green: "#bfe3b0", blue: "#b8d8f2" } as const;

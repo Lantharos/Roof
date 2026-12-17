@@ -96,6 +96,7 @@ export interface Control {
   expandable?: boolean;
   width?: number;
   content: Node;
+  info: { id: string; title: string; color: string };
   events: import("../panels/calendar/events.ts").CalendarEvent[];
   query: string;
   results: { title: string; description?: string; icon?: string }[];

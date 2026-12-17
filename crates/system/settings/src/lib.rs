@@ -66,6 +66,12 @@ pub struct Settings {
     pub wallpaper_focus: Option<(f64, f64)>,
     pub pinned: Vec<String>,
     pub start: String,
+    pub start_palette: bool,
+    pub pin_new: bool,
+    pub known_apps: Vec<String>,
+    pub online_lookups: bool,
+    pub emoji_tone: String,
+    pub emoji_recent: Vec<String>,
     pub web_engine: String,
     pub twelve_hour: bool,
     pub orientation_locked: bool,
@@ -159,6 +165,20 @@ impl Watcher {
                 .ok(),
             pinned: table.get::<Vec<String>>(PINNED).unwrap_or_default(),
             start: string(START).unwrap_or_else(|| DEFAULT_START.into()),
+            start_palette: string("/com/lantharos/kestrel/gust-look").as_deref() == Some("palette"),
+            pin_new: table
+                .get::<bool>("/com/lantharos/kestrel/gust-pin-new-apps")
+                .unwrap_or(true),
+            known_apps: table
+                .get::<Vec<String>>("/com/lantharos/kestrel/gust-known-apps")
+                .unwrap_or_default(),
+            online_lookups: table
+                .get::<bool>("/com/lantharos/kestrel/online-lookups")
+                .unwrap_or(true),
+            emoji_tone: string("/com/lantharos/kestrel/emoji-skin-tone").unwrap_or_default(),
+            emoji_recent: table
+                .get::<Vec<String>>("/com/lantharos/kestrel/emoji-recent")
+                .unwrap_or_default(),
             web_engine: string(WEB_ENGINE).unwrap_or_else(|| "duckduckgo".into()),
             twelve_hour: string(CLOCK_FORMAT).as_deref() == Some("12h"),
             orientation_locked: table
@@ -224,6 +244,9 @@ impl Settings {
             wallpaper_focus: None,
             wallpaper: defaults::text(if dark { PICTURE_DARK } else { PICTURE })
                 .and_then(|picture| uri::to_path(&picture)),
+            start: DEFAULT_START.into(),
+            pin_new: true,
+            online_lookups: true,
             tiling_mode: "off".into(),
             orientation_locked: false,
             natural_scroll: true,

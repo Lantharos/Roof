@@ -83,11 +83,15 @@ impl Worker {
     async fn run(&mut self, job: Job) {
         match job {
             Job::Player(key) => self.players.press(&self.session, &self.osd, &key).await,
-            Job::Keyboard(step) => self.keyboard.step(&self.system, &self.osd, step).await,
-            Job::Dimmed(dimmed) => self.keyboard.dim(&self.system, dimmed).await,
+            Job::Keyboard(step) => {
+                if let Err(error) = self.keyboard.step(&self.session, &self.osd, step).await {
+                    eprintln!("shell: the keyboard backlight didn't change: {error}");
+                }
+            }
+            Job::Dimmed(dimmed) => self.keyboard.dim(&self.session, dimmed).await,
             Job::RotationLock => devices::rotation_lock(&self.system, &self.osd).await,
             Job::Battery => devices::battery(&self.system, &self.osd).await,
-            Job::Radios(radio) => self.radios.toggle(&self.osd, radio),
+            Job::Radios(radio) => self.radios.toggle(&self.session, &self.osd, radio).await,
             Job::Eject => devices::eject(&self.system, &self.osd).await,
             Job::Launch(launcher) => self.launcher.open(&launcher),
             Job::Lock => {

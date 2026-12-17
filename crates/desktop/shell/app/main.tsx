@@ -1,3 +1,5 @@
+import { SendSheet } from "./share/sheet.tsx";
+import { Pickers } from "./pickers/pickers.tsx";
 import { WindowTools } from "./windows/picker.tsx";
 import { followWindows } from "./windows/tiling.ts";
 import { Home } from "./home/home.tsx";
@@ -54,6 +56,8 @@ render(() => (
     <Taskbars />
     <Titlebars />
     <WindowTools />
+    <Pickers />
+    <SendSheet />
     <Alerts />
     <OsdLayers />
     <LayoutSwitcher />

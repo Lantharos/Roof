@@ -102,6 +102,12 @@ impl Feed for KeysFeed {
 fn dictation(settings: &Snapshot) -> Value {
     json!({
         "enabled": settings.flag(DICTATION_ENABLED, false),
+        "copilot": {
+            "seen": settings.flag("/com/lantharos/kestrel/copilot-key/seen", false),
+            "hold": settings.flag("/com/lantharos/kestrel/copilot-key/hold", true),
+            "press": settings.text("/com/lantharos/kestrel/copilot-key/press").unwrap_or_else(|| "search".into()),
+            "app": settings.text("/com/lantharos/kestrel/copilot-key/app"),
+        },
         "dictate": settings.list(DICTATE).unwrap_or_else(|| vec!["<Super><Alt>".into()]),
     })
 }

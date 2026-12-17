@@ -1,3 +1,4 @@
+import type { MenuEntry } from "../../../../../../app/menu/entries.ts";
 import type { AppInfo } from "@lantharos/adler";
 
 export interface Icon {
@@ -11,6 +12,9 @@ export interface SearchItem {
   description: string;
   icon: Icon;
   app?: AppInfo;
+  menu?: () => MenuEntry[];
+  reveal?: () => void;
+  preview?: { window: number } | { glyph: string } | { text: string } | { src: string } | "answer";
   activate(): void;
 }
 

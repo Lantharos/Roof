@@ -3,7 +3,7 @@ import { app, createEffect, createSignal, focusLayer, tw, type AdlerNode, type K
 import { markAlerting } from "./alerting.ts";
 import type { Alert } from "./feeds.ts";
 import { CLOSE_MS } from "./linger.ts";
-import { AlertView } from "./view.tsx";
+import { AlertView, answer } from "./view.tsx";
 
 const WIDTH = 420;
 const card = tw("w-[420px] flex-col gap-6 p-6 rounded-[28px] glass bg-glass-deep border border-ink/10 starting:translate-y-4 starting:opacity-0 ease-arrive");
@@ -25,7 +25,7 @@ export function StandaloneAlert(props: { alert: Alert; closing: () => boolean })
     <layer class="w-full h-full items-start" place={place} onKey={(key) => handle?.(key)}>
       <view class="shrink-0" onLayout={(_, measured) => measured && setHeight(Math.ceil(measured))}>
         <AlertView
-          alert={props.alert}
+          alert={props.alert} answer={(index, field) => answer(props.alert, index, field)}
           header={<AppIcon appId={props.alert.appId} />}
           take={(handler) => (handle = handler)}
           style={() => (props.closing() ? closingCard : card)}

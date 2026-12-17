@@ -1,8 +1,9 @@
-import { after, createSignal, For, tw } from "@lantharos/adler";
+import { after, createSignal, For } from "@lantharos/adler";
 
 import { formats, t } from "../../../../../../../app/i18n/index.ts";
 import { desktop } from "../../../feeds.ts";
 import { MenuItem, MenuSeparator, PlainMenu, ToggleMenu } from "../menu.tsx";
+import { Slider } from "../slider.tsx";
 import { act, keyboard, openSettings, profiles } from "../state.ts";
 
 const PROFILE_NAMES: Record<string, string> = { "power-saver": "power-profile-power-saver", balanced: "power-profile-balanced", performance: "power-profile-performance" };
@@ -84,23 +85,23 @@ export function AwakeMenu() {
   );
 }
 
-const level = tw("size-9 flex items-center justify-center rounded-full bg-fill-8 hover:bg-fill-14");
-const levelOn = tw("size-9 flex items-center justify-center rounded-full bg-fill-26 hover:bg-fill-32");
-
 export function KeyboardMenu() {
-  const levels = () => Array.from({ length: (keyboard()?.most ?? 0) + 1 }, (_, index) => index);
+  const level = () => keyboard()?.level ?? 0;
+  const steps = () => keyboard()?.steps ?? 0;
+  const set = (level: number) => act("backlight", { level });
   return (
-    <ToggleMenu icon="keyboard-brightness" title={t("backlight-title")} on={() => (keyboard()?.level ?? 0) > 0}>
-      <view class="flex items-center gap-1.5 px-2.5">
-        <For each={levels} by={(index) => index}>
-          {(index) => (
-            <view style={() => (keyboard()?.level === index() ? levelOn : level)} onClick={() => act("backlight", { level: index() })}>
-              <view class="text-[13px] text-ink">{() => (index() === 0 ? t("backlight-off") : String(index()))}</view>
-            </view>
-          )}
-        </For>
-      </view>
+    <ToggleMenu icon="keyboard-brightness" title={t("backlight-title")} on={() => level() > 0}>
+      {() => steps() > 3 ? (
+        <view class="flex px-2.5">
+          <Slider value={() => level() / 100} set={(value) => set(Math.round(value * 100))} />
+        </view>
+      ) : (
+        <view class="flex-col">
+          <MenuItem ornament label={() => t("backlight-off")} checked={() => level() === 0} run={() => set(0)} />
+          {() => steps() === 3 && <MenuItem ornament label={() => t("backlight-low")} checked={() => level() === 50} run={() => set(50)} />}
+          <MenuItem ornament label={() => t("backlight-high")} checked={() => level() === 100} run={() => set(100)} />
+        </view>
+      )}
     </ToggleMenu>
   );
 }
-

@@ -1,8 +1,12 @@
 mod audio;
 mod capture;
+mod devices;
 mod feeds;
 mod osd;
 mod overlays;
+mod paste;
+mod pickers;
+mod share;
 
 use ::feeds::LocaleFeed;
 use ::feeds::outbox;
@@ -73,7 +77,10 @@ fn main() -> Result<(), adler::Error> {
             Box::new(feeds::Monitors::connect()?),
             Box::new(feeds::Launchers::start()?),
             Box::new(feeds::Floor::start()?),
+            Box::new(feeds::Start::new()?),
             Box::new(feeds::Focus::start()?),
+            Box::new(pickers::Pickers::start()?),
+            Box::new(share::SendSheet::start()?),
             Box::new(keys),
             Box::new(osd::pens::Pens::connect()?),
             Box::new(actions),

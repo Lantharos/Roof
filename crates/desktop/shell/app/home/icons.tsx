@@ -98,6 +98,11 @@ type Selection = ReturnType<typeof iconSelection>;
 function Icon({ current, chosen }: { current: () => Item; chosen: Selection }) {
   const menu = desktopMenu(primary()!.id, () => [
     { label: t("home-open"), run: chosen.launch },
+    ...(current().group === "files" ? [
+      { label: t("gust-search-cut"), run: () => chosen.copy(true) },
+      { label: t("gust-search-copy"), run: () => chosen.copy() },
+      { label: t("desktop-icons-duplicate"), run: () => chosen.paste(true) },
+    ] : []),
     ...(current().group === "files" && chosen.selected().length === 1 ? [{ label: t("home-rename"), run: chosen.rename }] : []),
     ...(current().group === "files" ? [{ label: t("home-move-trash"), run: chosen.trash }] : []),
     ...(["drives", "network"].includes(current().group) ? [{

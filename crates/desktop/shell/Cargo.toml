@@ -10,13 +10,17 @@ repository.workspace = true
 adler.workspace = true
 adler-apps.workspace = true
 async-channel.workspace = true
+async-executor.workspace = true
 async-io.workspace = true
 feeds.workspace = true
 blocking = "1.7"
 gstreamer.workspace = true
 gstreamer-app = "0.25"
 futures-lite.workspace = true
+gio = "0.22"
+glib = { workspace = true, features = ["v2_76"] }
 i18n.workspace = true
+image.workspace = true
 kbvm = "0.2"
 kestrel-protocols.workspace = true
 libpulse-binding.workspace = true
@@ -30,7 +34,9 @@ serde_json.workspace = true
 settings.workspace = true
 shell-words = "1.1"
 status.workspace = true
+swash = "0.2"
 tiny-skia.workspace = true
+tempfile = "3"
 wayland-client.workspace = true
 wayland-protocols.workspace = true
 wayland-protocols-wlr = { version = "0.3", features = ["client"] }

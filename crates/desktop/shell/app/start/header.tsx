@@ -2,11 +2,14 @@ import { symbol, tw } from "@lantharos/adler";
 
 import { t } from "../../../../../app/i18n/index.ts";
 import { palette } from "../../../../../app/palette.ts";
-import { query, setFolder, setHighlighted, setQuery, setScrolled, setShowingAll, showingAll } from "./state.ts";
+import { context } from "./pins/menu.tsx";
+import { selecting, editEntries, editName } from "./search/edit.ts";
+import { query, renaming, setFolder, setHighlighted, setQuery, setScrolled, setShowingAll, showingAll } from "./state.ts";
 
 const viewButton = tw("w-11 h-10 items-center justify-center rounded-full bg-field hover:bg-field-hover active:bg-field-pressed");
 
 export function toggleView() {
+  editName(null);
   setQuery("");
   setFolder(null);
   setScrolled(0);
@@ -14,14 +17,16 @@ export function toggleView() {
   setShowingAll(!showingAll());
 }
 
-function Field() {
+export function Field() {
+  const menu = context(-2, editEntries);
   return (
-    <view class="h-10 grow flex items-center gap-3 px-4 rounded-full bg-field lens">
+    <view class="h-10 grow min-w-0 flex items-center gap-3 px-4 rounded-full bg-field lens" onClick={() => editName(null)} onMenu={(x, y) => { if (renaming() !== null) editName(null); menu.show(x, y); }}>
+      {menu.view}
       <image class="size-4" src={symbol("system-search")} fit="contain" tint={palette.quiet} />
       {() =>
         query() ? (
           <view class="flex items-center">
-            <view class="text-sm text-ink">{query()}</view>
+            <view class="text-sm text-ink truncate" style={{ background: selecting() ? palette.plate : undefined }}>{query()}</view>
             <view class="w-[1px] h-4 bg-ink" />
           </view>
         ) : (

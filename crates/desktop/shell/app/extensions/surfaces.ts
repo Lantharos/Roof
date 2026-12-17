@@ -1,6 +1,6 @@
 import { createEffect, createSignal, onCleanup, outputs } from "@lantharos/adler";
 
-import type { Box } from "../taskbar/frame/geometry.ts";
+import type { Box } from "../taskbar/frame/model.ts";
 import type { Edge } from "../taskbar/frame/model.ts";
 
 interface Outline extends Box {

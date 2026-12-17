@@ -1,6 +1,7 @@
 import { subscribe } from '../../platform/dbus.ts';
 import { readKeys, watchDconf } from '../../platform/dconf.ts';
-import { folders, readText, watchFile } from '../../platform/files.ts';
+import { saveTheme, themes, type Action, type Values } from './themes.ts';
+import { watchFile } from '../../platform/files.ts';
 import { after, request } from '../../platform/native.ts';
 import { builtIn, refresh, state, watch } from '../state.ts';
 import { rememberWidgets } from '../widgets/board.ts';
@@ -28,10 +29,8 @@ paths.set('wallpaper-dark', background + 'picture-uri-dark');
 paths.set('picture-options', background + 'picture-options');
 for (const key of ['font-name', 'document-font-name', 'monospace-font-name', 'cursor-theme']) paths.set(key, interfacePath + key);
 const themePaths = new Map(paths);
-for (const key of ['desktop/home', 'desktop/trash', 'desktop/drives', 'desktop/network', 'desktop/places', 'taskbar-show-pinned', 'taskbar-auto-hide', 'taskbar-badges', 'taskbar-displays']) paths.set(key, root + key);
+for (const key of ['desktop/home', 'desktop/trash', 'desktop/drives', 'desktop/network', 'desktop/places', 'taskbar-show-pinned', 'taskbar-auto-hide', 'taskbar-badges', 'taskbar-displays', 'gust-pin-new-apps']) paths.set(key, root + key);
 
-type Value = string | number | boolean | null | unknown[];
-type Values = Record<string, Value>;
 function preferences() {
   const stored = readKeys<Values>([...paths.values()]);
   return Object.fromEntries([...paths].map(([key, path]) => [key, stored[path]]));
@@ -40,7 +39,25 @@ function preferences() {
 export function startHome() {
   catalog();
   let looks: ReturnType<typeof themes> | undefined;
+  let themeSaving = false;
+  let themeError = false;
   let prefs = preferences();
+  async function save(action: Action) {
+    if (!looks || themeSaving) return;
+    themeSaving = true;
+    themeError = false;
+    refresh();
+    try {
+      await saveTheme(action, prefs, looks, themePaths);
+      looks = themes(themePaths);
+    } catch (error) {
+      console.warn('Could not save a theme: ' + error);
+      themeError = true;
+    } finally {
+      themeSaving = false;
+      refresh();
+    }
+  }
   let part = '';
   let before: Values = {};
   let restore: (() => void) | undefined;
@@ -98,7 +115,7 @@ export function startHome() {
     if (!state().active) return;
     restore ??= rememberWidgets();
     part = section || 'wallpaper';
-    if (part === 'themes') looks ??= themes();
+    if (part === 'themes') looks = themes(themePaths);
     refresh();
   }
   function finish(cancel: boolean) {
@@ -116,27 +133,10 @@ export function startHome() {
     sender: appearance, path: '/com/lantharos/Roof/Appearance', interface: appearance, member: 'CustomiseRequested',
   }, ({ args }) => edit(String(args[0])));
 
-  builtIn('home', () => ({ prefs, part, files, themes: part === 'themes' ? looks : undefined, screens: state().screens }), (action, value) => {
+  builtIn('home', () => ({ prefs, part, files, themeSaving, themeError, themes: part === 'themes' ? looks : undefined, screens: state().screens }), (action, value) => {
     if (action === 'edit') edit(String(value));
+    if (action === 'theme' && part === 'themes') void save(value as Action);
     if (action === 'set') apply(value as Values);
     if (action === 'done' || action === 'cancel') finish(action === 'cancel');
   });
-}
-
-function themes() {
-  const data = '/usr/share/luft/themes';
-  const result: { name: string; settings: Values }[] = [];
-  for (const folder of folders(data)) {
-    const text = readText(data + '/' + folder + '/theme.json');
-    if (!text) continue;
-    const theme = JSON.parse(text);
-    const settings: Values = {};
-    for (const [key, path] of themePaths) {
-      const group = path.slice(1, path.lastIndexOf('/')).replaceAll('/', '.');
-      const value = theme.settings?.[group]?.[path.slice(path.lastIndexOf('/') + 1)];
-      settings[key] = value ?? null;
-    }
-    result.push({ name: theme.name, settings });
-  }
-  return result;
 }

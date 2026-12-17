@@ -7,7 +7,7 @@ import { BluetoothMenu } from "./pages/bluetooth.tsx";
 import { signal, toggleWired, WifiMenu, WiredMenu } from "./pages/network.tsx";
 import { NightLightMenu, nightLightOn, nightLightSubtitle, toggleNightLight } from "./pages/night-light.tsx";
 import { awake, AwakeMenu, awakeSubtitle, KeyboardMenu, keepAwake, PowerMenu, profileIcon, profileName } from "./pages/power.tsx";
-import { accelerometer, radios, act, bluez, keyboard, nightLight, openSettings, profiles, wifi, wired, writeSetting } from "./state.ts";
+import { accelerometer, radios, act, bluetoothSwitch, bluez, keyboard, nightLight, openSettings, profiles, wifi, wired, writeSetting } from "./state.ts";
 
 export interface TileSpec {
   id: string;
@@ -74,7 +74,7 @@ function bluetoothTile(): TileSpec {
       return linked.length === 1 ? linked[0]!.name : linked.length > 1 ? t("quick-settings-devices", { count: linked.length }) : onOff(true);
     },
     checked: () => bluez()?.powered ?? false,
-    shown: () => bluez()?.available ?? false,
+    shown: () => bluetoothSwitch() ?? false,
     press: () => act("bluetooth", { on: !bluez()?.powered }),
     menu: () => <BluetoothMenu />,
     settings: "bluetooth",
@@ -170,7 +170,7 @@ export function tileSpecs(screenshot: () => void): TileSpec[] {
       subtitle: () => onOff((keyboard()?.level ?? 0) > 0),
       checked: () => (keyboard()?.level ?? 0) > 0,
       shown: () => keyboard()?.available ?? false,
-      press: () => act("backlight", { level: (keyboard()?.level ?? 0) > 0 ? 0 : (keyboard()?.most ?? 1) }),
+      press: () => act("backlight", { level: (keyboard()?.level ?? 0) > 0 ? 0 : 100 }),
       menu: () => <KeyboardMenu />,
       settings: "power",
     },

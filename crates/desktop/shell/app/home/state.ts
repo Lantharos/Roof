@@ -1,7 +1,7 @@
 import { createMemo, createSignal } from "@lantharos/adler";
 import { act, controls, type Control } from "../extensions/state.ts";
 
-export type Value = boolean | string | number;
+export type Value = boolean | string | number | null | [string, string[]][] | [number, number];
 export type Values = Record<string, Value>;
 export interface Screen {
   id: number;
@@ -18,9 +18,12 @@ export interface File {
   modified: number;
   kind: string;
 }
+export interface Theme { id: string; name: string; user: boolean; settings: Values }
 interface Home extends Control {
   prefs: Values;
-  themes?: { name: string; settings: Values }[];
+  themes?: Theme[];
+  themeError?: boolean;
+  themeSaving?: boolean;
   part: string;
   screens: Screen[];
   files?: { home: string; folder: string | null; entries: File[] };

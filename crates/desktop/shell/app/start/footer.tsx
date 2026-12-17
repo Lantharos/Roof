@@ -2,6 +2,9 @@ import { after, createSignal, symbol, tw, type Style } from "@lantharos/adler";
 
 import { t } from "../../../../../app/i18n/index.ts";
 import { palette } from "../../../../../app/palette.ts";
+import { context } from "./pins/menu.tsx";
+import { openSettings } from "../panels/quick/state.ts";
+import { closeStart } from "./state.ts";
 import { account } from "../feeds.ts";
 import { run, ACTIONS } from "./launch.ts";
 import { powerOpen, setPowerOpen } from "./state.ts";
@@ -24,8 +27,10 @@ const rows = {
 const actionButton = tw("h-[34px] min-w-[72px] flex items-center justify-center gap-[7px] px-3 rounded-full hover:bg-action active:bg-action-pressed");
 
 function Account(props: { style: Style }) {
+  const menu = context(-3, () => [{ label: t("gust-account-settings"), run: () => { closeStart(); openSettings("accounts"); } }]);
   return (
-    <view style={props.style}>
+    <view style={props.style} onMenu={menu.show}>
+      {menu.view}
       {() => {
         const icon = account()?.icon;
         return icon ? (

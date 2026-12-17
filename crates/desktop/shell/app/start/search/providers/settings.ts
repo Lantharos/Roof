@@ -1,3 +1,4 @@
+import { shownPage } from "../access.ts";
 import { createMemo } from "@lantharos/adler";
 import { t } from "../../../../../../../app/i18n/index.ts";
 import { openSettings } from "../../../panels/quick/state.ts";
@@ -22,7 +23,7 @@ export class SettingsResults {
   constructor(private readonly close: () => void) {}
 
   find(search: Query, launches: (key: string) => number): Ranked[] {
-    return rank(pages(), search, BIAS, launches)
+    return rank(pages().filter(({ page }) => shownPage(page.id)), search, BIAS, launches)
       .slice(0, LIMIT)
       .map(({ entry, score }) => ({ item: this.item(entry.page, entry.key), score }));
   }

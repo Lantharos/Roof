@@ -18,3 +18,16 @@ export const layout = createMemo<TaskbarLayout | undefined>(() => {
   const chosen = JSON.parse(settings()) as TaskbarSettings | null;
   return chosen ? taskbarLayout(chosen, tablet(), JSON.parse(taskbarKeys())) : undefined;
 });
+
+export function workArea(screen: Output) {
+  const { width, height } = screen;
+  const bar = layout();
+  if (!bar?.shown || bar.autoHide !== "never" || !shownOutputs().includes(screen)) return { x: 0, y: 0, width, height };
+  const { edge, reserved, vertical } = bar;
+  return {
+    x: edge === "left" ? reserved : 0,
+    y: edge === "top" ? reserved : 0,
+    width: vertical ? width - reserved : width,
+    height: vertical ? height : height - reserved,
+  };
+}

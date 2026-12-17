@@ -47,6 +47,7 @@ pub(super) struct Heard {
     pub(super) alerts: Vec<Alert>,
     pub(super) changed: bool,
     pub(super) bells: u32,
+    pub(super) toggled: Option<String>,
 }
 
 impl Heard {

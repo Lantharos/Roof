@@ -4,8 +4,10 @@ import { t } from "../../../../../app/i18n/index.ts";
 import { PARTS, PLACES, type Part, type Place, type Places } from "../../../../../app/lock.ts";
 import { palette } from "../../../../../app/palette.ts";
 import { desktop } from "../feeds.ts";
+import { Themes } from "./themes.tsx";
+import { Preview, requestPreviews } from "./previews.tsx";
 import { openWidgets } from "../extensions/widgets/picker.tsx";
-import { apply, change, display, home, pref, section, type Value, type Values } from "./state.ts";
+import { apply, change, display, pref, section, type Value, type Values } from "./state.ts";
 
 const sections = ["home-wallpaper", "home-colour", "home-themes", "home-taskbar", "home-glass", "home-icons", "home-lock"];
 const shades = ["#ec6c5c", "#e0a458", "#c6b345", "#42a57d", "#3696d8", "#7066ce", "#ad5cc8", "#de628d"];
@@ -33,6 +35,7 @@ function Toggle({ name, label, initial = true }: { name: string; label: string; 
 }
 
 function Wallpaper() {
+  requestPreviews(() => backgrounds.map(picture));
   const [target, use] = createSignal("both");
   const choose = (uri: string) => apply({
     ...(target() !== "dark" && {wallpaper: uri, "live-wallpaper": ""}),
@@ -46,7 +49,7 @@ function Wallpaper() {
     <view class="gap-2">
       {backgrounds.map(name => <view class="rounded-xl overflow-hidden" onClick={() => choose("file://" + picture(name))}
         style={() => ({ borderWidth: 2, borderColor: desktop()?.wallpaper === picture(name) ? accent.primary : "#00000000" })}>
-        <image class="w-[88px] h-[62px]" src={picture(name)} fit="cover" />
+        <Preview path={picture(name)} width={88} height={62} />
       </view>)}
     </view>
     <view class="items-center gap-2">
@@ -95,9 +98,10 @@ function Glass() {
   </>;
 }
 
-function Taskbar() {
+function Taskbar({ arrange }: { arrange: () => void }) {
   return <>
     <view class="items-center gap-3">
+      <Button label={t("home-arrange")} run={arrange} />
       <Toggle name="taskbar-show-pinned" label={t("home-pinned")} />
       <Toggle name="taskbar-badges" label={t("home-badges")} />
       {Choices("taskbar-displays", ["all", "primary"], "all", ["home-all", "home-primary"])}
@@ -109,6 +113,10 @@ function Taskbar() {
     <view class="items-center gap-3">
       {Choices("taskbar-size", [40, 48, 56], 48, ["home-small", "home-medium", "home-large"])}
       {Choices("taskbar-auto-hide", ["never", "windows", "always"], "never", ["home-visible", "home-dodge", "home-hide"])}
+    </view>
+    <view class="items-center gap-3">
+      {Choices("gust-look", ["panel", "palette"], "panel", ["home-start-panel", "home-start-palette"])}
+      <Toggle name="gust-pin-new-apps" label={t("home-start-pin")} />
     </view>
   </>;
 }
@@ -174,10 +182,10 @@ function Lock() {
   </>;
 }
 
-export function Customise() {
+export function Customise({ arrange }: { arrange: () => void }) {
   const id = createMemo(() => display()!.id);
   return <layer class="w-full h-full items-center justify-center" place={() => ({
-    output: id(), level: "top", width: 680, height: section() === "lock" ? 330 : 260, exclusiveZone: 0, anchor: ["bottom"],
+    output: id(), level: "top", width: 680, height: section() === "lock" || section() === "taskbar" ? 330 : 260, exclusiveZone: 0, anchor: ["bottom"],
     keyboard: "exclusive", margin: [0, 0, 16, 0],
   })} onKey={key => {
     if (key.key === "Escape") change("cancel");
@@ -190,7 +198,7 @@ export function Customise() {
       <view class="flex-col grow items-center justify-center gap-2">
         {() => {
           switch (section()) {
-            case "taskbar": return <Taskbar />;
+            case "taskbar": return <Taskbar arrange={arrange} />;
             case "glass": return <Glass />;
             case "icons": return <Icons />;
             case "lock": return <Lock />;
@@ -208,18 +216,4 @@ export function Customise() {
       </view>
     </view>
   </layer>;
-}
-
-function Themes() {
-  return <view class="items-center gap-3">
-    {(home()?.themes ?? []).map(theme => {
-      const path = String(theme.settings.wallpaper || "file://" + picture("Sand")).replace(/^file:\/\//, "");
-      return <view class="flex-col items-center p-1 gap-1 rounded-xl hover:bg-fill-12" onClick={() => apply(theme.settings)}>
-        <view class="rounded-lg overflow-hidden">
-          <image class="w-[108px] h-[60px]" src={path} fit="cover" />
-        </view>
-        <view class="text-[13px] text-ink">{theme.name}</view>
-      </view>;
-    })}
-  </view>;
 }

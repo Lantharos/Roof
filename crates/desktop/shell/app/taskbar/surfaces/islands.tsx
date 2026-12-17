@@ -1,3 +1,4 @@
+import { TaskbarDrop } from "../../share/drop.tsx";
 import { startupLayout } from "../../../../../../app/startup.ts";
 import { trackBar } from "../../extensions/surfaces.ts";
 import { createMemo, createSignal, For, outputs, type LayerPlace, type Style } from "@lantharos/adler";
@@ -5,8 +6,7 @@ import { createMemo, createSignal, For, outputs, type LayerPlace, type Style } f
 import { MenuAnchor, type MenuAt } from "../../panels/quick/anchor.tsx";
 import { alongBar } from "../../panels/frame/placement.ts";
 import { PanelPopups } from "../../panels/frame/popups.tsx";
-import { alongOf, edgeOf, SPOTS, type Edge, type Island } from "../frame/model.ts";
-import { layIslands, type IslandBox } from "../frame/geometry.ts";
+import { alongOf, edgeOf, SPOTS, type Edge, type Island, layIslands, type IslandBox } from "../frame/model.ts";
 import type { AutoHide } from "../hiding/autohide.ts";
 import { arrival, type Fade } from "./fade.ts";
 import { Group } from "../dock/group.tsx";
@@ -76,6 +76,7 @@ function IslandLayer(props: { output: number; index: number; island: Island; box
         {withSurface(() => <view style={surface} />)}
         {withInk(() => (
           <view style={look} onMenu={(x, y) => setMenuAt({ x, y, entries: () => taskbarMenu(output) })}>
+            <TaskbarDrop radius={metrics.radius} />
             <view
               style={{ position: "absolute", inset: across ? [padding, 0, null, 0] : [0, null, 0, padding], align: "center", justify: "center" }}
               onLayout={(width, height) => {

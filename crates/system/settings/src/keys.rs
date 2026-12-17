@@ -17,6 +17,8 @@ pub struct Keys {
     pub switch_group: Vec<String>,
     pub switch_group_backward: Vec<String>,
     pub close_in_switcher: Vec<String>,
+    pub clipboard: Vec<String>,
+    pub emoji: Vec<String>,
     pub task_view: Vec<String>,
     pub cycle_windows: Vec<String>,
     pub cycle_windows_backward: Vec<String>,
@@ -117,6 +119,8 @@ impl Keys {
                 &["<Shift><Super>Above_Tab", "<Shift><Alt>Above_Tab"],
             ),
             close_in_switcher: keys("switcher-close-window", &["<Alt>w"]),
+            clipboard: keys("clipboard-history", &["<Super>v"]),
+            emoji: keys("emoji-picker", &["<Super>period", "<Super>semicolon"]),
             task_view: window_keys("switch-applications", &["<Super>Tab", "<Alt>Tab"])
                 .into_iter()
                 .filter(|key| key.contains("<Super>"))

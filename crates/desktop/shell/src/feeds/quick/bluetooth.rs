@@ -83,7 +83,10 @@ async fn snapshot(connection: &Connection) -> Value {
     json!({ "available": true, "powered": flag(adapter, "Powered"), "devices": devices })
 }
 
-pub(super) async fn set_powered(connection: &Connection, powered: bool) {
+pub(super) async fn set_powered(connection: &Connection, session: &Connection, powered: bool) {
+    if let Ok(radios) = crate::devices::RADIOS.proxy(session).await {
+        let _ = radios.set_property("BluetoothAirplaneMode", !powered).await;
+    }
     let Some(objects) = objects(connection).await else {
         return;
     };

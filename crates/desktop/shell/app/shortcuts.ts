@@ -1,3 +1,4 @@
+import { togglePicker } from "./pickers/pickers.tsx";
 import { createEffect, createMemo, feed, launch, onCleanup, shortcut, untrack, type ShortcutHandlers, type ShortcutOptions } from "@lantharos/adler";
 
 import { open as openScreenshot, snapScreen, snapWindow, toggleRecording } from "./overlays/screenshot/state.ts";
@@ -32,6 +33,8 @@ export function bindShortcuts() {
     bind(chosen.notifications, { pressed: center.toggle });
     bind(chosen.quick, { pressed: quick.toggle });
     bind(chosen.search, { pressed: toggleStart });
+    bind(chosen.clipboard, { pressed: () => togglePicker("clipboard") });
+    bind(chosen.emoji, { pressed: () => togglePicker("emoji") });
     bind(chosen.screenshotUi, { pressed: () => openScreenshot() }, { lockScreen: true });
     bind(chosen.screenRecordingUi, { pressed: toggleRecording });
     bind(chosen.screenshotWindow, { pressed: snapWindow });

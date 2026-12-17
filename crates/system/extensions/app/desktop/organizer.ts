@@ -58,7 +58,7 @@ export function calendar(context: ApiContext): Calendar {
       }
       let source = entries();
       shared.set(calendarId, source);
-      const control = register(context, 'calendar', () => ({ events: source.events }), context.openSettings);
+      const control = register(context, 'calendar', () => ({ info: source.info, events: source.events }), context.openSettings);
       const handle = context.scope.disposable(() => {
         control.dispose();
         shared.delete(calendarId);

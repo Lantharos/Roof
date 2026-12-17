@@ -1,6 +1,11 @@
+import { installed } from "./installed.ts";
+import { adopt } from "./pins/layout.ts";
+import { Palette } from "./palette/palette.tsx";
+import { paletteMode } from "./palette/model.ts";
+import { unrestricted } from "./search/access.ts";
 import { trackPanel } from "../extensions/surfaces.ts";
 import { panelOutput } from "../taskbar/frame/anchors.ts";
-import { createMemo, onScroll, tw, untrack } from "@lantharos/adler";
+import { createMemo, tw, untrack } from "@lantharos/adler";
 
 import type { PanelPlace } from "../panels/frame/placement.ts";
 import { allRows, pinnedIds, refreshApps, results } from "./apps.ts";
@@ -14,8 +19,6 @@ import {
   folder,
   query,
   resetStart,
-  scrolled,
-  setScrolled,
   showingAll,
   showStart,
   startLeaving,
@@ -23,7 +26,7 @@ import {
 } from "./state.ts";
 
 const LIST_ROOM = 436;
-const SCROLL_STEP = 10;
+
 const shown = tw("w-[660px] h-[600px] flex-col gap-3.5 p-5 rounded-3xl glass bg-glass border border-ink/10 starting:opacity-0 starting:translate-y-14");
 const closing = tw("w-[660px] h-[600px] flex-col gap-3.5 p-5 rounded-3xl glass bg-glass border border-ink/10 opacity-0 translate-y-14");
 const header = tw("flex-col starting:opacity-0 starting:translate-y-3 delay-[24ms]");
@@ -37,6 +40,7 @@ export function toggleStart() {
   if (!startShown()) {
     resetStart();
     refreshApps();
+    if (unrestricted()) adopt(installed());
   }
   showStart();
 }
@@ -64,22 +68,10 @@ function Body() {
   );
 }
 
-function scrollRows() {
-  let travelled = 0;
-  onScroll((delta) => {
-    travelled += delta;
-    const rows = Math.trunc(travelled / SCROLL_STEP);
-    if (rows === 0) return;
-    travelled -= rows * SCROLL_STEP;
-    const length = (query() ? results() : allRows()).length;
-    setScrolled(Math.min(Math.max(0, length - 1), Math.max(0, scrolled() + rows)));
-  });
-}
-
 export function Start(props: { place: PanelPlace }) {
   const measure = trackPanel("gust", panelOutput);
   listenToStartKeys();
-  scrollRows();
+  if (paletteMode()) return <Palette measure={measure} />;
   return (
     <popup side={props.place.side} align={props.place.align} shift={props.place.shift} gap={props.place.gap} onClose={closeStart}>
       <view onLayout={measure} style={() => (startLeaving() ? closing : shown)}>

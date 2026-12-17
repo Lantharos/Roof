@@ -1,6 +1,7 @@
-import { createSignal, onModifiers, open, spawn, type Drag, type Key } from "@lantharos/adler";
+import { createSignal, onModifiers, open, post, spawn, type Drag, type Key } from "@lantharos/adler";
 
-import type { File } from "./state.ts";
+import { clipboardFiles, copyFiles, hasFiles } from "../pickers/index.ts";
+import { home, type File } from "./state.ts";
 
 export interface Item extends File {
   x: number;
@@ -23,6 +24,17 @@ export function selection(items: () => Item[], renameFile: (file: File) => void)
   function rename() {
     const files = chosen();
     if (files.length === 1 && files[0]!.group === "files") renameFile(files[0]!);
+  }
+  const files = () => chosen().filter(item => item.group === "files").map(item => item.uri);
+  function copy(cut = false) {
+    const uris = files();
+    if (uris.length) copyFiles(uris, cut);
+  }
+  const canPaste = () => !!home()?.files?.folder && hasFiles();
+  function paste(duplicate = false) {
+    const folder = home()?.files?.folder;
+    const offered = duplicate ? { uris: files(), cut: false } : clipboardFiles();
+    if (folder && offered?.uris.length) post("desktop-transfer", { folder, ...offered });
   }
   const trash = () => {
     const files = chosen().filter(item => item.group === "files");
@@ -51,6 +63,10 @@ export function selection(items: () => Item[], renameFile: (file: File) => void)
     if (event.key === "Return") launch();
     if (event.key === "F2") rename();
     if (event.key === "Delete") trash();
+    if (event.ctrl && event.key === "c") copy();
+    if (event.ctrl && event.key === "x") copy(true);
+    if (event.ctrl && event.key === "v") paste();
+    if (event.ctrl && event.key === "d") paste(true);
     if (event.ctrl && event.key === "a") select(items().map(item => item.uri));
     const direction: Record<string, [number, number]> = { Left: [-1, 0], Right: [1, 0], Up: [0, -1], Down: [0, 1] };
     const step = direction[event.key];
@@ -85,5 +101,5 @@ export function selection(items: () => Item[], renameFile: (file: File) => void)
     },
     end() { setRectangle(undefined); },
   };
-  return { drag, rectangle, click, clear, selected, select, key, launch, trash, rename };
+  return { drag, rectangle, click, clear, selected, select, key, launch, trash, rename, paste, canPaste, copy };
 }

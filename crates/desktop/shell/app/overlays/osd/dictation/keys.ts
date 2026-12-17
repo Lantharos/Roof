@@ -1,41 +1,66 @@
-import { after, createEffect, createMemo, onCleanup, shortcut, untrack } from "@lantharos/adler";
+import { after, createEffect, createMemo, launch, onCleanup, shortcut, untrack } from "@lantharos/adler";
 
+import { locked } from "../../../feeds.ts";
+import { writeSetting } from "../../../panels/quick/state.ts";
+import { toggleStart } from "../../../start/start.tsx";
 import { dictationSettings, speech } from "../feeds.ts";
 import { begin, cancel, end, hear, toggle } from "./session.ts";
 
 const HOLD_MS = 300;
+const COPILOT = ["<Shift><Super>F23", "<Shift><Super>XF86TouchpadOff", "XF86Assistant"];
 
-let down = false;
-let holding = false;
-let stopWaiting = () => {};
-
-function pressed() {
-  if (down) return;
-  down = true;
-  stopWaiting = after(HOLD_MS, () => {
-    holding = true;
-    begin("hold");
-  });
+function pressCopilot() {
+  const key = dictationSettings()?.copilot;
+  if (key?.press === "search") toggleStart();
+  else if (key?.press === "app" && key.app) launch(key.app);
 }
 
-function letGo(finished: () => void) {
-  if (!down) return;
-  down = false;
-  stopWaiting();
-  if (holding) {
-    holding = false;
-    finished();
-  } else if (finished === end) {
-    toggle();
+function bind(accelerator: string, source: "copilot" | "dictate") {
+  const modifiers = accelerator.slice(0, accelerator.lastIndexOf(">") + 1);
+  const press = source === "copilot" ? pressCopilot : toggle;
+  let stopWaiting = () => {};
+  let phase: "up" | "pressed" | "waiting" | "holding" = "up";
+
+  function pressed() {
+    if (phase !== "up" || locked()) return;
+    if (source === "copilot") {
+      const key = dictationSettings()?.copilot;
+      if (!key?.seen) writeSetting("/com/lantharos/kestrel/copilot-key/seen", "true");
+      if (key?.hold === false) {
+        phase = "pressed";
+        press();
+        return;
+      }
+    }
+    phase = "waiting";
+    stopWaiting = after(HOLD_MS, () => {
+      phase = !locked() && begin("hold", modifiers) ? "holding" : "pressed";
+    });
   }
+
+  function release(cancelled: boolean) {
+    const previous = phase;
+    phase = "up";
+    stopWaiting();
+    if (previous === "holding") {
+      if (cancelled) cancel();
+      else end();
+    } else if (previous === "waiting" && !cancelled && !locked()) press();
+  }
+
+  const cancelled = () => release(true);
+  onCleanup(shortcut(accelerator, { pressed, released: () => release(false), cancelled }));
+  onCleanup(cancelled);
 }
 
 export function followDictation() {
+  for (const accelerator of COPILOT) bind(accelerator, "copilot");
   const accelerators = createMemo(() => JSON.stringify(dictationSettings()?.dictate ?? []));
   createEffect(() => {
-    for (const accelerator of JSON.parse(accelerators()) as string[]) {
-      onCleanup(shortcut(accelerator, { pressed, released: () => letGo(end), cancelled: () => letGo(cancel) }));
-    }
+    for (const accelerator of JSON.parse(accelerators()) as string[]) bind(accelerator, "dictate");
+  });
+  createEffect(() => {
+    if (locked()) untrack(cancel);
   });
   createEffect(() => {
     const heard = speech();

@@ -30,7 +30,8 @@ export function answer(alert: Alert, index: number | null, field = "") {
 }
 
 export interface AlertViewProps {
-  alert: Alert;
+  alert: Pick<Alert, "title" | "message" | "field" | "details" | "buttons">;
+  answer: (index: number | null, field: string) => void;
   header?: Child;
   take: (handler: (key: Key) => void) => void;
   style: Style | (() => Style);
@@ -44,14 +45,14 @@ export function AlertView(props: AlertViewProps) {
   const field = alert.field && alertField(alert.field.text, alert.field.placeholder);
   const [focused, setFocused] = createSignal(field ? -1 : Math.max(defaultIndex, 0));
   const [keyboard, setKeyboard] = createSignal(false);
-  const choose = (index: number) => answer(alert, index, field?.text() ?? "");
+  const choose = (index: number | null) => props.answer(index, field?.text() ?? "");
   const move = (step: number) => {
     setKeyboard(true);
     setFocused((Math.max(focused(), 0) + step + roles.length) % roles.length);
   };
 
   props.take((key) => {
-    if (key.key === "Escape") return cancelIndex >= 0 ? choose(cancelIndex) : answer(alert, null);
+    if (key.key === "Escape") return cancelIndex >= 0 ? choose(cancelIndex) : choose(null);
     if (key.key === "Return" || key.key === "KP_Enter") {
       if (focused() >= 0) return choose(focused());
       if (defaultIndex >= 0) choose(defaultIndex);

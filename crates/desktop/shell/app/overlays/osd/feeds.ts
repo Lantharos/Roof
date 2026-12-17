@@ -39,6 +39,7 @@ export type Heard =
 export interface DictationSettings {
   enabled: boolean;
   dictate: string[];
+  copilot: { seen: boolean; hold: boolean; press: "search" | "app" | "nothing"; app: string | null };
 }
 
 export const field = feed<Field>("field");

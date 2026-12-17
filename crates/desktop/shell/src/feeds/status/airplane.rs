@@ -1,42 +1,17 @@
-use std::collections::HashMap;
-use std::fs::File;
-use std::io::Read;
-use std::thread;
+use zbus::Connection;
 
 use super::Notifier;
+use crate::devices::RADIOS;
 
-const DEVICE: &str = "/dev/rfkill";
-const EVENT: usize = 8;
-const REMOVED: u8 = 1;
-
-pub(crate) fn watch(notifier: Notifier) {
-    thread::Builder::new()
-        .name("roof-airplane".into())
-        .spawn(move || {
-            if let Err(error) = follow(&notifier) {
-                eprintln!("shell: no airplane status: {error}");
-            }
+pub(crate) async fn watch(session: Connection, notifier: Notifier) -> zbus::Result<()> {
+    RADIOS
+        .watch(&session, |state| {
+            let show = state.flag("HasAirplaneMode") && state.flag("ShouldShowAirplaneMode");
+            notifier.publish("radios", show.to_string());
+            notifier.publish("airplane", (show && state.flag("AirplaneMode")).to_string());
+            let bluetooth = state.flag("BluetoothHasAirplaneMode")
+                && !state.flag("BluetoothHardwareAirplaneMode");
+            notifier.publish("bluetooth-switch", bluetooth.to_string());
         })
-        .expect("threads start");
-}
-
-fn follow(notifier: &Notifier) -> std::io::Result<()> {
-    let mut device = File::open(DEVICE)?;
-    let mut blocked: HashMap<u32, bool> = HashMap::new();
-    let mut event = [0u8; 64];
-    loop {
-        let read = device.read(&mut event)?;
-        if read < EVENT {
-            continue;
-        }
-        let index = u32::from_ne_bytes([event[0], event[1], event[2], event[3]]);
-        if event[5] == REMOVED {
-            blocked.remove(&index);
-        } else {
-            blocked.insert(index, event[6] != 0);
-        }
-        let airplane = !blocked.is_empty() && blocked.values().all(|&soft| soft);
-        notifier.publish("radios", (!blocked.is_empty()).to_string());
-        notifier.publish("airplane", airplane.to_string());
-    }
+        .await
 }

@@ -1,6 +1,6 @@
-import { createMemo, displaysOn, outputs, windowsOver, type Area, type Output } from "@lantharos/adler";
+import { createMemo, displaysOn, outputs, windowsOver, type Area } from "@lantharos/adler";
 import { locked } from "../feeds.ts";
-import { layout, shownOutputs } from "../taskbar/frame/screens.ts";
+import { workArea } from "../taskbar/frame/screens.ts";
 
 export function uncovered(area: Area, windows: Area[]) {
   let pieces = [area];
@@ -21,19 +21,6 @@ export function uncovered(area: Area, windows: Area[]) {
     if (!pieces.length) return false;
   }
   return true;
-}
-
-function workArea(screen: Output) {
-  const { width, height } = screen;
-  const bar = layout();
-  if (!bar?.shown || bar.autoHide !== "never" || !shownOutputs().includes(screen)) return { x: 0, y: 0, width, height };
-  const { edge, reserved, vertical } = bar;
-  return {
-    x: edge === "left" ? reserved : 0,
-    y: edge === "top" ? reserved : 0,
-    width: vertical ? width - reserved : width,
-    height: vertical ? height : height - reserved,
-  };
 }
 
 export function watchWallpaper() {

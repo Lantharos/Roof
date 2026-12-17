@@ -2,7 +2,7 @@ import { tw, type Key } from "@lantharos/adler";
 
 import { CLOSE_MS } from "./linger.ts";
 import type { Alert } from "./feeds.ts";
-import { AlertView } from "./view.tsx";
+import { AlertView, answer } from "./view.tsx";
 
 const RADIUS = 22;
 
@@ -34,7 +34,7 @@ export function AlertSheet(props: AlertSheetProps) {
     <view class="absolute inset-0 flex-col items-center px-6 overflow-hidden">
       <view style={() => (props.closing() ? dimClosing : dim)} />
       <view class="w-full flex-col items-center" onLayout={(_, measured) => measured && (height = measured)}>
-        <AlertView alert={props.alert} take={props.take} style={style} />
+        <AlertView alert={props.alert} answer={(index, field) => answer(props.alert, index, field)} take={props.take} style={style} />
       </view>
     </view>
   );

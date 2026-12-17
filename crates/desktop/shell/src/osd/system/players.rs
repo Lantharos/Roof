@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::thread;
 
@@ -147,13 +148,20 @@ async fn follow(session: &Connection, known: &Known) -> zbus::Result<()> {
         let Some(sender) = header.sender() else {
             continue;
         };
-        let (_, changed): (String, std::collections::HashMap<String, OwnedVariant>) =
-            message.body().deserialize()?;
+        let body = message.body();
+        let Ok((_, changed, invalidated)) =
+            body.deserialize::<(&str, HashMap<&str, OwnedVariant>, Vec<&str>)>()
+        else {
+            continue;
+        };
         if let Some(status) = changed
             .get("PlaybackStatus")
-            .and_then(|status| String::try_from(status.try_clone().ok()?).ok())
+            .and_then(|status| <&str>::try_from(status).ok())
         {
             playing_changed(known, sender.as_str(), status == "Playing");
+        } else if invalidated.contains(&"PlaybackStatus") {
+            let playing = is_playing(session, sender.as_str()).await;
+            playing_changed(known, sender.as_str(), playing);
         }
     }
     Ok(())
@@ -169,13 +177,7 @@ async fn track(session: &Connection, known: &Known, name: &str) {
     else {
         return;
     };
-    let playing = match uncached(session, name, PATH, PLAYER).await {
-        Ok(player) => player
-            .get_property::<String>("PlaybackStatus")
-            .await
-            .is_ok_and(|status| status == "Playing"),
-        Err(_) => false,
-    };
+    let playing = is_playing(session, name).await;
     let mut players = known.lock().expect("never poisoned");
     if players.iter().any(|player| player.name == name) {
         return;
@@ -192,6 +194,16 @@ async fn track(session: &Connection, known: &Known, name: &str) {
     }
 }
 
+async fn is_playing(session: &Connection, name: &str) -> bool {
+    match uncached(session, name, PATH, PLAYER).await {
+        Ok(player) => player
+            .get_property::<String>("PlaybackStatus")
+            .await
+            .is_ok_and(|status| status == "Playing"),
+        Err(_) => false,
+    }
+}
+
 fn playing_changed(known: &Known, owner: &str, playing: bool) {
     let mut players = known.lock().expect("never poisoned");
     let Some(index) = players
@@ -201,9 +213,10 @@ fn playing_changed(known: &Known, owner: &str, playing: bool) {
         return;
     };
     players[index].playing = playing;
-    if !playing || index == 0 || players[0].playing {
-        return;
+    if !players[0].playing
+        && let Some(playing) = players.iter().position(|player| player.playing)
+    {
+        let player = players.remove(playing);
+        players.insert(0, player);
     }
-    let player = players.remove(index);
-    players.insert(0, player);
 }

@@ -885,7 +885,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
 dependencies = [
  "libc",
- "windows-sys 0.59.0",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -1287,7 +1287,7 @@ dependencies = [
  "gobject-sys",
  "libc",
  "system-deps 9.0.1",
- "windows-sys 0.59.0",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -2089,7 +2089,7 @@ dependencies = [
 [[package]]
 name = "kestrel-protocols"
 version = "0.1.0"
-source = "git+https://github.com/Lantharos/Kestrel#b555e7f0d4dda7415267606614240dc40b6cfaa5"
+source = "git+https://github.com/Lantharos/Kestrel#5a0288408687385fdb04ee5ab7d2bc8f923b877a"
 dependencies = [
  "bitflags",
  "wayland-backend",
@@ -3349,7 +3349,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys 0.12.1",
- "windows-sys 0.59.0",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -3553,13 +3553,17 @@ dependencies = [
  "adler",
  "adler-apps",
  "async-channel",
+ "async-executor",
  "async-io",
  "blocking",
  "feeds",
  "futures-lite",
+ "gio",
+ "glib",
  "gstreamer",
  "gstreamer-app",
  "i18n",
+ "image",
  "kbvm",
  "kestrel-protocols",
  "libpulse-binding",
@@ -3573,6 +3577,8 @@ dependencies = [
  "settings",
  "shell-words",
  "status",
+ "swash",
+ "tempfile",
  "tiny-skia",
  "wayland-client",
  "wayland-protocols",
@@ -3860,7 +3866,7 @@ dependencies = [
  "getrandom 0.4.4",
  "once_cell",
  "rustix 1.1.6",
- "windows-sys 0.59.0",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]

@@ -1,16 +1,12 @@
 use settings::Snapshot;
 use zbus::Connection;
 
-use super::uncached;
+use crate::devices::BACKLIGHT;
 use crate::osd::notice::{Notice, Osd};
 
-const UPOWER: &str = "org.freedesktop.UPower";
-const PATH: &str = "/org/freedesktop/UPower/KbdBacklight";
-const BACKLIGHT: &str = "org.freedesktop.UPower.KbdBacklight";
 const IDLE_DIM: &str = "/com/lantharos/kestrel/power/idle-dim";
 const IDLE_BRIGHTNESS: &str = "/com/lantharos/kestrel/power/idle-brightness";
 const DEFAULT_IDLE_BRIGHTNESS: i32 = 30;
-const STEPS: i32 = 20;
 
 #[derive(Clone, Copy)]
 pub(crate) enum KeyboardStep {
@@ -21,83 +17,51 @@ pub(crate) enum KeyboardStep {
 
 #[derive(Default)]
 pub(super) struct Keyboard {
-    before_off: Option<i32>,
     before_dim: Option<i32>,
 }
 
-struct Light {
-    level: i32,
-    most: i32,
-}
-
-async fn read(system: &Connection) -> zbus::Result<Light> {
-    let backlight = uncached(system, UPOWER, PATH, BACKLIGHT).await?;
-    let most: i32 = backlight.call("GetMaxBrightness", &()).await?;
-    let level: i32 = backlight.call("GetBrightness", &()).await?;
-    Ok(Light { level, most })
-}
-
-async fn set(system: &Connection, level: i32) -> zbus::Result<()> {
-    uncached(system, UPOWER, PATH, BACKLIGHT)
-        .await?
-        .call::<_, _, ()>("SetBrightness", &(level,))
-        .await
-}
-
 impl Keyboard {
-    pub(super) async fn step(&mut self, system: &Connection, osd: &Osd, step: KeyboardStep) {
-        let light = match read(system).await {
-            Ok(light) if light.most > 0 => light,
-            Ok(_) => return,
-            Err(error) => {
-                eprintln!("shell: the keyboard backlight isn't there: {error}");
-                return;
-            }
+    pub(super) async fn step(
+        &mut self,
+        session: &Connection,
+        osd: &Osd,
+        step: KeyboardStep,
+    ) -> zbus::Result<()> {
+        let method = match step {
+            KeyboardStep::Up => "StepUp",
+            KeyboardStep::Down => "StepDown",
+            KeyboardStep::Toggle => "Toggle",
         };
-        let jump = if light.most < STEPS {
-            1
-        } else {
-            light.most / STEPS
-        };
-        let level = match step {
-            KeyboardStep::Up => (light.level + jump).min(light.most),
-            KeyboardStep::Down => (light.level - jump).max(0),
-            KeyboardStep::Toggle if light.level > 0 => {
-                self.before_off = Some(light.level);
-                0
-            }
-            KeyboardStep::Toggle => self.before_off.take().unwrap_or(light.most),
-        };
+        let percentage: i32 = BACKLIGHT.proxy(session).await?.call(method, &()).await?;
         self.before_dim = None;
-        if let Err(error) = set(system, level).await {
-            eprintln!("shell: the keyboard backlight didn't change: {error}");
-            return;
-        }
         osd.show(Notice::level(
             "keyboard-brightness",
-            f64::from(level) / f64::from(light.most),
+            f64::from(percentage) / 100.0,
             1.0,
         ));
+        Ok(())
     }
 
-    pub(super) async fn dim(&mut self, system: &Connection, dimmed: bool) {
-        let Ok(light) = read(system).await else {
+    pub(super) async fn dim(&mut self, session: &Connection, dimmed: bool) {
+        let Ok(light) = BACKLIGHT.proxy(session).await else {
             return;
         };
         if !dimmed {
             if let Some(level) = self.before_dim.take() {
-                let _ = set(system, level).await;
+                let _ = light.set_property("Brightness", level).await;
             }
             return;
         }
         let settings = Snapshot::current();
-        if !settings.flag(IDLE_DIM, true) || light.most == 0 {
+        if !settings.flag(IDLE_DIM, true) || self.before_dim.is_some() {
             return;
         }
-        let percent = settings.integer(IDLE_BRIGHTNESS, DEFAULT_IDLE_BRIGHTNESS);
-        let target = light.level.min(light.most * percent / 100);
-        if target < light.level && set(system, target).await.is_ok() {
-            self.before_dim = Some(light.level);
+        let Ok(level) = light.get_property::<i32>("Brightness").await else {
+            return;
+        };
+        let target = settings.integer(IDLE_BRIGHTNESS, DEFAULT_IDLE_BRIGHTNESS);
+        if target < level && light.set_property("Brightness", target).await.is_ok() {
+            self.before_dim = Some(level);
         }
     }
 }

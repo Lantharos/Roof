@@ -1,3 +1,4 @@
+import { TaskbarDrop } from "../../share/drop.tsx";
 import { startupLayout } from "../../../../../../app/startup.ts";
 import { trackBar } from "../../extensions/surfaces.ts";
 import { outputs, createMemo, createSignal, type Accessor, type LayerPlace, type Style } from "@lantharos/adler";
@@ -6,8 +7,7 @@ import { palette } from "../../../../../../app/palette.ts";
 import { MenuAnchor, type MenuAt } from "../../panels/quick/anchor.tsx";
 import { alongBar } from "../../panels/frame/placement.ts";
 import { PanelPopups } from "../../panels/frame/popups.tsx";
-import { ALONGS, joinedGroups, type Along, type Edge } from "../frame/model.ts";
-import { placeAlong } from "../frame/geometry.ts";
+import { ALONGS, joinedGroups, type Along, type Edge, placeAlong } from "../frame/model.ts";
 import type { AutoHide } from "../hiding/autohide.ts";
 import { arrival, type Fade } from "./fade.ts";
 import { Group } from "../dock/group.tsx";
@@ -88,6 +88,7 @@ export function BarContent(props: { output: number; current: TaskbarLayout; styl
       }}
       onMenu={(x, y) => setMenuAt({ x, y, entries: () => taskbarMenu(output) })}
     >
+      <TaskbarDrop radius={metrics.radius} />
       <view style={() => ({ width: "100%", height: "100%", ...props.style?.() })}>
         {present.map((along) => (
           <view style={groupStyle(along)} onLayout={measure(along)}>

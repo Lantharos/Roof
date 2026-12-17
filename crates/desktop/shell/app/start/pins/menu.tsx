@@ -1,0 +1,87 @@
+import { controlToplevel, createSignal, launch, onCleanup, post, toplevels, type AppInfo } from "@lantharos/adler";
+import { t } from "../../../../../../app/i18n/index.ts";
+import type { MenuEntry } from "../../../../../../app/menu/entries.ts";
+import { desktop } from "../../feeds.ts";
+import { MenuAnchor, type MenuAt } from "../../panels/quick/anchor.tsx";
+import { bare } from "../../taskbar/dock/groups.ts";
+import { pinnedIds, type Cell } from "../apps.ts";
+import { open } from "../launch.ts";
+import { editName } from "../search/edit.ts";
+import { recordLaunch } from "../search/history.ts";
+import { closeStart, folder, highlighted } from "../state.ts";
+import { dissolve, enter, launcher, move, unpin } from "./layout.ts";
+
+const triggers = new Map<number, () => void>();
+const [showing, setShowing] = createSignal<object | null>(null);
+export const menuOpen = () => !!showing();
+export const openMenu = () => triggers.get(Math.max(0, highlighted()))?.();
+
+export function context(index: number, entries: () => MenuEntry[]) {
+  const [anchor, set] = createSignal<MenuAt | null>(null);
+  const close = () => { if (showing() === anchor()) setShowing(null); };
+  function show(x: number, y: number) {
+    const next = { x, y, entries };
+    set(next);
+    setShowing(next);
+  }
+  const trigger = () => show(34, 28);
+  triggers.set(index, trigger);
+  onCleanup(() => {
+    if (triggers.get(index) === trigger) triggers.delete(index);
+    close();
+  });
+  return { show, view: () => {
+    const at = anchor();
+    return at && showing() === at && <MenuAnchor at={at} close={close} />;
+  } };
+}
+
+export function appEntries(app: AppInfo, inside = false): MenuEntry[] {
+  const id = launcher(app.id);
+  const entries: MenuEntry[] = [{ label: t("gust-open"), run: () => open(app) }];
+  const windows = toplevels().filter(window => bare(window.appId) === bare(id));
+  if (!app.actions.some(action => action.id === "new-window"))
+    entries.push({ label: t("window-menu-new-window"), run: () => open(app) });
+  for (const action of app.actions) entries.push({ label: action.name, run: () => {
+    recordLaunch("command:" + id + ":" + action.id);
+    closeStart();
+    launch(app.id, [], action.id);
+  } });
+  for (const window of windows) entries.push({ label: window.title || app.name, run: () => {
+    closeStart();
+    controlToplevel(window.id, "activate");
+  } });
+  if (windows.length === 1) {
+    const window = windows[0]!;
+    entries.push({
+      label: t(window.minimized ? "window-menu-restore" : "window-menu-minimize"),
+      run: () => controlToplevel(window.id, window.minimized ? "activate" : "minimize"),
+    }, {
+      label: t(window.maximized ? "window-menu-unmaximize" : "window-menu-maximize"),
+      run: () => controlToplevel(window.id, "maximize"),
+    });
+  }
+  const prefs = desktop();
+  if (prefs?.taskbar.showPinned) {
+    const pinned = prefs.pinned.some(other => bare(other) === bare(id));
+    entries.push({ label: t(pinned ? "window-menu-unpin" : "window-menu-pin"), run: () =>
+      post("start", { favorites: pinned ? prefs.pinned.filter(other => bare(other) !== bare(id)) : [...prefs.pinned, id] }) });
+  }
+  if (!prefs?.startPalette) {
+    const pinned = pinnedIds().has(id.replace(/\.desktop$/, ""));
+    entries.push({ label: t(pinned ? "gust-unpin" : "gust-pin"), run: () => pinned ? unpin(id) : move(id, null) });
+    if (inside) entries.push({ label: t("gust-move-out-of-folder"), run: () => move(id, null) });
+  }
+  if (windows.length) entries.push({ label: t("window-menu-close", { count: windows.length }),
+    run: () => windows.forEach(window => controlToplevel(window.id, "close")) });
+  return entries;
+}
+
+export function cellEntries(cell: Cell): MenuEntry[] {
+  if (cell.kind === "app") return appEntries(cell.app, !!folder());
+  return [
+    { label: t("gust-folder-open"), run: () => enter(cell.id) },
+    { label: t("gust-folder-rename"), run: () => { enter(cell.id); editName(cell.folder.name); } },
+    { label: t("gust-folder-ungroup"), run: () => dissolve(cell.id) },
+  ];
+}

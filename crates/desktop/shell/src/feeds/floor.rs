@@ -1,3 +1,6 @@
+mod previews;
+mod transfer;
+
 use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
 use std::path::{Path, PathBuf};
 use std::thread;
@@ -11,6 +14,7 @@ const GRID: u32 = 48;
 const SVG_SIZE: u32 = 512;
 
 pub(crate) struct Floor {
+    previews: previews::Previews,
     notifier: Notifier,
     woken: OwnedFd,
 }
@@ -27,13 +31,26 @@ impl Floor {
                     eprintln!("roof: wallpaper colours stopped: {error}");
                 }
             })?;
-        Ok(Self { notifier, woken })
+        let previews = previews::Previews::start(notifier.clone())?;
+        Ok(Self {
+            notifier,
+            woken,
+            previews,
+        })
     }
 }
 
 impl Feed for Floor {
     fn fd(&self) -> Option<BorrowedFd<'_>> {
         Some(self.woken.as_fd())
+    }
+
+    fn receive(&mut self, topic: &str, json: &str) -> bool {
+        match topic {
+            "desktop-transfer" => transfer::start(json),
+            "wallpaper-previews" => self.previews.request(json),
+            _ => false,
+        }
     }
 
     fn read(&mut self) -> Vec<Update> {

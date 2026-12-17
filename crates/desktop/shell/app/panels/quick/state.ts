@@ -38,7 +38,7 @@ export interface Profiles {
 export interface Keyboard {
   available: boolean;
   level: number;
-  most: number;
+  steps: number;
 }
 
 export interface NightLight {
@@ -64,6 +64,7 @@ export interface Audio {
   inputs: Sink[];
 }
 
+export const bluetoothSwitch = feed<boolean>("bluetooth-switch");
 export const radios = feed<boolean>("radios");
 export const accelerometer = feed<boolean>("accelerometer");
 export const brightness = feed<{ level: number | null; displays: { output: string; level: number }[] }>("brightness");

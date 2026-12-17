@@ -1,18 +1,15 @@
 use std::collections::HashMap;
 
-use futures_lite::{StreamExt, stream};
+use crate::devices::BACKLIGHT;
+use futures_lite::StreamExt;
 use serde_json::json;
-use zbus::message::Type;
-use zbus::{Connection, MatchRule, MessageStream, OwnedVariant};
+use zbus::{Connection, OwnedVariant};
 
 use feeds::Notifier;
 use status::bus::{changes, property};
 
 const PROFILES: &str = "org.freedesktop.UPower.PowerProfiles";
 const PROFILES_PATH: &str = "/org/freedesktop/UPower/PowerProfiles";
-const UPOWER: &str = "org.freedesktop.UPower";
-const BACKLIGHT: &str = "org.freedesktop.UPower.KbdBacklight";
-const BACKLIGHT_PATH: &str = "/org/freedesktop/UPower/KbdBacklight";
 
 pub(super) async fn follow_profiles(
     connection: Connection,
@@ -62,53 +59,20 @@ pub(super) async fn follow_backlight(
     connection: Connection,
     notifier: Notifier,
 ) -> zbus::Result<()> {
-    let rule = MatchRule::builder()
-        .msg_type(Type::Signal)
-        .interface(BACKLIGHT)
-        .build()?;
-    let owner = MatchRule::builder()
-        .msg_type(Type::Signal)
-        .member("NameOwnerChanged")
-        .arg(0, UPOWER)
-        .build()?;
-    let mut messages = stream::or(
-        MessageStream::for_match_rule(rule, &connection, None).await?,
-        MessageStream::for_match_rule(owner, &connection, None).await?,
-    );
-    loop {
-        let most = call::<i32>(&connection, "GetMaxBrightness")
-            .await
-            .unwrap_or(0);
-        let level = call::<i32>(&connection, "GetBrightness").await.unwrap_or(0);
-        notifier.publish(
-            "keyboard",
-            json!({ "available": most > 0, "level": level, "most": most }).to_string(),
-        );
-        if messages.next().await.is_none() {
-            return Ok(());
-        }
-    }
-}
-
-async fn call<T: for<'de> serde::Deserialize<'de> + zbus::zvariant::Type>(
-    connection: &Connection,
-    method: &str,
-) -> Option<T> {
-    let reply = connection
-        .call_method(Some(UPOWER), BACKLIGHT_PATH, Some(BACKLIGHT), method, &())
+    BACKLIGHT
+        .watch(&connection, |state| {
+            let steps = state.number("Steps");
+            let level = state.number("Brightness");
+            notifier.publish(
+                "keyboard",
+                json!({ "available": steps > 1, "level": level, "steps": steps }).to_string(),
+            );
+        })
         .await
-        .ok()?;
-    reply.body().deserialize().ok()
 }
 
-pub(super) async fn set_backlight(connection: &Connection, level: i32) {
-    let _ = connection
-        .call_method(
-            Some(UPOWER),
-            BACKLIGHT_PATH,
-            Some(BACKLIGHT),
-            "SetBrightness",
-            &level,
-        )
-        .await;
+pub(super) async fn set_backlight(session: &Connection, level: i32) {
+    if let Ok(light) = BACKLIGHT.proxy(session).await {
+        let _ = light.set_property("Brightness", level).await;
+    }
 }

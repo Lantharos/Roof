@@ -1,6 +1,7 @@
 import { createMemo, createSignal, For, scheme, tone, toplevels, untrack, withScheme, type Accessor, type Toplevel } from "@lantharos/adler";
 
 import { palette } from "../../../../../../app/palette.ts";
+import { KeyChange } from "../osd/key-change.tsx";
 import { alerts, type Alert } from "./feeds.ts";
 import { Frozen, frozenShown } from "./frozen.tsx";
 import { sheetKeys } from "./keys.ts";
@@ -62,6 +63,7 @@ export function Alerts() {
   const standalone = lingerEach(createMemo(() => (alerts() ?? []).filter((alert) => !alert.sheet)));
   return (
     <view>
+      <KeyChange />
       <For each={toplevels} by={(window) => window.id}>
         {(window) => <WindowSheet window={window} />}
       </For>

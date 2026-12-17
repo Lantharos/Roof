@@ -17,6 +17,12 @@ export interface Desktop {
   pinned: string[];
   wallpaper: string | null;
   start: StartLayout | null;
+  startPalette: boolean;
+  pinNew: boolean;
+  knownApps: string[];
+  onlineLookups: boolean;
+  emojiTone: string;
+  emojiRecent: string[];
   webEngine: string;
   orientationLocked: boolean;
   naturalScroll: boolean;
@@ -72,6 +78,8 @@ export interface Keys {
   screenRecordingUi: string[];
   screenshotWindow: string[];
   screenshot: string[];
+  clipboard: string[];
+  emoji: string[];
   taskView: string[];
   cycleWindows: string[];
   cycleWindowsBackward: string[];

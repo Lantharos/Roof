@@ -1,0 +1,215 @@
+import { createEffect, createMemo, createSignal, For, tw, untrack } from "@lantharos/adler";
+
+import { t } from "../../../../../app/i18n/index.ts";
+import { palette } from "../../../../../app/palette.ts";
+import { Glyph } from "../glyph.tsx";
+import { writeSetting } from "../panels/quick/state.ts";
+import { describe, SKIN_TONES, withTone, type Item, type Tab } from "./catalog/catalog.ts";
+import { copyEmoji, emojis, insertEmoji, recent, tone, tones } from "./index.ts";
+import { close, type Panel } from "./pickers.tsx";
+
+import { GridLayout, CELL_SIZE as CELL } from "./layout.ts";
+
+type Zone = "grid" | "tone" | "tabs" | "tones";
+const zones: Zone[] = ["grid", "tone", "tabs"];
+const TABS = 9;
+const cell = tw("justify-center items-center rounded-[10px] hover:bg-fill-10 text-ink");
+const chosen = tw("justify-center items-center rounded-[10px] bg-fill-20 text-ink");
+const picture = tw("font-emoji text-[29px] text-ink");
+const character = tw("text-[23px] text-ink");
+const label = tw("text-sm text-ink truncate");
+
+function remembered(text: string): Item {
+  const base = text.replace(/[🏻-🏿]/gu, "");
+  const item = emojis()?.items.find(base);
+  return { text, face: text, toned: null, kind: item?.kind ?? "emoji", name: item?.name ?? text, order: -1, keywords: "", aliases: [] };
+}
+
+export function Emoji(): Panel {
+  const [query, search] = createSignal("");
+  const [zone, focus] = createSignal<Zone>("grid");
+  const [focusedTab, highlightTab] = createSignal(0);
+  const [focusedTone, highlightTone] = createSignal(0);
+  const [firstTab, start] = createSignal(0);
+  const [choice, choose] = createSignal(0);
+  const [offset, scroll] = createSignal(0);
+  const [room, measure] = createSignal(272);
+  const tabs = createMemo<Tab[]>(() => {
+    const sections = emojis()?.items.tabs ?? [];
+    if (!recent().length) return sections;
+    return [{ id: "recent", title: t("emoji-recently-used"), icon: "document-open-recent", sections: [] }, ...sections];
+  });
+  const sections = createMemo(() => new GridLayout(tabs().flatMap((section) => section.id === "recent"
+    ? [{ title: section.title, tab: section, items: recent().map(remembered) }]
+    : GridLayout.sections(section.sections))));
+  const layout = createMemo(() => query()
+    ? new GridLayout([{ title: null, tab: null, items: emojis()?.index.search(query()) ?? [] }])
+    : sections());
+  const length = () => layout().height;
+  const clamp = (value: number) => Math.max(0, Math.min(value, length() - room()));
+  const visible = createMemo(() => {
+    const grid = layout();
+    const [start, end] = grid.rowRange(offset(), offset() + room());
+    return grid.rows.slice(start, end);
+  });
+  const selected = () => visible()[0]?.tab;
+  const current = () => layout().cells[choice()]?.item;
+  const toneOpen = () => zone() === "tones";
+  const showTab = (index: number) => {
+    if (index < firstTab()) start(index);
+    else if (index >= firstTab() + TABS) start(index - TABS + 1);
+  };
+  const atTab = createMemo(() => Math.max(0, tabs().findIndex((tab) => tab === selected())));
+  createEffect(() => {
+    const index = atTab();
+    untrack(() => showTab(index));
+  });
+  function use(item: Item, copy = false) {
+    const text = withTone(item, tone());
+    close();
+    if (copy) copyEmoji(text);
+    else insertEmoji(text);
+  }
+  function reset() {
+    choose(0);
+    scroll(0);
+    focus("grid");
+  }
+  function change(index: number) {
+    const tab = tabs()[index];
+    if (!tab) return;
+    search("");
+    const grid = sections();
+    const row = grid.tabRows.get(tab) ?? 0;
+    const top = grid.rows[row]?.y ?? 0;
+    scroll(Math.min(top, Math.max(0, grid.height - room())));
+    choose(grid.rows[row + 1]?.cells[0]?.index ?? 0);
+    focus("grid");
+  }
+  function move(horizontal: number, vertical: number) {
+    const grid = layout();
+    const target = grid.cells[choice()];
+    if (!target) return;
+    const next = vertical ? grid.neighbour(target, vertical) : grid.cells[choice() + horizontal];
+    if (!next) {
+      if (vertical < 0 && !query()) setZone("tabs");
+      return;
+    }
+    choose(next.index);
+    const y = grid.rows[next.row]!.y;
+    scroll(clamp(Math.max(y + CELL - room(), Math.min(offset(), y))));
+  }
+  function setZone(to: Zone) {
+    if (to === "tabs") highlightTab(atTab());
+    if (to === "tones") highlightTone(tone());
+    focus(to);
+  }
+  function setTone(index: number) {
+    writeSetting("/com/lantharos/kestrel/emoji-skin-tone", "'" + tones[index] + "'");
+    focus("grid");
+  }
+  return {
+    size: () => ({ width: 394, height: 414 }),
+    key(key) {
+      const here = zone();
+      if (key.key === "Escape") {
+        if (toneOpen()) setZone("tone");
+        else if (query()) { search(""); reset(); }
+        else close();
+        return;
+      }
+      if (key.key === "Tab" || key.key === "ISO_Left_Tab") {
+        const i = Math.max(0, zones.indexOf(here));
+        return setZone(zones[(i + (key.shift ? -1 : 1) + zones.length) % zones.length]!);
+      }
+      const item = current();
+      const horizontal = key.key === "Left" ? -1 : key.key === "Right" ? 1 : 0;
+      const vertical = key.key === "Up" ? -1 : key.key === "Down" ? 1 : 0;
+      const enter = key.key === "Return" || key.key === "KP_Enter";
+      if (enter || (here !== "grid" && key.key === "space")) {
+        if (here === "tones") return setTone(focusedTone());
+        if (here === "tone") return setZone("tones");
+        if (here === "tabs") return change(focusedTab());
+        if (item) use(item, key.ctrl);
+        return;
+      }
+      if (vertical || horizontal) {
+        if (here === "grid") return move(horizontal, vertical);
+        if (here === "tone") return setZone("tabs");
+        if (vertical) return setZone(vertical > 0 ? "grid" : "tone");
+        if (here === "tones") return highlightTone((focusedTone() + horizontal + tones.length) % tones.length);
+        const count = tabs().length;
+        if (count) {
+          const index = (focusedTab() + horizontal + count) % count;
+          highlightTab(index);
+          showTab(index);
+        }
+        return;
+      }
+      if (item && key.ctrl && key.key === "c") return use(item, true);
+      if (key.key === "BackSpace") search(Array.from(query()).slice(0, -1).join(""));
+      else if (key.text && key.text >= " " && !key.ctrl && !key.alt && !key.logo) search(query() + key.text);
+      else return;
+      reset();
+    },
+    node: <view class="flex-col grow min-h-0">
+      <view class="items-center gap-2 shrink-0 h-[38px]">
+        <view class="grow h-full rounded-full bg-fill-13 items-center gap-2.5 px-3" onClick={() => focus("grid")}>
+          <Glyph name="system-search" tint={palette.quiet} />
+          <view class="grow items-center overflow-hidden">
+            {() => query() && <view class="text-sm text-ink truncate">{query()}</view>}
+            <view class="w-px h-4 bg-ink" />
+            {() => !query() && <view class="text-sm text-quiet pl-px">{t("emoji-search")}</view>}
+          </view>
+        </view>
+        <view class="size-9 items-center justify-center rounded-full hover:bg-fill-10 font-emoji text-xl text-ink" style={() => ({ background: zone() === "tone" ? palette.plate : undefined })} onClick={() => setZone(toneOpen() ? "grid" : "tones")}>
+          {() => "✋" + SKIN_TONES[tone()]}
+        </view>
+      </view>
+      <view class="shrink-0 h-[50px] items-center" onScroll={(delta) => start(Math.max(0, Math.min(tabs().length - TABS, firstTab() + Math.sign(delta))))}>
+        {() => toneOpen() ? tones.map((_, index) => <view style={() => ({ ...(index === focusedTone() ? chosen : cell), width: 60, height: CELL })} onHover={(over) => { if (over) highlightTone(index); }} onClick={() => setTone(index)}>
+            <view class="font-emoji text-xl text-ink">{"✋" + SKIN_TONES[index]}</view>
+          </view>) :
+          tabs().slice(firstTab(), firstTab() + TABS).map((item, index) => {
+            const at = index + firstTab();
+            return <view class="w-[41px] h-10 items-center justify-center rounded-xl hover:bg-fill-10" style={() => ({ background: zone() === "tabs" && focusedTab() === at ? palette.plate : undefined })} onClick={() => change(at)}>
+              {item.icon ? <Glyph name={item.icon} /> : <view class="text-base text-ink">{item.glyph}</view>}
+              {() => item === selected() && <view class="absolute bottom-0 w-4 h-[3px] rounded-full bg-ink" />}
+            </view>;
+          })}
+      </view>
+      <view class="relative grow min-h-0 overflow-hidden" onLayout={(_, height) => measure(height)}
+        onScroll={(delta) => scroll(clamp(offset() + delta))}>
+        {() => query() && !length() && <view class="text-sm text-quiet p-3">{t("emoji-no-results")}</view>}
+        <For each={visible} by={(row) => row.y}>
+          {(row) => <view class="absolute" style={() => ({
+            inset: [row().y - offset(), null, null, 0], width: 360, height: row().height,
+          })}>
+            {() => row().title ? <view class="pt-2.5 px-1 text-[13px] font-medium text-quiet">{row().title}</view> :
+              row().cells.map((entry) => {
+                const item = entry.item;
+                return <view style={() => ({
+                  ...(zone() === "grid" && entry.index === choice() ? chosen : cell), width: CELL * entry.span, height: CELL,
+                })} onClick={() => use(item)} onMenu={() => use(item, true)}
+                  onHover={(hover) => { if (hover && !toneOpen()) { choose(entry.index); focus("grid"); } }}>
+                  <view style={item.kind === "emoji" ? picture : item.kind === "character" ? character : label}>
+                    {() => item.kind === "emoji" ? withTone(item, tone()) : item.face}
+                  </view>
+                </view>;
+              })}
+          </view>}
+        </For>
+        {() => length() > room() && <view class="absolute rounded-full bg-fill-32" style={{
+          width: 5, height: Math.max(20, room() * room() / length()),
+          inset: [(room() - Math.max(20, room() * room() / length())) * offset() / (length() - room()), 0, null, null],
+        }} />}
+      </view>
+      <view class="items-center h-8 shrink-0 px-1 text-[13px] text-quiet truncate">
+        {() => { const item = current();
+          if (zone() === "tone" || toneOpen()) return t("emoji-skin-tone");
+          if (zone() === "tabs") return tabs()[focusedTab()]?.title;
+          return item ? describe(item) : ""; }}
+      </view>
+    </view>,
+  };
+}

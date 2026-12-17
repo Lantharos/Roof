@@ -1,4 +1,3 @@
-use std::ffi::CStr;
 use std::fs::File;
 use std::io::{ErrorKind, Write};
 use std::os::fd::{AsFd, OwnedFd};
@@ -6,15 +5,10 @@ use std::sync::Mutex;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use kbvm::xkb::Context;
-use kbvm::xkb::diagnostic::Diagnostic;
-use kbvm::xkb::rmlvo::Group;
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
-use rustix::fs::{MemfdFlags, SealFlags};
 use rustix::pipe::{PipeFlags, pipe_with};
 use wayland_client::backend::WaylandError;
 use wayland_client::globals::{GlobalListContents, registry_queue_init};
-use wayland_client::protocol::wl_keyboard::{KeyState, KeymapFormat};
 use wayland_client::protocol::{wl_registry::WlRegistry, wl_seat::WlSeat};
 use wayland_client::{
     Connection, Dispatch, EventQueue, Proxy, QueueHandle, delegate_noop, event_created_child,
@@ -38,9 +32,6 @@ const TEXT: [&str; 4] = [
 ];
 const RESTORE_DELAY: Duration = Duration::from_millis(500);
 const READ_LIMIT: Duration = Duration::from_secs(1);
-const KEY_LEFTCTRL: u32 = 29;
-const KEY_V: u32 = 47;
-const CONTROL: u32 = 4;
 
 struct Content {
     mimes: Vec<String>,
@@ -86,7 +77,10 @@ fn run(text: String) -> Result<(), adler::Error> {
     };
     own(&controls, &device, &handle, &mut board, ours);
     queue.roundtrip(&mut board)?;
-    press_paste(&keyboards.create_virtual_keyboard(&seat, &handle, ()))?;
+    crate::paste::press_paste(
+        &keyboards.create_virtual_keyboard(&seat, &handle, ()),
+        false,
+    )?;
     serve_until(
         &connection,
         &mut queue,
@@ -187,36 +181,6 @@ fn drain(reading: &OwnedFd) -> Option<Vec<u8>> {
             Err(_) => return None,
         }
     }
-}
-
-fn press_paste(keyboard: &ZwpVirtualKeyboardV1) -> Result<(), adler::Error> {
-    let keymap = Context::default().keymap_from_names(
-        Vec::<Diagnostic>::new(),
-        None,
-        None,
-        Some(&[Group {
-            layout: "us",
-            variant: "",
-        }]),
-        None,
-    );
-    let name: &CStr = c"osd-paste-keymap";
-    let file = rustix::fs::memfd_create(name, MemfdFlags::CLOEXEC | MemfdFlags::ALLOW_SEALING)?;
-    let mut text = keymap.format().to_string().into_bytes();
-    text.push(0);
-    rustix::io::write(&file, &text)?;
-    rustix::fs::fcntl_add_seals(
-        &file,
-        SealFlags::SHRINK | SealFlags::GROW | SealFlags::WRITE,
-    )?;
-    keyboard.keymap(KeymapFormat::XkbV1.into(), file.as_fd(), text.len() as u32);
-    keyboard.key(0, KEY_LEFTCTRL, KeyState::Pressed.into());
-    keyboard.modifiers(CONTROL, 0, 0, 0);
-    keyboard.key(0, KEY_V, KeyState::Pressed.into());
-    keyboard.key(0, KEY_V, KeyState::Released.into());
-    keyboard.key(0, KEY_LEFTCTRL, KeyState::Released.into());
-    keyboard.modifiers(0, 0, 0, 0);
-    Ok(())
 }
 
 impl Dispatch<ExtDataControlDeviceV1, ()> for Board {

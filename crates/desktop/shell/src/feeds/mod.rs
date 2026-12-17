@@ -9,6 +9,7 @@ mod picture;
 mod printing;
 mod privacy;
 mod quick;
+mod start;
 mod status;
 mod tray;
 
@@ -20,5 +21,6 @@ pub(crate) use monitors::Monitors;
 pub(crate) use printing::Printing;
 pub(crate) use privacy::Privacy;
 pub(crate) use quick::Quick;
+pub(crate) use start::Start;
 pub(crate) use status::Status;
 pub(crate) use tray::Tray;
