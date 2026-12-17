@@ -140,6 +140,11 @@ impl App {
             .allowed(self.snapshot.flag(choice::LIVE_ON_BATTERY, false))
     }
 
+    fn release_at(&self) -> Option<Instant> {
+        let starting = self.current.is_none() && self.allowed();
+        (!starting && !self.player.released()).then(|| self.last_seen + RELEASE_AFTER)
+    }
+
     fn run(mut self) -> Result<(), Error> {
         loop {
             let [wayland, settings, player, power, signal] = self.wait()?;
@@ -165,12 +170,15 @@ impl App {
             if wayland || power {
                 self.follow_frames()?;
             }
-            if self.player.released() || !self.allowed() {
-                if self.last_seen.elapsed() >= RELEASE_AFTER {
-                    self.player.release()?;
+            if self.release_at().is_some_and(|at| at <= Instant::now()) {
+                self.player.release()?;
+            } else if self.allowed() {
+                if self.current.is_none() {
+                    self.player.resume()?;
                 }
-            } else {
-                self.pull()?;
+                if !self.player.released() {
+                    self.pull()?;
+                }
             }
             self.draw();
             self.frames.sweep();
@@ -356,8 +364,7 @@ impl App {
         ]
         .map(|fd| PollFd::from_borrowed_fd(fd, PollFlags::IN));
         let now = Instant::now();
-        let release = (!self.player.released()).then(|| self.last_seen + RELEASE_AFTER);
-        let timeout = [release, self.leaving]
+        let timeout = [self.release_at(), self.leaving]
             .into_iter()
             .flatten()
             .min()
