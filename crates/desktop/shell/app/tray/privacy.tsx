@@ -1,8 +1,7 @@
 import { tw } from "@lantharos/adler";
 
-import { privacy as entries } from "../feeds.ts";
 import { opened } from "../panels/frame/panel.ts";
-import { privacy } from "../panels/privacy/privacy.tsx";
+import { privacy, entries } from "../panels/privacy/privacy.tsx";
 
 const SEEING = "#33d17a";
 const HEARING = "#ff9f0a";

@@ -82,7 +82,7 @@ export function BarContent(props: { output: number; current: TaskbarLayout; styl
     <view
       style={() => ({ width: "100%", height: "100%", radius: metrics.radius, clip: true, ...barHalo() })}
       onLayout={(width, height) => setLength(across ? height : width)}
-      onMenu={(x, y) => setMenuAt({ x, y, entries: taskbarMenu })}
+      onMenu={(x, y) => setMenuAt({ x, y, entries: () => taskbarMenu(output) })}
     >
       <view style={() => ({ width: "100%", height: "100%", ...props.style?.() })}>
         {present.map((along) => (

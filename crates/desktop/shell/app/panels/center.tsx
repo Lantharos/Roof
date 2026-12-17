@@ -49,7 +49,7 @@ function Notifications() {
 
 export function NotificationCenter(props: { place: PanelPlace }) {
   return (
-    <PanelFrame panel={center} place={props.place} shown={frame} leaving={leaving}>
+    <PanelFrame surface="notifications" panel={center} place={props.place} shown={frame} leaving={leaving}>
       <Media />
       <Notifications />
       <view style={calendar}>

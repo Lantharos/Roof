@@ -1,9 +1,13 @@
 mod atlas;
+mod clipboard;
 mod clock;
 pub mod dbus;
 pub mod dconf;
+mod descriptions;
 mod files;
+mod icon;
 mod levels;
+mod network;
 mod process;
 pub mod sound;
 mod translations;
@@ -26,12 +30,15 @@ use translations::Translations;
 use watch::FileWatches;
 
 pub struct Ops {
+    clipboard: clipboard::Clipboard,
+    descriptions: descriptions::Descriptions,
     pub graphics: Option<std::os::unix::net::UnixDatagram>,
     pub visuals: u64,
     outbox: Outbox,
     buses: Option<Buses>,
     sounds: sound::Sounds,
     levels: levels::Levels,
+    network: network::Network,
     atlases: atlas::Atlases,
     processes: Processes,
     translations: Translations,
@@ -58,9 +65,12 @@ impl Ops {
             outbox,
             buses,
             graphics: None,
+            clipboard: Default::default(),
+            descriptions: Default::default(),
             visuals: 0,
             sounds: sound::Sounds::default(),
             levels: Default::default(),
+            network: Default::default(),
             atlases: Default::default(),
             processes: Processes::default(),
             translations: Translations::default(),
@@ -95,17 +105,46 @@ impl Ops {
                 }
             }
             "sheetSize" if self.buses.is_some() => {
-                let mut header = [0u8; 24];
-                let mut file =
-                    std::fs::File::open(parse::<String>(json)?).map_err(|e| e.to_string())?;
-                std::io::Read::read_exact(&mut file, &mut header).map_err(|e| e.to_string())?;
-                if !header.starts_with(b"\x89PNG\r\n\x1a\n") {
-                    return Err("expected a PNG sheet".into());
+                let file = parse::<String>(json)?;
+                let reader = image::ImageReader::open(file)
+                    .and_then(|reader| reader.with_guessed_format())
+                    .map_err(|e| e.to_string())?;
+                if !matches!(
+                    reader.format(),
+                    Some(
+                        image::ImageFormat::Png
+                            | image::ImageFormat::Jpeg
+                            | image::ImageFormat::WebP
+                    )
+                ) {
+                    return Err("expected a PNG, JPEG or WebP sheet".into());
                 }
-                let parts = header.as_chunks::<4>().0;
-                serde_json::json!([u32::from_be_bytes(parts[4]), u32::from_be_bytes(parts[5])])
+                serde_json::json!(reader.into_dimensions().map_err(|e| e.to_string())?)
             }
             "sandboxLeavesOut" => serde_json::json!(crate::SANDBOX_LEAVES_OUT),
+            "approvalRequired" => {
+                let permissions: String = parse(json)?;
+                Value::from(i18n::t!(
+                    crate::L10N,
+                    "extension-approval-required",
+                    permissions = permissions
+                ))
+            }
+            "effectOff" => {
+                let (effect, name, slow): (String, String, bool) = parse(json)?;
+                let title = i18n::t!(crate::L10N, "screen-effect-off-title", effect = effect);
+                let body = if slow {
+                    i18n::t!(crate::L10N, "screen-effect-off-slow", name = name)
+                } else {
+                    i18n::t!(crate::L10N, "screen-effect-off-shader", name = name)
+                };
+                serde_json::json!([title, body])
+            }
+            "effectsOff" => serde_json::json!([
+                i18n::t!(crate::L10N, "screen-effects-off-title"),
+                i18n::t!(crate::L10N, "screen-effects-off-body"),
+                i18n::t!(crate::L10N, "screen-effects-off-action")
+            ]),
             "turnedOff" => {
                 let (name, kind): (String, String) = parse(json)?;
                 let title = i18n::t!(crate::L10N, "extensions-turned-off", name = name);
@@ -174,6 +213,20 @@ impl Ops {
                     .duration_since(std::time::UNIX_EPOCH)
                     .map_or(0.0, |since| since.as_millis() as f64),
             ),
+            "insert" if self.buses.is_some() => Value::from(
+                self.graphics
+                    .as_ref()
+                    .is_some_and(|socket| socket.send(json.as_bytes()).is_ok()),
+            ),
+            "symbol" if self.buses.is_some() => {
+                let name: String = parse(json)?;
+                let symbol = format!("{}-symbolic", name.trim_end_matches("-symbolic"));
+                Value::from(
+                    adler_apps::find_icon(&symbol, None)
+                        .and_then(|p| p.into_os_string().into_string().ok())
+                        .unwrap_or_default(),
+                )
+            }
             "dconf" => self.dconf.read(&parse::<Vec<String>>(json)?),
             "translations" => self.translations.load(&parse::<String>(json)?),
             "forgetTranslations" => {
@@ -201,12 +254,37 @@ impl Ops {
 
     fn dispatch(&mut self, op: &str, id: u64, json: &str) -> Result<(), String> {
         match op {
+            "fetch" if self.buses.is_some() => {
+                self.network.fetch(id, parse(json)?, self.outbox.clone())?
+            }
+            "endFetch" => self.network.finish(id),
+            "iconColor" if self.buses.is_some() => {
+                let path: String = parse(json)?;
+                let outbox = self.outbox.clone();
+                thread::spawn(move || {
+                    let color = icon::color(std::path::Path::new(&path));
+                    outbox.answer(id, Ok(serde_json::json!(color).to_string()));
+                });
+            }
             "spectrum" if self.buses.is_some() => {
                 let (source, bands) = parse(json)?;
                 self.levels.start(id, source, bands, self.outbox.clone());
             }
             "dropAtlas" => self.atlases.forget(id),
             "silence" => self.levels.stop(id),
+            "copy" => {
+                let buses = self.buses.as_ref().ok_or("no desktop bus")?;
+                self.clipboard.offer(
+                    id,
+                    parse(json)?,
+                    buses.executor.clone(),
+                    self.outbox.clone(),
+                )?;
+            }
+            "describe" if self.buses.is_some() => {
+                let (sprite, label) = parse(json)?;
+                self.descriptions.describe(sprite, label);
+            }
             "graphics" if self.buses.is_some() => self.visuals = id,
             "visual" if self.buses.is_some() => {
                 if let Some(socket) = &self.graphics {

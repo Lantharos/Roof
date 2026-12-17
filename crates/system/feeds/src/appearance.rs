@@ -92,8 +92,9 @@ async fn publish(connection: &Connection, outbox: &Outbox) {
             .get(name)
             .and_then(|value| HashMap::<String, String>::try_from(value.clone()).ok())
     };
-    let (Some(accent), Some(light), Some(dark)) = (
+    let (Some(accent), Some(wallpaper), Some(light), Some(dark)) = (
         text("AccentColor"),
+        text("WallpaperAccentColor"),
         colors("LightColors"),
         colors("DarkColors"),
     ) else {
@@ -104,6 +105,7 @@ async fn publish(connection: &Connection, outbox: &Outbox) {
     }
     outbox.send(
         "appearance",
-        json!({ "accent": accent, "light": light, "dark": dark }).to_string(),
+        json!({ "accent": accent, "wallpaperAccent": wallpaper, "light": light, "dark": dark })
+            .to_string(),
     );
 }

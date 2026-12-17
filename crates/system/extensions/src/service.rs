@@ -1,3 +1,4 @@
+pub mod files;
 use std::collections::HashMap;
 use std::fs;
 use std::os::fd::{AsFd, AsRawFd};
@@ -40,6 +41,7 @@ impl Answers {
     }
 }
 
+#[derive(Clone)]
 pub struct Extensions {
     outbox: Outbox,
     answers: Arc<Answers>,
@@ -174,34 +176,7 @@ impl Extensions {
         let listed = self
             .ask(connection, &header, "list extensions", "list", json!([]))
             .await?;
-        let signature = Signature::try_from("aa{sv}").expect("valid");
-        let Variant::Array(array) =
-            convert::variant(&signature, &listed).map_err(fdo::Error::Failed)?
-        else {
-            unreachable!("aa{{sv}} is an array");
-        };
-        array
-            .inner()
-            .iter()
-            .map(|entry| {
-                let Variant::Dict(dict) = entry else {
-                    unreachable!("a{{sv}} is a dictionary");
-                };
-                dict.iter()
-                    .map(|(key, value)| {
-                        let Variant::Str(key) = key else {
-                            unreachable!("its keys are strings");
-                        };
-                        let Variant::Variant(value) = value else {
-                            unreachable!("its values are variants");
-                        };
-                        let value = OwnedValue::try_from(value.try_clone()?)?;
-                        Ok((key.to_string(), value))
-                    })
-                    .collect::<zbus::Result<_>>()
-                    .map_err(|error| fdo::Error::Failed(error.to_string()))
-            })
-            .collect()
+        rows(&listed)
     }
 
     async fn enable(
@@ -388,6 +363,9 @@ pub async fn emit(connection: &Connection, signal: &Value) -> zbus::Result<()> {
     let emitter = SignalEmitter::new(connection, PATH)?;
     match signal["signal"].as_str() {
         Some("InputSamplesChanged") => Extensions::input_samples_changed(&emitter).await,
+        Some("FileActionsChanged") => {
+            files::FileActions::changed(&SignalEmitter::new(connection, files::PATH)?).await
+        }
         Some("ViewsChanged") => Extensions::views_changed(&emitter).await,
         Some("ExtensionsChanged") => Extensions::extensions_changed(&emitter).await,
         Some("PageChanged") => {
@@ -430,4 +408,34 @@ fn pid_of(process: &impl AsFd) -> Option<i32> {
         .parse()
         .ok()
         .filter(|&pid| pid > 0)
+}
+
+fn rows(listed: &Value) -> fdo::Result<Vec<HashMap<String, OwnedValue>>> {
+    let signature = Signature::try_from("aa{sv}").expect("valid");
+    let Variant::Array(array) = convert::variant(&signature, listed).map_err(fdo::Error::Failed)?
+    else {
+        unreachable!("aa{{sv}} is an array");
+    };
+    array
+        .inner()
+        .iter()
+        .map(|entry| {
+            let Variant::Dict(dict) = entry else {
+                unreachable!("a{{sv}} is a dictionary");
+            };
+            dict.iter()
+                .map(|(key, value)| {
+                    let Variant::Str(key) = key else {
+                        unreachable!("its keys are strings");
+                    };
+                    let Variant::Variant(value) = value else {
+                        unreachable!("its values are variants");
+                    };
+                    let value = OwnedValue::try_from(value.try_clone()?)?;
+                    Ok((key.to_string(), value))
+                })
+                .collect::<zbus::Result<_>>()
+                .map_err(|error| fdo::Error::Failed(error.to_string()))
+        })
+        .collect()
 }

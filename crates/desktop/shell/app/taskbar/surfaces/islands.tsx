@@ -74,7 +74,7 @@ function IslandLayer(props: { output: number; index: number; island: Island; box
       <view style={frame} onHover={hide.hover} onScroll={scrollWorkspaces}>
         {withSurface(() => <view style={surface} />)}
         {withInk(() => (
-          <view style={look} onMenu={(x, y) => setMenuAt({ x, y, entries: taskbarMenu })}>
+          <view style={look} onMenu={(x, y) => setMenuAt({ x, y, entries: () => taskbarMenu(output) })}>
             <view
               style={{ position: "absolute", inset: across ? [padding, 0, null, 0] : [0, null, 0, padding], align: "center", justify: "center" }}
               onLayout={(width, height) => props.measured(across ? height : width)}

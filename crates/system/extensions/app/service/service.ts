@@ -1,3 +1,4 @@
+import { fileMethods } from '../desktop/file-actions.ts';
 import { event } from '../desktop/state.ts';
 import type { SettingValue } from '@luft/extension-api';
 
@@ -11,6 +12,7 @@ type Method = (...args: never[]) => unknown;
 
 export function serveExtensions(manager: ExtensionManager): void {
   const methods: Record<string, Method> = {
+    ...fileMethods,
     desktop: event,
     list: () => manager.all.map(installed => listed(installed, manager)),
     enable: (id: string) => manager.enable(id),

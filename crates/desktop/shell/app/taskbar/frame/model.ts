@@ -82,7 +82,7 @@ function firstFreeSpot(arrangement: Arrangement, preferred: Spot): Spot {
 }
 
 function place(arrangement: Arrangement, element: string): Arrangement {
-  const home = HOMES[element]!;
+  const home = HOMES[element] ?? { beside: SYSTEM_ELEMENTS, after: false };
   for (const neighbour of home.beside) {
     const island = islandOf(arrangement, neighbour);
     if (!island) continue;
@@ -93,8 +93,9 @@ function place(arrangement: Arrangement, element: string): Arrangement {
   return [...arrangement, { spot: firstFreeSpot(arrangement, preferred), elements: [element] }];
 }
 
-export function completeArrangement(arrangement: Arrangement): Arrangement {
-  return BUILT_IN_ELEMENTS.reduce((complete, element) => (islandOf(complete, element) ? complete : place(complete, element)), arrangement);
+export function completeArrangement(arrangement: Arrangement, extensions: string[]): Arrangement {
+  const elements = [...BUILT_IN_ELEMENTS, ...extensions];
+  return elements.reduce((complete, element) => (islandOf(complete, element) ? complete : place(complete, element)), presentIn(arrangement, id => elements.includes(id)));
 }
 
 export function presentIn(arrangement: Arrangement, present: (element: string) => boolean): Arrangement {

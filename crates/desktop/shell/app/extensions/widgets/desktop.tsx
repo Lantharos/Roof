@@ -1,0 +1,63 @@
+import { createEffect, createMemo, createSignal, displaysOn, For, windowsOver, type LayerPlace } from "@lantharos/adler";
+import { t } from "../../../../../../app/i18n/index.ts";
+import type { MenuEntry } from "../../../../../../app/menu/entries.ts";
+import { Menu } from "../../../../../../app/menu/menu.tsx";
+import { locked } from "../../feeds.ts";
+import { uncovered } from "../coverage.ts";
+import { act, controls, type Control } from "../state.ts";
+import { actions } from "../views.tsx";
+import { movingSurface } from "../views/drag.tsx";
+import { editor } from "../views/text.tsx";
+import { Tree } from "../views/tree.tsx";
+import { sizeName } from "./size.ts";
+import { openWidgets, WidgetPicker } from "./picker.tsx";
+
+function Widget({ current }: { current: () => Control }) {
+  const { control, plain } = current();
+  const { output, width, height, top, left } = current().box!;
+  const area = { x: left, y: top, width, height };
+  const windows = windowsOver(() => output, () => area);
+  const visible = createMemo(() => displaysOn() && !locked() && uncovered(area, windows()));
+  createEffect(() => act(control, "visible", visible()));
+
+  const [menu, showMenu] = createSignal(false);
+  const entries = (): MenuEntry[] => [
+    { label: t("widgets-add"), run: () => openWidgets(output) },
+    { label: t("widgets-size"), children: () => current().sizes!.map(size => ({
+      label: sizeName(size), checked: size === current().size, run: () => act(control, "resize", size),
+    })) },
+    { label: t("widgets-glass"), checked: !plain, run: () => act(control, "material") },
+    { label: t("widgets-remove"), run: () => act(control, "remove") },
+    ...(current().menu?.length ? ["separator" as const, ...actions(current())] : []),
+  ];
+  const edit = editor();
+  const place = (): LayerPlace => ({
+    output, level: "bottom", anchor: ["top", "left"], width, height, exclusiveZone: -1,
+    margin: [top, 0, 0, left], keyboard: "onDemand",
+  });
+  const moving = movingSurface(place, offset => act(control, "move", offset));
+  const body = (copy: boolean) => (
+    <view class="w-full h-full relative items-center justify-center rounded-3xl overflow-hidden text-ink"
+      onMenu={() => showMenu(true)} onDrag={moving.drag}>
+      {!plain && <view class="absolute inset-0 rounded-3xl glass bg-glass" />}
+      {() => visible() && <Tree current={current} edit={copy ? editor() : edit} />}
+      {() => menu() && <Menu atPointer entries={entries} onClose={() => showMenu(false)} />}
+    </view>
+  );
+  return <>
+    <layer class="w-full h-full" place={place} style={moving.opacity} onKey={key => edit.key(key)}>
+      {body(false)}
+    </layer>
+    {moving.copy(() => body(true))}
+  </>;
+}
+
+export function DesktopWidgets() {
+  const widgets = () => controls()?.filter(item => item.kind === "widget") ?? [];
+  return <>
+    <For each={widgets} by={item => item.control}>
+      {current => <Widget current={current} />}
+    </For>
+    <WidgetPicker />
+  </>;
+}

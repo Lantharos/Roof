@@ -1,12 +1,11 @@
 import type { Season, Weather, WeatherCondition, WeatherDay, WeatherHour, WeatherReport } from '@luft/extension-api';
 import type { ApiContext } from '../api/v1/core/context.ts';
-import { call, property, subscribe, typed } from '../platform/dbus.ts';
-import { readKeys } from '../platform/dconf.ts';
+import { locationAllowed, whereabouts } from './location.ts';
+import { weatherRequest } from './network.ts';
+import { readKeys, watchDconf } from '../platform/dconf.ts';
 import { after, cancel } from '../platform/native.ts';
-import { spawn } from '../platform/process.ts';
 import { monotonicMs } from '../platform/system.ts';
 
-const location = 'org.freedesktop.GeoClue2';
 const preference = '/com/lantharos/kestrel/online-lookups';
 const interval = 30 * 60 * 1000;
 const LATEST_TIME_S = 4_102_444_800;
@@ -68,42 +67,13 @@ function report(text: string, latitude: number): WeatherReport {
   };
 }
 
-async function nearby() {
-  const [path] = await call<[string]>('system', location, '/org/freedesktop/GeoClue2/Manager', location + '.Manager', 'GetClient');
-  const client = location + '.Client';
-  const set = (key: string, type: string, value: unknown) =>
-    call('system', location, path, 'org.freedesktop.DBus.Properties', 'Set', 'ssv', [client, key, typed(type, value)]);
-  await set('DesktopId', 's', 'kestrel');
-  await set('RequestedAccuracyLevel', 'u', 4);
-  const found = Promise.withResolvers<string | null>();
-  const timer = after(30000, () => found.resolve(null));
-  const unwatch = subscribe('system', { sender: location, path, interface: client, member: 'LocationUpdated' },
-    ({ args }) => found.resolve(String(args[1])));
-  try {
-    await call('system', location, path, client, 'Start');
-    const point = await found.promise;
-    if (!point) return null;
-    const read = (name: string) => property<number>('system', location, point, location + '.Location', name);
-    return await Promise.all([read('Latitude'), read('Longitude')] as const);
-  } finally {
-    cancel(timer);
-    unwatch();
-    await call('system', location, path, client, 'Stop');
-  }
-}
+const allowed = () => readKeys([preference])[preference] !== false && locationAllowed();
 
 async function fetchWeather() {
-  if (readKeys([preference])[preference] === false) return null;
-  const place = await nearby();
-  if (!place) return null;
-  const [lat, lon] = place;
-  const url = 'https://luft.computer/api/weather?lat=' + tenth(lat) + '&lon=' + tenth(lon);
-  const text = await new Promise<string | null>(resolve => {
-    let answer = '';
-    spawn({ argv: ['/usr/bin/curl', '-q', '--silent', '--fail', '--max-time', '20', '--max-filesize', '8192', url],
-      onLine(line) { answer += line; }, onExit(code) { resolve(code === 0 ? answer : null); } });
-  });
-  return text && text.length <= 8192 ? report(text, lat) : null;
+  const point = await whereabouts();
+  if (!point || !allowed()) return null;
+  const answer = await weatherRequest('https://luft.computer/api/weather?lat=' + tenth(point.latitude) + '&lon=' + tenth(point.longitude));
+  return report(answer.text, point.latitude);
 }
 
 const listeners = new Set<(value: WeatherReport) => void>();
@@ -112,9 +82,11 @@ let cached: WeatherReport | null = null;
 let at = 0;
 let pending: Promise<WeatherReport | null> | null = null;
 async function current() {
+  if (!allowed()) return null;
   if (cached && monotonicMs() - at < interval) return cached;
   return pending ??= fetchWeather().catch(() => null).then(value => {
     pending = null;
+    if (!allowed()) return null;
     if (value) {
       at = monotonicMs();
       cached = value;
@@ -123,17 +95,30 @@ async function current() {
     return value;
   });
 }
+watchDconf(() => {
+  if (!cached && !listeners.size) return;
+  if (!allowed()) {
+    cached = null;
+    if (timer) cancel(timer);
+    timer = 0;
+  } else if (listeners.size && !timer) schedule();
+});
 function schedule() {
-  timer = after(interval, () => { void current(); schedule(); });
+  timer = after(interval, () => {
+    timer = 0;
+    if (!allowed()) return;
+    void current();
+    schedule();
+  });
 }
 export function weather({ scope }: ApiContext): Weather {
   return { current, onChanged(changed) {
     const notify = scope.guard(changed);
-    if (!listeners.size) schedule();
+    if (!listeners.size && allowed()) schedule();
     listeners.add(notify);
     return scope.disposable(() => {
       listeners.delete(notify);
-      if (!listeners.size) cancel(timer);
+      if (!listeners.size && timer) { cancel(timer); timer = 0; }
     });
   } };
 }

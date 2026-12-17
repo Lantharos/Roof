@@ -5,6 +5,7 @@ export type Bus = 'session' | 'system';
 export interface CallOptions {
   timeout?: number;
   interactive?: boolean;
+  noAutoStart?: boolean;
 }
 
 export interface Signal {
@@ -27,7 +28,7 @@ export function call<Reply extends unknown[] = unknown[]>(
 ): Promise<Reply> {
   return request<Reply>('call', {
     bus, destination, path, interface: iface, method, signature, args,
-    timeout: options.timeout === undefined ? undefined : options.timeout / 1000, interactive: !!options.interactive,
+    timeout: options.timeout === undefined ? undefined : options.timeout / 1000, interactive: !!options.interactive, noAutoStart: !!options.noAutoStart,
   });
 }
 

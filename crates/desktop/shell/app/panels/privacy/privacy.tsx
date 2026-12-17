@@ -1,8 +1,9 @@
-import { app, createEffect, createSignal, For, post, tw } from "@lantharos/adler";
+import { controls } from "../../extensions/catalog.ts";
+import { app, createEffect, createMemo, createSignal, For, post, tw } from "@lantharos/adler";
 
 import { formats, t } from "../../../../../../app/i18n/index.ts";
 import { palette } from "../../../../../../app/palette.ts";
-import { privacy as entries, type PrivacyEntry, type PrivacyUse } from "../../feeds.ts";
+import { privacy as services, type PrivacyEntry, type PrivacyUse } from "../../feeds.ts";
 import { Glyph } from "../../glyph.tsx";
 import { stopListening } from "../../overlays/osd/dictation/session.ts";
 import { PanelFrame } from "../frame/frame.tsx";
@@ -22,6 +23,7 @@ const SYMBOLS: Record<PrivacyUse, string> = {
   screen: "screen-shared",
   control: "preferences-desktop-remote-desktop",
   windows: "media-record",
+  typing: "input-keyboard",
 };
 
 const LABELS: Record<PrivacyUse, string> = {
@@ -30,9 +32,17 @@ const LABELS: Record<PrivacyUse, string> = {
   screen: "privacy-screen",
   control: "privacy-control",
   windows: "privacy-windows",
+  typing: "privacy-typing",
 };
 
 export const privacy = createPanel();
+
+export const entries = createMemo<PrivacyEntry[]>(() => [
+  ...services() ?? [],
+  ...(controls() ?? []).filter(item => item.kind === "typing").map((item): PrivacyEntry => ({
+    extensionControl: item.control, app: "", name: item.name, verified: true, dictation: false, uses: ["typing"], stops: [],
+  })),
+]);
 
 const [stopping, setStopping] = createSignal<ReadonlySet<string>>(new Set());
 const keyOf = (entry: PrivacyEntry) => (entry.dictation ? "dictation" : `${entry.verified}:${entry.app}:${entry.name}`);
@@ -44,6 +54,11 @@ createEffect(() => {
 });
 
 function stop(entry: PrivacyEntry) {
+  if (entry.extensionControl) {
+    privacy.close();
+    post("extensions", { control: entry.extensionControl, action: "settings" });
+    return;
+  }
   setStopping((current) => new Set([...current, keyOf(entry)]));
   if (entry.dictation) stopListening();
   else post("privacy", { stop: entry.stops });
@@ -83,7 +98,7 @@ function Row(props: { entry: () => PrivacyEntry }) {
         <view class="text-xs text-ink-62 truncate">{uses}</view>
       </view>
       <view style={() => (busy() ? stoppingButton : stopButton)} onClick={() => busy() || stop(props.entry())}>
-        <view class="text-xs text-ink">{t("privacy-stop")}</view>
+        <view class="text-xs text-ink">{() => props.entry().extensionControl ? t("privacy-typing-settings") : t("privacy-stop")}</view>
       </view>
     </view>
   );

@@ -1,3 +1,4 @@
+import { available, openWidgets } from "../extensions/widgets/picker.tsx";
 import { app, apps, launch } from "@lantharos/adler";
 
 import { t } from "../../../../../app/i18n/index.ts";
@@ -12,10 +13,11 @@ function systemMonitor(): string | undefined {
   return apps().find((entry) => entry.launchable && entry.categories.includes("System") && entry.categories.includes("Monitor"))?.id;
 }
 
-export function taskbarMenu(): MenuEntry[] {
+export function taskbarMenu(output: number): MenuEntry[] {
   const monitor = systemMonitor();
   return [
     { label: t("taskbar-show-desktop"), run: toggleDesktop },
+    ...(available() ? [{ label: t("widgets-add"), run: () => openWidgets(output) }] : []),
     ...(monitor ? [{ label: t("taskbar-system-monitor"), run: () => launch(monitor) }] : []),
     { label: t("taskbar-settings"), run: () => openSettings("appearance/taskbar") },
   ];

@@ -1,4 +1,4 @@
-import { ExtensionPanel } from "../../extensions/views.tsx";
+import { ExtensionPanel } from "../../extensions/popups/panel.tsx";
 import { withScheme } from "@lantharos/adler";
 
 import { center, NotificationCenter } from "../center.tsx";
@@ -22,20 +22,22 @@ function PanelOf(props: { element: string; place: () => PanelPlace }) {
       return (
         <>
           {() => privacy.shown() && <PrivacyPanel place={props.place()} />}
-          <ExtensionPanel place={props.place} />
+          <ExtensionPanel anchor="tray" place={props.place} />
           <PrintPanel place={props.place} />
         </>
       );
     case "clock":
       return () => center.shown() && <NotificationCenter place={props.place()} />;
     default:
-      return null;
+      return <ExtensionPanel anchor={props.element} place={props.place} />;
   }
 }
 
 export function PanelPopups(props: { output: number; elements: string[]; place: (element: string) => PanelPlace }) {
-  const elements = props.elements.filter((element) => PANEL_ELEMENTS.includes(element));
+  const elements = props.elements.filter((element) => PANEL_ELEMENTS.includes(element) || element.includes("/"));
   return () =>
     panelOutput() === props.output &&
-    withScheme(null, () => elements.map((element) => <PanelOf element={element} place={() => props.place(element)} />));
+    withScheme(null, () => <view class="absolute inset-0">
+      {elements.map(element => <PanelOf element={element} place={() => props.place(element)} />)}
+    </view>);
 }

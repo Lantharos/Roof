@@ -1,3 +1,5 @@
+import { trackPanel } from "../extensions/surfaces.ts";
+import { panelOutput } from "../taskbar/frame/anchors.ts";
 import { createMemo, onScroll, tw, untrack } from "@lantharos/adler";
 
 import type { PanelPlace } from "../panels/frame/placement.ts";
@@ -75,11 +77,12 @@ function scrollRows() {
 }
 
 export function Start(props: { place: PanelPlace }) {
+  const measure = trackPanel("gust", panelOutput);
   listenToStartKeys();
   scrollRows();
   return (
     <popup side={props.place.side} align={props.place.align} shift={props.place.shift} gap={props.place.gap} onClose={closeStart}>
-      <view style={() => (startLeaving() ? closing : shown)}>
+      <view onLayout={measure} style={() => (startLeaving() ? closing : shown)}>
         <view style={header}>
           <Header />
         </view>

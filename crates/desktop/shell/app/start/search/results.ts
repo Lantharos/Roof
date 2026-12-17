@@ -46,19 +46,20 @@ export function searchResults(installed: () => AppInfo[]) {
     const items = found.map(({ item }) => item);
     const answer = calculation();
     if (answer) items.unshift(answer);
-    for (const provider of controls() ?? []) {
-      if (provider.kind !== "search" || provider.query !== text) continue;
-      provider.results.forEach((result, index) => items.push({
-        key: provider.extension + "/" + index, title: result.title, description: result.description ?? "",
-        icon: { src: result.icon ?? symbol("system-search"), symbolic: true },
-        activate() { act(provider.control, "activate", index); closeStart(); },
-      }));
-    }
     items.push(webItem(text, closeStart));
     const rows: Row[] = [{ kind: "group", title: t("gust-search-best-match") }];
     for (const [index, item] of items.entries()) {
       if (index > 0 && (index === 1 || !!item.app !== !!items[index - 1]!.app)) rows.push({ kind: "group", title: item.app ? t("gust-search-group-apps") : t("start-results") });
       rows.push(item.app ? { kind: "app", app: item.app } : { kind: "result", item });
+    }
+    for (const provider of controls() ?? []) {
+      if (provider.kind !== "search" || provider.query !== text || !provider.results.length) continue;
+      rows.push({ kind: "group", title: provider.title });
+      provider.results.forEach((result, index) => rows.push({ kind: "result", item: {
+        key: provider.control + "/" + index, title: result.title, description: result.description ?? "",
+        icon: { src: result.icon?.startsWith("/") ? result.icon : symbol(result.icon || "system-search"), symbolic: true },
+        activate() { act(provider.control, "activate", index); closeStart(); },
+      } }));
     }
     return rows;
   });

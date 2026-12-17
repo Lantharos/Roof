@@ -87,3 +87,19 @@ printing-pages = { $printed } of { $pages } { $pages ->
     [one] page
    *[other] pages
 }
+
+privacy-typing = Typing
+privacy-typing-settings = Settings
+
+widgets-title = Widgets
+widgets-add = Add widget
+widgets-remove = Remove widget
+widgets-glass = Glass background
+widgets-size = Size
+widgets-size-small = Small
+widgets-size-wide = Wide
+widgets-size-tall = Tall
+widgets-size-large = Large
+widgets-size-extra-wide = Extra wide
+widgets-size-extra-large = Extra large
+widgets-no-space = No space

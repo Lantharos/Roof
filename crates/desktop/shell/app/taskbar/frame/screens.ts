@@ -1,5 +1,6 @@
 import { createMemo, inputMode, outputs, type Output } from "@lantharos/adler";
 
+import { taskbarKeys } from "../../extensions/catalog.ts";
 import { desktop, type TaskbarSettings } from "../../feeds.ts";
 import { taskbarLayout, type TaskbarLayout } from "./layout.ts";
 
@@ -15,5 +16,5 @@ const tablet = createMemo(() => inputMode().tablet);
 
 export const layout = createMemo<TaskbarLayout | undefined>(() => {
   const chosen = JSON.parse(settings()) as TaskbarSettings | null;
-  return chosen ? taskbarLayout(chosen, tablet()) : undefined;
+  return chosen ? taskbarLayout(chosen, tablet(), JSON.parse(taskbarKeys())) : undefined;
 });

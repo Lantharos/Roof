@@ -51,7 +51,7 @@ export const locationApi = (context: HostContext): Location => ({
 });
 
 export const networkApi = ({ link }: HostContext): Network => ({
-  fetch: async (url, options) => {
+  fetch: async (url, options = {}) => {
     const { status, ok, headers, text } = await link.ask<Omit<Response, 'json'>>('network.fetch', [url, options]);
     return { status, ok, headers, text, json: <Value>() => JSON.parse(text) as Value };
   },

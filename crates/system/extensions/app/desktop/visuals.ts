@@ -1,9 +1,12 @@
-import { state, watch } from './state.ts';
+import { placedPopup, type Placement } from "./popup-position.ts";
+import { observe, state, watch } from './state.ts';
 import type { Layer, LayerOptions, Rect } from '@luft/extension-api';
-import { shader } from './graphics/shader.ts';
+import { samplers, shader } from './graphics/shader.ts';
 import type { DesktopPointerEvent, Disposable, PointerFollowOptions, Sprite, SpriteOptions, SpritePlace, SpriteSheet, Sprites, SurfaceDisplay, Wallpaper } from '@luft/extension-api';
 import { confinedPath, reachableFolders } from '../api/v1/core/confined.ts';
 import type { ApiContext } from '../api/v1/core/context.ts';
+import { watchDconf } from '../platform/dconf.ts';
+import { motionEnabled } from './appearance.ts';
 import { after, command, stream, sync } from '../platform/native.ts';
 
 interface Graphic {
@@ -14,12 +17,14 @@ interface Graphic {
   uv: number[];
   opacity: number;
   lifted: boolean;
+  target?: string;
   spin: number[];
   pressable: boolean;
+  smooth: boolean;
 }
 
 interface Input extends Omit<DesktopPointerEvent, 'sprite'> { sprite: number }
-interface Update { program?: number; error?: string;  connected?: boolean; screens?: SurfaceDisplay[]; time?: number; pointer?: Input }
+interface Update { slow?: number; resting?: boolean; popup?: Placement; program?: number; error?: string;  connected?: boolean; screens?: SurfaceDisplay[]; time?: number; pointer?: Input }
 const send = (batch: object) => command('visual', 0, batch);
 const changes = new Set<() => void>();
 const frames = new Set<(time: number) => void>();
@@ -32,6 +37,9 @@ const sprites = new Map<number, Sprite>();
 const sheets = new Map<number, string>();
 const dirty = new Set<number>();
 let screens: SurfaceDisplay[] = [];
+let resting = false;
+const effects = new Set<() => void>();
+const slowPrograms = new Map<number, () => void>();
 let next = 0;
 let scheduled = 0;
 let pending = false;
@@ -82,7 +90,13 @@ watch(() => {
   for (const change of [...changes]) change();
 });
 
-function update({ program, error, connected, screens: layout, time, pointer }: Update) {
+function update({ resting: idle, slow, popup, program, error, connected, screens: layout, time, pointer }: Update) {
+  if (slow) slowPrograms.get(slow)?.();
+  if (idle !== undefined && resting !== idle) {
+    resting = idle;
+    for (const repaint of effects) repaint();
+  }
+  if (popup) placedPopup(popup);
   if (program) programs.get(program)?.compiled(error);
   if (connected) {
     pending = false;
@@ -108,8 +122,8 @@ function update({ program, error, connected, screens: layout, time, pointer }: U
     handler?.input(pointer);
     for (const follow of pointers) {
       const own = handler?.owner === follow.owner;
-      const inside = pointer.phase !== 'gone' && (!handler || own) && follow.areas.some(a => a.display === pointer.display &&
-        pointer.x >= a.x && pointer.y >= a.y && pointer.x < a.x + a.width && pointer.y < a.y + a.height);
+      const inside = pointer.phase !== 'gone' && (own || !handler && follow.areas.some(a => a.display === pointer.display &&
+        pointer.x >= a.x && pointer.y >= a.y && pointer.x < a.x + a.width && pointer.y < a.y + a.height));
       if (inside) {
         follow.inside.add(pointer.id);
         follow.onPointer({ ...pointer, sprite: own ? sprites.get(pointer.sprite)! : null });
@@ -135,11 +149,19 @@ function collection(context: ApiContext): Sprites {
     const source = loaded.get(sheet);
     if (!source) throw new Error('Unknown sprite sheet');
     const id = ++next;
-    const handle = own(() => { placed.delete(id); sprites.delete(id); handlers.delete(id); changes.delete(reposition); schedule(id); });
+    let description = '';
+    let announced = '';
+    function describe() {
+      const value = placed.has(id) ? description : '';
+      if (value === announced) return;
+      announced = value;
+      command('describe', 0, [id, value]);
+    }
+    const handle = own(() => { placed.delete(id); describe(); sprites.delete(id); handlers.delete(id); changes.delete(reposition); schedule(id); });
     let last: SpritePlace | undefined;
     const sprite: Sprite = {
       ...handle,
-      describe(label) { send({ label: [id, label] }); },
+      describe(label) { description = label; describe(); },
       sizeOn(display) {
         const scale = screens.find(s => s.index === display)!.scale;
         return options.smooth ? height : Math.max(1, Math.round(height * scale / sheet.cell)) * sheet.cell / scale;
@@ -147,17 +169,40 @@ function collection(context: ApiContext): Sprites {
       place(place) {
         if (!children.has(handle)) return;
         last = place;
-        const { display, x, y, frame, flipped, on, opacity = 1, scaleX = 1, scaleY = 1, rotation = 0 } = place;
+        const { x, y, frame, flipped } = place;
+        const { opacity = 1, scaleX = 1, scaleY = 1, rotation = 0 } = options.smooth ? place : {};
+        const on = options.smooth ? undefined : place.on;
+        const display = options.smooth ? options.display ?? screens.find(screen => screen.primary)?.index : place.display;
+        const screen = screens.find(screen => screen.index === display);
+        if (!screen || display === undefined) {
+          if (placed.delete(id)) { describe(); schedule(id); }
+          return;
+        }
         const size = sprite.sizeOn(display);
         const w = size * scaleX, h = size * scaleY;
-        const window = on ? screens.find(s => s.index === display)?.windows.find(w => w.id === on) : undefined;
+        const window = on ? screen.windows.find(w => w.id === on) : undefined;
+        if (on && !window) {
+          if (placed.delete(id)) { describe(); schedule(id); }
+          return;
+        }
         const { columns, rows } = sheet;
         const angle = rotation * Math.PI / 180;
         const c = Math.cos(angle), s = Math.sin(angle);
         const dx = (0.5 - pivot[0]) * w, dy = (0.5 - pivot[1]) * h;
         const rect = [x + (window?.x ?? 0) + dx * c - dy * s - w / 2, y + (window?.y ?? 0) + dy * c + dx * s - h / 2, w, h];
+        if (!options.smooth) {
+          rect[0] = Math.round(rect[0]! * screen.scale) / screen.scale;
+          rect[1] = Math.round(rect[1]! * screen.scale) / screen.scale;
+        }
         const uv = [(frame % columns + Number(!!flipped)) / columns, Math.floor(frame / columns) / rows, (flipped ? -1 : 1) / columns, 1 / rows];
-        placed.set(id, { id, sheet: source, display, rect, uv, opacity, lifted, spin: [c, s], pressable: !!(options.pressable || options.onClick || options.onPicked) });
+        const current = placed.get(id);
+        const smooth = !!options.smooth;
+        if (current && current.target === on && current.display === display && current.opacity === opacity &&
+          current.spin[0] === c && current.spin[1] === s && rect.every((n, i) => current.rect[i] === n) &&
+          uv.every((n, i) => current.uv[i] === n)) return;
+        placed.set(id, { id, target: on, sheet: source, display, rect, uv, opacity, lifted: smooth && lifted, smooth,
+          spin: [c, s], pressable: smooth ? !!options.pressable : !!(options.onClick || options.onPicked) });
+        describe();
         schedule(id);
       },
     };
@@ -170,6 +215,7 @@ function collection(context: ApiContext): Sprites {
       if (options.smooth || !last) return;
       if (event.phase === 'down') { down = event; return; }
       if (!down || event.id !== down.id) return;
+      if (event.phase === 'gone') { down = undefined; carried = false; return; }
       if (!carried && options.onPicked && Math.hypot(event.x - down.x, event.y - down.y) > 5) {
         carried = true;
         options.onPicked();
@@ -177,7 +223,8 @@ function collection(context: ApiContext): Sprites {
       if (carried) {
         const point = { display: event.display, x: event.x, y: event.y + sprite.sizeOn(event.display) / 2 };
         sprite.place({ ...last, ...point, on: undefined });
-        placed.get(id)!.lifted = event.phase !== 'up' || lifted;
+        placed.get(id)!.lifted = event.phase !== 'up';
+        schedule(id);
         if (event.phase === 'up') options.onDropped?.(point);
         else options.onCarried?.(point);
       } else if (event.phase === 'up' && options.onClick) context.fromPerson(options.onClick)();
@@ -206,7 +253,7 @@ function collection(context: ApiContext): Sprites {
     add,
     lift(value) {
       lifted = value;
-      for (const graphic of placed.values()) if ([...loaded.values()].includes(graphic.sheet)) {
+      for (const graphic of placed.values()) if (graphic.smooth && [...loaded.values()].includes(graphic.sheet)) {
         graphic.lifted = lifted;
         schedule(graphic.id);
       }
@@ -253,20 +300,22 @@ function addLayer(context: ApiContext, options: LayerOptions): Layer {
   let compiled = false;
   let requested = false;
   let previous: number | undefined;
+  let started: number | undefined;
   const above = options.depth !== 'below-windows';
   type Atlas = { file: string; pictures: number[]; count: number; grid: [number,number]; id: number; name: string };
-  let atlas: Atlas | undefined;
-  function forget() {
+  const atlases = new Map<string, Atlas>();
+  function forget(name: string) {
+    const atlas = atlases.get(name);
     if (!atlas) return;
     sheets.delete(atlas.id);
     send({ forget: [atlas.id] });
     command('dropAtlas', atlas.id);
-    atlas = undefined;
+    atlases.delete(name);
   }
   const names = options.atlases ?? [];
-  const texture = names.length ? 'layout(set=0,binding=0) uniform texture2D roof_picture;\nlayout(set=0,binding=1) uniform sampler roof_sampler;\n' : '';
+  const texture = names.length ? 'layout(set=0,binding=1) uniform sampler roof_sampler;\n' : '';
   const fields = names.map(name => `uniform vec2 ${name}_grid; uniform float ${name}_count; uniform vec4 ${name}_pictures[8];`).join('\n');
-  const declarations = (options.declarations ?? '').replace(/texture2D\(\w+,/g, 'texture(sampler2D(roof_picture, roof_sampler),');
+  const declarations = samplers(names) + (options.declarations ?? '');
   const program = shader('uniform vec2 layer_size;\nuniform vec4 layer_area;\n' + texture + fields + '\n' + declarations,
     'vec2 layer_position = layer_area.xy + roof_uv * layer_area.zw;\nvec4 layer_color = vec4(0.0);\n{\n' + options.shader + '\n}\nroof_out = layer_color;');
   function reshape() {
@@ -279,7 +328,7 @@ function addLayer(context: ApiContext, options: LayerOptions): Layer {
         const buffer = program.buffer();
         buffer.uniform('layer_size', width, height);
         buffer.uniform('layer_area', ...rect);
-        if (atlas) {
+        for (const atlas of atlases.values()) {
           buffer.uniform(atlas.name + '_grid', ...atlas.grid);
           buffer.uniform(atlas.name + '_count', atlas.count);
           buffer.uniformArray(atlas.name + '_pictures', 4, atlas.pictures);
@@ -293,12 +342,21 @@ function addLayer(context: ApiContext, options: LayerOptions): Layer {
   const draw = context.scope.guard((time: number) => {
     const elapsed = previous === undefined ? 0 : Math.min(0.1, time - previous);
     previous = time;
-    options.frame({ time, elapsed, displays });
-    if (active) send({ layers: [[id, displays.map(({ index, rect, data }) => ({ display: index, atlas: atlas?.id, above, rect, data }))]] });
+    started ??= time;
+    options.frame({ time: (time - started) % 3600, elapsed, displays });
+    if (active) send({ layers: [[id, displays.map(({ index, rect, data }) => ({ display: index, atlases: names.map(name => atlases.get(name)?.id), above, rect, data }))]] });
   });
+  let animation = motionEnabled();
+  const movement = watchDconf(() => {
+    const next = motionEnabled();
+    if (next === animation) return;
+    animation = next;
+    syncLayer();
+  });
+  const visible = observe(context, s => [s.active, s.saving, above || s.wallpaperVisible])(() => syncLayer());
   function syncLayer() {
     frames.delete(draw);
-    if (!active || !displays.length) {
+    if (!active || !displays.length || !animation || state().saving || !state().active || (!above && !state().wallpaperVisible)) {
       previous = undefined;
       send({ layers: [[id, []]] });
     } else if (compiled) {
@@ -327,7 +385,9 @@ function addLayer(context: ApiContext, options: LayerOptions): Layer {
       frames.delete(draw);
       changes.delete(resize);
       programs.delete(id);
-      forget();
+      visible.dispose();
+      movement();
+      for (const name of atlases.keys()) forget(name);
       if (requested) send({ unload: [id] });
     }),
     get active() { return active; },
@@ -340,11 +400,12 @@ function addLayer(context: ApiContext, options: LayerOptions): Layer {
     reshape: resize,
     setPictures(name, paths) {
       if (!names.includes(name)) throw new Error('Unknown atlas ' + name);
-      forget();
-      if (!paths.length) return 0;
+      forget(name);
+      if (!paths.length) { resize(); return 0; }
       const id = ++next;
       const files = paths.map(path => confinedPath(reachableFolders(context), path));
-      atlas = { ...sync<Omit<Atlas, 'id' | 'name'>>('atlas', [id, files]), name, id };
+      const atlas = { ...sync<Omit<Atlas, 'id' | 'name'>>('atlas', [id, files]), name, id };
+      atlases.set(name, atlas);
       sheets.set(id, atlas.file);
       send({ sheets: [[id, atlas.file]] });
       resize();
@@ -355,15 +416,20 @@ function addLayer(context: ApiContext, options: LayerOptions): Layer {
   return layer;
 }
 
-export function graphicsProgram(context: ApiContext, source: string, ready: (error?: string) => void) {
+export function graphicsProgram(context: ApiContext, source: string, ready: (error?: string) => void, slow: () => void, warp?: 'Screen' | { Desktop: [number, number][] }) {
   const id = ++next;
-  const reconnect = () => send({ program: [id, source] });
+  const reconnect = () => send({ program: [id, source], warp });
   programs.set(id, { reconnect, compiled: context.scope.guard(ready) });
+  slowPrograms.set(id, context.scope.guard(slow));
   reconnect();
   return {
     id,
-    draw: (parts: object[]) => send({ layers: [[id, parts]] }),
-    dispose() { programs.delete(id); send({ unload: [id] }); },
+    draw(parts: object[], previous?: number) {
+      const layers = [[id, parts]];
+      if (previous !== undefined) layers.push([previous, []]);
+      send({ layers });
+    },
+    dispose() { slowPrograms.delete(id); programs.delete(id); send({ unload: [id] }); },
   };
 }
 
@@ -374,10 +440,12 @@ export function graphicUpdates(repaint: (time: number) => void) {
     schedule();
   };
   changes.add(repaintOnce);
+  effects.add(repaintOnce);
   return {
     repaintOnce,
     pause() { frames.delete(repaint); },
-    dispose() { changes.delete(repaintOnce); frames.delete(repaint); },
+    dispose() { effects.delete(repaintOnce); changes.delete(repaintOnce); frames.delete(repaint); },
+    get resting() { return resting; },
     get screens() { return screens; },
   };
 }

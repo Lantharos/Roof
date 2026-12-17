@@ -1,7 +1,10 @@
 import './platform/globals.ts';
+import { followPorts } from './desktop/ports.ts';
 import { desktop } from './desktop/host.ts';
 import { ready } from './desktop/state.ts';
 import { ExtensionManager } from './runtime/manager.ts';
 import { serveExtensions } from './service/service.ts';
 
-serveExtensions(new ExtensionManager(desktop, ready.promise));
+const manager = new ExtensionManager(desktop, ready.promise);
+followPorts(manager);
+serveExtensions(manager);

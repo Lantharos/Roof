@@ -72,7 +72,7 @@ pub fn change(key: &str, value: &Value) -> Result<Vec<u8>, String> {
     let name = key.rsplit('/').next().unwrap_or_default();
     let wrong = || format!("{value} doesn't fit {key}");
     let encoded: Variant = match name {
-        "app-lines" => Variant::from(value.as_str().ok_or_else(wrong)?),
+        "placed" | "app-lines" => Variant::from(value.as_str().ok_or_else(wrong)?),
         "screen-effects-off" => Variant::Bool(value.as_bool().ok_or_else(wrong)?),
         "disabled-extensions" => Variant::from(strings(value).ok_or_else(wrong)?),
         "extension-settings" => {

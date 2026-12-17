@@ -1,4 +1,5 @@
-import { DesktopWidgets } from "./extensions/views.tsx";
+import { DesktopWidgets } from "./extensions/widgets/desktop.tsx";
+import { FloatingPopups } from "./extensions/popups/panel.tsx";
 import { followExtensions } from "./extensions/state.ts";
 import { hideLayer, render } from "@lantharos/adler";
 
@@ -42,6 +43,7 @@ hideLayer();
 render(() => (
   <view>
     <DesktopWidgets />
+    <FloatingPopups />
     <Taskbars />
     <Titlebars />
     <Alerts />

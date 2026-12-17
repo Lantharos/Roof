@@ -1,76 +1,98 @@
 import type { Widgets, WidgetSize } from '@luft/extension-api';
 
 import type { ApiContext } from '../../api/v1/core/context.ts';
-import { readKeys, watchDconf } from '../../platform/dconf.ts';
-import { content } from '../controls.ts';
-import { register, refresh, state, watch } from '../state.ts';
-import { spacingFor, UNIT } from './spacing.ts';
-
-const path = '/com/lantharos/kestrel/widgets/placed';
-interface Placement { id: string; kind: string; size: WidgetSize; display: string; row: number; column: number }
-const spans: Record<WidgetSize, [number, number]> = {
-  small: [1, 1], wide: [2, 1], tall: [1, 2], large: [2, 2], 'extra-wide': [4, 1], 'extra-large': [4, 2],
-};
-
-function locate({ display, size, column, row }: Placement) {
-  const screen = state().screens.find(s => s.name === display);
-  if (!screen || !state().active) return;
-  const { margin, gaps, columns, rows } = spacingFor(screen.width, screen.height);
-  const [across, down] = spans[size];
-  if (column < 0 || row < 0 || column + across > columns || row + down > rows) return;
-  const width = Math.round(across * UNIT + (across - 1) * gaps.x);
-  const height = Math.round(down * UNIT + (down - 1) * gaps.y);
-  const left = Math.round(margin + column * (UNIT + gaps.x));
-  const top = Math.round(margin + row * (UNIT + gaps.y));
-  return { output: screen.id, width, height, left, top };
-}
+import { content, menuAction, menuEntries } from '../controls.ts';
+import { register, refresh } from '../state.ts';
+import { board, followBoard, newWidget, placements, save, type Placement } from './board.ts';
 
 export function widgets(context: ApiContext): Widgets {
   return { add(options) {
     const kind = context.manifest.id + '/' + options.key;
     const placed = new Map<string, () => void>();
-    let saved = '';
-    let positions: Placement[] = [];
+    const visible = new Set<string>();
+    const shown = context.scope.guard((value: boolean) => options.onShownChanged?.(value));
+    function show(key: string, value: boolean) {
+      const before = visible.size > 0;
+      if (value) visible.add(key);
+      else visible.delete(key);
+      if (before !== (visible.size > 0)) shown(!before);
+    }
+    function preview(item: Placement) {
+      const screen = board(item.display);
+      const box = screen?.box(item);
+      if (!screen || !box) return { fits: false };
+      return { box, fits: !!screen.free(item), content: sample.render(options.content({ size: item.size, width: box.width, height: box.height })) };
+    }
+    let selected: Placement | undefined;
+    const sample = content(context);
+    const catalog = register(context, 'catalog', () => ({
+      id: kind, name: options.name, sizes: options.sizes,
+      ...(selected && preview(selected)),
+    }), (action, value) => {
+      if (action === 'preview') {
+        const choice = value as { size: WidgetSize; display: string } | null;
+        selected = choice && options.sizes.includes(choice.size) ? newWidget(kind, choice.size, choice.display) : undefined;
+        show('preview', !!selected);
+      } else if (action === 'place' && selected) {
+        const free = board(selected.display)?.free(selected);
+        if (free) save(free);
+      }
+    });
+
     function arrange() {
-      const shown = placed.size > 0;
       const keep = new Set<string>();
-      for (const position of positions) {
-        const box = locate(position);
+      for (const item of placements(kind)) {
+        const { display, size, material } = item;
+        const screen = board(display);
+        if (!screen || !options.sizes.includes(size)) continue;
+        const box = screen.box(item);
         if (!box) continue;
-        const { size } = position;
-        const key = JSON.stringify([position.id, size, box]);
+        const key = JSON.stringify([item.id, size, box, material]);
         keep.add(key);
         if (placed.has(key)) continue;
         const tree = content(context);
         const handle = register(context, 'widget', () => ({
-          name: options.name, box,
-          content: tree.render(options.content({ size, width: box.width, height: box.height })),
-        }), tree.act);
+          name: options.name, box, size, sizes: options.sizes, plain: material === 'plain', menu: menuEntries(options.menu),
+          content: visible.has(key) ? tree.render(options.content({ size, width: box.width, height: box.height })) : { type: 'spacer' },
+        }), (action, value) => {
+          if (action === 'visible') show(key, value === true);
+          else if (action === 'remove') save(item, true);
+          else if (action === 'material') save({ ...item, material: material === 'plain' ? 'glass' : 'plain' });
+          else if (action === 'resize' && options.sizes.includes(value as WidgetSize)) {
+            const next = screen.free({ ...item, size: value as WidgetSize });
+            if (next) save(next);
+          } else if (action === 'move') {
+            const { dx, dy } = value as { dx: number; dy: number };
+            const next = screen.free(item, dx, dy);
+            if (next) save(next);
+          } else if (action.startsWith('menu-')) menuAction(context, options.menu, action);
+          else tree.act(action, value);
+        });
         placed.set(key, handle.dispose);
       }
       for (const [key, remove] of placed) {
         if (keep.has(key)) continue;
         remove();
         placed.delete(key);
+        show(key, false);
       }
-      if (shown !== (placed.size > 0)) options.onShownChanged?.(!shown);
+      if (selected && !board(selected.display)) {
+        selected = undefined;
+        show('preview', false);
+      }
     }
-    function read() {
-      const raw = readKeys<Record<string, string>>([path])[path] ?? '[]';
-      if (raw === saved) return;
-      saved = raw;
-      positions = (JSON.parse(raw) as Placement[]).filter(p => p.kind === kind && options.sizes.includes(p.size));
-      arrange();
-    }
-    const stop = watchDconf(read);
-    const unwatch = watch(arrange);
+    const stop = followBoard(arrange);
     const handle = context.scope.disposable(() => {
       stop();
-      unwatch();
+      catalog.dispose();
       for (const remove of placed.values()) remove();
       placed.clear();
+      if (visible.size) shown(false);
     });
-    read();
-    return { ...handle, refresh, update(changes) { options = { ...options, ...changes }; refresh(); } };
+    return {
+      ...handle,
+      refresh() { if (visible.size) refresh(); },
+      update(changes) { options = { ...options, ...changes }; refresh(); },
+    };
   } };
 }

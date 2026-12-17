@@ -14,6 +14,14 @@ float outline_corner_inset(vec4 rect, float r, float depth) {
 }
 `;
 
+export function samplers(names: readonly string[]) {
+  if (names.length > 8 || names.some(name => !/^[_a-zA-Z]\w*$/.test(name))) throw new Error('Invalid sampler names');
+  return names.map((name, i) => `
+layout(set=0,binding=${4 + i}) uniform texture2D roof_input_${i};
+#define ${name} sampler2D(roof_input_${i}, roof_sampler)
+`).join('');
+}
+
 export function shader(declarations: string, body: string) {
   const constants = new Map([...declarations.matchAll(/#define\s+(\w+)\s+(\d+)\b/g)].map(m => [m[1], Number(m[2])]));
   const slots = new Map<string, { offset: number; count: number }>();
@@ -38,6 +46,7 @@ void main() {
 ${body}
 }
 `;
+  source = source.replace(/\btexture2D\s*\(/g, 'texture(');
   for (const [, type, name] of declarations.matchAll(/uniform\s+(float|vec[234])\s+(\w+)\[/g)) {
     const index = slots.get(name)!.offset / 4;
     const swizzle = type === 'float' ? 'x' : 'xyzw'.slice(0, Number(type[3]));
@@ -45,6 +54,7 @@ ${body}
   }
   return {
     source,
+    offset(name: string) { return slots.get(name)!.offset; },
     buffer() {
       const data = new Array<number>(length * 4).fill(0);
       function uniformArray(name: string, components: number, values: readonly number[]) {

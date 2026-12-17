@@ -5,13 +5,19 @@ import type { ApiContext } from '../api/v1/core/context.ts';
 
 interface State {
   active: boolean;
+  wallpaperVisible: boolean;
+  canType: boolean;
   taskbar: (Surface & TaskbarOutline & { output: string })[];
+  panels: { kind: "quick-settings" | "gust" | "notifications"; width: number; height: number; output: string; radius: number }[];
   element: ElementLayout;
-  apps: { id: string; name: string }[];
+  vertical: string[];
+  barElements: string[];
+  apps: { id: string; name: string; icon: string }[];
   players: Playing[];
   audio?: { monitor?: string | null; output: string; outputs: { name: string; description: string; percent: number; muted: boolean }[] };
   dark: boolean;
   accent: string;
+  wallpaperAccent: string;
   colors: Record<string, string>;
   squareCorners: boolean;
   banners: boolean;
@@ -19,7 +25,7 @@ interface State {
   privacy: string[];
   onBattery: boolean;
   saving: boolean;
-  screens: { name: string; id: number; width: number; height: number; main: boolean; scale: number }[];
+  screens: { name: string; id: number; width: number; height: number; main: boolean; scale: number; work: { x: number; y: number; width: number; height: number } }[];
 }
 
 interface Event {
@@ -31,10 +37,13 @@ interface Event {
 
 type Entry = { render(): object; act(action: string, value: unknown): void };
 const entries = new Map<number, Entry>();
+const automaticActions = new Set(['search', 'close', 'hover', 'visible', 'preview']);
 const listeners = new Set<() => void>();
 let next = 0;
 let scheduled = 0;
 let current: State;
+const artwork = new Set<string>();
+export const playerArtwork = (path: string) => artwork.has(path);
 export const ready = Promise.withResolvers<void>();
 export const state = () => current;
 
@@ -69,7 +78,7 @@ export function register(context: ApiContext, kind: string, render: () => object
   const person = context.fromPerson(act);
   entries.set(control, {
     render: () => ({ control, kind, extension: context.manifest.id, ...context.scope.run(render) }),
-    act: (action, value) => (action === 'search' || action === 'close' || action === 'hover' ? automatic : person)(action, value),
+    act: (action, value) => (automaticActions.has(action) ? automatic : person)(action, value),
   });
   refresh();
   return context.scope.disposable(() => {
@@ -81,6 +90,12 @@ export function register(context: ApiContext, kind: string, render: () => object
 export function event({ state, control, action, value }: Event) {
   if (state) {
     current = state;
+    for (const { cover } of state.players) {
+      if (!cover) continue;
+      artwork.delete(cover);
+      artwork.add(cover);
+    }
+    while (artwork.size > 64) artwork.delete(artwork.values().next().value!);
     ready.resolve();
     for (const listener of [...listeners]) listener();
   }

@@ -6,16 +6,20 @@ import type { ApiContext } from '../../api/v1/core/context.ts';
 import { readKeys, watchDconf, writeKey } from '../../platform/dconf.ts';
 import { sync } from '../../platform/native.ts';
 import { label } from '../accelerators.ts';
-import { register, state } from '../state.ts';
+import { observe, register, state } from '../state.ts';
+import { notifications } from '../notices.ts';
+import { motionEnabled } from '../appearance.ts';
+import { appColor } from './colors.ts';
+import { panelsOn } from './panels.ts';
 import { graphicUpdates, graphicsProgram } from '../visuals.ts';
-import { shader } from './shader.ts';
+import { samplers, shader } from './shader.ts';
 
 const overlay = `
 uniform vec2 outline_size;
 uniform vec4 outline_radii;
 uniform float outline_scale;
 uniform float outline_time;
-uniform float outline_margin;
+uniform vec4 outline_area;
 uniform vec3 outline_app_color;
 float outline_distance(vec2 point) {
   return outline_distance(point, vec4(0.,0.,outline_size), outline_radii);
@@ -41,33 +45,60 @@ float window_inside(vec2 position) {
 }
 `;
 const filter = texture + `
-layout(set=0,binding=2) uniform texture2D roof_previous;
-#define filter_read(input_texture, coordinate) texture(sampler2D(roof_previous, roof_sampler), coordinate)
+#define filter_read(input_texture, coordinate) texture(input_texture, coordinate)
 uniform vec2 filter_size;
 uniform float filter_scale;
 uniform float filter_time;
 uniform float filter_play;
-vec4 filter_scene(vec2 position) { return roof_sample(position); }
+uniform vec4 filter_crop;
+uniform vec4 filter_source;
+vec4 filter_scene(vec2 position) {
+  if (filter_crop.z == 0.) return roof_sample(position);
+  vec2 uv = (position - filter_crop.xy) / filter_crop.zw;
+  if (min(uv.x, uv.y) < 0. || max(uv.x, uv.y) > 1.) return vec4(0.);
+  return roof_sample(filter_source.xy + uv * filter_source.zw);
+}
 `;
 
-function prepare({ kind, declarations, shader: body }: ShaderSource) {
-  const common = kind === 'overlay' ? overlay : kind === 'window' ? windowShader : filter;
+function prepare({ kind, declarations, shader: body }: ShaderSource, stages = 8) {
+  const common = kind === 'overlay' ? overlay : kind === 'window' ? windowShader : filter + samplers(Array.from({ length: stages }, (_, i) => 'cogl_sampler' + (i + 1)));
   const start = kind === 'overlay'
-    ? 'vec2 outline_position = roof_uv * (outline_size + 2.0 * outline_margin) - outline_margin; vec4 outline_color = vec4(0.0);'
+    ? 'vec2 outline_position = outline_area.xy + roof_uv * outline_area.zw; vec4 outline_color = vec4(0.0);'
     : kind === 'window' ? 'vec2 window_uv = roof_uv; vec4 window_color = window_sample(window_uv);'
     : 'vec2 filter_uv = roof_uv; vec4 filter_color = filter_scene(filter_uv);';
-  const color = kind === 'overlay' ? 'outline_color' : kind + '_color';
+  const color = kind === 'filter' ? 'filter_crop.z == 0. ? vec4(filter_color.rgb, 1.0) : vec4(filter_color.rgb * filter_color.a, filter_color.a)' : kind === 'overlay' ? 'outline_color' : 'window_color';
   return shader(common + (declarations ?? ''), start + '\n{\n' + body + '\n}\nroof_out = ' + color + ';');
+}
+
+function cursorWarp({ scope, warps, shownAt }: DesktopFilterOptions) {
+  if (scope !== 'desktop') return warps ? 'Screen' as const : undefined;
+  if (!shownAt) return;
+  const steps = 64;
+  const position = (v: number) => Math.round(Math.max(0, Math.min(1, v)) * 65535);
+  const grid: [number, number][] = [];
+  for (let y = 0; y <= steps; y++) {
+    for (let x = 0; x <= steps; x++) {
+      const [u, v] = shownAt(x / steps, y / steps);
+      if (!Number.isFinite(u) || !Number.isFinite(v)) throw new Error('Invalid cursor position');
+      grid.push([position(u), position(v)]);
+    }
+  }
+  return { Desktop: grid };
 }
 
 const key = '/com/lantharos/kestrel/screen-effects-off';
 const linesKey = '/com/lantharos/kestrel/app-lines';
 const shortcutKey = '/com/lantharos/kestrel/keybindings/screen-effects-off';
 
+const filters: (() => void)[] = [];
+
 export function effects(context: ApiContext): ScreenEffects {
   const { scope } = context;
   const readOff = () => readKeys([key])[key] === true;
+  let motion = motionEnabled();
   let off = readOff();
+  const notices = notifications(context);
+  const turnBackOn = () => void writeKey(key, false);
   let lines: AppLines = 'none';
   const keys = (readKeys([shortcutKey])[shortcutKey] ?? ['<Control><Alt>Escape']) as string[];
   const listeners = new Set<() => void>();
@@ -75,55 +106,96 @@ export function effects(context: ApiContext): ScreenEffects {
   register(context, 'shortcut', () => ({ keys }), () => void writeKey(key, true));
   scope.disposable(watchDconf(() => {
     const value = readOff();
-    if (value === off) return;
-    off = value;
-    writeLines();
+    const enabled = motionEnabled();
+    if (value === off && enabled === motion) return;
+    motion = enabled;
+    if (off !== value) {
+      off = value;
+      writeLines();
+      if (off) {
+        const [title, body, label] = sync<[string, string, string]>('effectsOff');
+        notices.send({ title, body, urgent: true, actions: [{ label, onActivate: turnBackOn }] });
+      }
+    }
     for (const changed of listeners) changed();
   }));
   scope.disposable(() => { if (lines !== 'none') void writeKey(linesKey, 'none'); });
 
   function attach(source: ShaderSource, options: WindowEffectOptions | SurfaceOverlayOptions | DesktopFilterOptions, margin = 0) {
-    const material = prepare(source);
     let problem: ScreenEffectProblem | null = null;
-    let ready = false;
     let play = 0;
-    let until = 0;
+    let started = 0;
+    let duration = 0;
+    const color = ((source.declarations ?? '') + source.shader).includes('_app_color');
+    const pace = typeof options.animated === 'number' ? options.animated : 30;
     let previous = -Infinity;
     const values = new Map<string, number[]>();
     const updates = graphicUpdates(scope.guard(paint));
-    const intermediate = 'passes' in options ? options.passes.slice(0, -1) : [];
-    const pending = new Set<number>();
-    function compile(material: ReturnType<typeof prepare>, index: number) {
-      pending.add(index);
-      return graphicsProgram(context, material.source, error => {
-      if (error) {
-        problem = 'shader';
-        options.onProblem?.(problem, error);
-        console.warn(options.label + ' shader failed: ' + error);
-      } else {
-        pending.delete(index);
-        ready = !pending.size;
-        updates.repaintOnce();
-      }
-      });
+    if ('passes' in options) {
+      filters.at(-1)?.();
+      filters.push(updates.repaintOnce);
     }
-    const stages = intermediate.map((pass, index) => {
-      const stage = prepare({ ...pass, kind: 'filter' });
-      return { stage, divisor: Math.round(1 / (pass.scale ?? 1)), handle: compile(stage, index) };
-    });
-    const program = compile(material, -1);
-    const started = new Map<string, number>();
+    const view = observe(context, s => [s.active, s.saving, 'surfaces' in options ? s.panels : null])(updates.repaintOnce);
+    const resting = () => !motion || updates.resting || state().saving;
+    function stop(reason: ScreenEffectProblem, detail: string) {
+      if (problem) return;
+      problem = reason;
+      updates.pause();
+      current?.dispose();
+      pending?.dispose();
+      current = pending = undefined;
+      const [title, body] = sync<[string, string]>('effectOff', [options.label, context.name, reason === 'slow']);
+      notices.send({ title, body });
+      options.onProblem?.(reason, detail);
+    }
+    function compile(source: ShaderSource, passes?: readonly FilterPass[]) {
+      if (passes && (!passes.length || passes.length > 9)) throw new Error('Invalid number of filter passes');
+      const warp = 'passes' in options ? cursorWarp(options) : undefined;
+      const intermediate = passes?.slice(0, -1) ?? [];
+      const material = prepare(source, intermediate.length);
+      const waiting = new Set<number>();
+      function load(stage: ReturnType<typeof prepare>, index: number) {
+        waiting.add(index);
+        return graphicsProgram(context, stage.source, error => {
+          if (error) {
+            console.warn(options.label + ' shader failed: ' + error);
+            stop('shader', error);
+            return;
+          }
+          waiting.delete(index);
+          if (!waiting.size) updates.repaintOnce();
+        }, () => stop('slow', ''), index === -1 ? warp : undefined);
+      }
+      const stages = intermediate.map((pass, index) => {
+        const stage = prepare({ ...pass, kind: 'filter' }, index);
+        return { stage, divisor: Math.round(1 / (pass.scale ?? 1)), handle: load(stage, index) };
+      });
+      const program = load(material, -1);
+      return {
+        material, stages, program,
+        get ready() { return !waiting.size; },
+        dispose() { program.dispose(); for (const stage of stages) stage.handle.dispose(); },
+      };
+    }
+
+    let current: ReturnType<typeof compile> | undefined;
+    let pending: ReturnType<typeof compile> | undefined = compile(source, 'passes' in options ? options.passes : undefined);
+
     function paint(time: number) {
-      if (!ready || off) {
+      const group = pending?.ready ? pending : current;
+      if (!group || off || !state().active || ('passes' in options && filters.at(-1) !== updates.repaintOnce)) {
         updates.pause();
-        if (ready) program.draw([]);
+        current?.program.draw([]);
         return;
       }
-      if (play) { until = time + play; play = 0; }
-      if (typeof options.animated === 'number' && time - previous < 1 / options.animated) return;
+      const { material, program, stages } = group;
+      if (play) { duration = play; started = time; play = 0; }
+      const moving = !resting();
+      if (!moving || time >= started + duration) duration = 0;
+      if (group === current && moving && (options.animated || duration) && time - previous + 0.0005 < 1 / pace) return;
       previous = time;
+      const progress = duration ? (time - started) / duration : 0;
       const parts: object[] = [];
-      let animate = false;
       for (const screen of updates.screens) {
         if (screen.fullscreen && !options.fullscreen) continue;
         const { width, height, scale, index: display } = screen;
@@ -137,64 +209,95 @@ export function effects(context: ApiContext): ScreenEffects {
           uniform('filter_size', width, height);
           uniform('filter_scale', scale);
           uniform('filter_time', time);
-          uniform('filter_play', Math.max(0, until - time));
+          uniform('filter_play', progress);
           const passes = stages.map(({ stage, divisor, handle }) => {
             const buffer = make(stage);
             buffer.uniform('filter_size', width, height);
             buffer.uniform('filter_scale', scale);
             buffer.uniform('filter_time', time);
+            buffer.uniform('filter_play', progress);
             return { id: handle.id, divisor, data: buffer.data };
           });
-          parts.push({ display, data, passes, captured: options.captured, above: options.scope !== 'desktop', rect: [0, 0, width, height], backdrop: Math.ceil((options.reach ?? 0) * scale) });
+          const bars = options.scope === 'desktop' ? screen.taskbar.map(({ x, y, width, height }) => [x, y, width, height]) : [];
+          parts.push({ display, data, passes, bars, crop: material.offset('filter_crop'), watch: true, captured: options.captured, above: options.scope !== 'desktop', rect: [0, 0, width, height], backdrop: Math.ceil(Math.max(width, height) * Math.min(1, Math.max(0, options.reach ?? 0)) * scale) });
           continue;
         }
-        const subjects = 'match' in options ? screen.windows : screen.taskbar.filter(() => options.surfaces.includes('taskbar'));
+        const subjects = 'match' in options ? screen.windows : panelsOn(screen, options.surfaces);
         for (const subject of subjects) {
           const { id, x, y, width: w, height: h, radii } = subject;
           const target = 'match' in options ? id : undefined;
-          if ('match' in options && !options.match((subject as typeof subject & { info: EffectWindow }).info)) continue;
+          const window = (subject as typeof subject & { info: EffectWindow }).info;
+          if ('match' in options && !options.match(window)) continue;
+          const tint = color && window ? appColor(window, updates.repaintOnce) : [-1, -1, -1];
           const { data, uniform } = make();
+          let transition;
           if (source.kind === 'window') {
             uniform('window_size', w, h);
             uniform('window_frame', 0, 0, 1, 1);
             uniform('window_time', time);
-            uniform('window_app_color', -1, -1, -1);
-            let progress = 1;
+            uniform('window_app_color', ...tint);
             if ('kinds' in options) {
-              const transition = options as WindowTransitionOptions;
-              if (!transition.kinds.includes('open')) continue;
-              if (!started.has(id)) started.set(id, time);
-              progress = (time - started.get(id)!) * 1000 / transition.duration;
-              if (progress >= 1) continue;
-              animate = true;
+              if (!motion) continue;
+              const { kinds, duration } = options as WindowTransitionOptions;
+              transition = { open: kinds.includes('open'), close: kinds.includes('close'), duration, progress: material.offset('window_progress') };
             }
-            uniform('window_progress', progress);
+            uniform('window_progress', 1);
           } else {
             uniform('outline_size', w, h);
             uniform('outline_radii', ...radii);
             uniform('outline_scale', scale);
             uniform('outline_time', time);
-            uniform('outline_margin', margin);
-            uniform('outline_app_color', -1, -1, -1);
+
+            uniform('outline_app_color', ...tint);
           }
-          parts.push({ display, target, data, above: true, replace: source.kind === 'window', rect: [x - margin, y - margin, w + margin * 2, h + margin * 2] });
+          const width = w + 2 * margin, height = h + 2 * margin;
+          const band = 'inset' in options && typeof options.inset === 'number' ? Math.ceil(margin + options.inset + 5) : 0;
+          const areas = band > 0 && Math.min(width, height) > 2 * band ? [
+            [0, 0, width, band], [0, height - band, width, band],
+            [0, band, band, height - 2 * band], [width - band, band, band, height - 2 * band],
+          ] : [[0, 0, width, height]];
+          for (const [dx, dy, sw, sh] of areas) {
+            uniform('outline_area', dx - margin, dy - margin, sw, sh);
+            parts.push({ display, target, data: areas.length > 1 ? data.slice() : data, transition, watch: true, above: true,
+              frame: source.kind === 'window' ? material.offset('window_frame') : undefined,
+              rect: [x - margin + dx, y - margin + dy, sw, sh] });
+          }
         }
       }
-      program.draw(parts);
-      if (!animate && !(parts.length && (options.animated || until > time))) updates.pause();
+      if (group === pending) {
+        program.draw(parts, current?.program.id);
+        current?.dispose();
+        current = pending;
+        pending = undefined;
+      } else program.draw(parts);
+      if (!moving || !parts.length || !(options.animated || duration)) updates.pause();
     }
     listeners.add(updates.repaintOnce);
     return {
       ...scope.disposable(() => {
         listeners.delete(updates.repaintOnce);
+        view.dispose();
+        if ('passes' in options) {
+          filters.splice(filters.indexOf(updates.repaintOnce), 1);
+          filters.at(-1)?.();
+        }
         updates.dispose();
-        program.dispose();
-        for (const stage of stages) stage.handle.dispose();
+        current?.dispose();
+        pending?.dispose();
       }),
       get problem() { return problem; },
-      play(ms: number) { play = ms / 1000; updates.repaintOnce(); },
+      play(ms: number) { if (!resting()) { play = ms / 1000; updates.repaintOnce(); } },
       set(name: string, ...components: number[]) { values.set(name, components); updates.repaintOnce(); },
       refresh: updates.repaintOnce,
+      setCaptured(value: boolean) {
+        if ('passes' in options) { options.captured = value; updates.repaintOnce(); }
+      },
+      setPasses(passes: readonly FilterPass[]) {
+        if (problem) return;
+        const next = compile({ ...passes[passes.length - 1], kind: 'filter' }, passes);
+        pending?.dispose();
+        pending = next;
+      },
     };
   }
 
@@ -210,26 +313,16 @@ export function effects(context: ApiContext): ScreenEffects {
       listeners.add(change);
       return scope.disposable(() => listeners.delete(change));
     },
-    turnBackOn() { return writeKey(key, false); },
-    apps: () => state().apps,
+    turnBackOn,
+    apps: () => state().apps.map(({ id, name }) => ({ id, name })),
     check: source => sync('checkShader', prepare(source).source),
     addWindowOverlay: options => windowEffect(options, 'overlay'),
     addWindowShader: options => windowEffect(options, 'window'),
     addWindowTransition: options => windowEffect(options, 'window'),
     addSurfaceOverlay: options => attach({ ...options, kind: 'overlay' }, options),
     addDesktopFilter(options) {
-      function build(passes: readonly FilterPass[]) {
-        return attach({ ...passes[passes.length - 1], kind: 'filter' }, Object.assign(options, { passes }));
-      }
-      let active = build(options.passes);
-      return {
-        get problem() { return active.problem; },
-        set: (name, ...values) => active.set(name, ...values),
-        play: ms => active.play(ms),
-        setCaptured(value) { options.captured = value; active.refresh(); },
-        setPasses(passes) { active.dispose(); active = build(passes); },
-        dispose: () => active.dispose(),
-      };
+      const passes = options.passes;
+      return attach({ ...passes[passes.length - 1], kind: 'filter' }, { ...options });
     },
     setAppLines(value) { lines = value; writeLines(); },
   };

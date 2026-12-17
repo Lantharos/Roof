@@ -68,6 +68,10 @@ fn main() -> Result<(), Error> {
         );
         let session = zbus::block_on(
             connection::Builder::session()
+                .serve_at(
+                    service::files::PATH,
+                    service::files::FileActions(extensions.clone()),
+                )
                 .serve_at(service::PATH, extensions)
                 .build(),
         )?;

@@ -60,7 +60,7 @@ export function QuickSettings(props: { place: PanelPlace }) {
   };
   const toggleMenu = (id: string) => setExpanded(expanded() === id ? null : id);
   return (
-    <PanelFrame panel={quick} place={props.place} shown={frame} leaving={leaving}>
+    <PanelFrame surface="quick-settings" panel={quick} place={props.place} shown={frame} leaving={leaving}>
       <view
         class="relative flex-col min-h-0"
         onMenu={(x, y) => {

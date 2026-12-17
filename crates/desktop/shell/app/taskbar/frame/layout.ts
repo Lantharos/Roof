@@ -48,8 +48,8 @@ function metricsOf(settings: TaskbarSettings, touch: boolean, style: TaskbarSett
   };
 }
 
-export function taskbarLayout(settings: TaskbarSettings, touch: boolean): TaskbarLayout {
-  const stored = completeArrangement(parseArrangement(settings.arrangement));
+export function taskbarLayout(settings: TaskbarSettings, touch: boolean, extensions: string[]): TaskbarLayout {
+  const stored = completeArrangement(parseArrangement(settings.arrangement), extensions);
   const edge: Edge = touch ? "bottom" : mainEdge(stored);
   const style = touch ? "bar" : settings.style;
   const joined = style !== "separate";

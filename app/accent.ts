@@ -4,6 +4,7 @@ import { palette } from "./palette.ts";
 
 interface Appearance {
   accent: string;
+  wallpaperAccent: string;
   light: Record<string, string>;
   dark: Record<string, string>;
 }

@@ -1,11 +1,11 @@
-import type { Popups, QuickSettings, Taskbar, View, Shortcuts } from '@luft/extension-api';
+import type { ActionItem, Popups, QuickSettings, Taskbar, View, Shortcuts } from '@luft/extension-api';
 import type { ApiContext } from '../api/v1/core/context.ts';
 import { confinedPath, reachableFolders } from '../api/v1/core/confined.ts';
 import { chosenShortcuts } from '../runtime/shortcuts.ts';
+import { resolveIcon as icon } from './icon.ts';
 import { label } from './accelerators.ts';
-import { register, refresh, state } from './state.ts';
-
-const icon = (context: ApiContext, value: string) => value.includes('/') ? confinedPath(reachableFolders(context), value) : value.replace(/-symbolic$/, '');
+import { placePopup, type Placement } from './popup-position.ts';
+import { register, refresh, state, watch, playerArtwork } from './state.ts';
 
 export function quickSettings(context: ApiContext): QuickSettings {
   return { addToggle(options) {
@@ -66,7 +66,7 @@ export function content(context: ApiContext) {
     if (node.type === 'column' || node.type === 'row') data.children = node.children.map((child, i) => encode(child, key + '.' + i));
     if (typeof data.icon === 'string') data.icon = icon(context, data.icon);
     if (node.type === 'image') {
-      const artwork = context.manifest.permissions?.includes('media') && state().players.some(player => player.cover === node.path);
+      const artwork = context.manifest.permissions?.includes('media') && playerArtwork(node.path);
       data.path = artwork ? node.path : confinedPath(reachableFolders(context), node.path);
     }
     for (const [name, value] of Object.entries(data)) {
@@ -83,9 +83,26 @@ export function content(context: ApiContext) {
   };
 }
 
+const anchors = new WeakMap<object, string>();
+
+export function menuEntries(menu: ActionItem[] = []) {
+  return menu.map((entry, index) => {
+    if (entry === 'separator') return { separator: true };
+    const action = 'menu-' + index;
+    return entry === 'settings' ? { settings: true, action } : { label: entry.label, checked: entry.checked, action };
+  });
+}
+
+export function menuAction(context: ApiContext, menu: ActionItem[] | undefined, action: string) {
+  const entry = menu?.[Number(action.slice(5))];
+  if (entry === 'settings') context.openSettings();
+  else if (typeof entry === 'object') entry.onActivate();
+}
+
 export function taskbar(context: ApiContext): Taskbar {
   return {
     addElement(options) {
+      const id = context.manifest.id + '/' + options.key;
       const tree = content(context);
       let expanded = false;
       function expand(inside: boolean) {
@@ -96,50 +113,87 @@ export function taskbar(context: ApiContext): Taskbar {
       }
       const handle = register(context, 'element', () => {
         const view = expanded ? options.expanded! : options.content;
+        const layout = { ...state().element, vertical: state().vertical.includes(id) };
         return {
-          shown: options.shown !== false, label: options.label, expandable: !!options.expanded,
-          content: tree.render(view(state().element)),
+          id, shown: options.shown !== false, label: options.label, expandable: !!options.expanded,
+          menu: menuEntries(options.menu), drops: !!options.onDrop,
+          content: tree.render(view(layout)),
         };
       }, (action, value) => {
         if (action === 'hover') expand(value === true);
         else if (action === 'click') options.onClick?.();
+        else if (action === 'drop') options.onDrop?.(value as string[]);
+        else if (action.startsWith('menu-')) menuAction(context, options.menu, action);
         else tree.act(action, value);
       });
-      return {
-        ...handle, refresh,
-        update(changes) {
+      const element = {
+        dispose: handle.dispose, refresh,
+        update(changes: Partial<typeof options>) {
           options = { ...options, ...changes };
           expand(expanded);
           refresh();
         },
       };
+      anchors.set(element, id);
+      return element;
     },
     addItem(options) {
-      const handle = register(context, 'item', () => ({ label: options.label, icon: icon(context, options.icon) }), () => options.onClick?.());
-      return { ...handle, update(changes) { options = { ...options, ...changes }; refresh(); } };
+      const handle = register(context, 'item', () => ({
+        label: options.label, icon: icon(context, options.icon), menu: menuEntries(options.menu), clickable: !!options.onClick,
+      }), action => action === 'click' ? options.onClick?.() : menuAction(context, options.menu, action));
+      const item = { dispose: handle.dispose, update(changes: Partial<typeof options>) { options = { ...options, ...changes }; refresh(); } };
+      anchors.set(item, 'tray');
+      return item;
     },
   };
 }
 
-
 let closePopup: (() => void) | undefined;
+export function closePanels() { closePopup?.(); }
+
 export function popups(context: ApiContext): Popups {
+  const close = new Set<() => void>();
+  let panels = state().panels;
+  context.scope.disposable(watch(() => {
+    const next = state();
+    if (!next.active) for (const dispose of close) dispose();
+    else if (closePopup && close.has(closePopup) && next.panels.some(panel => !panels.some(old => old.kind === panel.kind))) closePanels();
+    panels = next.panels;
+  }));
   return { open(options) {
-    closePopup?.();
-    let open = true;
+    const closed = options.onClosed && context.scope.guard(options.onClosed);
+    if (!state().active) {
+      closed?.();
+      return { open: false, update() {}, dispose() {} };
+    }
+    const window = options.kind === 'window';
+    if (!window) closePanels();
+    const { anchor, title } = options;
+    const element = typeof anchor === 'object' && anchors.get(anchor);
+    const point = typeof anchor === 'object' && 'x' in anchor ? anchor : null;
+    const position = typeof anchor === 'string' ? anchor : 'pointer';
+    const width = Math.max(200, Math.min(560, Math.round(options.width ?? 340)));
     const tree = content(context);
     let view = options.content;
+    let placement: Placement | undefined;
+    let open = true;
+    const anchored = element && state().barElements.includes(element) ? element : undefined;
+    const cancel = anchored && !window ? null : placePopup(point, at => { placement = at; refresh(); });
     const handle = register(context, 'popup', () => ({
-      title: options.title, width: options.width, content: tree.render(view),
+      title, width, window, anchor: anchored, position, placement,
+      chime: options.chime, content: tree.render(view),
     }), (action, value) => action === 'close' ? popup.dispose() : tree.act(action, value));
     const popup = context.scope.disposable(() => {
       open = false;
-      closePopup = undefined;
+      close.delete(popup.dispose);
+      if (closePopup === popup.dispose) closePopup = undefined;
+      cancel?.();
       handle.dispose();
-      options.onClosed?.();
+      closed?.();
     });
-    closePopup = popup.dispose;
-    return { ...popup, get open() { return open; }, update(value) { view = value; refresh(); } };
+    close.add(popup.dispose);
+    if (!window) closePopup = popup.dispose;
+    return { ...popup, get open() { return open; }, update(value) { if (open) { view = value; refresh(); } } };
   } };
 }
 

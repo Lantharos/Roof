@@ -39,6 +39,8 @@ pub struct Call {
     timeout: Option<f64>,
     #[serde(default)]
     interactive: bool,
+    #[serde(default, rename = "noAutoStart")]
+    no_auto_start: bool,
 }
 
 #[derive(Deserialize)]
@@ -51,7 +53,7 @@ pub struct Watch {
 }
 
 pub struct Buses {
-    executor: Arc<Executor<'static>>,
+    pub(super) executor: Arc<Executor<'static>>,
     connections: HashMap<Bus, Connection>,
     watches: HashMap<u64, Task<()>>,
 }
@@ -128,23 +130,18 @@ async fn send(connection: &Connection, call: Call) -> Result<String, String> {
         .timeout
         .map_or(DEFAULT_TIMEOUT, Duration::from_secs_f64);
     let answered = async {
-        if call.interactive {
+        if call.interactive || call.no_auto_start {
+            let mut flags = MethodFlags::empty();
+            flags.set(MethodFlags::ALLOW_INTERACTIVE_AUTH, call.interactive);
+            flags.set(MethodFlags::NO_AUTO_START, call.no_auto_start);
             let proxy = Proxy::new(connection, call.destination, call.path, call.interface).await?;
             if let Some(body) = body {
                 proxy
-                    .call_with_flags::<_, _, ()>(
-                        call.method,
-                        MethodFlags::ALLOW_INTERACTIVE_AUTH,
-                        &body,
-                    )
+                    .call_with_flags::<_, _, ()>(call.method, flags, &body)
                     .await?;
             } else {
                 proxy
-                    .call_with_flags::<_, _, ()>(
-                        call.method,
-                        MethodFlags::ALLOW_INTERACTIVE_AUTH,
-                        &(),
-                    )
+                    .call_with_flags::<_, _, ()>(call.method, flags, &())
                     .await?;
             }
             return Ok(json!([]));

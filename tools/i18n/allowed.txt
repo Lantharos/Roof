@@ -86,3 +86,4 @@ crates/system/extensions/app/main.ts	Extension discovery is read-only
 crates/system/extensions/src/service.rs	Sandboxed apps cannot {action}
 crates/system/extensions/app/desktop/files.ts	Response
 crates/system/extensions/app/desktop/organizer.ts	Changed
+crates/system/extensions/app/desktop/appearance.ts	Open Runde

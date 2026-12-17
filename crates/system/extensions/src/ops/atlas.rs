@@ -39,6 +39,13 @@ fn animation<'a>(
         .collect()
 }
 fn picture(path: &str, limit: usize) -> Result<Vec<(RgbaImage, f32)>, Error> {
+    let path = std::path::Path::new(path);
+    if path.extension().is_some_and(|extension| extension == "svg") {
+        return Ok(vec![(
+            super::icon::svg(path, CELL).ok_or("invalid SVG")?,
+            0.,
+        )]);
+    }
     let mut limits = Limits::default();
     limits.max_alloc = Some(64 << 20);
     limits.max_image_width = Some(8192);

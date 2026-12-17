@@ -71,6 +71,10 @@ export function Element(props: { name: string; slot: Slot; vertical: boolean }) 
         </Anchored>
       );
     default:
-      return null;
+      return (
+        <Anchored slot={slot} element={props.name}>
+          <Elements slot={slot} vertical={vertical} id={props.name} />
+        </Anchored>
+      );
   }
 }
