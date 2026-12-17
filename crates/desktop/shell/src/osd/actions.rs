@@ -105,7 +105,9 @@ impl Actions {
             "logout" => Job::End(Ending::Logout),
             "reboot" => Job::End(Ending::Restart),
             "shutdown" => Job::End(Ending::PowerOff),
-            "control-center" => return self.launcher.command(&["xdg-open", "kestrel-settings:"]),
+            "control-center" => {
+                return self.launcher.command(&["gio", "open", "kestrel-settings:"]);
+            }
             "play" | "pause" | "stop" | "previous" | "next" | "playback-rewind"
             | "playback-forward" | "playback-repeat" | "playback-random" => {
                 Job::Player(name.trim_start_matches("playback-").to_owned())

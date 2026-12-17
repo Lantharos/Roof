@@ -80,7 +80,7 @@ impl Notices {
             let (id, key): (u32, String) = signal?.body().deserialize()?;
             let ours = self.sent.lock().expect("never poisoned").contains(&id);
             if ours && key == ACTION {
-                let _ = Command::new("xdg-open").arg(SETTINGS).spawn();
+                let _ = Command::new("gio").args(["open", SETTINGS]).spawn();
             }
         }
         Ok(())

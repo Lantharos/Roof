@@ -111,7 +111,8 @@ impl Notices {
     async fn run(&self, action: Action) {
         match action {
             Action::OpenSettings(page) => {
-                let _ = async_process::Command::new("xdg-open")
+                let _ = async_process::Command::new("gio")
+                    .arg("open")
                     .arg(format!("{SETTINGS}{page}"))
                     .spawn();
             }

@@ -91,8 +91,8 @@ async fn tell(states: Receiver<bool>) -> zbus::Result<()> {
             Heard::Locked(now) => locked = now,
             Heard::Restarted => {}
             Heard::Settings => {
-                let _ = Command::new("xdg-open")
-                    .arg("kestrel-settings:security")
+                let _ = Command::new("gio")
+                    .args(["open", "kestrel-settings:security"])
                     .spawn();
                 continue;
             }

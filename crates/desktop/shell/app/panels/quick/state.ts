@@ -80,5 +80,5 @@ export function writeSetting(key: string, value: string) {
 }
 
 export function openSettings(page = "") {
-  spawn("xdg-open", `kestrel-settings:${page}`);
+  spawn("gio", "open", `kestrel-settings:${page}`);
 }
