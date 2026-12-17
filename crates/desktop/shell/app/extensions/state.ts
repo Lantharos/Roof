@@ -39,7 +39,7 @@ export function followExtensions() {
       wallpaperAccent: look.wallpaperAccent,
       squareCorners: !settings.taskbar.roundedCorners,
       banners: settings.showBanners,
-      notices: notices()?.filter(n => n.urgency !== 2).map(({ id, name }) => ({ id, name })) ?? [],
+      notices: notices()?.filter(n => n.enabled && n.urgency !== 2).map(({ id, name }) => ({ id, name })) ?? [],
       privacy: privacy()?.map(item => item.uses).flat() ?? [],
       saving: profiles()?.active === "power-saver",
       onBattery: !!battery()?.present && !battery()?.charging,

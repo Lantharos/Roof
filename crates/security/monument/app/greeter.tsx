@@ -1,4 +1,4 @@
-import { after, createEffect, createSignal, onKey, onScroll, post, quit, render, screen, untrack, type Style } from "@lantharos/adler";
+import { after, createEffect, createMemo, createSignal, onKey, onScroll, post, quit, render, untrack, type Style } from "@lantharos/adler";
 
 import { t } from "../../../../app/i18n/index.ts";
 import { palette } from "../../../../app/palette.ts";
@@ -7,10 +7,11 @@ import { conversation } from "../../../../app/sign-in/conversation.ts";
 import { Field } from "../../../../app/sign-in/field.tsx";
 import { Method } from "../../../../app/sign-in/method.tsx";
 import { Backdrop, Covers } from "./backdrop.tsx";
-import { Clock } from "./clocks/clock.tsx";
-import { layoutFor } from "./clocks/layout.ts";
+import { alignment } from "./faces/look.ts";
+import { Monument } from "./faces/monument.tsx";
+import { createWake } from "./faces/wake.ts";
 import { Controls } from "./controls/controls.tsx";
-import { desktop } from "./feeds.ts";
+import { backdrop, desktop } from "./feeds.ts";
 import { followScreenReader, powerEntries, preferredSession, sessionControl } from "./greeter/choices.tsx";
 import { greeter, remembered, signIn, typed as lookedUp, wake, type Person, type Session } from "./greeter/feeds.ts";
 import { People } from "./greeter/people.tsx";
@@ -24,7 +25,6 @@ const LEAVE_MS = 300;
 followScheme(desktop);
 followScreenReader();
 
-const [awake, setAwake] = createSignal(false);
 const [chosen, setChosen] = createSignal<Person | null | undefined>(undefined);
 const [typed, setTyped] = createSignal<string | null>(null);
 const [typedPerson, setTypedPerson] = createSignal<Person | null>(null);
@@ -32,7 +32,8 @@ const [session, setSession] = createSignal<Session | null>(null);
 const [signedIn, setSignedIn] = createSignal(false);
 const [leaving, setLeaving] = createSignal(false);
 const [powerAsked, setPowerAsked] = createSignal(0);
-const layout = () => layoutFor(screen().height);
+const ready = createMemo(() => !!desktop() && !!backdrop());
+const look = () => desktop()!.lockLook;
 
 const user = () => chosen()?.user ?? typed();
 const asksName = () => chosen() === null && typed() === null;
@@ -45,6 +46,12 @@ const finish = () => {
   post("greeter", { do: "remember", user: name, session: session()?.id ?? "", method: sign.method() });
 };
 const talk = conversation("sign-in", finish, () => ({ user: user() ?? undefined, way: sign.running() ?? "password" }));
+const { progress, awake, wake: wakeUp, sleep: rest, drag } = createWake({
+  woken: () => {
+    if (!asksName() && !sign.running()) sign.begin();
+  },
+  asleep: () => sign.stop(),
+});
 const sign = signing(talk, person, () => awake() && !asksName());
 
 const prompt: Talk = {
@@ -75,10 +82,6 @@ const choose = (picked: Person | null) => {
   else sign.stop();
 };
 
-const wakeUp = () => {
-  setAwake(true);
-  if (!asksName() && !sign.running()) sign.begin();
-};
 const sleep = () => {
   if (typed() !== null && chosen() === null) {
     setTyped(null);
@@ -87,8 +90,7 @@ const sleep = () => {
     sign.stop();
     return;
   }
-  setAwake(false);
-  sign.stop();
+  rest();
 };
 
 createEffect(() => {
@@ -169,23 +171,34 @@ const interfaceStyle = (): Style => ({
 });
 
 render(() => (
-  <view class="w-full h-full relative" onClick={wakeUp}>
+  <view class="w-full h-full relative" onClick={wakeUp} onDrag={drag}>
     <Backdrop />
     <Covers />
     <view style={interfaceStyle}>
       <view class="absolute inset-0 starting:opacity-0 starting:scale-[1.03] delay-[196ms] ease-smooth">
-        <Clock layout={layout} awake={awake} />
-        <Prompt
-          person={shownPerson}
-          conversation={prompt}
-          awake={awake}
-          bottom={() => layout().margin}
-          wake={wakeUp}
-          sleep={sleep}
-          confirmed={finish}
-          entry={SignInEntry}
-          typing={() => asksName() || sign.typing()}
-        />
+        {() =>
+          ready() && (
+            <Monument
+              look={look}
+              ink={() => backdrop()!.clock}
+              format={() => ({ twelveHour: desktop()!.twelveHour, seconds: desktop()!.showSeconds })}
+              progress={progress}
+              signIn={
+                <Prompt
+                  person={shownPerson}
+                  conversation={prompt}
+                  awake={awake}
+                  align={() => alignment(look().places.signIn)}
+                  wake={wakeUp}
+                  sleep={sleep}
+                  confirmed={finish}
+                  entry={SignInEntry}
+                  typing={() => asksName() || sign.typing()}
+                />
+              }
+            />
+          )
+        }
         <People
           people={() => greeter()?.people ?? []}
           others={() => greeter()?.others ?? true}

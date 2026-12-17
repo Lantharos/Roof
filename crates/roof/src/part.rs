@@ -1,5 +1,5 @@
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
 use std::time::{Duration, Instant};
 
@@ -15,9 +15,29 @@ pub(crate) struct Part {
     crashes: Vec<Instant>,
 }
 
+fn command(program: &Path) -> Command {
+    let mut command = Command::new(program);
+    if matches!(
+        program.file_name().and_then(|name| name.to_str()),
+        Some("shell" | "keyboard" | "wallpaper" | "monument" | "ibus")
+    ) {
+        if program.ends_with("shell")
+            && let Some(display) = std::env::var_os("DISPLAY")
+        {
+            command.env("ROOF_X11_DISPLAY", display);
+        }
+        command.env_remove("DISPLAY");
+    }
+    command
+}
+
 impl Part {
     pub(crate) fn start(program: PathBuf, args: &'static [&'static str]) -> io::Result<Self> {
-        let child = Command::new(&program).args(args).spawn()?;
+        let mut start = command(&program);
+        if program.ends_with("shell") {
+            start.env("ROOF_SESSION_START", "1");
+        }
+        let child = start.args(args).spawn()?;
         Ok(Self {
             program,
             args,
@@ -51,7 +71,7 @@ impl Part {
             "roof: {} stopped, so it's starting again",
             self.program.display()
         );
-        let mut command = Command::new(&self.program);
+        let mut command = command(&self.program);
         if self.program.ends_with("roof-extensions") {
             command.env("ROOF_EXTENSIONS_RESTARTED", "1");
         }

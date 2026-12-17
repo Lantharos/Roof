@@ -21,7 +21,7 @@ pub use layouts::LayoutName;
 pub use lock_look::LockLook;
 pub use locking::Locking;
 pub use media_keys::{Binding, CustomShortcut, MediaKeys};
-pub use notices::LockScreenNotice;
+pub use notices::{LockScreenNotice, NotificationPolicy};
 pub use snapshot::Snapshot;
 pub use taskbar::Taskbar;
 pub use uri::to_path;
@@ -63,10 +63,12 @@ const APP_SWITCHER_WORKSPACE: &str = "/com/lantharos/kestrel/app-switcher/curren
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Settings {
     pub wallpaper: Option<PathBuf>,
+    pub wallpaper_focus: Option<(f64, f64)>,
     pub pinned: Vec<String>,
     pub start: String,
     pub web_engine: String,
     pub twelve_hour: bool,
+    pub orientation_locked: bool,
     pub natural_scroll: bool,
     pub show_seconds: bool,
     pub dark: bool,
@@ -149,10 +151,20 @@ impl Watcher {
         let chosen = xkb(INPUT_SOURCES);
         Settings {
             wallpaper,
+            wallpaper_focus: table
+                .get::<(f64, f64)>(if dark {
+                    "/com/lantharos/kestrel/wallpaper-focus-dark"
+                } else {
+                    "/com/lantharos/kestrel/wallpaper-focus"
+                })
+                .ok(),
             pinned: table.get::<Vec<String>>(PINNED).unwrap_or_default(),
             start: string(START).unwrap_or_else(|| DEFAULT_START.into()),
             web_engine: string(WEB_ENGINE).unwrap_or_else(|| "duckduckgo".into()),
             twelve_hour: string(CLOCK_FORMAT).as_deref() == Some("12h"),
+            orientation_locked: table
+                .get::<bool>("/com/lantharos/kestrel/touchscreen/orientation-lock")
+                .unwrap_or(false),
             natural_scroll: table.get::<bool>(NATURAL_SCROLL).unwrap_or(true),
             show_seconds: table.get::<bool>(CLOCK_SECONDS).unwrap_or(false),
             dark,
@@ -211,9 +223,11 @@ impl Settings {
         let dark = defaults::text(COLOR_SCHEME).as_deref() == Some("prefer-dark");
         Self {
             dark,
+            wallpaper_focus: None,
             wallpaper: defaults::text(if dark { PICTURE_DARK } else { PICTURE })
                 .and_then(|picture| uri::to_path(&picture)),
             tiling_mode: "off".into(),
+            orientation_locked: false,
             natural_scroll: true,
             show_banners: true,
             tiles_removed: default_removed(),

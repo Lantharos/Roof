@@ -18,7 +18,7 @@ const [emojiOpen, setEmojiOpen] = createSignal(false);
 const [shown, setShown] = createSignal(false);
 let stopHiding: (() => void) | null = null;
 
-const active = createMemo(() => !!field()?.active);
+const active = createMemo(() => field()?.active && !field()?.hidden);
 
 const wanted = createMemo(() => active() && !dismissed() && (!!touch() || !!desktop()?.screenKeyboard));
 

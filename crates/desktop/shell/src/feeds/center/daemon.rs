@@ -105,6 +105,9 @@ impl Notifications {
                 sender, app_name, &app_icon, summary, &body, &actions, &hints,
             )
         };
+        if hints.contains_key("desktop-entry") && !entry.app.contains('/') {
+            let _ = self.commands.send(Command::Register(entry.app.clone()));
+        }
         let mut store = self.store.lock().expect("never poisoned");
         let id = store.put(replaces_id, entry);
         self.publish(&store);
@@ -192,8 +195,13 @@ fn entry(
             }
             file.starts_with('/').then_some(file)
         });
-    let (sound, fallback_sound) =
-        super::sound::select(&app, urgency, flag("suppress-sound"), requested);
+    let policy = settings::Snapshot::current().notification_policy(&app);
+    let (sound, fallback_sound) = super::sound::select(
+        policy.sound.as_deref(),
+        urgency,
+        flag("suppress-sound"),
+        requested,
+    );
     Entry {
         app,
         name: app_name,
@@ -208,6 +216,7 @@ fn entry(
         urgency,
         sound,
         fallback_sound,
+        policy,
         pid: None,
         resident: flag("resident"),
         transient: flag("transient"),

@@ -138,13 +138,19 @@ function Lock() {
       {Choices("lock-screen-date", ["above", "below"], "above", ["home-above", "home-below"])}
       {Choices("lock-screen-clock-place", ["top-center", "middle-center", "bottom-center"], "top-center", ["home-top", "home-middle", "home-bottom"])}
     </view>
+    <view class="items-center gap-3">
+      <view class="text-[13px] font-medium">{t("home-sign-in")}</view>
+      {Choices("lock-screen-sign-in-place", ["bottom-start", "bottom-center", "bottom-end"], "bottom-center", ["home-left", "home-centre", "home-right"])}
+      {() => pref("lock-screen-material", "frosted") !== "clear" &&
+        Choices("lock-screen-transition", ["fade", "slide"], "fade", ["home-fade", "home-slide"])}
+    </view>
   </>;
 }
 
 export function Customise() {
   const id = createMemo(() => display()!.id);
   return <layer class="w-full h-full items-center justify-center" place={() => ({
-    output: id(), level: "top", width: 680, height: 260, exclusiveZone: 0, anchor: ["bottom"],
+    output: id(), level: "top", width: 680, height: section() === "lock" ? 306 : 260, exclusiveZone: 0, anchor: ["bottom"],
     keyboard: "exclusive", margin: [0, 0, 16, 0],
   })} onKey={key => {
     if (key.key === "Escape") change("cancel");

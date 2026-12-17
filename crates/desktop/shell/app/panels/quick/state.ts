@@ -3,7 +3,7 @@ import { feed, post, spawn } from "@lantharos/adler";
 export interface Network {
   ssid: string;
   strength: number;
-  secured: boolean;
+  enterprise: boolean;
   path: string;
   active: boolean;
 }
@@ -64,6 +64,9 @@ export interface Audio {
   inputs: Sink[];
 }
 
+export const radios = feed<boolean>("radios");
+export const accelerometer = feed<boolean>("accelerometer");
+export const brightness = feed<{ level: number | null; displays: { output: string; level: number }[] }>("brightness");
 export const wifi = feed<Wifi>("wifi");
 export const bluez = feed<Bluez>("bluez");
 export const profiles = feed<Profiles>("profiles");

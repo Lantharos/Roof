@@ -11,5 +11,5 @@ pub mod outbox;
 pub use accessibility::AccessibilityFeed;
 pub use account::Account;
 pub use desktop::DesktopFeed;
-pub use locale::LocaleFeed;
+pub use locale::{LocaleFeed, app_display};
 pub use notifier::Notifier;

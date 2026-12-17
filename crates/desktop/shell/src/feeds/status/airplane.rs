@@ -36,6 +36,7 @@ fn follow(notifier: &Notifier) -> std::io::Result<()> {
             blocked.insert(index, event[6] != 0);
         }
         let airplane = !blocked.is_empty() && blocked.values().all(|&soft| soft);
+        notifier.publish("radios", (!blocked.is_empty()).to_string());
         notifier.publish("airplane", airplane.to_string());
     }
 }

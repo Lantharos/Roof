@@ -159,7 +159,11 @@ impl Notifications {
 }
 
 fn open(file: &Path) {
-    if let Ok(mut opener) = Command::new("xdg-open").arg(file).spawn() {
+    if let Ok(mut opener) = Command::new("xdg-open")
+        .envs(::feeds::app_display())
+        .arg(file)
+        .spawn()
+    {
         std::thread::spawn(move || opener.wait());
     }
 }

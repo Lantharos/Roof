@@ -15,8 +15,9 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 
 use adler::{Feed, Update};
+use futures_lite::StreamExt;
 use serde_json::Value;
-use zbus::Connection;
+use zbus::{Connection, Proxy};
 
 pub(crate) use sharing::Sharing;
 
@@ -32,8 +33,8 @@ enum Command {
     Seen(Vec<u32>),
     Changed,
     Expire(u32),
-    Invoke(u32, String),
-    Activate(u32),
+    Register(String),
+    Invoke(u32, String, Option<String>),
     Reply(u32, String),
     Media(String, &'static str),
 }
@@ -100,12 +101,20 @@ impl Feed for Center {
         self.notifier.drain(&self.woken)
     }
 
-    fn receive(&mut self, topic: &str, json: &str) -> bool {
+    fn receive_with_activation(
+        &mut self,
+        topic: &str,
+        json: &str,
+        token: &mut dyn FnMut() -> Option<String>,
+    ) -> bool {
+        if topic != "notifications" && topic != "media" {
+            return false;
+        }
         let Ok(request) = serde_json::from_str::<Value>(json) else {
             return false;
         };
         let command = match topic {
-            "notifications" => notification_command(&request),
+            "notifications" => notification_command(&request, token),
             "media" => media_command(&request),
             _ => None,
         };
@@ -113,7 +122,10 @@ impl Feed for Center {
     }
 }
 
-fn notification_command(request: &Value) -> Option<Command> {
+fn notification_command(
+    request: &Value,
+    token: &mut dyn FnMut() -> Option<String>,
+) -> Option<Command> {
     let id = request["id"].as_u64().unwrap_or_default() as u32;
     let text = |key: &str| request[key].as_str().unwrap_or_default().to_owned();
     Some(match request["action"].as_str()? {
@@ -132,8 +144,7 @@ fn notification_command(request: &Value) -> Option<Command> {
                 .collect(),
         ),
         "expire" => Command::Expire(id),
-        "invoke" => Command::Invoke(id, text("key")),
-        "activate" => Command::Activate(id),
+        "invoke" => Command::Invoke(id, text("key"), token()),
         "reply" => Command::Reply(id, text("text")),
         _ => return None,
     })
@@ -162,19 +173,49 @@ async fn serve(
         .await?;
     connection.object_server().at(LOCK_PATH, lock).await?;
     connection.request_name(NAME).await?;
+    let driver = notifications.clone();
     let worker = connection.clone();
     thread::Builder::new()
         .name("roof-notification-commands".into())
         .spawn(move || {
             for command in commands {
-                zbus::block_on(run(&worker, &notifications, command));
+                zbus::block_on(run(&worker, &driver, command));
             }
         })?;
-    std::future::pending().await
+    let dconf = Proxy::new(
+        &connection,
+        "ca.desrt.dconf",
+        "/ca/desrt/dconf/Writer/user",
+        "ca.desrt.dconf.Writer",
+    )
+    .await?;
+    let mut changes = dconf.receive_signal("Notify").await?;
+    while let Some(change) = changes.next().await {
+        let body = change.body();
+        let (path, _, _) = body.deserialize::<(&str, Vec<&str>, &str)>()?;
+        if !settings::NotificationPolicy::affected_by(path) {
+            continue;
+        }
+        let mut store = notifications.store.lock().expect("never poisoned");
+        if store.refresh_policies() {
+            notifications.publish(&store);
+        }
+    }
+    Ok(())
 }
 
 async fn run(connection: &Connection, notifications: &Notifications, command: Command) {
-    let (id, signalled) = match command {
+    let (id, name, value, token) = match command {
+        Command::Register(app) => {
+            let changes = settings::Snapshot::current().remember_notifier(&app);
+            if !changes.is_empty()
+                && adler_apps::find_app(&app).is_some()
+                && let Err(error) = settings::change(connection, &changes).await
+            {
+                eprintln!("roof: remembering notification settings for {app}: {error}");
+            }
+            return;
+        }
         Command::Dismiss(ids) => {
             for id in ids {
                 notifications.close(connection, id, Closed::Dismissed).await;
@@ -195,24 +236,23 @@ async fn run(connection: &Connection, notifications: &Notifications, command: Co
         Command::Changed => return announce(connection).await,
         Command::Expire(id) => return notifications.close(connection, id, Closed::Expired).await,
         Command::Media(bus, method) => return media::control(connection, &bus, method).await,
-        Command::Invoke(id, key) => (id, Some(("ActionInvoked", key))),
-        Command::Activate(id) => (id, Some(("ActionInvoked", "default".to_owned()))),
-        Command::Reply(id, text) => (id, Some(("NotificationReplied", text))),
+        Command::Invoke(id, key, token) => (id, "ActionInvoked", key, token),
+        Command::Reply(id, text) => (id, "NotificationReplied", text, None),
     };
     let found = notifications
         .store
         .lock()
         .expect("never poisoned")
         .get(id)
-        .map(|entry| (entry.sender.clone(), entry.resident, entry.activatable));
-    let Some((sender, resident, activatable)) = found else {
+        .filter(|entry| entry.policy.enabled)
+        .map(|entry| (entry.sender.clone(), entry.resident));
+    let Some((sender, resident)) = found else {
         return;
     };
-    if let Some((name, value)) = signalled
-        && (name != "ActionInvoked" || value != "default" || activatable)
-    {
-        signal(connection, &sender, name, &(id, value)).await;
+    if let Some(token) = token {
+        signal(connection, &sender, "ActivationToken", &(id, token)).await;
     }
+    signal(connection, &sender, name, &(id, value)).await;
     if !resident {
         notifications.close(connection, id, Closed::Dismissed).await;
     }

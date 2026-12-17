@@ -173,7 +173,15 @@ export interface Loupe {
   color: string;
 }
 
+export interface WifiPrompt {
+  kind: "wifi";
+  network: string;
+  method: string;
+  rejected: boolean;
+}
+
 export type Prompt =
+  | WifiPrompt
   | ShortcutsPrompt
   | BindShortcutsPrompt
   | RecordShortcutsPrompt

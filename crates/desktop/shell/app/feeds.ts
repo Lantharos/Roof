@@ -18,6 +18,7 @@ export interface Desktop {
   wallpaper: string | null;
   start: StartLayout | null;
   webEngine: string;
+  orientationLocked: boolean;
   naturalScroll: boolean;
   twelveHour: boolean;
   dark: boolean;
@@ -76,6 +77,7 @@ export interface Keys {
   cycleWindowsBackward: string[];
   cycleGroup: string[];
   cycleGroupBackward: string[];
+  switchMonitor: string[];
   switchPanels: string[];
   switchPanelsBackward: string[];
 }

@@ -91,3 +91,6 @@ quick-settings-connected = Connected
 quick-settings-disconnected = Disconnected
 # Why the computer is kept from sleeping, shown in power settings
 quick-settings-awake-reason = Keep awake
+airplane-mode-title = Airplane mode
+auto-rotate-title = Auto-rotate
+quick-settings-screenshot = Screenshot

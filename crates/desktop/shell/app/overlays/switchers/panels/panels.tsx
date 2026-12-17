@@ -1,10 +1,10 @@
-import { after, controlToplevel, createEffect, createMemo, createSignal, For, onCleanup, onKey, onModifiers, shortcut, symbol, tw, untrack, type LayerPlace } from "@lantharos/adler";
+import { after, controlToplevel, createEffect, createMemo, createSignal, feed, For, onCleanup, onKey, onModifiers, post, shortcut, symbol, tw, untrack, type LayerPlace } from "@lantharos/adler";
 
 import { hasModifiers, holdsAny, modifiersOf } from "../../../../../../../app/held.ts";
 import { t } from "../../../../../../../app/i18n/index.ts";
 import { palette } from "../../../../../../../app/palette.ts";
 import { desktop } from "../../../feeds.ts";
-import { focusFirst } from "../../../taskbar/keyboard/focus.ts";
+import { focusedEntry, focusFirst, leaveFocus } from "../../../taskbar/keyboard/focus.ts";
 import { primaryOutput } from "../../../taskbar/frame/screens.ts";
 import { switchableWindows } from "../switchable.ts";
 
@@ -25,7 +25,10 @@ const box = tw("flex gap-1 p-2 rounded-[22px] glass bg-glass-deep border border-
 
 const PLACE: LayerPlace = { level: "overlay", anchor: ["left", "right"], width: 0, height: HEIGHT, keyboard: "exclusive" };
 
-const [open, setOpen] = createSignal(false);
+type Mode = "panels" | "displays";
+type DisplayChoice = "mirror" | "join" | "external-only" | "built-in-only";
+const monitors = feed<{ serial: number; choices: DisplayChoice[]; current: DisplayChoice }>("monitors");
+const [open, setOpen] = createSignal<Mode | null>(null);
 const [visible, setVisible] = createSignal(false);
 const [selected, setSelected] = createSignal(0);
 let mask = modifiersOf("");
@@ -34,7 +37,7 @@ const timers = { show: () => {}, noModifiers: () => {} };
 function close() {
   timers.show();
   timers.noModifiers();
-  setOpen(false);
+  setOpen(null);
   setVisible(false);
 }
 
@@ -50,6 +53,7 @@ function panels(): Panel[] {
       label: t("ctrl-alt-tab-windows"),
       icon: "focus-windows",
       focus: () => {
+        leaveFocus();
         const window = switchableWindows(false)[0];
         if (window) controlToplevel(window.id, "activate");
       },
@@ -66,23 +70,47 @@ function panels(): Panel[] {
   ];
 }
 
+function displays(): Panel[] {
+  const state = monitors();
+  if (!state) return [];
+  const labels = {
+    mirror: t("switch-monitor-mirror"),
+    join: t("switch-monitor-join"),
+    "external-only": t("switch-monitor-external-only"),
+    "built-in-only": t("switch-monitor-built-in-only"),
+  };
+  return state.choices.map((choice) => ({
+    key: choice,
+    label: labels[choice],
+    icon: `shell-display-${choice === "join" ? "extend-all" : choice}`,
+    focus: () => post("switch-monitor", { serial: state.serial, choice }),
+  }));
+}
+
+const listed = createMemo(() => open() === "displays" ? displays() : panels());
+
 function move(step: number) {
-  const count = panels().length;
+  const count = listed().length;
   setSelected((selected() + step + count) % count);
   waitWithoutModifiers();
 }
 
 function finish() {
-  const panel = panels()[selected()];
+  const panel = listed()[selected()];
   close();
   panel?.focus();
 }
 
-function start(step: number, accelerator: string) {
-  if (open()) return move(step);
-  setSelected(step > 0 ? 0 : panels().length - 1);
+function start(mode: Mode, step: number, accelerator: string) {
+  if (open() === mode) return move(step);
+  const items = mode === "displays" ? displays() : panels();
+  if (!items.length) return;
+  if (open()) close();
+  const active = mode === "displays" ? monitors()?.current : focusedEntry() ? "taskbar" : "windows";
+  const current = items.findIndex((panel) => panel.key === active);
+  setSelected((current + step + items.length) % items.length);
   mask = modifiersOf(accelerator);
-  setOpen(true);
+  setOpen(mode);
   waitWithoutModifiers();
   timers.show = after(POPUP_DELAY_MS, () => setVisible(true));
 }
@@ -98,17 +126,20 @@ export function followPanelSwitcher() {
     else if (key.key === "Escape") close();
     else if (key.key === "Return") finish();
   });
-  const keys = createMemo(() => JSON.stringify([desktop()?.keys.switchPanels ?? [], desktop()?.keys.switchPanelsBackward ?? []]));
   createEffect(() => {
-    const [forward, backward] = JSON.parse(keys()) as [string[], string[]];
-    for (const [accelerators, step] of [[forward, 1], [backward, -1]] as const) {
-      for (const accelerator of accelerators) onCleanup(shortcut(accelerator, { pressed: () => start(step, accelerator) }));
+    monitors();
+    if (untrack(open) === "displays") close();
+  });
+  const keys = createMemo(() => JSON.stringify([desktop()?.keys.switchPanels ?? [], desktop()?.keys.switchPanelsBackward ?? [], desktop()?.keys.switchMonitor ?? []]));
+  createEffect(() => {
+    const [forward, backward, monitor] = JSON.parse(keys()) as [string[], string[], string[]];
+    for (const [accelerators, mode, step] of [[forward, "panels", 1], [backward, "panels", -1], [monitor, "displays", 1]] as const) {
+      for (const accelerator of accelerators) onCleanup(shortcut(accelerator, { pressed: () => start(mode, step, accelerator) }));
     }
   });
 }
 
 export function PanelSwitcher() {
-  const listed = createMemo(panels);
   return () =>
     open() && (
       <layer class="w-full h-full items-center justify-center" place={PLACE}>

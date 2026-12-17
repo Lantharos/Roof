@@ -49,7 +49,7 @@ impl Actions {
     ) -> Result<Self, adler::Error> {
         let launcher = Launcher::new(outbox.clone());
         let system = system::start(osd.clone(), launcher.clone(), sound.clone())?;
-        let brightness = brightness::start(osd.clone())?;
+        let brightness = brightness::start(osd.clone(), outbox)?;
         let (dimming, dimming_screens) = (system.clone(), brightness.clone());
         idle::follow(move |dimmed| {
             fader.idle(dimmed);
@@ -203,6 +203,15 @@ impl Feed for Actions {
                     Some(name) => self.press(name, output),
                     None => return false,
                 }
+            }
+            "brightness" => {
+                let Some(level) = value["level"].as_f64() else {
+                    return false;
+                };
+                self.brightness(
+                    Step::Set(level),
+                    value["output"].as_str().map(str::to_owned),
+                );
             }
             "lockKeys" => self.lock_keys(value),
             "displays" => {

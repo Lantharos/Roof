@@ -34,6 +34,11 @@ impl Prompt {
             }),
             "dialog" => serde_json::from_str(&args.next()?).ok()?,
             "headset" => json!({ "kind": "headset", "choices": args.collect::<Vec<_>>() }),
+            "wifi" => {
+                let mut first = String::new();
+                std::io::stdin().lock().read_line(&mut first).ok()?;
+                serde_json::from_str(&first).ok()?
+            }
             "keyring" => {
                 let mut first = String::new();
                 std::io::stdin().lock().read_line(&mut first).ok()?;

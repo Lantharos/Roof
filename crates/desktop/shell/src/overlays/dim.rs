@@ -40,6 +40,20 @@ impl Fader {
 impl Dim {
     pub(crate) fn start() -> Result<Self, adler::Error> {
         let (outbox, inbox) = outbox::channel()?;
+        if std::env::var_os("ROOF_SESSION_START").is_some() {
+            let snapshot = settings::Snapshot::current();
+            if snapshot
+                .text("/com/lantharos/kestrel/lock-screen-transition")
+                .as_deref()
+                == Some("slide")
+                && snapshot
+                    .text("/com/lantharos/kestrel/lock-screen-material")
+                    .as_deref()
+                    != Some("clear")
+            {
+                outbox.send("uncover", true.to_string());
+            }
+        }
         let fader = Fader(outbox);
         let following = fader.clone();
         thread::Builder::new()

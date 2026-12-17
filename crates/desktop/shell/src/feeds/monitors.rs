@@ -1,0 +1,353 @@
+use std::os::fd::{AsFd, BorrowedFd};
+
+use adler::{Feed, Update};
+use serde_json::{Value, json};
+use wayland_client::globals::{GlobalListContents, registry_queue_init};
+use wayland_client::protocol::{wl_output::Transform, wl_registry::WlRegistry};
+use wayland_client::{
+    Connection, Dispatch, EventQueue, QueueHandle, WEnum, delegate_noop, event_created_child,
+};
+use wayland_protocols_wlr::output_management::v1::client::{
+    zwlr_output_configuration_head_v1::ZwlrOutputConfigurationHeadV1,
+    zwlr_output_configuration_v1::{self as config, ZwlrOutputConfigurationV1 as Configuration},
+    zwlr_output_head_v1::{self as head, ZwlrOutputHeadV1 as Display},
+    zwlr_output_manager_v1::{self as manager, ZwlrOutputManagerV1 as Manager},
+    zwlr_output_mode_v1::{self as mode, ZwlrOutputModeV1 as Resolution},
+};
+
+pub(crate) struct Monitors {
+    connection: Connection,
+    queue: EventQueue<Layout>,
+    manager: Manager,
+    layout: Layout,
+}
+
+#[derive(Default)]
+struct Layout {
+    heads: Vec<Head>,
+    serial: u32,
+    changed: bool,
+}
+
+struct Head {
+    display: Display,
+    built_in: bool,
+    enabled: bool,
+    position: (i32, i32),
+    scale: f64,
+    transform: Transform,
+    modes: Vec<Mode>,
+    current: Option<Resolution>,
+}
+
+struct Mode {
+    resolution: Resolution,
+    size: (i32, i32),
+    refresh: i32,
+    preferred: bool,
+}
+
+impl Head {
+    fn mode(&self, mirror: Option<(i32, i32)>, leaving_mirror: bool) -> Option<&Mode> {
+        self.modes
+            .iter()
+            .filter(|mode| mirror.is_none_or(|size| mode.size == size))
+            .max_by_key(|mode| {
+                (
+                    !leaving_mirror && self.current.as_ref() == Some(&mode.resolution),
+                    mode.preferred,
+                    mode.refresh,
+                )
+            })
+    }
+}
+
+impl Layout {
+    fn common_size(&self) -> Option<(i32, i32)> {
+        self.heads
+            .first()?
+            .modes
+            .iter()
+            .map(|mode| mode.size)
+            .filter(|size| {
+                self.heads
+                    .iter()
+                    .skip(1)
+                    .all(|head| head.modes.iter().any(|mode| mode.size == *size))
+            })
+            .max_by_key(|(w, h)| w * h)
+    }
+
+    fn current(&self) -> &'static str {
+        let mut active = self.heads.iter().filter(|head| head.enabled);
+        if active.clone().all(|head| head.built_in) {
+            return "built-in-only";
+        }
+        if self.heads.iter().any(|head| head.built_in) && active.clone().all(|head| !head.built_in)
+        {
+            return "external-only";
+        }
+        if let Some(first) = active.next()
+            && active.clone().next().is_some()
+            && active.all(|head| head.position == first.position)
+        {
+            return "mirror";
+        }
+        "join"
+    }
+
+    fn choices(&self) -> Vec<&'static str> {
+        let mut modes = Vec::new();
+        if self.heads.len() > 1 {
+            if self.common_size().is_some() {
+                modes.push("mirror")
+            }
+            modes.push("join");
+            if self.heads.iter().any(|head| head.built_in)
+                && self.heads.iter().any(|head| !head.built_in)
+            {
+                modes.extend(["external-only", "built-in-only"]);
+            }
+        }
+        modes
+    }
+}
+
+impl Monitors {
+    pub(crate) fn connect() -> Result<Self, adler::Error> {
+        let connection = Connection::connect_to_env()?;
+        let (globals, queue) = registry_queue_init::<Layout>(&connection)?;
+        let manager = globals.bind(&queue.handle(), 4..=4, ())?;
+        connection.flush()?;
+        Ok(Self {
+            connection,
+            queue,
+            manager,
+            layout: Layout::default(),
+        })
+    }
+
+    fn switch(&self, choice: &str) {
+        let layout = &self.layout;
+        let mirror = if choice == "mirror" {
+            layout.common_size()
+        } else {
+            None
+        };
+        let leaving_mirror = layout.current() == "mirror";
+        let qh = self.queue.handle();
+        let config = self.manager.create_configuration(layout.serial, &qh, ());
+        let mut left = 0;
+        let shared_scale = layout
+            .heads
+            .iter()
+            .filter(|head| head.enabled)
+            .map(|head| head.scale)
+            .reduce(f64::min)
+            .unwrap_or(1.);
+        for head in &layout.heads {
+            if (choice == "external-only" && head.built_in)
+                || (choice == "built-in-only" && !head.built_in)
+            {
+                config.disable_head(&head.display);
+                continue;
+            }
+            let Some(mode) = head.mode(mirror, leaving_mirror) else {
+                config.destroy();
+                return;
+            };
+            let enabled = config.enable_head(&head.display, &qh, ());
+            enabled.set_mode(&mode.resolution);
+            enabled.set_position(left, 0);
+            if mirror.is_some() {
+                enabled.set_scale(shared_scale);
+                enabled.set_transform(Transform::Normal);
+            } else {
+                let width = match head.transform {
+                    Transform::_90
+                    | Transform::_270
+                    | Transform::Flipped90
+                    | Transform::Flipped270 => mode.size.1,
+                    _ => mode.size.0,
+                };
+                left += (f64::from(width) / head.scale).round() as i32;
+                enabled.set_scale(head.scale);
+            }
+        }
+        config.apply();
+        let _ = self.connection.flush();
+    }
+}
+
+impl Feed for Monitors {
+    fn fd(&self) -> Option<BorrowedFd<'_>> {
+        Some(self.connection.as_fd())
+    }
+
+    fn read(&mut self) -> Vec<Update> {
+        if let Some(guard) = self.queue.prepare_read() {
+            let _ = guard.read();
+        }
+        let _ = self.queue.dispatch_pending(&mut self.layout);
+        let _ = self.connection.flush();
+        if !std::mem::take(&mut self.layout.changed) {
+            return Vec::new();
+        }
+        vec![Update {
+            topic: "monitors",
+            json: json!({ "serial": self.layout.serial, "choices": self.layout.choices(), "current": self.layout.current() }).to_string(),
+        }]
+    }
+
+    fn receive(&mut self, topic: &str, json: &str) -> bool {
+        if topic != "switch-monitor" {
+            return false;
+        }
+        if let Ok(request) = serde_json::from_str::<Value>(json)
+            && request["serial"] == self.layout.serial
+            && let Some(choice) = request["choice"].as_str()
+            && self.layout.choices().contains(&choice)
+        {
+            self.switch(choice);
+        }
+        true
+    }
+}
+
+impl Dispatch<Manager, ()> for Layout {
+    event_created_child!(Layout, Manager, [manager::EVT_HEAD_OPCODE => (Display, ())]);
+
+    fn event(
+        layout: &mut Self,
+        _: &Manager,
+        event: manager::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        match event {
+            manager::Event::Head { head } => layout.heads.push(Head {
+                display: head,
+                built_in: false,
+                enabled: false,
+                position: (0, 0),
+                scale: 1.,
+                transform: Transform::Normal,
+                modes: Vec::new(),
+                current: None,
+            }),
+            manager::Event::Done { serial } => {
+                layout.serial = serial;
+                layout.changed = true;
+            }
+            _ => {}
+        }
+    }
+}
+
+impl Dispatch<Display, ()> for Layout {
+    event_created_child!(Layout, Display, [head::EVT_MODE_OPCODE => (Resolution, ())]);
+
+    fn event(
+        layout: &mut Self,
+        display: &Display,
+        event: head::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        let Some(head) = layout
+            .heads
+            .iter_mut()
+            .find(|head| head.display == *display)
+        else {
+            return;
+        };
+        match event {
+            head::Event::Name { name } => {
+                head.built_in = ["eDP", "LVDS", "DSI"]
+                    .iter()
+                    .any(|prefix| name.starts_with(prefix))
+            }
+            head::Event::Mode { mode } => head.modes.push(Mode {
+                resolution: mode,
+                size: (0, 0),
+                refresh: 0,
+                preferred: false,
+            }),
+            head::Event::Enabled { enabled } => head.enabled = enabled != 0,
+            head::Event::Position { x, y } => head.position = (x, y),
+            head::Event::Transform {
+                transform: WEnum::Value(transform),
+            } => head.transform = transform,
+            head::Event::Scale { scale } => head.scale = scale,
+            head::Event::CurrentMode { mode } => head.current = Some(mode),
+            head::Event::Finished => {
+                layout.heads.retain(|head| head.display != *display);
+                display.release();
+            }
+            _ => {}
+        }
+    }
+}
+
+impl Dispatch<Resolution, ()> for Layout {
+    fn event(
+        layout: &mut Self,
+        resolution: &Resolution,
+        event: mode::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        let Some(mode) = layout
+            .heads
+            .iter_mut()
+            .flat_map(|head| &mut head.modes)
+            .find(|mode| mode.resolution == *resolution)
+        else {
+            return;
+        };
+        match event {
+            mode::Event::Size { width, height } => mode.size = (width, height),
+            mode::Event::Refresh { refresh } => mode.refresh = refresh,
+            mode::Event::Preferred => mode.preferred = true,
+            mode::Event::Finished => {
+                for head in &mut layout.heads {
+                    head.modes.retain(|mode| mode.resolution != *resolution);
+                }
+                resolution.release();
+            }
+            _ => {}
+        }
+    }
+}
+
+impl Dispatch<Configuration, ()> for Layout {
+    fn event(
+        _: &mut Self,
+        config: &Configuration,
+        event: config::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        if matches!(event, config::Event::Failed) {
+            eprintln!("shell: display configuration failed");
+        }
+        config.destroy();
+    }
+}
+
+delegate_noop!(Layout: ignore ZwlrOutputConfigurationHeadV1);
+impl Dispatch<WlRegistry, GlobalListContents> for Layout {
+    fn event(
+        _: &mut Self,
+        _: &WlRegistry,
+        _: <WlRegistry as wayland_client::Proxy>::Event,
+        _: &GlobalListContents,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+    }
+}

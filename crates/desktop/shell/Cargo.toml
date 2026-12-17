@@ -33,6 +33,7 @@ status.workspace = true
 tiny-skia.workspace = true
 wayland-client.workspace = true
 wayland-protocols.workspace = true
+wayland-protocols-wlr = { version = "0.3", features = ["client"] }
 wayland-protocols-misc = { version = "0.3", features = ["client"] }
 zbus.workspace = true
 

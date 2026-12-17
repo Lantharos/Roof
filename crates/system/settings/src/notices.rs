@@ -1,6 +1,6 @@
 use gvdb::read::File;
 
-use crate::Watcher;
+use crate::{Snapshot, Watcher};
 
 const SHOWN: &str = "/org/gnome/desktop/notifications/show-in-lock-screen";
 const CONTENT: &str = "/com/lantharos/kestrel/lock-screen-content";
@@ -28,7 +28,7 @@ impl Watcher {
         };
         let shown = read(SHOWN, true) && (id.is_empty() || own("show-in-lock-screen", true));
         LockScreenNotice {
-            shown,
+            shown: shown && (id.is_empty() || own("enable", true)),
             detailed: (read(CONTENT, false) && shown) || own("details-in-lock-screen", false),
         }
     }
@@ -36,6 +36,7 @@ impl Watcher {
 
 fn canonical(app: &str) -> String {
     let mut id = String::with_capacity(app.len());
+    let app = app.strip_suffix(".desktop").unwrap_or(app);
     for character in app.to_lowercase().chars() {
         let character = if character.is_ascii_alphanumeric() || character == '-' {
             character
@@ -47,4 +48,59 @@ fn canonical(app: &str) -> String {
         }
     }
     id
+}
+
+const RULES: &str = "/com/lantharos/kestrel/notifications/application";
+const CHILDREN: &str = "/org/gnome/desktop/notifications/application-children";
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct NotificationPolicy {
+    pub enabled: bool,
+    pub banners: bool,
+    pub expanded: bool,
+    pub during_quiet: String,
+    pub keep: bool,
+    pub sound: Option<String>,
+}
+
+impl NotificationPolicy {
+    pub fn affected_by(path: &str) -> bool {
+        [APPLICATIONS, RULES]
+            .iter()
+            .any(|prefix| path.starts_with(prefix) || prefix.starts_with(path))
+    }
+}
+
+impl Snapshot {
+    pub fn notification_policy(&self, app: &str) -> NotificationPolicy {
+        let id = canonical(app);
+        let flag = |key: &str, default| self.flag(&format!("{APPLICATIONS}/{id}/{key}"), default);
+        NotificationPolicy {
+            enabled: flag("enable", true),
+            banners: flag("show-banners", true),
+            expanded: flag("force-expanded", false),
+            during_quiet: self
+                .text(&format!("{RULES}/{id}/during-do-not-disturb"))
+                .unwrap_or_else(|| "urgent".into()),
+            keep: self.flag(&format!("{RULES}/{id}/keep-in-list"), true),
+            sound: self.text(&format!("{RULES}/{id}/sound")),
+        }
+    }
+
+    pub fn remember_notifier(&self, app: &str) -> crate::Changes {
+        let id = canonical(app);
+        let mut children = self.list(CHILDREN).unwrap_or_default();
+        if id.is_empty() || children.contains(&id) {
+            return crate::Changes::new();
+        }
+        children.push(id.clone());
+        let app = app.strip_suffix(".desktop").unwrap_or(app);
+        crate::Changes::from([
+            (CHILDREN.to_owned(), Some(children.into())),
+            (
+                format!("{APPLICATIONS}/{id}/application-id"),
+                Some(format!("{app}.desktop").into()),
+            ),
+        ])
+    }
 }

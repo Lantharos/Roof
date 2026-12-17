@@ -95,16 +95,15 @@ async fn access_point(connection: &Connection, path: &str) -> Option<Value> {
     let strength = property::<u8>(connection, MANAGER, path, ACCESS_POINT, "Strength")
         .await
         .unwrap_or(0);
-    let secured = property::<u32>(connection, MANAGER, path, ACCESS_POINT, "RsnFlags")
+    let security = property::<u32>(connection, MANAGER, path, ACCESS_POINT, "RsnFlags")
         .await
         .unwrap_or(0)
-        != 0
-        || property::<u32>(connection, MANAGER, path, ACCESS_POINT, "WpaFlags")
+        | property::<u32>(connection, MANAGER, path, ACCESS_POINT, "WpaFlags")
             .await
-            .unwrap_or(0)
-            != 0;
+            .unwrap_or(0);
+    const ENTERPRISE: u32 = 0x200 | 0x2000;
     Some(
-        json!({ "ssid": String::from_utf8_lossy(&ssid), "strength": strength, "secured": secured, "path": path }),
+        json!({ "ssid": String::from_utf8_lossy(&ssid), "strength": strength, "enterprise": security & ENTERPRISE != 0, "path": path }),
     )
 }
 
@@ -184,8 +183,9 @@ pub(super) async fn join(connection: &Connection, point: &str, ssid: &str) -> bo
     let Some(device) = device(connection).await else {
         return false;
     };
-    let root = OwnedObjectPath::try_from(ROOT).expect("valid path");
-    let point = OwnedObjectPath::try_from(point).unwrap_or(root.clone());
+    let Ok(point) = OwnedObjectPath::try_from(point) else {
+        return false;
+    };
     if let Some(saved) = saved(connection, ssid).await {
         return connection
             .call_method(

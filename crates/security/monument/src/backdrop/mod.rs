@@ -24,9 +24,10 @@ use tones::seeds::{NEUTRAL, accent_color, wallpaper_seeds};
 const FOLDER: &str = "roof-monument";
 const SVG_SIZE: u32 = 2048;
 
-#[derive(Clone, Hash, PartialEq)]
+#[derive(Clone, PartialEq)]
 struct Wanted {
     picture: Option<PathBuf>,
+    focus: [f32; 2],
     clock: tint::ClockLook,
     size: (u32, u32),
 }
@@ -109,6 +110,12 @@ impl Feed for Backdrop {
         let length = |key: &str| request[key].as_u64().unwrap_or_default() as u32;
         let _ = self.wanted.send(Wanted {
             picture: request["picture"].as_str().map(PathBuf::from),
+            focus: [0, 1].map(|axis| {
+                request["focus"][axis]
+                    .as_f64()
+                    .unwrap_or(0.5)
+                    .clamp(0.0, 1.0) as f32
+            }),
             clock: tint::ClockLook {
                 chosen: request["clockColor"].as_str().unwrap_or_default().into(),
                 place: request["clockPlace"]
@@ -156,6 +163,7 @@ fn frosted(picture: &Picture, wanted: &Wanted) -> Option<(PathBuf, String)> {
         picture.path,
         picture.modified(),
         wanted.size,
+        wanted.focus.map(f32::to_bits),
         &wanted.clock.material,
         wanted.clock.dark,
     ))?;
@@ -170,10 +178,10 @@ fn frosted(picture: &Picture, wanted: &Wanted) -> Option<(PathBuf, String)> {
         ));
     }
     let image = picture.image()?;
-    let samples = tones::samples(image.width, image.height, &image.pixels);
-    let color = tint::clock_color(&wanted.clock, &samples);
     let glass = glass::glass_for(&wanted.clock.material, wanted.clock.dark);
-    let pixels = frost::covering(image, wanted.size, glass.shrink);
+    let pixels = frost::covering(image, wanted.size, glass.shrink, wanted.focus);
+    let samples = pixels.samples();
+    let color = tint::clock_color(&wanted.clock, &samples);
     let (width, height, rgba) = frost::frosted(pixels, &glass, wanted.clock.dark);
     write_png(&stored, width, height, &rgba)?;
     fs::write(&grid, samples.as_flattened()).ok()?;

@@ -14,6 +14,7 @@ use crate::power::Power;
 use crate::session::{self, Session};
 
 pub(crate) fn run() -> Result<(), adler::Error> {
+    crate::photos::advance();
     let person = Person::current().ok_or("this account has no name")?;
     run_script(
         AppOptions {

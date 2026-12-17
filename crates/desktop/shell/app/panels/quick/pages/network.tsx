@@ -2,6 +2,7 @@ import { For, onCleanup } from "@lantharos/adler";
 
 import { t } from "../../../../../../../app/i18n/index.ts";
 import { network } from "../../../feeds.ts";
+import { quick } from "../quick.tsx";
 import { MenuItem, MenuNote, MenuSeparator, ToggleMenu } from "../menu.tsx";
 import { act, openSettings, wifi, type Network } from "../state.ts";
 
@@ -12,8 +13,9 @@ export function signal(strength: number): string {
 
 function join(point: Network) {
   if (point.active) return act("disconnect");
-  if (point.secured) return openSettings("wifi");
+  if (point.enterprise) return openSettings("wifi");
   act("join", { path: point.path, ssid: point.ssid });
+  quick.close();
 }
 
 export function WifiMenu() {

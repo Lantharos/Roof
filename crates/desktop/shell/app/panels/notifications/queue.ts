@@ -16,6 +16,7 @@ export interface Banner {
 }
 
 const [banners, setBanners] = createSignal<Banner[]>([]);
+const [editing, setEditing] = createSignal<number | null>(null);
 const [blocked, setBlocked] = createSignal(false);
 const seen = new Map<number, number>();
 const timers = new Map<number, () => void>();
@@ -23,14 +24,18 @@ const looked = new Set<number>();
 let waiting: number[] = [];
 let hovered = false;
 
-export { banners };
+export { banners, editing };
 
 const showing = () => untrack(banners).filter((banner) => !banner.leaving);
 const noticeOf = (id: number) => untrack(notices)?.find((notice) => notice.id === id);
 
+function quietAllows(notice: Notice): boolean {
+  if ((untrack(desktop)?.showBanners ?? true) && !held(notice.name)) return true;
+  return notice.duringQuiet === "always" || (notice.duringQuiet === "urgent" && notice.urgency === CRITICAL);
+}
+
 function bannerAllowed(notice: Notice): boolean {
-  if (notice.urgency === LOW) return false;
-  return ((untrack(desktop)?.showBanners ?? true) && !held(notice.name)) || notice.urgency === CRITICAL;
+  return notice.enabled && notice.urgency !== LOW && (notice.banners || notice.urgency === CRITICAL) && quietAllows(notice);
 }
 
 const playingFullscreenGame = () => untrack(toplevels).some((window) => window.activated && window.fullscreen && window.game);
@@ -38,7 +43,7 @@ const busy = () => untrack(sharing) || playingFullscreenGame();
 
 function chime(notice: Notice) {
   if (!notice.sound || untrack(locked) || busy()) return;
-  if (!((untrack(desktop)?.showBanners ?? true) && !held(notice.name)) && notice.urgency !== CRITICAL) return;
+  if (!quietAllows(notice)) return;
   post("chime", { notification: notice.sound, sender: soundSender(notice) });
 }
 
@@ -57,17 +62,28 @@ function stopTimer(id: number) {
 
 function startTimer(id: number) {
   stopTimer(id);
-  if (hovered || noticeOf(id)?.urgency === CRITICAL) return;
+  if (hovered || untrack(editing) === id || noticeOf(id)?.urgency === CRITICAL) return;
   timers.set(id, after(NOTIFICATION_TIMEOUT, () => hide(id)));
 }
 
+export function editBanner(id: number | null) {
+  const previous = untrack(editing);
+  if (previous === id) return;
+  setEditing(id);
+  if (id !== null) stopTimer(id);
+  if (previous !== null) startTimer(previous);
+}
+
 function hide(id: number) {
+  if (untrack(editing) === id) setEditing(null);
   stopTimer(id);
   looked.delete(id);
   setBanners(untrack(banners).map((banner) => (banner.id === id ? { ...banner, leaving: true } : banner)));
   after(LEAVE_MS, () => {
     setBanners(untrack(banners).filter((banner) => banner.id !== id));
-    if (noticeOf(id)?.transient) expire(id);
+    if (!untrack(banners).length) hovered = false;
+    const notice = noticeOf(id);
+    if (notice && (notice.transient || !notice.keep)) expire(id);
     showWaiting();
   });
 }
@@ -84,11 +100,17 @@ function showWaiting() {
 }
 
 function arrive(notice: Notice) {
-  if (!bannerAllowed(notice)) return;
+  if (!bannerAllowed(notice)) {
+    if (!notice.keep || notice.transient) expire(notice.id);
+    return;
+  }
   if (showing().some((banner) => banner.id === notice.id)) return startTimer(notice.id);
   if (waiting.includes(notice.id)) return;
   const full = waiting.length + showing().length >= MAX_BANNERS + MAX_WAITING;
-  if (full && notice.urgency !== CRITICAL) return;
+  if (full && notice.urgency !== CRITICAL) {
+    if (!notice.keep || notice.transient) expire(notice.id);
+    return;
+  }
   waiting.push(notice.id);
   waiting.sort((a, b) => (noticeOf(b)?.urgency ?? 0) - (noticeOf(a)?.urgency ?? 0));
   showWaiting();
@@ -99,14 +121,22 @@ createEffect(() => {
   untrack(() =>
     batch(() => {
       const present = new Set(current.map((notice) => notice.id));
-      for (const banner of showing()) if (!present.has(banner.id)) hide(banner.id);
-      waiting = waiting.filter((id) => present.has(id));
+      const allowed = new Set(current.filter(bannerAllowed).map((notice) => notice.id));
+      for (const banner of showing()) if (!allowed.has(banner.id)) hide(banner.id);
+      waiting = waiting.filter((id) => allowed.has(id));
       for (const id of seen.keys()) if (!present.has(id)) seen.delete(id);
       for (const notice of current) {
+        if (!notice.enabled) {
+          expire(notice.id);
+          continue;
+        }
         if (seen.get(notice.id) === notice.revision) continue;
         seen.set(notice.id, notice.revision);
         chime(notice);
-        if (blocked() && !notice.transient) continue;
+        if (blocked()) {
+          if (notice.transient || !notice.keep) expire(notice.id);
+          continue;
+        }
         arrive(notice);
       }
     }),
@@ -127,7 +157,7 @@ export function hoverBanner(id: number, inside: boolean) {
 export function hoverStack(inside: boolean) {
   hovered = inside;
   for (const banner of showing()) {
-    if (inside) stopTimer(banner.id);
+    if (inside || untrack(editing) === banner.id) stopTimer(banner.id);
     else if (looked.has(banner.id)) hide(banner.id);
     else startTimer(banner.id);
   }

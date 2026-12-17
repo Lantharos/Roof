@@ -8,6 +8,8 @@ export type Part = (typeof PARTS)[number];
 export type Places = Readonly<Record<Part, Place>>;
 
 export interface LockLook {
+  transition: "fade" | "slide";
+  picture: string | null;
   clock: ClockFace;
   clockColor: string;
   clockSize: number;

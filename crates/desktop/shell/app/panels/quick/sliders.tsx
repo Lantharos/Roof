@@ -1,8 +1,8 @@
-import { tw } from "@lantharos/adler";
+import { createMemo, For, post, tw } from "@lantharos/adler";
 
 import { SoundMenu } from "./pages/sound.tsx";
 import { Slider } from "./slider.tsx";
-import { act, audio, type Sink } from "./state.ts";
+import { act, audio, brightness, type Sink } from "./state.ts";
 
 const inline = tw("w-full mt-0.5 mb-1");
 
@@ -49,6 +49,36 @@ export function VolumeSlider(props: { input: boolean; open: () => boolean; toggl
           </view>
         )
       }
+    </view>
+  );
+}
+
+export function BrightnessSlider(props: { open: () => boolean; toggle: () => void }) {
+  const displays = () => brightness()?.displays ?? [];
+  const count = createMemo(() => displays().length);
+  return () => count() > 0 && (
+    <view class="flex-col">
+      <Slider
+        icon={() => "display-brightness"}
+        value={() => brightness()?.level ?? 0}
+        set={(level) => post("brightness", { level })}
+        menu={count() > 1 ? props : undefined}
+      />
+      {() => props.open() && count() > 1 && (
+        <view class="w-full flex-col gap-2 px-3.5 py-3 rounded-[14px] bg-fill-6">
+          <For each={displays} by={(display) => display.output}>
+            {(display) => (
+              <view class="flex-col gap-1">
+                <view class="text-sm font-medium text-ink">{() => display().output}</view>
+                <Slider
+                  value={() => display().level}
+                  set={(level) => post("brightness", { output: display().output, level })}
+                />
+              </view>
+            )}
+          </For>
+        </view>
+      )}
     </view>
   );
 }

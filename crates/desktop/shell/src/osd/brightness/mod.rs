@@ -12,6 +12,7 @@ use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use feeds::outbox::Outbox;
 use settings::Snapshot;
 use zbus::Connection;
 
@@ -65,6 +66,7 @@ struct Detection {
 
 struct Displays {
     osd: Osd,
+    outbox: Outbox,
     system: Connection,
     sender: Sender<Brightness>,
     outputs: Vec<Shown>,
@@ -78,11 +80,12 @@ struct Displays {
     ambient: Ambient,
 }
 
-pub(crate) fn start(osd: Osd) -> Result<Sender<Brightness>, adler::Error> {
+pub(crate) fn start(osd: Osd, outbox: Outbox) -> Result<Sender<Brightness>, adler::Error> {
     let (sender, received) = mpsc::channel();
     let system = zbus::block_on(Connection::system())?;
     let mut displays = Displays {
         osd,
+        outbox,
         system,
         sender: sender.clone(),
         outputs: Vec::new(),
@@ -365,6 +368,23 @@ impl Displays {
         self.rescale();
         self.claim_light();
         self.apply();
+        self.publish();
+    }
+
+    fn publish(&self) {
+        let levels = self
+            .scales
+            .iter()
+            .map(|scale| serde_json::json!({"output": scale.output, "level": scale.value}))
+            .collect::<Vec<_>>();
+        self.outbox.send(
+            "brightness",
+            serde_json::json!({
+                "level": self.global.map(|(level, _)| level),
+                "displays": levels,
+            })
+            .to_string(),
+        );
     }
 
     fn claim_light(&mut self) -> bool {
@@ -426,6 +446,10 @@ impl Displays {
         self.ambient.recalibrate();
         self.apply();
         self.save_due = Some(Instant::now() + SAVE_DELAY);
+        self.publish();
+        if matches!(step, Step::Set(_)) {
+            return;
+        }
         self.osd.show(Notice {
             levels: Some(shown),
             max: Some(1.0),

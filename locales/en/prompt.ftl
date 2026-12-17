@@ -274,3 +274,10 @@ drive-access-body = It’s a { $size } drive. { $app } can read and change every
 # $app is the app or program listening for connections
 firewall-app-title = { $app } wants to accept connections from other devices
 firewall-app-body = Devices on your home networks, VPNs and virtual machines could connect to it. If you’re not sure, don’t allow it: { $app } keeps working on this computer.
+
+network-agent-auth-required = Password needed
+network-agent-wifi-rejected = The saved password for “{ $networkName }” didn’t work. Enter it again.
+network-agent-wifi-secrets = Enter the password for the Wi-Fi network “{ $networkName }”.
+network-agent-connect = Connect
+network-agent-cancel = Cancel
+network-agent-password = Password

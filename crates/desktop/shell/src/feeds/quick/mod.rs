@@ -3,6 +3,7 @@ mod awake;
 mod bluetooth;
 mod night_light;
 mod power;
+mod rotation;
 mod wifi;
 
 use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
@@ -47,6 +48,7 @@ impl Quick {
         watch("wifi", notifier.clone(), move |connection, notifier| {
             wifi::follow(connection, notifier, watching)
         });
+        watch("rotation", notifier.clone(), rotation::follow);
         watch("bluez", notifier.clone(), bluetooth::follow);
         watch("profiles", notifier.clone(), power::follow_profiles);
         watch("keyboard", notifier.clone(), power::follow_backlight);

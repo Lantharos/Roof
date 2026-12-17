@@ -5,7 +5,7 @@ use settings::Changes;
 use zbus::Connection;
 use zgvariant::Variant;
 
-use super::state::State;
+use super::state::{State, read_json};
 
 const GREETER: &str = "com.lantharos.Greeter1";
 const GREETER_PATH: &str = "/com/lantharos/Greeter1";
@@ -42,6 +42,17 @@ pub(super) async fn show(
     };
     let mut changes: Changes = HashMap::new();
     let wallpapers = state.wallpapers(uid);
+    for (suffix, path) in [
+        ("", wallpapers.as_ref().map(|shown| &shown.light)),
+        ("-dark", wallpapers.as_ref().map(|shown| &shown.dark)),
+    ] {
+        let focus = path.and_then(|path| {
+            let sidecar = read_json(&path.with_extension("json"));
+            let point = &sidecar["focus"];
+            Some(Variant::from((point[0].as_f64()?, point[1].as_f64()?)))
+        });
+        changes.insert(format!("{KESTREL}wallpaper-focus{suffix}"), focus);
+    }
     let uri = |path: &std::path::Path| Variant::from(format!("file://{}", path.display()));
     changes.insert(
         format!("{BACKGROUND}picture-uri"),

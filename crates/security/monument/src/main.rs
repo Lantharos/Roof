@@ -3,6 +3,7 @@ mod greeter;
 mod lock;
 mod notices;
 mod osd;
+mod photos;
 mod power;
 mod session;
 

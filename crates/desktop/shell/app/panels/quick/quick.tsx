@@ -11,7 +11,8 @@ import type { PanelPlace } from "../frame/placement.ts";
 import { MenuAnchor, type MenuAt } from "./anchor.tsx";
 import { Grid } from "./grid.tsx";
 import { ordered, removed, removeTile, resetTiles, restoreTile, saveOrder } from "./layout.ts";
-import { VolumeSlider } from "./sliders.tsx";
+import { open as openScreenshot } from "../../overlays/screenshot/state.ts";
+import { BrightnessSlider, VolumeSlider } from "./sliders.tsx";
 import { audio, openSettings } from "./state.ts";
 import { tileSpecs, type TileSpec } from "./tiles.tsx";
 
@@ -24,7 +25,17 @@ export const quick = createPanel();
 const [expanded, setExpanded] = createSignal<string | null>(null);
 createEffect(() => quick.shown() || setExpanded(null));
 
-const builtIn = tileSpecs();
+const [capture, setCapture] = createSignal(false);
+const builtIn = tileSpecs(() => {
+  setCapture(true);
+  quick.close();
+});
+createEffect(() => {
+  if (!quick.shown() && capture()) {
+    setCapture(false);
+    openScreenshot();
+  }
+});
 const specs = createMemo<TileSpec[]>(() => [...builtIn, ...extensionTiles()]);
 
 function tileEntries(tile: TileSpec): MenuEntry[] {
@@ -79,6 +90,7 @@ export function QuickSettings(props: { place: PanelPlace }) {
             <view class="flex-col gap-0.5">
               {() => audio()?.outputs.length !== 0 && <VolumeSlider input={false} open={() => expanded() === "output"} toggle={() => toggleMenu("output")} />}
               {() => (audio()?.inputs.length ?? 0) > 0 && <VolumeSlider input open={() => expanded() === "input"} toggle={() => toggleMenu("input")} />}
+              <BrightnessSlider open={() => expanded() === "brightness"} toggle={() => toggleMenu("brightness")} />
             </view>
           </view>
         </Scroller>

@@ -1,10 +1,10 @@
 import { createMemo, createSignal, For, tw } from "@lantharos/adler";
 
 import { formats, t } from "../../../../../app/i18n/index.ts";
-import { center } from "../panels/center.tsx";
+import { Reply } from "../panels/notifications/card.tsx";
 import { Glyph } from "../glyph.tsx";
 import { panelGap, panelSide } from "../panels/frame/placement.ts";
-import { banners, closeBanner, hoverBanner, hoverStack } from "../panels/notifications/queue.ts";
+import { banners, closeBanner, editBanner, editing, hoverBanner, hoverStack } from "../panels/notifications/queue.ts";
 import { activate, CRITICAL, dismiss, invoke, notices, sourceOf, type Notice } from "../panels/notifications/store.ts";
 import { createSwipe } from "../panels/notifications/swipe.ts";
 
@@ -26,7 +26,7 @@ function Actions(props: { notice: () => Notice }) {
     return (
       <view class="flex gap-1.5 pt-2.5">
         {notice.reply && (
-          <view style={button} onClick={center.open}>
+          <view style={button} onClick={() => editBanner(notice.id)}>
             <view class="text-[13px] font-medium text-ink">{notice.reply.label || t("messages-reply")}</view>
           </view>
         )}
@@ -44,7 +44,9 @@ function Actions(props: { notice: () => Notice }) {
 
 function Banner(props: { id: number; leaving: () => boolean }) {
   const found = createMemo(() => notices()?.find((notice) => notice.id === props.id));
-  let last = found()!;
+  const first = found();
+  if (!first) return null;
+  let last = first;
   const notice = () => (last = found() ?? last);
   const swipe = createSwipe(() => dismiss([props.id]), true);
   const source = () => sourceOf(notice());
@@ -54,7 +56,7 @@ function Banner(props: { id: number; leaving: () => boolean }) {
     <view
       style={style}
       onDrag={swipe.drag}
-      onClick={() => activate(notice())}
+      onClick={() => editing() === null && activate(notice())}
       onHover={(inside) => {
         setHovered(inside);
         hoverBanner(props.id, inside);
@@ -70,7 +72,13 @@ function Banner(props: { id: number; leaving: () => boolean }) {
       </view>
       <view class="text-sm font-semibold text-ink">{() => notice().title}</view>
       {() => notice().body && <view class="text-[13px] text-ink-78">{notice().body}</view>}
-      {() => (hovered() || notice().urgency === CRITICAL) && <Actions notice={notice} />}
+      {() =>
+        editing() === props.id && notice().reply ? (
+          <view class="flex-col pt-2.5">
+            <Reply notice={notice()} done={() => editBanner(null)} />
+          </view>
+        ) : (hovered() || notice().expanded || notice().urgency === CRITICAL) && <Actions notice={notice} />
+      }
     </view>
   );
 }
@@ -79,7 +87,7 @@ export function Banners() {
   const any = createMemo(() => banners().length > 0);
   return () =>
     any() && (
-      <popup side={panelSide()} align="end" gap={panelGap()} grab={false}>
+      <popup side={panelSide()} align="end" gap={panelGap()} grab={editing() !== null} onClose={() => editBanner(null)}>
         <view class="flex-col items-end gap-2" onHover={hoverStack}>
           <For each={banners} by={(banner) => banner.id}>
             {(banner) => <Banner id={banner().id} leaving={() => banner().leaving} />}

@@ -10,6 +10,7 @@ export interface Desktop {
   twelveHour: boolean;
   showSeconds: boolean;
   wallpaper: string | null;
+  wallpaperFocus: [number, number] | null;
   lockLook: LockLook;
   layoutNames: LayoutName[];
   keys: { nextLayout: string[]; previousLayout: string[] };

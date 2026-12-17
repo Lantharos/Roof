@@ -1,13 +1,13 @@
-import type { Child } from "@lantharos/adler";
+import { createMemo, post, type Child } from "@lantharos/adler";
 
 import { t } from "../../../../../../app/i18n/index.ts";
-import { battery, desktop, network } from "../../feeds.ts";
+import { airplane, battery, desktop, network } from "../../feeds.ts";
 import { lockScreen } from "../../start/launch.ts";
 import { BluetoothMenu } from "./pages/bluetooth.tsx";
 import { signal, WifiMenu, WiredMenu } from "./pages/network.tsx";
 import { NightLightMenu, nightLightOn, nightLightSubtitle, toggleNightLight } from "./pages/night-light.tsx";
 import { awake, AwakeMenu, awakeSubtitle, KeyboardMenu, keepAwake, PowerMenu, profileIcon, profileName } from "./pages/power.tsx";
-import { act, bluez, keyboard, nightLight, openSettings, profiles, wifi, writeSetting } from "./state.ts";
+import { accelerometer, radios, act, bluez, keyboard, nightLight, openSettings, profiles, wifi, writeSetting } from "./state.ts";
 
 export interface TileSpec {
   id: string;
@@ -25,7 +25,7 @@ export interface TileSpec {
 const onOff = (on: boolean) => (on ? t("quick-settings-on") : t("quick-settings-off"));
 
 function networkTile(): TileSpec {
-  const wireless = () => wifi()?.available ?? false;
+  const wireless = createMemo(() => wifi()?.available ?? false);
   return {
     id: "network-0",
     name: () => t("widgets-network"),
@@ -75,10 +75,21 @@ function batterySubtitle(): string {
   return t("quick-settings-battery-discharging");
 }
 
-export function tileSpecs(): TileSpec[] {
+export function tileSpecs(screenshot: () => void): TileSpec[] {
   return [
     networkTile(),
     bluetoothTile(),
+    {
+      id: "airplane-0",
+      name: () => t("airplane-mode-title"),
+      icon: () => "airplane-mode",
+      title: () => t("airplane-mode-title"),
+      subtitle: () => onOff(airplane() ?? false),
+      checked: () => airplane() ?? false,
+      shown: () => radios() ?? false,
+      press: () => post("key", { name: "rfkill" }),
+      settings: "network",
+    },
     {
       id: "power-0",
       name: () => t("power-profile-title"),
@@ -148,6 +159,27 @@ export function tileSpecs(): TileSpec[] {
       press: () => act("backlight", { level: (keyboard()?.level ?? 0) > 0 ? 0 : (keyboard()?.most ?? 1) }),
       menu: () => <KeyboardMenu />,
       settings: "power",
+    },
+    {
+      id: "rotation-0",
+      name: () => t("auto-rotate-title"),
+      icon: () => desktop()?.orientationLocked ? "rotation-locked" : "rotation-allowed",
+      title: () => t("auto-rotate-title"),
+      subtitle: () => onOff(!desktop()?.orientationLocked),
+      checked: () => !desktop()?.orientationLocked,
+      shown: () => accelerometer() ?? false,
+      press: () => writeSetting("/com/lantharos/kestrel/touchscreen/orientation-lock", desktop()?.orientationLocked ? "false" : "true"),
+      settings: "display",
+    },
+    {
+      id: "screenshot",
+      name: () => t("quick-settings-screenshot"),
+      icon: () => "camera-photo",
+      title: () => t("quick-settings-screenshot"),
+      subtitle: () => desktop()?.keys.screenshotUi[0] ?? "",
+      checked: () => false,
+      shown: () => true,
+      press: screenshot,
     },
     {
       id: "battery",

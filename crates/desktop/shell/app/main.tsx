@@ -13,7 +13,7 @@ import { Alerts } from "./overlays/alerts/alerts.tsx";
 import { followOsd, OsdLayers } from "./overlays/osd/osd.tsx";
 import { ScreenshotUi } from "./overlays/screenshot/screenshot.tsx";
 import { followCapture } from "./overlays/screenshot/state.ts";
-import { Dim, followDim } from "./overlays/session/dim.tsx";
+import { Dim, followDim, Uncover } from "./overlays/session/dim.tsx";
 import { SessionDialog } from "./overlays/session/session.tsx";
 import { Cycler, followCycler } from "./overlays/switchers/cycler/cycler.tsx";
 import { followLayoutSwitcher, LayoutSwitcher } from "./overlays/switchers/layouts/layouts.tsx";
@@ -62,6 +62,7 @@ render(() => (
     <TaskView />
     <SessionDialog />
     <ScreenshotUi />
+    <Uncover />
     <Dim />
   </view>
 ));

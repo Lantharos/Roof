@@ -6,8 +6,6 @@ import { Field } from "../../../../app/sign-in/field.tsx";
 import { fingerprint, fingerprintTold } from "../../../../app/sign-in/fingerprint.ts";
 import { shaker } from "../../../../app/sign-in/shake.ts";
 
-const DROP = 40;
-
 export interface Shown {
   name: string;
   icon: string | null;
@@ -45,8 +43,7 @@ export interface PromptProps {
   person: Accessor<Shown | null | undefined>;
   conversation: Talk;
   awake: Accessor<boolean>;
-  bottom?: Accessor<number>;
-  align?: Accessor<"start" | "center" | "end">;
+  align: Accessor<"start" | "center" | "end">;
   wake: () => void;
   sleep: () => void;
   confirmed: () => void;
@@ -95,15 +92,7 @@ export function Prompt(props: PromptProps) {
   });
 
   const entry: Entry = { text, revealed, offset, reveal: () => setRevealed(!revealed()), submit };
-  const style = (): Style => props.bottom ? ({
-    position: "absolute",
-    inset: [null, 0, props.bottom(), 0],
-    direction: "column",
-    align: "center",
-    opacity: props.awake() ? 1 : 0,
-    y: props.awake() ? 0 : DROP,
-    settle: "smooth",
-  }) : { direction: "column", align: props.align!() };
+  const style = (): Style => ({ direction: "column", align: props.align() });
   return (
     <view style={style}>
       <Avatar person={props.person} />

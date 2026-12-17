@@ -11,7 +11,26 @@ pub(crate) struct Pixels {
     pub(crate) rgb: Vec<[f32; 3]>,
 }
 
-pub(crate) fn covering(image: &Image, (width, height): (u32, u32), shrink: u32) -> Pixels {
+impl Pixels {
+    pub(crate) fn samples(&self) -> Vec<[u8; 3]> {
+        let grid = tones::GRID as usize;
+        let at = |step, size| (2 * step + 1) * size / (2 * grid);
+        (0..grid * grid)
+            .map(|cell| {
+                let x = at(cell % grid, self.width);
+                let y = at(cell / grid, self.height);
+                self.rgb[y * self.width + x].map(|channel| (channel * 255.0).round() as u8)
+            })
+            .collect()
+    }
+}
+
+pub(crate) fn covering(
+    image: &Image,
+    (width, height): (u32, u32),
+    shrink: u32,
+    focus: [f32; 2],
+) -> Pixels {
     let (width, height) = (
         width.div_ceil(shrink).max(1) as usize,
         height.div_ceil(shrink).max(1) as usize,
@@ -19,8 +38,8 @@ pub(crate) fn covering(image: &Image, (width, height): (u32, u32), shrink: u32) 
     let (source_width, source_height) = (image.width as f32, image.height as f32);
     let scale = (source_width / width as f32).min(source_height / height as f32);
     let (left, top) = (
-        (source_width - width as f32 * scale) / 2.0,
-        (source_height - height as f32 * scale) / 2.0,
+        (source_width - width as f32 * scale) * focus[0],
+        (source_height - height as f32 * scale) * focus[1],
     );
     let mut rgb = Vec::with_capacity(width * height);
     for y in 0..height {

@@ -20,6 +20,7 @@ pub(super) struct Entry {
     pub(super) urgency: u8,
     pub(super) sound: Option<String>,
     pub(super) fallback_sound: bool,
+    pub(super) policy: settings::NotificationPolicy,
     pub(super) pid: Option<u32>,
     pub(super) resident: bool,
     pub(super) transient: bool,
@@ -85,11 +86,30 @@ impl Store {
         changed
     }
 
+    pub(super) fn refresh_policies(&mut self) -> bool {
+        if self.entries.is_empty() {
+            return false;
+        }
+        let settings = settings::Snapshot::current();
+        let mut changed = false;
+        for stored in self.entries.values_mut() {
+            let entry = &mut stored.entry;
+            let policy = settings.notification_policy(&entry.app);
+            if entry.policy != policy {
+                entry.policy = policy;
+                changed = true;
+            }
+        }
+        changed
+    }
+
     pub(super) fn unseen_json(&self) -> String {
         let mut unseen: Vec<(&u32, &Stored)> = self
             .entries
             .iter()
-            .filter(|(_, stored)| !stored.seen)
+            .filter(|(_, stored)| {
+                !stored.seen && stored.entry.policy.enabled && stored.entry.policy.keep
+            })
             .collect();
         unseen.sort_by_key(|(_, stored)| std::cmp::Reverse(stored.time));
         let entries: Vec<Value> = unseen
@@ -145,6 +165,11 @@ fn describe(id: u32, stored: &Stored) -> Value {
         "urgency": entry.urgency,
         "sound": entry.sound,
         "soundSender": sound_sender,
+        "enabled": entry.policy.enabled,
+        "banners": entry.policy.banners,
+        "expanded": entry.policy.expanded,
+        "duringQuiet": entry.policy.during_quiet,
+        "keep": entry.policy.keep,
         "resident": entry.resident,
         "transient": entry.transient,
         "actions": actions,

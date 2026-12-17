@@ -7,6 +7,11 @@ mod keyring;
 mod polkit;
 mod shortcuts;
 mod showing;
+mod wifi;
+use zbus::Connection;
+use zbus::fdo::DBusProxy;
+use zbus::message::Header;
+use zbus::names::BusName;
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -67,10 +72,43 @@ pub(crate) async fn serve(
             zbus::Connection::system().await.ok()
         }
     };
-    let following = permissions::serve(bus, system.as_ref(), showing, shared).await?;
+    let mut following = permissions::serve(bus, system.as_ref(), showing.clone(), shared).await?;
+    if let Some(system) = system.clone() {
+        system
+            .object_server()
+            .at(wifi::PATH, wifi::Agent(showing))
+            .await?;
+        following = Box::pin(async move {
+            futures_lite::future::zip(following, wifi::follow(system)).await;
+        });
+    }
     Ok(Served {
         system,
         keyring,
         following,
     })
+}
+
+async fn require_owner(
+    name: &'static str,
+    header: &Header<'_>,
+    connection: &Connection,
+) -> zbus::fdo::Result<()> {
+    let refused = || zbus::fdo::Error::AccessDenied(name.into());
+    let sender = header.sender().ok_or_else(refused)?;
+    let bus = DBusProxy::new(connection).await?;
+    let owner = bus
+        .get_name_owner(BusName::try_from(name)?)
+        .await
+        .map_err(|_| refused())?;
+    let uid = bus
+        .get_connection_unix_user(BusName::Unique(sender.to_owned()))
+        .await
+        .map_err(|_| refused())?;
+    let trusted = uid == 0 || cfg!(debug_assertions);
+    if owner.as_str() == sender.as_str() && trusted {
+        Ok(())
+    } else {
+        Err(refused())
+    }
 }

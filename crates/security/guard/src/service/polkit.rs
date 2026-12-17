@@ -3,9 +3,7 @@ use std::env;
 use std::sync::Arc;
 
 use serde_json::json;
-use zbus::fdo::DBusProxy;
 use zbus::message::Header;
-use zbus::names::BusName;
 use zbus::{Connection, DBusError, connection, interface};
 use zbus::{OwnedObjectPath, OwnedVariant, Variant};
 
@@ -16,7 +14,6 @@ const AUTHORITY: &str = "org.freedesktop.PolicyKit1";
 const AUTHORITY_PATH: &str = "/org/freedesktop/PolicyKit1/Authority";
 const LOGIN: &str = "org.freedesktop.login1";
 const LOGIN_PATH: &str = "/org/freedesktop/login1";
-const ROOT: u32 = 0;
 const SUBJECT_PID: &str = "polkit.subject-pid";
 
 #[derive(DBusError, Debug)]
@@ -52,7 +49,9 @@ impl Agent {
         #[zbus(header)] header: Header<'_>,
         #[zbus(connection)] connection: &Connection,
     ) -> Result<(), Refusal> {
-        refuse_all_but_polkit(&header, connection).await?;
+        super::require_owner(AUTHORITY, &header, connection)
+            .await
+            .map_err(|_| Refusal::NotAuthorized("Only polkit asks for confirmation".into()))?;
         let asked = json!({
             "action": action_id,
             "message": message,
@@ -79,34 +78,11 @@ impl Agent {
         #[zbus(header)] header: Header<'_>,
         #[zbus(connection)] connection: &Connection,
     ) -> Result<(), Refusal> {
-        refuse_all_but_polkit(&header, connection).await?;
+        super::require_owner(AUTHORITY, &header, connection)
+            .await
+            .map_err(|_| Refusal::NotAuthorized("Only polkit asks for confirmation".into()))?;
         self.0.cancel(&cookie);
         Ok(())
-    }
-}
-
-/// Lets only polkit itself through: the owner of its name, running as root
-/// outside development builds, which test against a stand-in on a private bus.
-async fn refuse_all_but_polkit(
-    header: &Header<'_>,
-    connection: &Connection,
-) -> Result<(), Refusal> {
-    let refused = || Refusal::NotAuthorized("Only polkit asks for confirmation".into());
-    let sender = header.sender().ok_or_else(refused)?;
-    let bus = DBusProxy::new(connection).await?;
-    let owner = bus
-        .get_name_owner(BusName::try_from(AUTHORITY)?)
-        .await
-        .map_err(|_| refused())?;
-    let uid = bus
-        .get_connection_unix_user(BusName::Unique(sender.to_owned()))
-        .await
-        .map_err(|_| refused())?;
-    let trusted = uid == ROOT || cfg!(debug_assertions);
-    if owner.as_str() == sender.as_str() && trusted {
-        Ok(())
-    } else {
-        Err(refused())
     }
 }
 

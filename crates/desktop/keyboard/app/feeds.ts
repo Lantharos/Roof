@@ -8,6 +8,7 @@ export interface Desktop {
 
 export interface Field {
   active: boolean;
+  hidden: boolean;
   activations: number;
   purpose: number;
   hints: number;

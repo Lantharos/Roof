@@ -21,6 +21,7 @@ use super::keys::Keys;
 #[derive(Clone, Default, PartialEq, Eq)]
 pub(super) struct Field {
     pub(super) active: bool,
+    pub(super) hidden: bool,
     pub(super) activations: u32,
     pub(super) purpose: u32,
     pub(super) hints: u32,
@@ -150,8 +151,17 @@ impl Dispatch<KestrelInputModeV1, ()> for Method {
         _: &Connection,
         _: &QueueHandle<Self>,
     ) {
-        if let kestrel_input_mode_v1::Event::Touch { touch } = event {
-            method.touch = touch != 0;
+        match event {
+            kestrel_input_mode_v1::Event::Touch { touch } => method.touch = touch != 0,
+            kestrel_input_mode_v1::Event::InputPanel { visible } if method.field.active => {
+                method.field.hidden = visible == 0;
+                method.pending.hidden = method.field.hidden;
+                if visible != 0 {
+                    method.field.activations = method.field.activations.wrapping_add(1);
+                    method.pending.activations = method.field.activations;
+                }
+            }
+            _ => {}
         }
     }
 }

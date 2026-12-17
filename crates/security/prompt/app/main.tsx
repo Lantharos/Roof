@@ -21,6 +21,7 @@ import { Drive } from "./permissions/drive.tsx";
 import { Firewall } from "./permissions/firewall.tsx";
 import { Location } from "./permissions/location.tsx";
 import { Peek } from "./permissions/peek.tsx";
+import { Wifi } from "./permissions/wifi.tsx";
 import { WindowCapture } from "./permissions/windows.tsx";
 
 followScheme(desktop);
@@ -43,6 +44,8 @@ function Shown(props: { prompt: Prompt }) {
       return <Access prompt={shown} />;
     case "capture":
       return <Capture prompt={shown} />;
+    case "wifi":
+      return <Wifi prompt={shown} />;
     case "polkit":
       return <Polkit prompt={shown} />;
     case "keyring":

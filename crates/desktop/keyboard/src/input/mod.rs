@@ -46,7 +46,7 @@ impl KeyboardFeed {
         let seat: WlSeat = globals.bind(&handle, 1..=9, ())?;
         let methods: ZwpInputMethodManagerV2 = globals.bind(&handle, 1..=1, ())?;
         let keyboards: ZwpVirtualKeyboardManagerV1 = globals.bind(&handle, 1..=1, ())?;
-        let modes: KestrelInputModeManagerV1 = globals.bind(&handle, 1..=1, ())?;
+        let modes: KestrelInputModeManagerV1 = globals.bind(&handle, 4..=4, ())?;
         let keys = Keys::new()?;
         let keyboard = keyboards.create_virtual_keyboard(&seat, &handle, ());
         keys.upload(&keyboard)?;
@@ -83,6 +83,7 @@ impl Feed for KeyboardFeed {
                 json: json!({
                     "active": field.active,
                     "activations": field.activations,
+                    "hidden": field.hidden,
                     "purpose": field.purpose,
                     "hints": field.hints,
                     "before": field.before,

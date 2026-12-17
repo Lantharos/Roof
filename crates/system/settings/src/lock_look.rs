@@ -4,6 +4,8 @@ const KEYS: &str = "/com/lantharos/kestrel/";
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct LockLook {
+    pub picture: Option<std::path::PathBuf>,
+    pub transition: String,
     pub clock: String,
     pub clock_color: String,
     pub clock_size: f64,
@@ -30,7 +32,13 @@ impl LockLook {
         let text = |key: &str, default: &str| {
             string(&format!("{KEYS}{key}")).unwrap_or_else(|| default.into())
         };
+        let mut picture = text("lock-screen-picture", "");
+        if picture.ends_with('/') {
+            picture = text("lock-screen-picture-shown", "");
+        }
         Self {
+            picture: crate::to_path(&picture),
+            transition: text("lock-screen-transition", "fade"),
             clock: text("lock-screen-clock", "monument"),
             clock_color: text("lock-screen-clock-color", ""),
             clock_size: number(&format!("{KEYS}lock-screen-clock-size")).unwrap_or(0.6),
@@ -45,6 +53,8 @@ impl LockLook {
 
     pub fn to_json(&self) -> Value {
         json!({
+            "picture": self.picture,
+            "transition": self.transition,
             "clock": self.clock,
             "clockColor": self.clock_color,
             "clockSize": self.clock_size,

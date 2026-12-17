@@ -7,6 +7,12 @@ use serde_json::json;
 
 use crate::Notifier;
 
+pub fn app_display() -> Option<(String, String)> {
+    std::env::var("ROOF_X11_DISPLAY")
+        .ok()
+        .map(|display| ("DISPLAY".into(), display))
+}
+
 pub struct LocaleFeed {
     notifier: Notifier,
     woken: OwnedFd,
@@ -20,7 +26,9 @@ impl LocaleFeed {
             move |chosen: &Chosen| {
                 let locale = Locale::of(chosen);
                 localizer.use_locale(locale.language);
-                adler::set_launch_environment(chosen.environment());
+                let mut environment = chosen.environment();
+                environment.extend(app_display());
+                adler::set_launch_environment(environment);
                 notifier.publish("locale", described(localizer, &locale));
             }
         };

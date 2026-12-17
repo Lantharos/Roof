@@ -69,6 +69,7 @@ fn main() -> Result<(), adler::Error> {
             Box::new(feeds::Printing::start()?),
             Box::new(feeds::Privacy::start()?),
             Box::new(feeds::Quick::start()?),
+            Box::new(feeds::Monitors::connect()?),
             Box::new(feeds::Launchers::start()?),
             Box::new(feeds::Floor::start()?),
             Box::new(feeds::Focus::start()?),

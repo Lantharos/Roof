@@ -7,6 +7,7 @@ const EPSILON: f64 = 0.001;
 
 #[derive(Clone, Copy)]
 pub(crate) enum Step {
+    Set(f64),
     Up,
     Down,
     Cycle,
@@ -30,6 +31,7 @@ pub(super) struct Scale {
 pub(super) fn stepped(value: f64, steps: u32, step: Step) -> f64 {
     let jump = 1.0 / f64::from(steps.max(1));
     match step {
+        Step::Set(level) => level.clamp(0.0, 1.0),
         Step::Up => (value + jump).min(1.0),
         Step::Down => (value - jump).max(0.0),
         Step::Cycle if (1.0 - value).abs() < EPSILON => 0.0,

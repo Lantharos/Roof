@@ -12,16 +12,20 @@ const actionButton = tw("grow flex justify-center px-3 py-2.5 rounded-full bg-fi
 const sendButton = tw("p-[9px] rounded-full bg-fill-10 hover:bg-fill-18");
 const cardStyle = tw("flex-col gap-0.5");
 
-function Reply(props: { notice: Notice; done: () => void }) {
+export function Reply(props: { notice: Notice; done: () => void }) {
+  const submit = (text: string) => {
+    reply(props.notice, text);
+    props.done();
+  };
   const field = Field({
     placeholder: props.notice.reply?.placeholder || t("messages-reply-placeholder"),
-    submit: (text) => reply(props.notice, text),
+    submit,
     cancel: props.done,
   });
   return (
     <view class="flex gap-1.5">
       {field.node}
-      <view style={sendButton} onClick={() => field.text().trim() && reply(props.notice, field.text().trim())}>
+      <view style={sendButton} onClick={() => field.text().trim() && submit(field.text().trim())}>
         <Glyph name="mail-send" />
       </view>
     </view>

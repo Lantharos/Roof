@@ -16,6 +16,11 @@ export interface Notice {
   urgency: number;
   sound: string | null;
   soundSender: { pid: number | null; names: string[] } | null;
+  enabled: boolean;
+  banners: boolean;
+  expanded: boolean;
+  duringQuiet: "always" | "urgent" | "never";
+  keep: boolean;
   resident: boolean;
   transient: boolean;
   actions: Action[];
@@ -38,7 +43,7 @@ export const LOW = 0;
 export const notices = feed<Notice[]>("notifications");
 export const sharing = feed<boolean>("sharing");
 
-export const shownNotices = createMemo(() => (notices() ?? []).filter((notice) => !notice.transient));
+export const shownNotices = createMemo(() => (notices() ?? []).filter((notice) => notice.enabled && notice.keep && !notice.transient));
 
 function source(notice: Notice): { title: string; icon: string | null } {
   const known = notice.app ? app(notice.app) : null;
@@ -73,8 +78,9 @@ export function expire(id: number) {
 }
 
 export function activate(notice: Notice) {
-  if (!notice.activatable && notice.app && app(notice.app).launchable) launch(notice.app);
-  post("notifications", { action: "activate", id: notice.id });
+  if (notice.activatable) return invoke(notice, "default");
+  if (notice.app && app(notice.app).launchable) launch(notice.app);
+  if (!notice.resident) dismiss([notice.id]);
 }
 
 export function invoke(notice: Notice, key: string) {
