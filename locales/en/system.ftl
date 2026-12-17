@@ -93,3 +93,7 @@ incident-date = { $month ->
     [11] { $day } November
    *[12] { $day } December
 }
+
+extensions-turned-off = { $name } was turned off
+extensions-crash = The desktop restarted twice while it was running. You can turn it on again in Settings.
+extensions-error = It stopped working. You can turn it on again in Settings.

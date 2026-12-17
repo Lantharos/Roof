@@ -2,13 +2,10 @@ import type { Manifest } from '@luft/extension-api';
 
 import { API_VERSIONS } from '../api/versions.ts';
 import type { ApiContext } from '../api/v1/core/context.ts';
-import { grantedCapabilities } from '../api/v1/core/granted.ts';
 import type { Desktop } from '../desktop/desktop.ts';
 import { natives } from '../platform/native.ts';
 import { join, readText } from '../platform/files.ts';
 import type { Running } from '../platform/process.ts';
-import { HostConnection } from '../sandbox/shell/connection.ts';
-import type { Api } from '../sandbox/shell/served.ts';
 import { dataFolder, type Installed } from './installed/folders.ts';
 import { Gestures } from './gestures.ts';
 import { MODULE } from './layout.ts';
@@ -92,10 +89,7 @@ export class ExtensionInstance {
 
   private async runSandboxed(scope: Scope): Promise<void> {
     const context = this.context(scope);
-    const api = API_VERSIONS[this.manifest.api](context) as Api;
-    const host = new HostConnection(api, context, new Set(grantedCapabilities(this.manifest)), error => this.services.failed(this.id, error));
-    scope.disposable(() => host.stop());
-    await host.start();
+    await this.services.desktop.sandbox.start(context, scope.guard(error => this.services.failed(this.id, error)));
   }
 
   private context(scope: Scope): ApiContext {

@@ -5,8 +5,7 @@ import { forgetSecrets } from '../api/v1/services/secrets.ts';
 import type { Desktop } from '../desktop/desktop.ts';
 import { kindOf, removeTree } from '../platform/files.ts';
 import { openSettings } from '../platform/open.ts';
-import { StoppedOutside } from '../sandbox/shell/connection.ts';
-import { runSandboxedTurnedOffHelper, unsupportedInSandbox } from '../sandbox/shell/support.ts';
+import { unsupportedInSandbox } from './sandbox.ts';
 import { DeveloperTools } from '../system/developerTools.ts';
 import { askLuftVersion, luftVersionAtLeast, rememberedLuftVersion } from '../system/luftVersion.ts';
 import { Policy } from '../system/policy.ts';
@@ -154,7 +153,7 @@ export class ExtensionManager {
     const installed = this.installed.find(candidate => candidate.id === id);
     if (!installed || !hasManifest(installed) || !this.runs(installed)) return;
     if (installed.inShell) runTurnedOffHelper(installed.path, installed.manifest);
-    else runSandboxedTurnedOffHelper(installed.path, installed.manifest);
+    else this.services.desktop.sandbox.turnedOff(installed.path, installed.manifest);
   }
 
   private erase(id: string): void {
@@ -210,11 +209,6 @@ export class ExtensionManager {
 
   private failed(id: string, error: unknown): void {
     this.instances.get(id)?.stop();
-    if (error instanceof StoppedOutside) {
-      console.log(`The extension ${id} stopped because ${error.message}`);
-      this.changed();
-      return;
-    }
     console.warn(`The extension ${id} failed and was turned off: ${error instanceof Error ? `${error.message}\n${error.stack}` : error}`);
     this.keepOff(id, { kind: 'error', detail: error instanceof Error ? error.message : String(error) });
     this.notice(id, 'error');

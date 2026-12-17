@@ -39,7 +39,10 @@ export async function property<Value>(bus: Bus, destination: string, path: strin
 export function subscribe(
   bus: Bus, match: { sender?: string; path?: string; interface?: string; member?: string }, received: (signal: Signal) => void,
 ): () => void {
-  const id = stream('watch', { bus, ...match }, event => received(event as Signal));
+  const id = stream('watch', { bus, ...match }, event => {
+    if (typeof event === 'object' && event !== null && 'error' in event) console.warn(`Could not watch ${match.member}: ${event.error}`);
+    else received(event as Signal);
+  });
   return () => {
     endStream(id);
     command('unwatch', id);

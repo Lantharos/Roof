@@ -6,7 +6,7 @@ import type { Installed } from '../runtime/installed/folders.ts';
 import type { ExtensionInstance } from '../runtime/instance.ts';
 import type { ExtensionManager } from '../runtime/manager.ts';
 import { chosenShortcuts } from '../runtime/shortcuts.ts';
-import { unsupportedInSandbox } from '../sandbox/shell/support.ts';
+import { unsupportedInSandbox } from '../runtime/sandbox.ts';
 
 type Fields = Record<string, Typed>;
 

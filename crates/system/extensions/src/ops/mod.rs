@@ -57,6 +57,17 @@ impl Ops {
 
     pub fn sync(&mut self, op: &str, json: &str) -> Result<String, String> {
         let answer = match op {
+            "sandboxLeavesOut" => serde_json::json!(crate::SANDBOX_LEAVES_OUT),
+            "turnedOff" => {
+                let (name, kind): (String, String) = parse(json)?;
+                let title = i18n::t!(crate::L10N, "extensions-turned-off", name = name);
+                let body = match kind.as_str() {
+                    "crash" => i18n::t!(crate::L10N, "extensions-crash"),
+                    "error" => i18n::t!(crate::L10N, "extensions-error"),
+                    _ => return Err(format!("unknown failure: {kind}")),
+                };
+                serde_json::json!([title, body])
+            }
             "read" => files::read(&parse::<String>(json)?),
             "toml" => files::toml(&parse::<String>(json)?),
             "kind" => files::kind(&parse::<String>(json)?),

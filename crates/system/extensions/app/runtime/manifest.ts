@@ -154,17 +154,17 @@ function checkCondition(described: SettingDescription, parent: SettingDescriptio
   if (when === undefined) {
     if (parent.type !== 'switch') fail(`${key} depends on ${parent.key}, which isn't a switch, so it needs when`);
   } else if (Array.isArray(when)) {
-    if (!when.length) fail(`${key}'s when names no values`);
+    if (!when.length) fail(`${key}.when names no values`);
     const possible = (value: unknown) => parent.type === 'choices' ? parent.options.some(option => option.value === value) : validValue(parent, value);
     const wrong = when.find(value => !possible(value));
-    if (wrong !== undefined) fail(`${key}'s when has ${JSON.stringify(wrong)}, which ${parent.key} can't be`);
+    if (wrong !== undefined) fail(`${key}.when has ${JSON.stringify(wrong)}, which ${parent.key} can't be`);
   } else {
     const { min, max } = when as SliderRange;
-    if (parent.type !== 'slider') fail(`${key}'s when is a range, which only works on a slider, and ${parent.key} isn't one`);
-    if (min === undefined && max === undefined) fail(`${key}'s when has neither min nor max`);
+    if (parent.type !== 'slider') fail(`${key}.when is a range, which only works on a slider, and ${parent.key} isn't one`);
+    if (min === undefined && max === undefined) fail(`${key}.when has neither min nor max`);
     const low = min ?? parent.min;
     const high = max ?? parent.max;
-    if (low > high || low > parent.max || high < parent.min) fail(`${key}'s when is outside what ${parent.key} can be`);
+    if (low > high || low > parent.max || high < parent.min) fail(`${key}.when is outside what ${parent.key} can be`);
   }
 }
 

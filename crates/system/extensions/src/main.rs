@@ -8,6 +8,7 @@ use std::thread;
 use std::time::Instant;
 
 use async_executor::Executor;
+use i18n::{Localizer, localizer};
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use zbus::connection;
 
@@ -19,6 +20,7 @@ use service::{Answers, Extensions};
 
 pub type Error = Box<dyn std::error::Error + Send + Sync>;
 
+static L10N: Localizer = localizer!("../../../locales", ["system"]);
 const RUNTIME: &str = include_str!(concat!(env!("OUT_DIR"), "/runtime.js"));
 const API_VERSIONS: [u32; 1] = [1];
 const SANDBOX_LEAVES_OUT: [&str; 6] = [
@@ -37,6 +39,7 @@ fn report(handled: Result<(), Error>) {
 }
 
 fn main() -> Result<(), Error> {
+    i18n::translate(&L10N);
     let (outbox, inbox) = inbox::channel()?;
     let executor = Arc::new(Executor::new());
     let running = executor.clone();
