@@ -13,7 +13,6 @@ use wayland_client::{Connection, EventQueue};
 use wayland_protocols_misc::zwp_input_method_v2::client::zwp_input_method_manager_v2::ZwpInputMethodManagerV2;
 use wayland_protocols_misc::zwp_virtual_keyboard_v1::client::zwp_virtual_keyboard_manager_v1::ZwpVirtualKeyboardManagerV1;
 
-use crate::layouts;
 use keys::Keys;
 use method::Method;
 
@@ -21,13 +20,6 @@ pub struct KeyboardFeed {
     connection: Connection,
     queue: EventQueue<Method>,
     method: Method,
-    replies: Vec<Update>,
-}
-
-#[derive(Deserialize)]
-struct Layout {
-    group: String,
-    purpose: String,
 }
 
 #[derive(Deserialize)]
@@ -57,7 +49,6 @@ impl KeyboardFeed {
             connection,
             queue,
             method,
-            replies: Vec::new(),
         })
     }
 
@@ -76,7 +67,7 @@ impl Feed for KeyboardFeed {
 
     fn read(&mut self) -> Vec<Update> {
         self.dispatch();
-        let mut updates = std::mem::take(&mut self.replies);
+        let mut updates = Vec::new();
         if let Some(field) = self.method.take_field() {
             updates.push(Update {
                 topic: "field",
@@ -102,19 +93,6 @@ impl Feed for KeyboardFeed {
 
     fn receive(&mut self, topic: &str, json: &str) -> bool {
         match topic {
-            "layout" => {
-                let Ok(layout) = serde_json::from_str::<Layout>(json) else {
-                    return false;
-                };
-                self.replies.push(Update {
-                    topic: "levels",
-                    json: layouts::levels(&layout.group, &layout.purpose).to_owned(),
-                });
-            }
-            "emoji" => self.replies.push(Update {
-                topic: "emoji",
-                json: layouts::emoji().to_owned(),
-            }),
             "commit" => {
                 let Ok(text) = serde_json::from_str::<String>(json) else {
                     return false;
@@ -131,6 +109,6 @@ impl Feed for KeyboardFeed {
             _ => return false,
         }
         let _ = self.connection.flush();
-        !self.replies.is_empty()
+        false
     }
 }

@@ -1,9 +1,10 @@
-import { createSignal, onKey, symbol, type Accessor, type Child, type Style } from "@lantharos/adler";
+import { createSignal, onCleanup, onKey, symbol, type Accessor, type Child, type Style } from "@lantharos/adler";
 
 import { palette } from "../../../../app/palette.ts";
 import type { Conversation } from "../../../../app/sign-in/conversation.ts";
 import { Field } from "../../../../app/sign-in/field.tsx";
 import { fingerprint, fingerprintTold } from "../../../../app/sign-in/fingerprint.ts";
+import type { SignInPanel } from "./panel.tsx";
 import { shaker } from "../../../../app/sign-in/shake.ts";
 
 export interface Shown {
@@ -35,6 +36,7 @@ export interface Entry {
   text: Accessor<string>;
   revealed: Accessor<boolean>;
   offset: Accessor<number>;
+  focus: () => void;
   reveal: () => void;
   submit: () => void;
 }
@@ -42,6 +44,7 @@ export interface Entry {
 export interface PromptProps {
   person: Accessor<Shown | null | undefined>;
   conversation: Talk;
+  panel: SignInPanel;
   awake: Accessor<boolean>;
   align: Accessor<"start" | "center" | "end">;
   wake: () => void;
@@ -73,6 +76,9 @@ export function Prompt(props: PromptProps) {
     conversation.quiet();
   };
 
+  const erase = () => setText([...text()].slice(0, -1).join(""));
+  onCleanup(props.panel.bind({ insert: type, erase, submit }));
+
   onKey((key) => {
     if (MODIFIERS.includes(key.key)) return;
     if (!props.awake()) {
@@ -86,12 +92,12 @@ export function Prompt(props: PromptProps) {
       return props.sleep();
     }
     if (key.key === "Return" || key.key === "KP_Enter") return submit();
-    if (key.key === "BackSpace") return setText(key.ctrl ? "" : [...text()].slice(0, -1).join(""));
+    if (key.key === "BackSpace") return key.ctrl ? setText("") : erase();
     if (key.ctrl && key.key === "u") return setText("");
     if (key.text && !key.ctrl && !key.alt && !key.logo && /^\P{C}+$/u.test(key.text)) type(key.text);
   });
 
-  const entry: Entry = { text, revealed, offset, reveal: () => setRevealed(!revealed()), submit };
+  const entry: Entry = { focus: props.panel.show, text, revealed, offset, reveal: () => setRevealed(!revealed()), submit };
   const style = (): Style => ({ direction: "column", align: props.align() });
   return (
     <view style={style}>
@@ -108,6 +114,7 @@ function FieldEntry(props: { conversation: Talk; entry: Entry }) {
     <view class="flex-col items-center">
       <Field
         text={entry.text}
+        focus={entry.focus}
         hint={conversation.hint}
         secret={conversation.secret}
         revealed={entry.revealed}

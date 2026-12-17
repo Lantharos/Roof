@@ -29,7 +29,7 @@ fn main() -> io::Result<()> {
     match env::args().nth(1).as_deref() {
         Some(GREETER) => foreground(
             Part::start(here.join(LOGIN_SCREEN), &[GREETER])?,
-            vec![Part::start(here.join("keyboard"), &[])?],
+            Vec::new(),
         ),
         Some("--setup") => foreground(
             Part::start("setup".into(), &[])?,

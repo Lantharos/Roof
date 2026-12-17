@@ -1,5 +1,4 @@
 mod input;
-mod layouts;
 
 use adler::{AppOptions, Edges, GlassRole, KeyboardMode, Layer, LayerOptions, Role, run_script};
 use feeds::DesktopFeed;
@@ -36,6 +35,7 @@ fn main() -> Result<(), adler::Error> {
         vec![
             Box::new(LocaleFeed::new(&L10N)?),
             Box::new(DesktopFeed::new()?),
+            Box::new(keyboard::Layouts::default()),
             Box::new(KeyboardFeed::connect()?),
         ],
     )

@@ -18,6 +18,7 @@ export interface MonumentProps {
   ink: Accessor<string>;
   format: Accessor<ClockFormat>;
   progress: Accessor<Progress>;
+  reserved: Accessor<number>;
   signIn: Child;
   side?: Child;
   widgets?: Child;
@@ -43,7 +44,7 @@ export function Monument(props: MonumentProps) {
     const look = props.look();
     const dateSize = measureText(date(), DATE_STYLE);
     return arrange({
-      screen: screen(),
+      screen: { ...screen(), height: screen().height - props.reserved() },
       face: face(),
       size: look.clockSize,
       below: look.date === "below",

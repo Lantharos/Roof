@@ -1,4 +1,4 @@
-import { createEffect, createMemo, onScroll, outputs, quit, render } from "@lantharos/adler";
+import { createEffect, createMemo, outputs, quit, render } from "@lantharos/adler";
 
 import { followScheme } from "../../../../app/scheme.ts";
 import { Backdrop, Covers } from "./backdrop.tsx";
@@ -12,6 +12,7 @@ import { Notices } from "./notices.tsx";
 import { followNotices, LockNotice } from "./osd.tsx";
 import { conversation } from "../../../../app/sign-in/conversation.ts";
 import { LiftedInterface, lift } from "./lift.tsx";
+import { signInPanel, SignInKeyboard } from "./panel.tsx";
 import { Prompt } from "./prompt.tsx";
 import { Shade, shade } from "./shade.tsx";
 
@@ -27,14 +28,20 @@ createEffect(() => {
   if (session()?.unlocked) quit();
 });
 shade(sleep);
-onScroll((delta) => (delta > 0 ? wake() : sleep()));
+const panel = signInPanel(() => awake() && !talk.waiting());
 
 render(() => (
-  <view class="w-full h-full relative" onClick={wake} onDrag={drag}>
+  <view class="w-full h-full relative">
     <Backdrop />
     <Covers />
     <LiftedInterface>
-      <view class="absolute inset-0 starting:opacity-0 starting:scale-[1.03] delay-[196ms] ease-smooth">
+      <view
+        class="starting:opacity-0 starting:scale-[1.03] delay-[196ms] ease-smooth"
+        style={panel.space}
+        onClick={wake}
+        onDrag={drag}
+        onScroll={(delta) => (delta > 0 ? wake() : sleep())}
+      >
         {() =>
           ready() && (
             <Monument
@@ -42,13 +49,15 @@ render(() => (
               ink={() => backdrop()!.clock}
               format={() => ({ twelveHour: desktop()!.twelveHour, seconds: desktop()!.showSeconds })}
               progress={progress}
-              signIn={<Prompt person={account} conversation={talk} awake={awake} align={() => alignment(look().places.signIn)} wake={wake} sleep={sleep} confirmed={lift} />}
+              reserved={panel.reserved}
+              signIn={<Prompt panel={panel} person={account} conversation={talk} awake={awake} align={() => alignment(look().places.signIn)} wake={wake} sleep={sleep} confirmed={lift} />}
               side={<Notices />}
             />
           )
         }
         <Controls power={powerEntries} powerAsked={powerMenu} />
       </view>
+      <SignInKeyboard panel={panel} />
     </LiftedInterface>
     <Shade />
     <LockNotice output={() => outputs().find((output) => output.main)?.name ?? ""} />

@@ -10,7 +10,19 @@ import { BACKSPACE, clearModifiers, keyDown, keyUp, modifiers, tapKeyval, toggle
 const SHIFT_ICON = "osk-shift-symbolic";
 const CAPS_ICON = "osk-caps-lock-symbolic";
 
-export function Keyboard(props: { hide: () => void; openEmoji: () => void }) {
+export interface LocalInput {
+  insert(text: string): void;
+  erase(): void;
+  submit(): void;
+  language(): void;
+}
+
+type KeyboardProps = { hide: () => void } & ({ local: LocalInput } | { openEmoji: () => void });
+
+export function Keyboard(props: KeyboardProps) {
+  const local = "local" in props ? props.local : null;
+  const insert = local ? local.insert : type;
+  const [choices, setChoices] = createSignal<string[]>([]);
   const [level, setLevel] = createSignal("default");
   const [latched, setLatched] = createSignal(false);
   const [choosingLanguage, setChoosingLanguage] = createSignal(false);
@@ -20,7 +32,7 @@ export function Keyboard(props: { hide: () => void; openEmoji: () => void }) {
     return all.find((candidate) => candidate.level === level()) ?? all[0];
   });
   const hasShift = () => !!levels()?.levels.some((candidate) => candidate.level === "shift");
-  const emojiOffered = createMemo(() => offersEmoji(field()?.purpose ?? 0));
+  const emojiOffered = createMemo(() => !local && offersEmoji(field()?.purpose ?? 0));
 
   const switchLevel = (next: string) => {
     if (next !== level()) clearModifiers();
@@ -30,6 +42,7 @@ export function Keyboard(props: { hide: () => void; openEmoji: () => void }) {
   createEffect(() => {
     levels();
     untrack(() => {
+      setChoices([]);
       setLatched(false);
       switchLevel("default");
     });
@@ -59,12 +72,13 @@ export function Keyboard(props: { hide: () => void; openEmoji: () => void }) {
       case "hide":
         return { tap: props.hide };
       case "emoji":
-        return { tap: props.openEmoji };
+        return { tap: "openEmoji" in props ? props.openEmoji : props.hide };
       case "languageMenu":
-        return { tap: () => setChoosingLanguage(true) };
+        return { tap: local ? local.language : () => setChoosingLanguage(true) };
       case "modifier":
         return { tap: () => toggleModifier(keyval) };
       case "delete":
+        if (local) return { tap: local.erase };
         return { tap: () => {}, down: () => keyDown(BACKSPACE), up: () => keyUp(BACKSPACE) };
       case "levelSwitch":
         return {
@@ -79,11 +93,13 @@ export function Keyboard(props: { hide: () => void; openEmoji: () => void }) {
           },
         };
     }
-    if (keyval >= 0x1000000) return { tap: () => type(String.fromCodePoint(keyval - 0x1000000)) };
-    if (keyval) return { tap: () => tapKeyval(keyval) };
+    if (keyval >= 0x1000000) return { tap: () => insert(String.fromCodePoint(keyval - 0x1000000)) };
+    if (local && keyval === BACKSPACE) return { tap: local.erase };
+    if (local && keyval === 0xff0d) return { tap: local.submit };
+    if (!local && keyval) return { tap: () => tapKeyval(keyval) };
     return {
       tap: () => {
-        type(key.strings?.[0] ?? "");
+        insert(key.strings?.[0] ?? "");
         typed();
       },
     };
@@ -109,8 +125,9 @@ export function Keyboard(props: { hide: () => void; openEmoji: () => void }) {
             look={keyLook(key, isLatched(key))}
             icon={iconFor(key)}
             alternates={key.strings?.slice(1)}
+            chooseInline={local ? setChoices : undefined}
             onAlternate={(text) => {
-              type(text);
+              insert(text);
               typed();
             }}
             handlers={handlersFor(key)}
@@ -123,6 +140,24 @@ export function Keyboard(props: { hide: () => void; openEmoji: () => void }) {
   return (
     <view class="flex-col items-center justify-center grow">
       {rows}
+      {() =>
+        choices().length > 0 && (
+          <view class="absolute inset-0 flex-row items-center justify-center rounded-2xl bg-glass-deep" onClick={() => setChoices([])}>
+            {choices().map((text) => (
+              <view
+                class="m-1 w-12 h-12 items-center justify-center rounded-xl bg-button active:bg-button-pressed text-[20px] font-semibold text-ink"
+                onClick={() => {
+                  insert(text);
+                  typed();
+                  setChoices([]);
+                }}
+              >
+                {text}
+              </view>
+            ))}
+          </view>
+        )
+      }
       {() =>
         choosingLanguage() && <Languages layouts={desktop()?.layouts ?? []} close={() => setChoosingLanguage(false)} />
       }

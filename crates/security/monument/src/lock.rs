@@ -28,6 +28,7 @@ pub(crate) fn run() -> Result<(), adler::Error> {
         vec![
             Box::new(LocaleFeed::new(&L10N)?),
             Box::new(DesktopFeed::new()?),
+            Box::new(::keyboard::Layouts::default()),
             Box::new(AppearanceFeed::start()?),
             Box::new(Account),
             Box::new(AccessibilityFeed::new()?),

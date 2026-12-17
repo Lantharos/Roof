@@ -30,6 +30,7 @@ export function Key(props: {
   look: () => Style;
   icon?: () => string | undefined;
   alternates?: string[];
+  chooseInline?: (choices: string[]) => void;
   onAlternate?: (text: string) => void;
   handlers: KeyHandlers;
 }) {
@@ -53,7 +54,10 @@ export function Key(props: {
         heldDown = true;
         cancelHold = null;
         handlers.hold?.();
-        if (props.alternates && props.alternates.length > 0) setHeld(true);
+        if (props.alternates?.length) {
+          if (props.chooseInline) props.chooseInline(props.alternates);
+          else setHeld(true);
+        }
       });
     },
     end() {

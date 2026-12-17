@@ -20,6 +20,7 @@ export interface MethodProps {
   warning: Color;
   waitingIcon: number;
   use: (way: Way) => void;
+  focus?: () => void;
   reveal: () => void;
   submit: () => void;
 }
@@ -100,6 +101,7 @@ export function Method(props: MethodProps) {
             waiting={conversation.busy}
             offset={props.offset}
             wide
+            focus={props.focus}
             reveal={props.reveal}
             submit={props.submit}
           />

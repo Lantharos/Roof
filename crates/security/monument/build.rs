@@ -5,6 +5,7 @@ fn main() {
     let here = env::var("CARGO_MANIFEST_DIR").expect("cargo sets CARGO_MANIFEST_DIR");
     let out = env::var("OUT_DIR").expect("cargo sets OUT_DIR");
     println!("cargo::rerun-if-changed=app");
+    println!("cargo::rerun-if-changed=../../desktop/keyboard/app");
     println!("cargo::rerun-if-changed=../../../interface.ts");
     println!("cargo::rerun-if-changed=../../../app");
     println!("cargo::rerun-if-changed=../../../../adler/packages/adler/src");

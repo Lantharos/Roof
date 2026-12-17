@@ -1,4 +1,4 @@
-import { after, createEffect, createMemo, createSignal, onKey, onScroll, post, quit, render, untrack, type Style } from "@lantharos/adler";
+import { after, createEffect, createMemo, createSignal, onKey, post, quit, render, untrack, type Style } from "@lantharos/adler";
 
 import { t } from "../../../../app/i18n/index.ts";
 import { palette } from "../../../../app/palette.ts";
@@ -16,6 +16,7 @@ import { followScreenReader, powerEntries, preferredSession, sessionControl } fr
 import { greeter, remembered, signIn, typed as lookedUp, wake, type Person, type Session } from "./greeter/feeds.ts";
 import { People } from "./greeter/people.tsx";
 import { signing } from "./greeter/signing.ts";
+import { signInPanel, SignInKeyboard } from "./panel.tsx";
 import { Prompt, type Entry, type Talk } from "./prompt.tsx";
 import { Shade, shade } from "./shade.tsx";
 
@@ -131,7 +132,7 @@ createEffect(() => {
 });
 
 shade(sleep);
-onScroll((delta) => (delta > 0 ? wakeUp() : sleep()));
+const panel = signInPanel(() => awake() && !signedIn() && (asksName() || (sign.way() !== "fingerprint" && !talk.waiting())));
 onKey((key) => {
   if (key.key === "XF86PowerOff") setPowerAsked(powerAsked() + 1);
 });
@@ -141,7 +142,7 @@ const shownPerson = () => person() ?? (asksName() ? { name: "", icon: null } : {
 function SignInEntry(entry: Entry) {
   return () =>
     asksName() ? (
-      <Field text={entry.text} hint={prompt.hint} secret={() => false} revealed={entry.revealed} waiting={() => false} offset={entry.offset} reveal={entry.reveal} submit={entry.submit} />
+      <Field focus={entry.focus} text={entry.text} hint={prompt.hint} secret={() => false} revealed={entry.revealed} waiting={() => false} offset={entry.offset} reveal={entry.reveal} submit={entry.submit} />
     ) : (
       <view class="w-[360px]">
         <Method
@@ -149,6 +150,7 @@ function SignInEntry(entry: Entry) {
           ways={sign.usable}
           way={sign.way}
           reading={sign.reading}
+          focus={entry.focus}
           text={entry.text}
           revealed={entry.revealed}
           offset={entry.offset}
@@ -171,11 +173,17 @@ const interfaceStyle = (): Style => ({
 });
 
 render(() => (
-  <view class="w-full h-full relative" onClick={wakeUp} onDrag={drag}>
+  <view class="w-full h-full relative">
     <Backdrop />
     <Covers />
     <view style={interfaceStyle}>
-      <view class="absolute inset-0 starting:opacity-0 starting:scale-[1.03] delay-[196ms] ease-smooth">
+      <view
+        class="starting:opacity-0 starting:scale-[1.03] delay-[196ms] ease-smooth"
+        style={panel.space}
+        onClick={wakeUp}
+        onDrag={drag}
+        onScroll={(delta) => (delta > 0 ? wakeUp() : sleep())}
+      >
         {() =>
           ready() && (
             <Monument
@@ -183,8 +191,10 @@ render(() => (
               ink={() => backdrop()!.clock}
               format={() => ({ twelveHour: desktop()!.twelveHour, seconds: desktop()!.showSeconds })}
               progress={progress}
+              reserved={panel.reserved}
               signIn={
                 <Prompt
+                  panel={panel}
                   person={shownPerson}
                   conversation={prompt}
                   awake={awake}
@@ -208,6 +218,7 @@ render(() => (
         />
         <Controls before={[sessionControl(greeter, session, setSession)]} power={powerEntries} powerAsked={powerAsked} />
       </view>
+      <SignInKeyboard panel={panel} />
     </view>
     <Shade />
   </view>
