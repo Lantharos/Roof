@@ -1,4 +1,4 @@
-import { createSignal, For, tw } from "@lantharos/adler";
+import { createMemo, createSignal, For, tw, untrack } from "@lantharos/adler";
 
 import { t } from "../../../../../../app/i18n/index.ts";
 import { Glyph } from "../../glyph.tsx";
@@ -34,13 +34,13 @@ export function Reply(props: { notice: Notice; done: () => void }) {
 
 function Actions(props: { notice: () => Notice; close: () => void }) {
   const [replying, setReplying] = createSignal(false);
-  const has = () => props.notice().actions.length > 0 || !!props.notice().reply;
+  const has = createMemo(() => props.notice().actions.length > 0 || !!props.notice().reply);
   return () =>
     has() && (
       <view class="flex-col gap-1.5 px-1.5 pt-0.5 pb-1.5">
         {() =>
           replying() ? (
-            <Reply notice={props.notice()} done={() => setReplying(false)} />
+            <Reply notice={untrack(props.notice)} done={() => setReplying(false)} />
           ) : (
             [
               props.notice().reply && (

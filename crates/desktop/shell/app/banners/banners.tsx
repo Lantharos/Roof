@@ -1,4 +1,4 @@
-import { createMemo, createSignal, For, tw } from "@lantharos/adler";
+import { createMemo, createSignal, For, tw, untrack } from "@lantharos/adler";
 
 import { formats, t } from "../../../../../app/i18n/index.ts";
 import { Reply } from "../panels/notifications/card.tsx";
@@ -50,6 +50,7 @@ function Banner(props: { id: number; leaving: () => boolean }) {
   const notice = () => (last = found() ?? last);
   const swipe = createSwipe(() => dismiss([props.id]), true);
   const source = () => sourceOf(notice());
+  const replying = createMemo(() => editing() === props.id && !!notice().reply);
   const style = () => ({ ...(props.leaving() ? leaving : { ...shown, ...swipe.offset() }), layoutId: `banner-${props.id}` });
   const [hovered, setHovered] = createSignal(false);
   return (
@@ -73,9 +74,9 @@ function Banner(props: { id: number; leaving: () => boolean }) {
       <view class="text-sm font-semibold text-ink">{() => notice().title}</view>
       {() => notice().body && <view class="text-[13px] text-ink-78">{notice().body}</view>}
       {() =>
-        editing() === props.id && notice().reply ? (
+        replying() ? (
           <view class="flex-col pt-2.5">
-            <Reply notice={notice()} done={() => editBanner(null)} />
+            <Reply notice={untrack(notice)} done={() => editBanner(null)} />
           </view>
         ) : (hovered() || notice().expanded || notice().urgency === CRITICAL) && <Actions notice={notice} />
       }
