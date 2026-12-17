@@ -1,6 +1,6 @@
 import { createEffect, createMemo, createSignal, untrack } from "@lantharos/adler";
 
-import { desktop, field, levels, type ModelKey, type ModelLevel } from "./feeds.ts";
+import { field, levels, type ModelKey, type ModelLevel } from "./feeds.ts";
 import { columns, unitFor } from "./geometry.ts";
 import { levelFromHints, offersEmoji } from "./hints.ts";
 import { Key, keyLook, type KeyHandlers } from "./key.tsx";
@@ -158,9 +158,7 @@ export function Keyboard(props: KeyboardProps) {
           </view>
         )
       }
-      {() =>
-        choosingLanguage() && <Languages layouts={desktop()?.layouts ?? []} close={() => setChoosingLanguage(false)} />
-      }
+      {() => choosingLanguage() && <Languages close={() => setChoosingLanguage(false)} />}
     </view>
   );
 }

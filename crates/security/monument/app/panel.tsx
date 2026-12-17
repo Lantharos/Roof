@@ -1,9 +1,10 @@
 import { createEffect, createMemo, createSignal, inputMode, post, type Accessor, type Style } from "@lantharos/adler";
 
-import { current, cycle } from "../../../../app/layouts.ts";
+import { cycle } from "../../../../app/layouts.ts";
 import { height, MARGIN, PADDING } from "../../../desktop/keyboard/app/geometry.ts";
 import { Keyboard, type LocalInput } from "../../../desktop/keyboard/app/keyboard.tsx";
-import { accessibility, desktop } from "./feeds.ts";
+import { group } from "../../../desktop/keyboard/app/layout.ts";
+import { accessibility } from "./feeds.ts";
 
 export type SignInPanel = ReturnType<typeof signInPanel>;
 
@@ -13,7 +14,6 @@ export function signInPanel(available: Accessor<boolean>) {
   const enabled = createMemo(() => available() && (inputMode().touch || !!accessibility()?.keyboard));
   const shown = createMemo(() => enabled() && !dismissed() && !!input());
   const reserved = () => (shown() ? height() + MARGIN * 2 : 0);
-  const group = createMemo(() => current(desktop()?.layoutNames)?.id ?? "us");
 
   createEffect(() => {
     if (!enabled()) setDismissed(false);

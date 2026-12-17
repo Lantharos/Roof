@@ -79,7 +79,6 @@ pub struct Settings {
     pub tiles_customized: bool,
     pub lock_look: LockLook,
     pub keys: Keys,
-    pub layouts: Vec<String>,
     pub layout_names: Vec<LayoutName>,
     pub recent_sources: Vec<(String, String)>,
     pub screen_keyboard: bool,
@@ -183,7 +182,6 @@ impl Watcher {
             ),
             keys: Keys::read(string, |key| table.get::<Vec<String>>(key).ok()),
             layout_names: layouts::named(&chosen),
-            layouts: chosen,
             recent_sources: table
                 .get::<Vec<(String, String)>>(RECENT_SOURCES)
                 .unwrap_or_default(),

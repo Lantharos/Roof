@@ -86,7 +86,6 @@ impl Feed for DesktopFeed {
                 "windowsFromWorkspace": settings.windows_from_workspace,
                 "groupFromWorkspace": settings.group_from_workspace,
                 "keys": keys,
-                "layouts": settings.layouts,
                 "layoutNames": settings.layout_names.iter().map(|named| json!({
                     "layout": named.layout,
                     "name": named.name,

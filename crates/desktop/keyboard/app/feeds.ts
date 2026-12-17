@@ -1,8 +1,10 @@
 import { feed } from "@lantharos/adler";
 
+import type { LayoutName } from "../../../../app/layouts.ts";
+
 export interface Desktop {
   dark: boolean;
-  layouts: string[];
+  layoutNames: LayoutName[];
   screenKeyboard: boolean;
 }
 
