@@ -25,7 +25,10 @@ enum Refusal {
     NotAuthorized(String),
 }
 
-struct Agent(Arc<Showing>);
+struct Agent {
+    showing: Arc<Showing>,
+    authority_uid: u32,
+}
 
 fn uids(identities: &[(String, HashMap<String, OwnedVariant>)]) -> Vec<u32> {
     identities
@@ -49,7 +52,7 @@ impl Agent {
         #[zbus(header)] header: Header<'_>,
         #[zbus(connection)] connection: &Connection,
     ) -> Result<(), Refusal> {
-        super::require_owner(AUTHORITY, &header, connection)
+        super::require_owner(AUTHORITY, self.authority_uid, &header, connection)
             .await
             .map_err(|_| Refusal::NotAuthorized("Only polkit asks for confirmation".into()))?;
         let asked = json!({
@@ -61,7 +64,7 @@ impl Agent {
             "uids": uids(&identities),
         });
         let answered = self
-            .0
+            .showing
             .show(&cookie, &["polkit"], Some(&asked))
             .await
             .map_err(|error| Refusal::Cancelled(error.to_string()))?;
@@ -78,10 +81,10 @@ impl Agent {
         #[zbus(header)] header: Header<'_>,
         #[zbus(connection)] connection: &Connection,
     ) -> Result<(), Refusal> {
-        super::require_owner(AUTHORITY, &header, connection)
+        super::require_owner(AUTHORITY, self.authority_uid, &header, connection)
             .await
             .map_err(|_| Refusal::NotAuthorized("Only polkit asks for confirmation".into()))?;
-        self.0.cancel(&cookie);
+        self.showing.cancel(&cookie);
         Ok(())
     }
 }
@@ -89,8 +92,19 @@ impl Agent {
 /// Becomes polkit's agent for the session on the screen of the account Roof
 /// runs as, so changes that need an administrator ask through Roof.
 pub(crate) async fn register(showing: Arc<Showing>) -> zbus::Result<Connection> {
+    let authority_uid = nix::unistd::User::from_name("polkitd")
+        .map_err(std::io::Error::from)?
+        .ok_or_else(|| std::io::Error::from(std::io::ErrorKind::NotFound))?
+        .uid
+        .as_raw();
     let system = connection::Builder::system()
-        .serve_at(PATH, Agent(showing))
+        .serve_at(
+            PATH,
+            Agent {
+                showing,
+                authority_uid,
+            },
+        )
         .build()
         .await?;
     let session = displayed_session(&system).await?;

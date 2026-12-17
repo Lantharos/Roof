@@ -35,7 +35,7 @@ fn request(path: &OwnedObjectPath, setting: &str) -> String {
 }
 
 async fn check(header: &Header<'_>, connection: &Connection) -> Result<(), Refusal> {
-    require_owner(MANAGER, header, connection)
+    require_owner(MANAGER, 0, header, connection)
         .await
         .map_err(|_| Refusal::PermissionDenied(MANAGER.into()))
 }

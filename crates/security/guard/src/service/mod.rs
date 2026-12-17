@@ -91,6 +91,7 @@ pub(crate) async fn serve(
 
 async fn require_owner(
     name: &'static str,
+    expected_uid: u32,
     header: &Header<'_>,
     connection: &Connection,
 ) -> zbus::fdo::Result<()> {
@@ -105,7 +106,7 @@ async fn require_owner(
         .get_connection_unix_user(BusName::Unique(sender.to_owned()))
         .await
         .map_err(|_| refused())?;
-    let trusted = uid == 0 || cfg!(debug_assertions);
+    let trusted = uid == expected_uid || cfg!(debug_assertions);
     if owner.as_str() == sender.as_str() && trusted {
         Ok(())
     } else {
