@@ -139,10 +139,9 @@ export function Keyboard(props: KeyboardProps) {
 
   return (
     <view class="flex-col items-center justify-center grow">
-      {rows}
       {() =>
-        choices().length > 0 && (
-          <view class="absolute inset-0 flex-row items-center justify-center rounded-2xl bg-glass-deep" onClick={() => setChoices([])}>
+        choices().length ? (
+          <view class="absolute inset-0 flex-row flex-wrap items-center justify-center" onClick={() => setChoices([])}>
             {choices().map((text) => (
               <view
                 class="m-1 w-12 h-12 items-center justify-center rounded-xl bg-button active:bg-button-pressed text-[20px] font-semibold text-ink"
@@ -156,7 +155,7 @@ export function Keyboard(props: KeyboardProps) {
               </view>
             ))}
           </view>
-        )
+        ) : rows()
       }
       {() => choosingLanguage() && <Languages close={() => setChoosingLanguage(false)} />}
     </view>
