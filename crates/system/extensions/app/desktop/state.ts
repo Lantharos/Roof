@@ -69,7 +69,7 @@ export function register(context: ApiContext, kind: string, render: () => object
   const person = context.fromPerson(act);
   entries.set(control, {
     render: () => ({ control, kind, extension: context.manifest.id, ...context.scope.run(render) }),
-    act: (action, value) => (action === 'search' || action === 'close' ? automatic : person)(action, value),
+    act: (action, value) => (action === 'search' || action === 'close' || action === 'hover' ? automatic : person)(action, value),
   });
   refresh();
   return context.scope.disposable(() => {

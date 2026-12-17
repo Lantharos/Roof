@@ -27,10 +27,10 @@ export function Anchored(props: { slot: Slot; element: string; children: Child }
   );
 }
 
-function TrayElement(props: { vertical: boolean; output: number }) {
+function TrayElement(props: { vertical: boolean; slot: Slot }) {
   return (
     <view style={() => ({ direction: props.vertical ? "column" : "row", align: "center", ...statusHalo() })}>
-      <Elements output={props.output} />
+      <Elements slot={props.slot} vertical={props.vertical} />
       <Privacy />
       <PrintIndicator />
       <Recording />
@@ -54,7 +54,7 @@ export function Element(props: { name: string; slot: Slot; vertical: boolean }) 
     case "tray":
       return (
         <Anchored slot={slot} element="tray">
-          <TrayElement output={slot.output} vertical={vertical} />
+          <TrayElement slot={slot} vertical={vertical} />
         </Anchored>
       );
     case "status":

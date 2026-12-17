@@ -24,7 +24,7 @@ class Views<Layout> {
     const key = JSON.stringify(layout);
     const known = this.known.get(key);
     if (!known && !this.asked.has(key)) this.fetch(key, layout);
-    return known?.view ?? EMPTY;
+    return known?.view ?? null;
   }
 
   replace(ask: Asked<Layout> | null): void {
@@ -61,17 +61,19 @@ export function sandboxedElement(taskbar: Taskbar, options: TaskbarElementOption
   const refresh = () => real?.refresh();
   const content = new Views<ElementLayout>(options.content, refresh);
   const expanded = new Views<ElementLayout>(options.expanded ?? null, refresh);
+  const compactView = (layout: ElementLayout) => content.get(layout) ?? EMPTY;
+  const expandedView = (layout: ElementLayout) => expanded.get(layout) ?? compactView(layout);
   real = taskbar.addElement({
     ...options,
-    content: layout => content.get(layout)!,
-    expanded: options.expanded && (layout => expanded.get(layout)!),
+    content: compactView,
+    expanded: options.expanded && expandedView,
   });
   const element = {
     update: (changes: Changes) => {
       const { content: newContent, expanded: newExpanded, ...rest } = changes;
       const shown: Shown = rest;
       content.replace(newContent ?? content.asking);
-      if ('expanded' in changes) shown.expanded = newExpanded ? layout => expanded.get(layout)! : undefined;
+      if ('expanded' in changes) shown.expanded = newExpanded ? expandedView : undefined;
       expanded.replace('expanded' in changes ? newExpanded ?? null : expanded.asking);
       real!.update(shown);
     },
@@ -90,7 +92,7 @@ type WidgetChanges = Partial<Omit<DesktopWidgetOptions, 'key' | 'sizes' | 'conte
 export function sandboxedWidget(widgets: Widgets, options: DesktopWidgetOptions & { content: Stub }) {
   let real: DesktopWidget | null = null;
   const content = new Views<WidgetLayout>(options.content, () => real?.refresh());
-  real = widgets.add({ ...options, content: layout => content.get(layout)! });
+  real = widgets.add({ ...options, content: layout => content.get(layout) ?? EMPTY });
   return {
     update: ({ content: newContent, ...rest }: WidgetChanges) => {
       content.replace(newContent ?? content.asking);

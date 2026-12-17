@@ -2,6 +2,7 @@ import { symbol, tw, type Style } from "@lantharos/adler";
 
 import { batterySvg, BATTERY_WIDTH } from "../../../../../../app/battery.ts";
 import { palette } from "../../../../../../app/palette.ts";
+import { TRAY_ICON_SIZE } from "../frame/size.ts";
 import type { Slot } from "../dock/dock.tsx";
 import { airplane, battery, bluetooth, network, sound, type Network, type Sound } from "../../feeds.ts";
 import { quick } from "../../panels/quick/quick.tsx";
@@ -73,7 +74,7 @@ export function Status(props: { slot: Slot; vertical: boolean }) {
   });
   return (
     <view style={frame} onClick={toggle} onHover={quick.pointing}>
-      <StatusIcons vertical={props.vertical} gap={props.vertical ? 10 : 12} size={16} battery />
+      <StatusIcons vertical={props.vertical} gap={props.vertical ? 10 : 12} size={TRAY_ICON_SIZE} battery />
     </view>
   );
 }

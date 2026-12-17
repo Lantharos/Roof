@@ -1,3 +1,5 @@
+export const TRAY_ICON_SIZE = 16;
+
 const SMALLEST = 40;
 const LARGEST = 56;
 const DETENTS = [SMALLEST, 48, LARGEST];

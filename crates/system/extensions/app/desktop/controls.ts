@@ -87,11 +87,32 @@ export function taskbar(context: ApiContext): Taskbar {
   return {
     addElement(options) {
       const tree = content(context);
-      const handle = register(context, 'element', () => ({
-        shown: options.shown !== false, label: options.label,
-        content: tree.render(options.content(state().element)),
-      }), (action, value) => action === 'click' ? options.onClick?.() : tree.act(action, value));
-      return { ...handle, refresh, update(changes) { options = { ...options, ...changes }; refresh(); } };
+      let expanded = false;
+      function expand(inside: boolean) {
+        const next = inside && !!options.expanded && options.shown !== false;
+        if (expanded === next) return;
+        expanded = next;
+        options.onExpandedChanged?.(expanded);
+      }
+      const handle = register(context, 'element', () => {
+        const view = expanded ? options.expanded! : options.content;
+        return {
+          shown: options.shown !== false, label: options.label, expandable: !!options.expanded,
+          content: tree.render(view(state().element)),
+        };
+      }, (action, value) => {
+        if (action === 'hover') expand(value === true);
+        else if (action === 'click') options.onClick?.();
+        else tree.act(action, value);
+      });
+      return {
+        ...handle, refresh,
+        update(changes) {
+          options = { ...options, ...changes };
+          expand(expanded);
+          refresh();
+        },
+      };
     },
     addItem(options) {
       const handle = register(context, 'item', () => ({ label: options.label, icon: icon(context, options.icon) }), () => options.onClick?.());

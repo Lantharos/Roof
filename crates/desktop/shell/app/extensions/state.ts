@@ -1,5 +1,7 @@
 import { surfaces } from "./surfaces.ts";
 import { installed } from "../start/installed.ts";
+import { edgeOf, isVerticalEdge } from "../taskbar/frame/model.ts";
+import { TRAY_ICON_SIZE } from "../taskbar/frame/size.ts";
 import { layout } from "../taskbar/frame/screens.ts";
 import { notices } from "../panels/notifications/store.ts";
 import { createEffect, outputs, post, feed, createMemo, shortcut, onCleanup } from "@lantharos/adler";
@@ -15,7 +17,10 @@ export function followExtensions() {
     const settings = desktop();
     const look = appearance();
     const screens = outputs();
-    if (!settings || !look || !screens.length) return;
+    const bar = layout();
+    if (!settings || !look || !screens.length || !bar) return;
+    const tray = bar.arrangement.find(island => island.elements.includes("tray"))!;
+    const { button } = bar.metrics;
     const state = {
       active: !locked(),
       apps: installed().map(({ id, name }) => ({ id: id.replace(/\.desktop$/, ""), name })),
@@ -32,7 +37,7 @@ export function followExtensions() {
       onBattery: !!battery()?.present && !battery()?.charging,
       screens,
       taskbar: surfaces(),
-      element: { vertical: layout()?.vertical, thickness: layout()?.metrics.thickness, icon: layout()?.metrics.icon, button: layout()?.metrics.button },
+      element: { vertical: isVerticalEdge(edgeOf(tray.spot)), thickness: button, icon: TRAY_ICON_SIZE, button },
     };
     const key = JSON.stringify(state);
     if (key !== previous) post("extensions", { state });
@@ -54,6 +59,7 @@ export interface Control {
   subtitle?: string;
   checked: boolean;
   shown: boolean;
+  expandable?: boolean;
   width?: number;
   content: Node;
   events: import("../panels/calendar/events.ts").CalendarEvent[];
@@ -66,6 +72,9 @@ export interface Node {
   icon?: string;
   iconOnly?: boolean;
   radius?: number;
+  progress?: number;
+  fill?: boolean;
+  align?: "start" | "center" | "end" | "fill";
   size?: number;
   value?: number;
   thickness?: number;
