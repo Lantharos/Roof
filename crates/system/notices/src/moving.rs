@@ -1,7 +1,4 @@
 use std::collections::HashMap;
-use std::path::Path;
-use std::thread;
-use std::time::Duration;
 
 use futures_lite::StreamExt;
 use zbus::message::Type;
@@ -13,31 +10,6 @@ const TRUST: &str = "com.lantharos.Trust1";
 const TRUST_PATH: &str = "/com/lantharos/Trust1";
 const ICON: &str = "drive-harddisk-symbolic";
 const MOVING: [&str; 2] = ["moving", "finishing"];
-const ON_TRIAL: &str =
-    "/sys/firmware/efi/efivars/LoaderBootCountPath-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f";
-const SETTLE: Duration = Duration::from_secs(5);
-
-pub(crate) fn confirm_startup(system: Connection) -> std::io::Result<()> {
-    if !Path::new(ON_TRIAL).exists() {
-        return Ok(());
-    }
-    thread::Builder::new()
-        .name("notices-startup".into())
-        .spawn(move || {
-            thread::sleep(SETTLE);
-            let confirmed = zbus::block_on(system.call_method(
-                Some(TRUST),
-                TRUST_PATH,
-                Some(TRUST),
-                "ConfirmStartup",
-                &(),
-            ));
-            if let Err(error) = confirmed {
-                eprintln!("notices: this start of Luft couldn't be confirmed: {error}");
-            }
-        })?;
-    Ok(())
-}
 
 fn stage(changed: &HashMap<String, OwnedVariant>) -> Option<String> {
     let disk = changed.get("Disk")?;

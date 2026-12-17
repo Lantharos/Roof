@@ -58,6 +58,7 @@ fn main() -> Result<(), adler::Error> {
         include_str!(concat!(env!("OUT_DIR"), "/main.js")),
         vec![
             Box::new(LocaleFeed::new(&L10N)?),
+            Box::new(::feeds::Startup::default()),
             Box::new(::feeds::DesktopFeed::new()?),
             Box::new(::feeds::appearance::AppearanceFeed::start()?),
             Box::new(feeds::Status::start()?),

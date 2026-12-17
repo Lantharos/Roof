@@ -1,3 +1,4 @@
+import { startupLayout } from "../../../../../../app/startup.ts";
 import { trackBar } from "../../extensions/surfaces.ts";
 import { outputs, createMemo, createSignal, type Accessor, type LayerPlace, type Style } from "@lantharos/adler";
 
@@ -81,7 +82,10 @@ export function BarContent(props: { output: number; current: TaskbarLayout; styl
   return (
     <view
       style={() => ({ width: "100%", height: "100%", radius: metrics.radius, clip: true, ...barHalo() })}
-      onLayout={(width, height) => setLength(across ? height : width)}
+      onLayout={(width, height) => {
+        startupLayout(width, height);
+        setLength(across ? height : width);
+      }}
       onMenu={(x, y) => setMenuAt({ x, y, entries: () => taskbarMenu(output) })}
     >
       <view style={() => ({ width: "100%", height: "100%", ...props.style?.() })}>

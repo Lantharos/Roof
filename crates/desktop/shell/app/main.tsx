@@ -7,6 +7,7 @@ import { followExtensions } from "./extensions/state.ts";
 import { hideLayer, render } from "@lantharos/adler";
 
 import { followScheme } from "../../../../app/scheme.ts";
+import { confirmStartup } from "../../../../app/startup.ts";
 import { followRecent } from "../../../../app/windows.ts";
 import { desktop } from "./feeds.ts";
 import { Alerts } from "./overlays/alerts/alerts.tsx";
@@ -28,6 +29,7 @@ import { Taskbars } from "./taskbar/surfaces/bars.tsx";
 import { Titlebars } from "./titlebars/titlebar.tsx";
 
 followScheme(desktop);
+confirmStartup(() => !!desktop());
 followExtensions();
 followRecent();
 followWindows();

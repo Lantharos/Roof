@@ -2,6 +2,7 @@ import { after, createEffect, createMemo, createSignal, onKey, post, quit, rende
 
 import { t } from "../../../../app/i18n/index.ts";
 import { palette } from "../../../../app/palette.ts";
+import { confirmStartup, startupLayout } from "../../../../app/startup.ts";
 import { followScheme } from "../../../../app/scheme.ts";
 import { conversation } from "../../../../app/sign-in/conversation.ts";
 import { Field } from "../../../../app/sign-in/field.tsx";
@@ -35,6 +36,8 @@ const [leaving, setLeaving] = createSignal(false);
 const [powerAsked, setPowerAsked] = createSignal(0);
 const ready = createMemo(() => !!desktop() && !!backdrop());
 const look = () => desktop()!.lockLook;
+
+confirmStartup(() => ready() && !!greeter()?.sessions.length && !leaving());
 
 const user = () => chosen()?.user ?? typed();
 const asksName = () => chosen() === null && typed() === null;
@@ -176,7 +179,7 @@ render(() => (
   <view class="w-full h-full relative">
     <Backdrop />
     <Covers />
-    <view style={interfaceStyle}>
+    <view style={interfaceStyle} onLayout={startupLayout}>
       <view
         class="starting:opacity-0 starting:scale-[1.03] delay-[196ms] ease-smooth"
         style={panel.space}

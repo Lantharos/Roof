@@ -72,7 +72,6 @@ fn main() -> Result<(), Error> {
             eprintln!("notices: the window list wasn't announced: {error}");
         }
     })?;
-    moving::confirm_startup(zbus::block_on(Connection::system())?)?;
     on_system_bus("updates", &notices, updates::follow)?;
     on_system_bus("moving", &notices, moving::follow)?;
     zbus::block_on(incidents::notify(&notices));

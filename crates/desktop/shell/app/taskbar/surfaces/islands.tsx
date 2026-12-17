@@ -1,3 +1,4 @@
+import { startupLayout } from "../../../../../../app/startup.ts";
 import { trackBar } from "../../extensions/surfaces.ts";
 import { createMemo, createSignal, For, outputs, type LayerPlace, type Style } from "@lantharos/adler";
 
@@ -77,7 +78,10 @@ function IslandLayer(props: { output: number; index: number; island: Island; box
           <view style={look} onMenu={(x, y) => setMenuAt({ x, y, entries: () => taskbarMenu(output) })}>
             <view
               style={{ position: "absolute", inset: across ? [padding, 0, null, 0] : [0, null, 0, padding], align: "center", justify: "center" }}
-              onLayout={(width, height) => props.measured(across ? height : width)}
+              onLayout={(width, height) => {
+                startupLayout(width, height);
+                props.measured(across ? height : width);
+              }}
             >
               <Group elements={island.elements} slot={{ output, edge, metrics, order: [props.index], island: true }} touch={false} />
             </view>

@@ -1,3 +1,4 @@
+import { startupLayout } from "../../../../../../app/startup.ts";
 import { createSignal, outputs, tw, withScheme, type Child, type Style } from "@lantharos/adler";
 
 import { type Fade } from "./fade.ts";
@@ -62,7 +63,14 @@ export function StatusCorner(props: { output: number; current: TaskbarLayout; fa
   const row = (): Style => ({ position: "absolute", inset: [0, null, null, 0], direction: across ? "column" : "row", align: across ? (current.edge === "left" ? "start" : "end") : "stretch", gap: 8, ...props.fade.style() });
   return (
     <layer class="w-full h-full" place={place}>
-      <view style={row} onLayout={(width, height) => setSize([width, height])} onScroll={scrollWorkspaces}>
+      <view
+        style={row}
+        onLayout={(width, height) => {
+          startupLayout(width, height);
+          setSize([width, height]);
+        }}
+        onScroll={scrollWorkspaces}
+      >
         <Anchored slot={slot} element="gust">
           {current.startButton && (
             <view style={round}>
