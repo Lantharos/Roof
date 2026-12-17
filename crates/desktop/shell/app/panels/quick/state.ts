@@ -67,6 +67,14 @@ export interface Audio {
 export const radios = feed<boolean>("radios");
 export const accelerometer = feed<boolean>("accelerometer");
 export const brightness = feed<{ level: number | null; displays: { output: string; level: number }[] }>("brightness");
+export interface Ethernet {
+  path: string;
+  name: string;
+  active: boolean;
+  connecting: boolean;
+}
+
+export const wired = feed<Ethernet[]>("wired");
 export const wifi = feed<Wifi>("wifi");
 export const bluez = feed<Bluez>("bluez");
 export const profiles = feed<Profiles>("profiles");

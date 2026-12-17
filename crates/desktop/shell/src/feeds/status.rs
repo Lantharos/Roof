@@ -2,6 +2,7 @@ mod airplane;
 mod bluetooth;
 mod network;
 mod sound;
+pub(super) mod wired;
 
 use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
 

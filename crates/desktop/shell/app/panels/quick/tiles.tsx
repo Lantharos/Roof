@@ -1,13 +1,13 @@
-import { createMemo, post, type Child } from "@lantharos/adler";
+import { post, type Child } from "@lantharos/adler";
 
 import { t } from "../../../../../../app/i18n/index.ts";
-import { airplane, battery, desktop, network } from "../../feeds.ts";
+import { airplane, battery, desktop } from "../../feeds.ts";
 import { lockScreen } from "../../start/launch.ts";
 import { BluetoothMenu } from "./pages/bluetooth.tsx";
-import { signal, WifiMenu, WiredMenu } from "./pages/network.tsx";
+import { signal, toggleWired, WifiMenu, WiredMenu } from "./pages/network.tsx";
 import { NightLightMenu, nightLightOn, nightLightSubtitle, toggleNightLight } from "./pages/night-light.tsx";
 import { awake, AwakeMenu, awakeSubtitle, KeyboardMenu, keepAwake, PowerMenu, profileIcon, profileName } from "./pages/power.tsx";
-import { accelerometer, radios, act, bluez, keyboard, nightLight, openSettings, profiles, wifi, writeSetting } from "./state.ts";
+import { accelerometer, radios, act, bluez, keyboard, nightLight, openSettings, profiles, wifi, wired, writeSetting } from "./state.ts";
 
 export interface TileSpec {
   id: string;
@@ -25,25 +25,38 @@ export interface TileSpec {
 const onOff = (on: boolean) => (on ? t("quick-settings-on") : t("quick-settings-off"));
 
 function networkTile(): TileSpec {
-  const wireless = createMemo(() => wifi()?.available ?? false);
   return {
     id: "network-0",
-    name: () => t("widgets-network"),
+    name: () => t("network-menu-wifi"),
     icon: () => {
-      if (!wireless()) return "network-wired";
       if (!wifi()?.enabled) return "network-wireless-disabled";
       return wifi()?.ssid ? signal(wifi()?.strength ?? 0) : "network-wireless-offline";
     },
-    title: () => (wireless() ? t("network-menu-wifi") : t("network-device-wired")),
+    title: () => t("network-menu-wifi"),
     subtitle: () => {
-      if (!wireless()) return onOff(network()?.kind === "wired");
       if (wifi()?.connecting) return t("quick-settings-connecting");
       return wifi()?.ssid ?? onOff(wifi()?.enabled ?? false);
     },
-    checked: () => (wireless() ? (wifi()?.enabled ?? false) : network()?.kind === "wired"),
-    shown: () => true,
-    press: () => wireless() && act("wifi", { on: !wifi()?.enabled }),
-    menu: () => (wireless() ? <WifiMenu /> : <WiredMenu />),
+    checked: () => wifi()?.enabled ?? false,
+    shown: () => wifi()?.available ?? false,
+    press: () => act("wifi", { on: !wifi()?.enabled }),
+    menu: () => <WifiMenu />,
+    settings: "wifi",
+  };
+}
+
+function wiredTile(): TileSpec {
+  const active = () => wired()?.some((device) => device.active) ?? false;
+  return {
+    id: "wired-0",
+    name: () => t("network-device-wired"),
+    icon: () => active() ? "network-wired" : "network-wired-disconnected",
+    title: () => t("network-device-wired"),
+    subtitle: () => wired()?.some((device) => device.connecting) ? t("quick-settings-connecting") : onOff(active()),
+    checked: active,
+    shown: () => !!wired()?.length,
+    press: () => toggleWired(),
+    menu: () => <WiredMenu />,
     settings: "network",
   };
 }
@@ -78,6 +91,7 @@ function batterySubtitle(): string {
 export function tileSpecs(screenshot: () => void): TileSpec[] {
   return [
     networkTile(),
+    wiredTile(),
     bluetoothTile(),
     {
       id: "airplane-0",

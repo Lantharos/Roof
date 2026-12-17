@@ -17,7 +17,6 @@ quick-settings-battery-discharging = On battery
 quick-settings-settings = Settings
 # Session actions, shown as buttons in Gust and as search results; "Lock" is a verb
 quick-settings-lock = Lock
-widgets-network = Network
 # Menu header of the Wi-Fi tile
 network-menu-wifi = Wi-Fi
 # Quick settings tile title and menu item for a wired network adapter

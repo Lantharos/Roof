@@ -17,7 +17,14 @@ const WIRED: &str = "802-3-ethernet";
 
 pub(crate) async fn watch(connection: Connection, notifier: Notifier) -> zbus::Result<()> {
     let mut stream = changes(&connection, MANAGER).await?;
+    let mut wired_changed = true;
     loop {
+        if wired_changed {
+            notifier.publish(
+                "wired",
+                super::wired::snapshot(&connection).await.to_string(),
+            );
+        }
         let (json, access_point) = snapshot(&connection).await;
         notifier.publish("network", json);
         while let Some(message) = stream.next().await {
@@ -29,6 +36,8 @@ pub(crate) async fn watch(connection: Connection, notifier: Notifier) -> zbus::R
             let other_access_point =
                 path.starts_with(ACCESS_POINTS) && Some(path) != access_point.as_deref();
             if !other_access_point {
+                wired_changed =
+                    path == ROOT || path.starts_with("/org/freedesktop/NetworkManager/Devices/");
                 break;
             }
         }
