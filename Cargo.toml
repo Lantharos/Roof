@@ -11,6 +11,7 @@ repository = "https://github.com/Lantharos/Roof"
 
 [workspace.dependencies]
 async-channel = "2.5"
+async-executor = "1.14"
 async-io = "2.6"
 async-lock = "3.5"
 async-process = "2.6"
@@ -25,6 +26,7 @@ i18n = { path = "crates/system/i18n" }
 luft-daylight = { git = "https://github.com/Lantharos/Luft" }
 luft-i18n = { git = "https://github.com/Lantharos/Luft" }
 rustix = { version = "1.1", features = ["event", "fs", "pipe", "process"] }
+fluent-bundle = "0.16"
 futures-lite = "2"
 gstreamer = "0.25"
 luft-identity = { git = "https://github.com/Lantharos/Luft" }
@@ -39,6 +41,8 @@ tar = { version = "0.4.47", default-features = false }
 settings = { path = "crates/system/settings" }
 status = { path = "crates/system/status" }
 tones = { path = "crates/system/tones" }
+toml = "1.2"
+v8 = "158.1"
 zbus = { version = "6.6", default-features = false, features = ["default-rt", "proxy", "service"] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
 png = "0.18"

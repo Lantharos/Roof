@@ -2630,6 +2630,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "roof-extensions"
+version = "0.1.0"
+dependencies = [
+ "async-channel",
+ "async-executor",
+ "async-io",
+ "fluent-bundle",
+ "fluent-syntax",
+ "futures-lite",
+ "gvdb",
+ "rustix 1.1.6",
+ "serde",
+ "serde_json",
+ "toml",
+ "unic-langid",
+ "v8",
+ "zbus",
+ "zgvariant",
+ "zvariant",
+]
+
+[[package]]
 name = "roxmltree"
 version = "0.21.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"

@@ -1,0 +1,101 @@
+mod engine;
+mod inbox;
+mod ops;
+mod service;
+
+use std::sync::Arc;
+use std::thread;
+use std::time::Instant;
+
+use async_executor::Executor;
+use rustix::event::{PollFd, PollFlags, Timespec, poll};
+use zbus::connection;
+
+use engine::Engine;
+use inbox::Message;
+use ops::Ops;
+use ops::dbus::Buses;
+use service::{Answers, Extensions};
+
+pub type Error = Box<dyn std::error::Error + Send + Sync>;
+
+const RUNTIME: &str = include_str!(concat!(env!("OUT_DIR"), "/runtime.js"));
+const API_VERSIONS: [u32; 1] = [1];
+const SANDBOX_LEAVES_OUT: [&str; 6] = [
+    "wallpaper",
+    "screen-effects",
+    "audio-levels",
+    "typing",
+    "file-actions",
+    "listen",
+];
+
+fn report(handled: Result<(), Error>) {
+    if let Err(error) = handled {
+        eprintln!("roof-extensions: {error}");
+    }
+}
+
+fn main() -> Result<(), Error> {
+    let (outbox, inbox) = inbox::channel()?;
+    let executor = Arc::new(Executor::new());
+    let running = executor.clone();
+    thread::Builder::new()
+        .name("roof-extensions-bus".into())
+        .spawn(move || zbus::block_on(running.run(futures_lite::future::pending::<()>())))?;
+    let answers = Arc::new(Answers::default());
+    let extensions = Extensions::new(
+        outbox.clone(),
+        answers.clone(),
+        API_VERSIONS.to_vec(),
+        SANDBOX_LEAVES_OUT.map(String::from).to_vec(),
+    );
+    let session = zbus::block_on(
+        connection::Builder::session()
+            .serve_at(service::PATH, extensions)
+            .build(),
+    )?;
+    let buses = Buses::new(executor, session.clone());
+    let ops = Ops::new(outbox, buses, answers);
+    let mut engine = Engine::new(RUNTIME, ops)?;
+    zbus::block_on(session.request_name(service::NAME))?;
+    loop {
+        let timeout = engine
+            .next_deadline()
+            .map(|deadline| deadline.saturating_duration_since(Instant::now()))
+            .map(|left| Timespec::try_from(left).expect("timers are near"));
+        let (woken, changed, jumped) = {
+            let ops = engine.ops();
+            let mut fds = vec![
+                PollFd::from_borrowed_fd(inbox.fd(), PollFlags::IN),
+                PollFd::from_borrowed_fd(ops.files.fd(), PollFlags::IN),
+            ];
+            if let Some(clock) = &ops.clock {
+                fds.push(PollFd::from_borrowed_fd(clock.fd(), PollFlags::IN));
+            }
+            poll(&mut fds, timeout.as_ref())?;
+            let ready = |index: usize| fds.get(index).is_some_and(|fd| !fd.revents().is_empty());
+            (ready(0), ready(1), ready(2))
+        };
+        let mut messages = Vec::new();
+        if jumped && let Some(clock) = &engine.ops().clock {
+            clock.jumped();
+            messages.push(Message::Event(clock.id, "null".into()));
+        }
+        if changed {
+            let changed = engine.ops().files.changed();
+            messages.extend(
+                changed
+                    .into_iter()
+                    .map(|id| Message::Event(id, "null".into())),
+            );
+        }
+        if woken {
+            messages.extend(inbox.drain());
+        }
+        for message in messages {
+            report(engine.receive(message));
+        }
+        report(engine.fire_due());
+    }
+}
