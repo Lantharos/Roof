@@ -23,7 +23,6 @@ use feeds::bus::{Bus, watch, watch_on};
 enum Command {
     Wifi(bool),
     Browse(bool),
-    Join(String, String),
     Disconnect,
     Bluetooth(bool),
     Device(String, bool),
@@ -37,6 +36,7 @@ pub(crate) struct Quick {
     notifier: Notifier,
     woken: OwnedFd,
     commands: Sender<Command>,
+    joins: async_channel::Sender<(String, String)>,
     sound: Sender<Sound>,
 }
 
@@ -45,8 +45,9 @@ impl Quick {
         let (notifier, woken) = Notifier::new()?;
         let browsing = Arc::new(AtomicBool::new(false));
         let watching = Arc::clone(&browsing);
+        let (joins, requests) = async_channel::unbounded();
         watch("wifi", notifier.clone(), move |connection, notifier| {
-            wifi::follow(connection, notifier, watching)
+            wifi::follow(connection, notifier, watching, requests)
         });
         watch("rotation", notifier.clone(), rotation::follow);
         watch("bluez", notifier.clone(), bluetooth::follow);
@@ -71,6 +72,7 @@ impl Quick {
             notifier,
             woken,
             commands,
+            joins,
             sound: audio::start(),
         })
     }
@@ -98,7 +100,7 @@ impl Feed for Quick {
         let command = match request["action"].as_str().unwrap_or_default() {
             "wifi" => Command::Wifi(on),
             "browse" => Command::Browse(on),
-            "join" => Command::Join(text("path"), text("ssid")),
+            "join" => return self.joins.try_send((text("path"), text("ssid"))).is_ok(),
             "disconnect" => Command::Disconnect,
             "bluetooth" => Command::Bluetooth(on),
             "device" => Command::Device(text("path"), on),
@@ -177,9 +179,6 @@ async fn run(
                 wifi::scan(connection).await;
             }
             notifier.publish("wifi", wifi::snapshot(connection, on).await.to_string());
-        }
-        Command::Join(path, ssid) => {
-            wifi::join(connection, &path, &ssid).await;
         }
         Command::Disconnect => wifi::disconnect(connection).await,
         Command::Bluetooth(on) => bluetooth::set_powered(connection, on).await,

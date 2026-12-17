@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use futures_lite::StreamExt;
+use futures_lite::{StreamExt, stream};
 use serde_json::{Value, json};
 use zbus::{Connection, OwnedObjectPath, OwnedVariant};
 
@@ -27,8 +27,11 @@ pub(super) async fn follow(
     connection: Connection,
     notifier: Notifier,
     browsing: Arc<AtomicBool>,
+    requests: async_channel::Receiver<(String, String)>,
 ) -> zbus::Result<()> {
-    let mut stream = changes(&connection, MANAGER).await?;
+    let signals = changes(&connection, MANAGER).await?;
+    let mut events = std::pin::pin!(stream::or(signals.map(|_| None), requests.map(Some)));
+    let mut pending: Vec<Attempt> = Vec::new();
     loop {
         notifier.publish(
             "wifi",
@@ -36,8 +39,19 @@ pub(super) async fn follow(
                 .await
                 .to_string(),
         );
-        if stream.next().await.is_none() {
-            return Ok(());
+        match events.next().await {
+            None => return Ok(()),
+            Some(Some((path, ssid))) => match join(&connection, &path, &ssid).await {
+                Ok(Some(attempt)) => pending.push(attempt),
+                Ok(None) => {}
+                Err(error) => eprintln!("shell: Wi-Fi activation failed: {error}"),
+            },
+            Some(None) => {}
+        }
+        for index in (0..pending.len()).rev() {
+            if pending[index].finished(&connection).await {
+                pending.swap_remove(index);
+            }
         }
     }
 }
@@ -179,15 +193,45 @@ pub(super) async fn disconnect(connection: &Connection) {
     }
 }
 
-pub(super) async fn join(connection: &Connection, point: &str, ssid: &str) -> bool {
+struct Attempt {
+    profile: OwnedObjectPath,
+    active: OwnedObjectPath,
+}
+
+impl Attempt {
+    async fn finished(&self, connection: &Connection) -> bool {
+        const ACTIVE: &str = "org.freedesktop.NetworkManager.Connection.Active";
+        const CONNECTING: u32 = 1;
+        const CONNECTED: u32 = 2;
+        match property::<u32>(connection, MANAGER, self.active.as_str(), ACTIVE, "State").await {
+            Some(CONNECTING) => return false,
+            Some(CONNECTED) => {
+                if let Err(error) = connection
+                    .call_method(
+                        Some(MANAGER),
+                        self.profile.as_str(),
+                        Some(CONNECTION),
+                        "Save",
+                        &(),
+                    )
+                    .await
+                {
+                    eprintln!("shell: the Wi-Fi profile wasn't saved: {error}");
+                }
+            }
+            _ => {}
+        }
+        true
+    }
+}
+
+async fn join(connection: &Connection, point: &str, ssid: &str) -> zbus::Result<Option<Attempt>> {
     let Some(device) = device(connection).await else {
-        return false;
+        return Ok(None);
     };
-    let Ok(point) = OwnedObjectPath::try_from(point) else {
-        return false;
-    };
+    let point = OwnedObjectPath::try_from(point)?;
     if let Some(saved) = saved(connection, ssid).await {
-        return connection
+        connection
             .call_method(
                 Some(MANAGER),
                 ROOT,
@@ -195,20 +239,22 @@ pub(super) async fn join(connection: &Connection, point: &str, ssid: &str) -> bo
                 "ActivateConnection",
                 &(saved, &device, point),
             )
-            .await
-            .is_ok();
+            .await?;
+        return Ok(None);
     }
     let blank: Settings = HashMap::new();
-    connection
+    let options = HashMap::from([("persist", zbus::Variant::from("volatile"))]);
+    let reply = connection
         .call_method(
             Some(MANAGER),
             ROOT,
             Some(MANAGER),
-            "AddAndActivateConnection",
-            &(blank, &device, point),
+            "AddAndActivateConnection2",
+            &(blank, &device, point, options),
         )
-        .await
-        .is_ok()
+        .await?;
+    let (profile, active, _): (_, _, HashMap<String, OwnedVariant>) = reply.body().deserialize()?;
+    Ok(Some(Attempt { profile, active }))
 }
 
 async fn saved(connection: &Connection, ssid: &str) -> Option<OwnedObjectPath> {
