@@ -47,7 +47,7 @@ impl Feed for Floor {
 
     fn receive(&mut self, topic: &str, json: &str) -> bool {
         match topic {
-            "desktop-transfer" => transfer::start(json),
+            "desktop-transfer" => transfer::start(json, self.notifier.clone()),
             "wallpaper-previews" => self.previews.request(json),
             _ => false,
         }

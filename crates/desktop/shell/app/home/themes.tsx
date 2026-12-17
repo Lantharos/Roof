@@ -34,7 +34,7 @@ function Name({ item, close }: { item: Edit; close: () => void }) {
     <view class="absolute inset-0" onClick={close} />
     <view class="w-[360px] flex-col glass bg-glass rounded-3xl p-5 gap-3 text-ink">
       <view class="text-lg font-semibold truncate">{deleting ? initial : t("home-theme-name")}</view>
-      {!deleting && <Entry node={() => ({ type: "entry", text: initial, placeholder: t("home-name") })} edit={fields} change={set} />}
+      {!deleting && <Entry selectOnOpen={action === "rename"} node={() => ({ type: "entry", text: initial, placeholder: t("home-name") })} edit={fields} change={set} />}
       <view class="justify-end gap-1">
         <view class="rounded-full px-4 py-2 hover:bg-fill-12 text-sm" onClick={close}>{t("home-cancel")}</view>
         <view class="rounded-full px-4 py-2 text-sm" onClick={accept}

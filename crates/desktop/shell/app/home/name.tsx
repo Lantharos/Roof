@@ -2,6 +2,7 @@ import { createSignal, spawn } from "@lantharos/adler";
 import { accent } from "../../../../../app/accent.ts";
 import { t } from "../../../../../app/i18n/index.ts";
 import { editor, Entry } from "../extensions/views/text.tsx";
+import { remember, renamed } from "./places.ts";
 import { home, type File } from "./state.ts";
 
 export function naming(output: number) {
@@ -18,8 +19,14 @@ export function naming(output: number) {
       !home()?.files?.entries.some(other => other.name === name() && other.group === "files");
     const accept = () => {
       if (!valid()) return;
-      if (item === "new") spawn("gio", "mkdir", "-p", "--", folder + "/" + encodeURIComponent(name()));
-      else spawn("gio", "rename", "--", item.uri, name());
+      const uri = folder + "/" + encodeURIComponent(name());
+      if (item === "new") {
+        remember([uri], { output, x: 10, y: 10 });
+        spawn("gio", "mkdir", "-p", "--", uri);
+      } else {
+        renamed(item.uri, uri);
+        spawn("gio", "rename", "--", item.uri, name());
+      }
       close();
     };
     return <layer class="relative w-full h-full items-center justify-center" place={() => ({
@@ -33,7 +40,7 @@ export function naming(output: number) {
       <view class="absolute inset-0" onClick={close} />
       <view class="w-[360px] flex-col glass bg-glass rounded-3xl p-5 gap-3 text-ink">
         <view class="text-lg font-semibold">{t(item === "new" ? "home-new-folder" : "home-rename")}</view>
-        <Entry node={() => ({ type: "entry", text: initial, placeholder: t("home-name") })} edit={fields} change={set} />
+        <Entry selectOnOpen={item !== "new"} node={() => ({ type: "entry", text: initial, placeholder: t("home-name") })} edit={fields} change={set} />
         <view class="justify-end gap-1">
           <view class="rounded-full px-4 py-2 hover:bg-fill-12 text-sm" onClick={close}>{t("home-cancel")}</view>
           <view class="rounded-full px-4 py-2 text-sm" style={() => ({

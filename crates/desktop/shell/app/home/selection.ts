@@ -1,7 +1,7 @@
 import { createSignal, onModifiers, open, post, spawn, type Drag, type Key } from "@lantharos/adler";
 
 import { clipboardFiles, copyFiles, hasFiles } from "../pickers/index.ts";
-import { home, type File } from "./state.ts";
+import { home, screens, type File } from "./state.ts";
 
 export interface Item extends File {
   x: number;
@@ -10,7 +10,7 @@ export interface Item extends File {
   height: number;
 }
 
-export function selection(items: () => Item[], renameFile: (file: File) => void) {
+export function selection(output: number, items: () => Item[], renameFile: (file: File) => void) {
   const [selected, select] = createSignal<string[]>([]);
   const [rectangle, setRectangle] = createSignal<{ left: number; top: number; width: number; height: number } | undefined>(undefined);
   let last = "";
@@ -34,7 +34,7 @@ export function selection(items: () => Item[], renameFile: (file: File) => void)
   function paste(duplicate = false) {
     const folder = home()?.files?.folder;
     const offered = duplicate ? { uris: files(), cut: false } : clipboardFiles();
-    if (folder && offered?.uris.length) post("desktop-transfer", { folder, ...offered });
+    if (folder && offered?.uris.length) post("desktop-transfer", { folder, ...offered, output: screens().length > 1 ? output : undefined });
   }
   const trash = () => {
     const files = chosen().filter(item => item.group === "files");

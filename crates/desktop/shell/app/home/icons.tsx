@@ -5,10 +5,8 @@ import { selection } from "./selection.ts";
 import { palette } from "../../../../../app/palette.ts";
 import { Glyph } from "../glyph.tsx";
 import { controls } from "../extensions/state.ts";
-import { apply, home, pref, primary, type File } from "./state.ts";
-
-type Spot = { x: number; y: number };
-type Item = Spot & File & { width: number; height: number; size: number };
+import { arrange, dragged, free, remember, type Item, type Spot } from "./places.ts";
+import { home, pref, screens, type File } from "./state.ts";
 
 function files() {
   const data = home()?.files;
@@ -22,63 +20,20 @@ function files() {
       || a.name.localeCompare(b.name, undefined, { numeric: true })));
 }
 
-type Positions = Record<string, [number, number]>;
-const places = () => JSON.parse(String(pref("desktop/places", "{}"))) as Record<string, Positions>;
-function connector() {
-  const screen = primary()!;
-  return screen.name + "@" + screen.width + "x" + screen.height;
-}
-function remember(file: File, point: Spot) {
-  const all = places();
-  const key = connector();
-  all[key] = { ...all[key], [file.uri]: [point.x, point.y] };
-  apply({ "desktop/places": JSON.stringify(all) });
-}
-const free = () => pref("desktop/arrangement") === "free";
 const geometry = createMemo(() => JSON.stringify([
-  home()?.files, home()?.prefs, primary(), (controls() ?? []).filter(item => item.kind === "widget").map(item => item.box),
+  home()?.files, home()?.prefs, screens(), (controls() ?? []).filter(item => item.kind === "widget").map(item => item.box),
 ]));
 const icons = createMemo(() => {
   geometry();
-  return untrack(layout);
+  return untrack(() => arrange(files()));
 });
+const [dragging, showDrag] = createSignal<{ item: Item; spot: Spot } | undefined>(undefined);
 
-function layout(): Item[] {
-  const screen = primary();
-  if (!screen) return [];
-  const widgets = (controls() ?? []).flatMap(item => item.kind === "widget" && item.box?.output === screen.id ? [item.box] : []);
-  const { work } = screen;
-  const saved = free() ? places()[connector()] ?? {} : {};
-  const size = pref("desktop/size");
-  const grid = size === "small" ? 32 : size === "large" ? 60 : 44;
-  const width = grid + 54;
-  const height = grid + 48;
-  const items: Item[] = [];
-  const left = work.x + 10;
-  const top = work.y + 10;
-  const right = work.x + work.width - width - 10;
-  const bottom = work.y + work.height - height - 10;
-  const fits = (x: number, y: number) => !widgets.some(box =>
-    x + width > box.left && x < box.left + box.width && y + height > box.top && y < box.top + box.height)
-    && !items.some(item => Math.abs(item.x - x) < width && Math.abs(item.y - y) < height);
-  let x = left;
-  let y = top;
-  for (const file of files().sort((a, b) => Number(!!saved[b.uri]) - Number(!!saved[a.uri]))) {
-    const pair = saved[file.uri];
-    const place = pair && { x: pair[0], y: pair[1] };
-    const item = { ...file, width, height, size: grid };
-    if (place && place.x >= left && place.y >= top && place.x <= right && place.y <= bottom && fits(place.x, place.y)) {
-      items.push({ ...item, ...place });
-      continue;
-    }
-    while (x <= right && !fits(x, y)) {
-      y += height;
-      if (y > bottom) { y = top; x += width; }
-    }
-    if (x > right) break;
-    items.push({ ...item, x, y });
-  }
-  return items;
+export function dropped(output: number, uris: string[]) {
+  const known = new Set(icons().map(item => item.uri));
+  const moved = uris.filter(uri => known.has(uri));
+  remember(moved, { output, x: 10, y: 10 });
+  return uris.filter(uri => !known.has(uri));
 }
 
 function glyph(file: File) {
@@ -90,13 +45,14 @@ function glyph(file: File) {
   return "text-x-generic";
 }
 
-export function iconSelection(rename: (file: File) => void) {
-  return selection(icons, rename);
+export function iconSelection(output: number, rename: (file: File) => void) {
+  const items = createMemo(() => icons().filter(item => item.output === output));
+  return { ...selection(output, items, rename), items };
 }
 type Selection = ReturnType<typeof iconSelection>;
 
 function Icon({ current, chosen }: { current: () => Item; chosen: Selection }) {
-  const menu = desktopMenu(primary()!.id, () => [
+  const menu = desktopMenu(current().output, () => [
     { label: t("home-open"), run: chosen.launch },
     ...(current().group === "files" ? [
       { label: t("gust-search-cut"), run: () => chosen.copy(true) },
@@ -117,20 +73,20 @@ function Icon({ current, chosen }: { current: () => Item; chosen: Selection }) {
   };
   const style = (): Style => {
     const { x, y, width, height } = current();
-    const point = drag() ?? { x, y };
+    const point = drag() ?? current();
+    if (point.output !== current().output) return { width, height, opacity: 0, inset: [y, null, null, x] };
     return { width, height, background: selected() ? palette.plate : undefined, inset: [point.y, null, null, point.x] };
   };
   const move = {
     move(dx: number, dy: number) {
-      const { x, y, width, height } = current();
-      const area = primary()!.work;
-      setDrag({
-        x: Math.max(area.x + 10, Math.min(area.x + area.width - width - 10, x + dx)),
-        y: Math.max(area.y + 10, Math.min(area.y + area.height - height - 10, y + dy)),
-      });
+      const item = current();
+      const spot = dragged(item, dx, dy);
+      setDrag(spot);
+      showDrag(spot.output !== item.output ? { item, spot } : undefined);
     },
     end() {
-      if (drag()) remember(current(), drag()!);
+      if (drag()) remember([current().uri], drag()!);
+      showDrag(undefined);
       setDrag(undefined);
     },
   };
@@ -144,17 +100,31 @@ function Icon({ current, chosen }: { current: () => Item; chosen: Selection }) {
       },
     } : undefined}
     givesFiles={free() ? undefined : () => ({ uris: selected() ? chosen.selected() : [current().uri] })}>
-    <Glyph name={glyph(current())} size={current().size} tint="#ffffff" />
-    <view class="rounded-lg py-0.5 px-1.5" style={{ background: "#00000060", maxWidth: current().width }}>
-      <view class="truncate text-[13px]" style={{ color: "#ffffff" }}>{() => current().name}</view>
-    </view>
+    <Artwork current={current} />
     {menu.layer}
   </view>;
 }
 
-export function Icons({ chosen }: { chosen: Selection }) {
+function Artwork({ current }: { current: () => Item }) {
   return <>
-    <For each={icons} by={item => item.uri + item.size + free()}>{item => <Icon current={item} chosen={chosen} />}</For>
+    <Glyph name={glyph(current())} size={current().size} tint="#ffffff" />
+    <view class="rounded-lg py-0.5 px-1.5" style={{ background: "#00000060", maxWidth: current().width }}>
+      <view class="truncate text-[13px]" style={{ color: "#ffffff" }}>{() => current().name}</view>
+    </view>
+  </>;
+}
+
+export function Icons({ output, chosen }: { output: number; chosen: Selection }) {
+  return <>
+    <For each={chosen.items} by={item => item.uri + item.size + free()}>{item => <Icon current={item} chosen={chosen} />}</For>
+    {() => {
+      const moving = dragging();
+      if (!moving || moving.spot.output !== output) return;
+      const { item, spot } = moving;
+      return <view class="absolute flex-col items-center justify-center gap-1" style={{
+        width: item.width, height: item.height, inset: [spot.y, null, null, spot.x],
+      }}><Artwork current={() => item} /></view>;
+    }}
     {() => {
       const box = chosen.rectangle();
       return box && <view class="absolute bg-fill-20 border border-ink/10 rounded-lg"

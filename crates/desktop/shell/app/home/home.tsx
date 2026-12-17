@@ -1,17 +1,17 @@
-import { createSignal, createEffect, createMemo, For, onCleanup, open, peek, spawn } from "@lantharos/adler";
+import { createSignal, createEffect, feed, For, onCleanup, open, peek, post, untrack } from "@lantharos/adler";
 import { t } from "../../../../../app/i18n/index.ts";
+import { remember } from "./places.ts";
 import { naming } from "./name.tsx";
 import { desktopMenu } from "./menu.tsx";
 import { openWidgets } from "../extensions/widgets/picker.tsx";
 import { Arrange } from "./arrange.tsx";
 import { Customise } from "./customise.tsx";
-import { iconSelection, Icons } from "./icons.tsx";
-import { apply, change, customise, editing, home, pref, primary, screens } from "./state.ts";
+import { dropped, iconSelection, Icons } from "./icons.tsx";
+import { apply, change, customise, editing, home, pref, screens } from "./state.ts";
 
 function Desktop({ output }: { output: number }) {
   const name = naming(output);
-  const chosen = iconSelection(name.show);
-  const main = createMemo(() => primary()?.id === output);
+  const chosen = iconSelection(output, name.show);
   const folder = () => home()?.files?.folder;
   const entries = () => [
     { label: t("home-customise"), run: () => customise("", output) },
@@ -25,18 +25,24 @@ function Desktop({ output }: { output: number }) {
   return <layer class="relative w-full h-full" place={() => ({
     output, level: "bottom", anchor: ["top", "left", "bottom", "right"], width: 0, height: 0, exclusiveZone: -1,
     keyboard: "onDemand",
-  })} onKey={key => { if (key.key === "Escape" && editing()) change("cancel"); else if (main()) chosen.key(key); }}>
+  })} onKey={key => { if (key.key === "Escape" && editing()) change("cancel"); else chosen.key(key); }}>
     <view class="absolute inset-0" onMenu={menu.open} onClick={chosen.clear} onDrag={chosen.drag} onFiles={{ drop(uris) {
       const path = folder();
-      if (path && uris.length) spawn("gio", "copy", "--interactive", "--", ...uris, path);
+      const incoming = dropped(output, uris);
+      if (path && incoming.length) post("desktop-transfer", { folder: path, uris: incoming, cut: false, output });
     } }} />
-    {() => main() && <Icons chosen={chosen} />}
+    <Icons output={output} chosen={chosen} />
     {menu.layer}
     {name.dialog}
   </layer>;
 }
 
 export function Home() {
+  const added = feed<{ output: number; uris: string[] }>("desktop-added");
+  createEffect(() => {
+    const result = added();
+    if (result) untrack(() => remember(result.uris, { output: result.output, x: 10, y: 10 }));
+  });
   const [arranging, arrange] = createSignal(false);
   createEffect(() => {
     if (editing()) {

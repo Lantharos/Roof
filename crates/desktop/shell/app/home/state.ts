@@ -4,6 +4,8 @@ import { act, controls, type Control } from "../extensions/state.ts";
 export type Value = boolean | string | number | null | [string, string[]][] | [number, number];
 export type Values = Record<string, Value>;
 export interface Screen {
+  x: number;
+  y: number;
   id: number;
   main: boolean;
   name: string;
@@ -42,7 +44,8 @@ export function change(action: string, value?: unknown) {
   const panel = home();
   if (panel) act(panel.control, action, value);
 }
-export const apply = (values: Values) => change("set", values);
+export const apply = (values: Values) => change("set", "desktop/sort" in values && values["desktop/sort"] !== pref("desktop/sort", "name")
+  ? { ...values, "desktop/places": "{}" } : values);
 export function customise(section: string, output?: number) {
   setTarget(output);
   change("edit", section);
