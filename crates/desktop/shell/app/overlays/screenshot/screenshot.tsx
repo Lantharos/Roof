@@ -1,5 +1,6 @@
 import { createMemo, createSignal, cursor, For, onCleanup, outputs, type LayerPlace, type Output, type Style } from "@lantharos/adler";
 
+import { locked } from "../../feeds.ts";
 import { AreaSelector } from "./area.tsx";
 import { ScreenChooser, WindowChooser } from "./choosers.tsx";
 import { followKeys } from "./keys.ts";
@@ -15,6 +16,7 @@ const FADE_MS = 200;
 const place = (output: Output): LayerPlace => ({
   output: output.id,
   level: "overlay",
+  overLock: locked() === true,
   anchor: ["top", "right", "bottom", "left"],
   width: 0,
   height: 0,

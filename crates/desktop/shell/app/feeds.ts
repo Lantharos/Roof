@@ -18,6 +18,7 @@ export interface Desktop {
   wallpaper: string | null;
   start: StartLayout | null;
   webEngine: string;
+  naturalScroll: boolean;
   twelveHour: boolean;
   dark: boolean;
   weekStart: "monday" | "sunday" | null;
@@ -87,6 +88,7 @@ export interface Sound {
   percent?: number;
 }
 
+export const locked = feed<boolean>("locked");
 export const desktop = feed<Desktop>("desktop");
 export const network = feed<Network>("network");
 export const battery = feed<Battery>("battery");

@@ -37,6 +37,8 @@ enum Asked {
         windows: Vec<String>,
     },
     Take {
+        #[serde(default)]
+        quiet: bool,
         serial: u64,
         picture: String,
         area: Option<Area>,
@@ -47,6 +49,8 @@ enum Asked {
         serial: u64,
     },
     Snap {
+        #[serde(default)]
+        quiet: bool,
         window: Option<String>,
     },
     Record {
@@ -184,6 +188,7 @@ fn work(
                 open(serial, outputs, windows, outbox.clone());
             }
             Asked::Take {
+                quiet,
                 serial,
                 picture,
                 area,
@@ -191,14 +196,20 @@ fn work(
             } => {
                 let picture = Path::new(&picture);
                 if picture.starts_with(session_folder(serial)) {
-                    take(picture, area, &strokes, outbox, notifications.as_ref());
+                    take(
+                        picture,
+                        area,
+                        &strokes,
+                        outbox,
+                        notifications.as_ref().filter(|_| !quiet),
+                    );
                 }
             }
             Asked::Record { .. } | Asked::Stop => {}
             Asked::Close { serial } => {
                 let _ = fs::remove_dir_all(session_folder(serial));
             }
-            Asked::Snap { window } => {
+            Asked::Snap { window, quiet } => {
                 if !Policy::read().screenshots() {
                     osd.show(Notice::labelled(
                         REFUSED_ICON,
@@ -209,7 +220,13 @@ fn work(
                 let picture = shots_folder().join("snap.png");
                 let _ = fs::create_dir_all(shots_folder());
                 if shots::single(window.as_deref().map(Target::Window), &picture) {
-                    take(&picture, None, &[], outbox, notifications.as_ref());
+                    take(
+                        &picture,
+                        None,
+                        &[],
+                        outbox,
+                        notifications.as_ref().filter(|_| !quiet),
+                    );
                 }
                 let _ = fs::remove_file(picture);
             }

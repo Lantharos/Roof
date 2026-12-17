@@ -1,8 +1,8 @@
 import { after, batch, createEffect, createSignal, post, toplevels, untrack } from "@lantharos/adler";
 
-import { desktop } from "../../feeds.ts";
+import { desktop, locked } from "../../feeds.ts";
 import { bare } from "../../taskbar/dock/groups.ts";
-import { CRITICAL, expire, locked, LOW, notices, see, sharing, type Notice } from "./store.ts";
+import { CRITICAL, expire, LOW, notices, see, sharing, type Notice } from "./store.ts";
 
 const NOTIFICATION_TIMEOUT = 4000;
 const MAX_BANNERS = 4;

@@ -1,5 +1,6 @@
 import { createEffect, For, tw } from "@lantharos/adler";
 
+import { locked } from "../feeds.ts";
 import { t } from "../../../../../app/i18n/index.ts";
 import { PanelFrame } from "./frame/frame.tsx";
 import { createPanel } from "./frame/panel.ts";
@@ -7,7 +8,7 @@ import type { PanelPlace } from "./frame/placement.ts";
 import { Scroller } from "../../../../../app/scroller.tsx";
 import { Group } from "./notifications/group.tsx";
 import { blockBanners } from "./notifications/queue.ts";
-import { dismiss, groups, locked, notices, see, shownNotices } from "./notifications/store.ts";
+import { dismiss, groups, notices, see, shownNotices } from "./notifications/store.ts";
 import { Calendar } from "./calendar/calendar.tsx";
 import { Media } from "./media.tsx";
 

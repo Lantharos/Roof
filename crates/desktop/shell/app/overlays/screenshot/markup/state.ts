@@ -1,5 +1,6 @@
 import { batch, createSignal, post, showInk, type AdlerNode, type InkSample, type InkTool } from "@lantharos/adler";
 
+import { locked } from "../../../feeds.ts";
 import { close, serial } from "../state.ts";
 
 export type Tool = "pen" | "highlighter" | "eraser" | "crop";
@@ -135,6 +136,7 @@ export function save() {
   const ordered = [...shown.filter((stroke) => stroke.tool.beneath), ...shown.filter((stroke) => !stroke.tool.beneath)];
   post("screenshot", {
     do: "take",
+    quiet: locked() === true,
     serial: serial(),
     picture: taken.picture,
     area: { rect: [left + x, top + y, width, height], width: taken.width },

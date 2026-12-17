@@ -1,5 +1,6 @@
-import { batch, copyFile, createEffect, createMemo, createSignal, forgetImage, inputMode, measureToplevels, outputs, post, toplevels, type Output, type Toplevel } from "@lantharos/adler";
+import { batch, copyFile, createEffect, createMemo, createSignal, forgetImage, inputMode, measureToplevels, outputs, post, toplevels, untrack, type Output, type Toplevel } from "@lantharos/adler";
 
+import { locked } from "../../feeds.ts";
 import { outputPictures, recordingNow, refused, taken, windowPictures, type Picture } from "./feeds.ts";
 import { markUp, stopMarkup, type Shot } from "./markup/state.ts";
 import { onActiveWorkspace } from "../switchers/switchable.ts";
@@ -47,15 +48,16 @@ export function picture(shots: Record<string, Picture> | null, key: string | und
 }
 
 export function setMode(next: Mode) {
-  if (next === "window" && cast()) return;
+  if (next === "window" && (cast() || locked())) return;
   setModeSignal(next);
 }
 
 export function setCast(recording: boolean) {
+  if (recording && locked()) return;
   if (castOnly && !recording) return;
   batch(() => {
     setCastSignal(recording);
-    if (recording && mode() === "window") setModeSignal("area");
+    if ((recording || locked()) && mode() === "window") setModeSignal("area");
     if (inputMode().pen) setDraw(true);
   });
 }
@@ -77,15 +79,16 @@ export function resetArea() {
 
 export function open(recording = false) {
   if (opening()) return;
-  measureToplevels();
-  const listed = shownWindows();
+  if (recording && locked()) return;
+  if (!locked()) measureToplevels();
+  const listed = locked() ? [] : shownWindows();
   const focused = listed.find((window) => window.activated);
   const next = serial() + 1;
   batch(() => {
     setSerial(next);
     castOnly = recording;
     setCastSignal(recording);
-    if (recording && mode() === "window") setModeSignal("area");
+    if ((recording || locked()) && mode() === "window") setModeSignal("area");
     setChosenWindow(focused?.id ?? listed[0]?.id ?? null);
     setScreenOutput(outputs().find((output) => output.id === focused?.output)?.id ?? mainOutput()?.id ?? null);
     const kept = area();
@@ -145,7 +148,7 @@ export function capture() {
   if (draw()) return markUp(chosen);
   const { x, y, width, height } = chosen.placement;
   const area = mode() === "area" ? { rect: [x, y, width, height], width: chosen.width } : undefined;
-  post("screenshot", { do: "take", serial: serial(), picture: chosen.picture, area });
+  post("screenshot", { do: "take", quiet: locked() === true, serial: serial(), picture: chosen.picture, area });
   close();
 }
 
@@ -193,15 +196,20 @@ function capturedShot(): Shot | undefined {
 }
 
 export function snapScreen() {
-  post("screenshot", { do: "snap" });
+  post("screenshot", { do: "snap", quiet: locked() === true });
 }
 
 export function snapWindow() {
+  if (locked()) return;
   const focused = toplevels().find((window) => window.activated);
   if (focused) post("screenshot", { do: "snap", window: focused.identifier });
 }
 
 export function followCapture() {
+  createEffect(() => {
+    locked();
+    untrack(close);
+  });
   createEffect(() => {
     const copied = taken();
     if (!copied) return;

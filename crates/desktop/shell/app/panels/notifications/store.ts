@@ -36,7 +36,6 @@ export const CRITICAL = 2;
 export const LOW = 0;
 
 export const notices = feed<Notice[]>("notifications");
-export const locked = feed<boolean>("locked");
 export const sharing = feed<boolean>("sharing");
 
 export const shownNotices = createMemo(() => (notices() ?? []).filter((notice) => !notice.transient));
