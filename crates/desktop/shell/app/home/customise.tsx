@@ -1,10 +1,11 @@
 import { createMemo, createSignal, type Color } from "@lantharos/adler";
 import { accent } from "../../../../../app/accent.ts";
 import { t } from "../../../../../app/i18n/index.ts";
+import { PARTS, PLACES, type Part, type Place, type Places } from "../../../../../app/lock.ts";
 import { palette } from "../../../../../app/palette.ts";
 import { desktop } from "../feeds.ts";
 import { openWidgets } from "../extensions/widgets/picker.tsx";
-import { apply, change, display, home, pref, section, type Value } from "./state.ts";
+import { apply, change, display, home, pref, section, type Value, type Values } from "./state.ts";
 
 const sections = ["home-wallpaper", "home-colour", "home-themes", "home-taskbar", "home-glass", "home-icons", "home-lock"];
 const shades = ["#ec6c5c", "#e0a458", "#c6b345", "#42a57d", "#3696d8", "#7066ce", "#ad5cc8", "#de628d"];
@@ -129,6 +130,33 @@ function Icons() {
   </>;
 }
 
+const lockKeys = { clock: "lock-screen-clock-place", signIn: "lock-screen-sign-in-place", widgets: "lock-screen-widgets-place" };
+const initialPlaces: Places = { clock: "top-center", signIn: "bottom-center", widgets: "middle-center" };
+
+function Position({ part, label }: { part: Part; label: string }) {
+  const current = (item: Part) => pref(lockKeys[item], initialPlaces[item]);
+  const move = (place: Place) => {
+    const displaced = PARTS.find(other => current(other) === place);
+    if (displaced === part) return;
+    const changes: Values = { [lockKeys[part]]: place };
+    if (displaced) changes[lockKeys[displaced]] = current(part);
+    apply(changes);
+  };
+  return <view class="items-center gap-3">
+    <view class="text-[13px] font-medium">{label}</view>
+    <view class="flex-col gap-1 items-start">
+      {["top", "middle", "bottom"].map(row => <view class="gap-1">
+        {PLACES.filter(place => place.startsWith(row)).map(place =>
+          <view class="w-6 h-4 items-center justify-center rounded-md hover:bg-fill-34" onClick={() => move(place)}
+            style={() => ({ background: current(part) === place ? accent.button : palette["fill-20"] })}>
+            {() => current(part) === place && <view class="size-1.5 rounded-full" style={{ background: accent.onButton }} />}
+          </view>
+        )}
+      </view>)}
+    </view>
+  </view>;
+}
+
 function Lock() {
   return <>
     {Choices("lock-screen-material", ["frosted", "fluted", "luca", "maris", "rina", "clear"], "frosted", ["home-frosted", "home-fluted", "home-luca", "home-maris", "home-rina", "home-transparent"])}
@@ -136,11 +164,10 @@ function Lock() {
     <view class="items-center gap-3">
       {Choices("lock-screen-clock-size", [0.4, 0.6, 0.85], 0.6, ["home-small", "home-medium", "home-large"])}
       {Choices("lock-screen-date", ["above", "below"], "above", ["home-above", "home-below"])}
-      {Choices("lock-screen-clock-place", ["top-center", "middle-center", "bottom-center"], "top-center", ["home-top", "home-middle", "home-bottom"])}
     </view>
-    <view class="items-center gap-3">
-      <view class="text-[13px] font-medium">{t("home-sign-in")}</view>
-      {Choices("lock-screen-sign-in-place", ["bottom-start", "bottom-center", "bottom-end"], "bottom-center", ["home-left", "home-centre", "home-right"])}
+    <view class="items-center gap-6">
+      <Position part="clock" label={t("home-clock")} />
+      <Position part="signIn" label={t("home-sign-in")} />
       {() => pref("lock-screen-material", "frosted") !== "clear" &&
         Choices("lock-screen-transition", ["fade", "slide"], "fade", ["home-fade", "home-slide"])}
     </view>
@@ -150,7 +177,7 @@ function Lock() {
 export function Customise() {
   const id = createMemo(() => display()!.id);
   return <layer class="w-full h-full items-center justify-center" place={() => ({
-    output: id(), level: "top", width: 680, height: section() === "lock" ? 306 : 260, exclusiveZone: 0, anchor: ["bottom"],
+    output: id(), level: "top", width: 680, height: section() === "lock" ? 330 : 260, exclusiveZone: 0, anchor: ["bottom"],
     keyboard: "exclusive", margin: [0, 0, 16, 0],
   })} onKey={key => {
     if (key.key === "Escape") change("cancel");

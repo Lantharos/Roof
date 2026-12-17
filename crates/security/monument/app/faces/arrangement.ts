@@ -1,4 +1,5 @@
-import { shares, type Place } from "./look.ts";
+import type { Place } from "../../../../../app/lock.ts";
+import { shares } from "./look.ts";
 
 export interface Rect {
   x: number;

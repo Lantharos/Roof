@@ -148,10 +148,8 @@ home-free = Free
 home-name = Name
 home-kind = Kind
 home-modified = Modified
+home-clock = Clock
 home-sign-in = Sign in
-home-left = Left
-home-centre = Centre
-home-right = Right
 home-fade = Fade
 home-slide = Slide
 home-monument = Monument
@@ -162,9 +160,6 @@ home-heavy = Heavy
 home-thin = Thin
 home-above = Date above
 home-below = Date below
-home-top = Top
-home-middle = Middle
-home-bottom = Bottom
 
 ## Widgets
 
