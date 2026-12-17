@@ -19,7 +19,6 @@ const SETTINGS_PATH: &str = "/org/freedesktop/NetworkManager/Settings";
 const CONNECTION: &str = "org.freedesktop.NetworkManager.Settings.Connection";
 const WIFI_DEVICE: u32 = 2;
 const ACTIVATING: std::ops::Range<u32> = 40..100;
-const ACTIVATED: u32 = 100;
 
 type Settings = HashMap<String, HashMap<String, OwnedVariant>>;
 
@@ -97,7 +96,7 @@ pub(super) async fn snapshot(connection: &Connection, browsing: bool) -> Value {
     json!({
         "available": true,
         "enabled": enabled,
-        "connecting": ACTIVATING.contains(&state) && state != ACTIVATED,
+        "connecting": ACTIVATING.contains(&state),
         "ssid": current.as_ref().map(|point| point["ssid"].clone()),
         "strength": current.as_ref().map(|point| point["strength"].clone()),
         "networks": networks,
@@ -130,7 +129,8 @@ async fn networks(
         property(connection, MANAGER, device, WIRELESS, "AccessPoints")
             .await
             .unwrap_or_default();
-    let mut strongest: HashMap<String, Value> = HashMap::new();
+    let rank = |point: &Value| (point["active"] == true, point["strength"].as_u64());
+    let mut preferred: HashMap<String, Value> = HashMap::new();
     for point in &points {
         let Some(mut found) = access_point(connection, point.as_str()).await else {
             continue;
@@ -140,14 +140,14 @@ async fn networks(
             continue;
         }
         found["active"] = json!(Some(point) == active);
-        let stronger = strongest
+        if preferred
             .get(&ssid)
-            .is_none_or(|known| known["strength"].as_u64() < found["strength"].as_u64());
-        if stronger || found["active"] == true {
-            strongest.insert(ssid, found);
+            .is_none_or(|known| rank(&found) > rank(known))
+        {
+            preferred.insert(ssid, found);
         }
     }
-    let mut listed: Vec<Value> = strongest.into_values().collect();
+    let mut listed: Vec<Value> = preferred.into_values().collect();
     listed.sort_by_key(|point| std::cmp::Reverse(point["strength"].as_u64()));
     listed
 }
