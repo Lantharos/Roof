@@ -1,6 +1,7 @@
 import { withScheme } from "@lantharos/adler";
 
 import { center, NotificationCenter } from "../center.tsx";
+import { PrintPanel } from "../printing/panel.tsx";
 import { privacy, PrivacyPanel } from "../privacy/privacy.tsx";
 import { quick, QuickSettings } from "../quick/quick.tsx";
 import { Start } from "../../start/start.tsx";
@@ -17,7 +18,12 @@ function PanelOf(props: { element: string; place: () => PanelPlace }) {
     case "status":
       return () => quick.shown() && <QuickSettings place={props.place()} />;
     case "tray":
-      return () => privacy.shown() && <PrivacyPanel place={props.place()} />;
+      return (
+        <>
+          {() => privacy.shown() && <PrivacyPanel place={props.place()} />}
+          <PrintPanel place={props.place} />
+        </>
+      );
     case "clock":
       return () => center.shown() && <NotificationCenter place={props.place()} />;
     default:

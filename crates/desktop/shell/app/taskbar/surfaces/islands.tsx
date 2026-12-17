@@ -48,7 +48,7 @@ function IslandLayer(props: { output: number; index: number; island: Island; box
   const padding = (metrics.thickness - metrics.button) / 2;
   const [menuAt, setMenuAt] = createSignal<MenuAt | null>(null);
   const fallback: IslandBox = { spot: island.spot, edge, x: 0, y: 0, width: metrics.thickness, height: metrics.thickness };
-  const place = (): LayerPlace => ({ ...placed(output, props.box() ?? fallback, metrics.margin), input: hide.revealed(), keyboard: focusedOutput() === output ? "exclusive" : "none" });
+  const place = (): LayerPlace => ({ ...placed(output, props.box() ?? fallback, metrics.margin), input: !!props.box() && hide.revealed(), keyboard: focusedOutput() === output ? "exclusive" : "none" });
   const frame = (): Style => ({
     width: "100%",
     height: "100%",
@@ -57,14 +57,14 @@ function IslandLayer(props: { output: number; index: number; island: Island; box
     starting: arrival(edge, current.clearance),
     settle: "smooth",
     settleDuration: SLIDE_MS,
-    opacity: props.box() ? 1 : 0,
-    ...props.fade.style(),
+    ...(props.box() ? props.fade.style() : { opacity: 0 }),
   });
-  const surface = (): Style => ({ position: "absolute", inset: [0, 0, 0, 0], radius: metrics.radius, ...surfaceOf(current.settings, true) });
+  const surface = (): Style => ({ position: "absolute", inset: onEdge(edge, metrics.margin), radius: metrics.radius, ...surfaceOf(current.settings, true) });
   const touching = () => {
     const box = props.box() ?? fallback;
-    const width = outputs().find((screen) => screen.id === output)?.width ?? 0;
-    return { start: box.x <= 0, end: box.x + box.width >= width };
+    const screen = outputs().find((candidate) => candidate.id === output);
+    if (across) return { start: box.y <= 0, end: box.y + box.height >= (screen?.height ?? 0) };
+    return { start: box.x <= 0, end: box.x + box.width >= (screen?.width ?? 0) };
   };
   const look = (): Style => ({ width: "100%", height: "100%", radius: metrics.radius, align: "center", justify: "center", ...barHalo() });
   return (
@@ -72,19 +72,19 @@ function IslandLayer(props: { output: number; index: number; island: Island; box
       <view style={frame} onHover={hide.hover} onScroll={scrollWorkspaces}>
         {withSurface(() => <view style={surface} />)}
         {withInk(() => (
-        <view style={look} onMenu={(x, y) => setMenuAt({ x, y, entries: taskbarMenu })}>
-          <view
-            style={{ position: "absolute", inset: across ? [padding, 0, null, 0] : [0, null, 0, padding], align: "center", justify: "center" }}
-            onLayout={(width, height) => props.measured((across ? height : width) + padding * 2)}
-          >
-            <Group elements={island.elements} slot={{ output, edge, metrics, order: [props.index] }} touch={false} />
+          <view style={look} onMenu={(x, y) => setMenuAt({ x, y, entries: taskbarMenu })}>
+            <view
+              style={{ position: "absolute", inset: across ? [padding, 0, null, 0] : [0, null, 0, padding], align: "center", justify: "center" }}
+              onLayout={(width, height) => props.measured(across ? height : width)}
+            >
+              <Group elements={island.elements} slot={{ output, edge, metrics, order: [props.index], island: true }} touch={false} />
+            </view>
+            {() => {
+              const at = menuAt();
+              return at && <MenuAnchor at={at} close={() => setMenuAt(null)} />;
+            }}
+            <PanelPopups output={output} elements={island.elements} place={() => alongBar(edge, alongOf(island.spot), touching())} />
           </view>
-          {() => {
-            const at = menuAt();
-            return at && <MenuAnchor at={at} close={() => setMenuAt(null)} />;
-          }}
-          {!across && <PanelPopups output={output} elements={island.elements} place={() => alongBar(edge, alongOf(island.spot), touching())} />}
-        </view>
         ))}
       </view>
     </layer>
@@ -97,8 +97,12 @@ export function Islands(props: { output: number; current: TaskbarLayout; hideOn:
   const boxes = createMemo(() => {
     const screen = outputs().find((candidate) => candidate.id === output);
     const measured = lengths();
-    if (!screen || current.arrangement.some((island) => !measured[island.spot])) return [];
-    const sized = current.arrangement.map((island) => ({ spot: island.spot, length: measured[island.spot]! }));
+    if (!screen || current.arrangement.some((island) => measured[island.spot] === undefined)) return [];
+    const padding = current.metrics.thickness - current.metrics.button;
+    const sized = current.arrangement.flatMap(({ spot }) => {
+      const length = measured[spot]!;
+      return length ? [{ spot, length: length + padding }] : [];
+    });
     return layIslands(sized, { width: screen.width, height: screen.height, thickness: current.metrics.thickness, margin: current.metrics.margin, rightToLeft: false });
   });
   return (

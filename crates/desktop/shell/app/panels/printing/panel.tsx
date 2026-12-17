@@ -2,6 +2,8 @@ import { t } from "../../../../../../app/i18n/index.ts";
 import { after, createEffect, createMemo, createSignal, For, onCleanup, tw, untrack, type Color } from "@lantharos/adler";
 
 import { palette } from "../../../../../../app/palette.ts";
+import type { PanelPlace } from "../frame/placement.ts";
+import { privacy } from "../privacy/privacy.tsx";
 import { center } from "../center.tsx";
 import { quick } from "../quick/quick.tsx";
 import { Glyph } from "../../glyph.tsx";
@@ -132,8 +134,8 @@ function Card(props: { view: () => View; leaving: () => boolean }) {
   );
 }
 
-export function PrintPanel() {
-  const allowed = () => !quick.shown() && !center.shown() && !startShown();
+export function PrintPanel(props: { place: () => PanelPlace }) {
+  const allowed = () => !quick.shown() && !center.shown() && !privacy.shown() && !startShown();
   const [cards, setCards] = createSignal<View[]>([]);
   const [leaving, setLeaving] = createSignal(false);
   createEffect(() => {
@@ -149,7 +151,7 @@ export function PrintPanel() {
   return (
     <For each={cards} by={() => "printing"}>
       {(card) => (
-        <popup side="top" align="end" grab={false} class="pb-3">
+        <popup {...props.place()} grab={false}>
           <Card view={card} leaving={leaving} />
         </popup>
       )}

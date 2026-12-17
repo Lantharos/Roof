@@ -43,6 +43,7 @@ export interface Slot {
   edge: Edge;
   metrics: Metrics;
   order: number[];
+  island?: boolean;
 }
 
 const vertical = (edge: Edge) => edge === "left" || edge === "right";

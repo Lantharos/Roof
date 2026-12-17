@@ -73,7 +73,11 @@ function OnOutput(props: { output: number }) {
 export function Taskbars() {
   return (
     <For each={shownOutputs} by={(output) => output.id}>
-      {(output) => <OnOutput output={output().id} />}
+      {(output) => (
+        <view>
+          <OnOutput output={output().id} />
+        </view>
+      )}
     </For>
   );
 }
