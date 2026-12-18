@@ -63,6 +63,7 @@ async fn snapshot(connection: &Connection) -> (String, Option<String>) {
             let json = json!({ "kind": "wireless", "strength": strength.unwrap_or(0) });
             (json.to_string(), access_point)
         }
+        "gsm" | "cdma" | "bluetooth" => (json!({"kind":"mobile"}).to_string(), None),
         WIRED => (json!({ "kind": "wired" }).to_string(), None),
         _ if state == CONNECTING => (json!({ "kind": "connecting" }).to_string(), None),
         _ => (json!({ "kind": "offline" }).to_string(), None),

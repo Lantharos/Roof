@@ -28,6 +28,7 @@ export interface Notice {
   reply: { label: string; placeholder: string } | null;
   time: number;
   revision: number;
+  restored: boolean;
 }
 
 export interface Group {

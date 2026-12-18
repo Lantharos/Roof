@@ -1,3 +1,5 @@
+import { Mount } from "./permissions/mount.tsx";
+import { Launcher } from "./portal/launcher.tsx";
 import { render, tw } from "@lantharos/adler";
 
 import { followScheme } from "../../../../app/scheme.ts";
@@ -23,7 +25,7 @@ import { Drive } from "./permissions/drive.tsx";
 import { Firewall } from "./permissions/firewall.tsx";
 import { Location } from "./permissions/location.tsx";
 import { Peek } from "./permissions/peek.tsx";
-import { Wifi } from "./permissions/wifi.tsx";
+import { Credentials } from "./permissions/credentials.tsx";
 import { WindowCapture } from "./permissions/windows.tsx";
 
 followScheme(desktop);
@@ -51,12 +53,16 @@ function Shown(props: { prompt: Prompt }) {
       return <Access prompt={shown} />;
     case "capture":
       return <Capture prompt={shown} />;
-    case "wifi":
-      return <Wifi prompt={shown} />;
+    case "mount":
+      return <Mount prompt={shown} />;
+    case "credentials":
+      return <Credentials prompt={shown} />;
     case "polkit":
       return <Polkit prompt={shown} />;
     case "keyring":
       return <Keyring prompt={shown} />;
+    case "launcher":
+      return <Launcher prompt={shown} />;
     case "account":
       return <Account prompt={shown} />;
     case "apps":

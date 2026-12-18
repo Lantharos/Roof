@@ -72,6 +72,12 @@ pub fn change(key: &str, value: &Value) -> Result<Vec<u8>, String> {
     let name = key.rsplit('/').next().unwrap_or_default();
     let wrong = || format!("{value} doesn't fit {key}");
     let encoded: Variant = match name {
+        "places" if key == "/com/lantharos/kestrel/desktop/places" => {
+            Variant::from(value.as_str().ok_or_else(wrong)?)
+        }
+        "icons" if key == "/com/lantharos/kestrel/desktop/icons" => {
+            Variant::Bool(value.as_bool().ok_or_else(wrong)?)
+        }
         "placed" | "app-lines" => Variant::from(value.as_str().ok_or_else(wrong)?),
         "screen-effects-off" => Variant::Bool(value.as_bool().ok_or_else(wrong)?),
         "disabled-extensions" => Variant::from(strings(value).ok_or_else(wrong)?),
@@ -131,44 +137,4 @@ fn setting_value(value: &Value) -> Option<Variant<'static>> {
         Value::Array(_) => Variant::from(strings(value)?),
         _ => return None,
     })
-}
-
-pub fn look(values: HashMap<String, Value>) -> Result<Vec<u8>, String> {
-    let mut changes = HashMap::new();
-    for (key, value) in values {
-        let variant = if value.is_null() {
-            None
-        } else {
-            let invalid = || format!("{key} has an invalid setting");
-            Some(match key.as_str() {
-                "/com/lantharos/kestrel/taskbar-size" => Variant::I32(
-                    value
-                        .as_i64()
-                        .and_then(|n| n.try_into().ok())
-                        .ok_or_else(invalid)?,
-                ),
-                "/com/lantharos/kestrel/wallpaper-shuffle-every" => Variant::U32(
-                    value
-                        .as_u64()
-                        .and_then(|n| n.try_into().ok())
-                        .ok_or_else(invalid)?,
-                ),
-                "/com/lantharos/kestrel/wallpaper-focus"
-                | "/com/lantharos/kestrel/wallpaper-focus-dark" => {
-                    let pair: (f64, f64) = serde_json::from_value(value).map_err(|_| invalid())?;
-                    Variant::from(pair)
-                }
-                "/com/lantharos/kestrel/taskbar-arrangement" => {
-                    let islands: Vec<(String, Vec<String>)> =
-                        serde_json::from_value(value).map_err(|_| invalid())?;
-                    Variant::from(islands)
-                }
-                _ => setting_value(&value).ok_or_else(invalid)?,
-            })
-        };
-        changes.insert(key, variant);
-    }
-    to_bytes(Context::new(Endian::Little, 0), &changes)
-        .map(|bytes| bytes.bytes().to_vec())
-        .map_err(|error| error.to_string())
 }

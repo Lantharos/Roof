@@ -4,11 +4,16 @@ import { batterySvg, BATTERY_WIDTH } from "../../../../../../app/battery.ts";
 import { palette } from "../../../../../../app/palette.ts";
 import { TRAY_ICON_SIZE } from "../frame/size.ts";
 import type { Slot } from "../dock/dock.tsx";
-import { airplane, battery, bluetooth, network, sound, type Network, type Sound } from "../../feeds.ts";
+import { airplane, battery, desktop, bluetooth, network, sound, type Network, type Sound } from "../../feeds.ts";
+import { vpn } from "../../panels/quick/state.ts";
 import { quick } from "../../panels/quick/quick.tsx";
 import { opened } from "../../panels/frame/panel.ts";
 import { usePanelsOn } from "../frame/anchors.ts";
 import { statusHalo } from "../ink/scope.ts";
+import { t } from "../../../../../../app/i18n/index.ts";
+import { shownPage } from "../../start/search/access.ts";
+import { contextMenu } from "../../panels/quick/anchor.tsx";
+import { openSettings } from "../../panels/quick/state.ts";
 import { focusable } from "../keyboard/focus.ts";
 
 const hover = tw("group hover:bg-hover active:bg-pressed");
@@ -17,6 +22,8 @@ const focused = tw("group bg-focus hover:bg-focus active:bg-pressed");
 
 function networkSymbol(state: Network | undefined): string {
   switch (state?.kind) {
+    case "mobile":
+      return "network-cellular";
     case "wired":
       return "network-wired";
     case "connecting":
@@ -46,9 +53,12 @@ export function StatusIcons(props: { vertical: boolean; gap: number; size: numbe
   return (
     <view style={{ direction: props.vertical ? "column" : "row", align: "center", gap: props.gap, groupPressed: { squeeze: true } }}>
       {() => airplane() && <Symbol name={() => "airplane-mode"} size={props.size} />}
+      {() => vpn()?.some(item => item.active) && <Symbol name={() => "network-vpn"} size={props.size} />}
       <Symbol name={() => networkSymbol(network())} size={props.size} />
       {() => bluetooth() && <Symbol name={() => "bluetooth-active"} size={props.size} />}
       <Symbol name={() => soundSymbol(sound())} size={props.size} />
+      {() => props.battery && battery()?.present && desktop()?.taskbar.batteryPercentage &&
+        <view class="text-xs tabular-nums text-ink">{Math.round(battery()!.percent) + "%"}</view>}
       {() => {
         const state = battery();
         return props.battery && state?.present && <image style={{ width: (BATTERY_WIDTH * props.size) / 16, height: props.size }} src={() => batterySvg(state)} fit="contain" />;
@@ -59,6 +69,10 @@ export function StatusIcons(props: { vertical: boolean; gap: number; size: numbe
 
 export function Status(props: { slot: Slot; vertical: boolean }) {
   const { metrics } = props.slot;
+  const menu = contextMenu(() => [
+    { page: "network", label: t("taskbar-network-settings"), run: () => openSettings("network") },
+    { page: "sound", label: t("volume-sound-settings"), run: () => openSettings("sound") },
+  ].filter(item => shownPage(item.page)));
   const toggle = () => {
     usePanelsOn(props.slot.output);
     quick.toggle();
@@ -73,7 +87,8 @@ export function Status(props: { slot: Slot; vertical: boolean }) {
     ...(props.vertical ? { width: metrics.button, padding: [8, 0, 8, 0] } : { height: metrics.button, padding: [0, metrics.padding, 0, metrics.padding] }),
   });
   return (
-    <view style={frame} onClick={toggle} onHover={quick.pointing}>
+    <view style={frame} onMenu={menu.show} onClick={toggle} onHover={quick.pointing}>
+      {menu.view}
       <StatusIcons vertical={props.vertical} gap={props.vertical ? 10 : 12} size={TRAY_ICON_SIZE} battery />
     </view>
   );

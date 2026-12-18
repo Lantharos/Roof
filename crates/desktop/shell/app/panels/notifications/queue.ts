@@ -16,6 +16,7 @@ export interface Banner {
 }
 
 const [banners, setBanners] = createSignal<Banner[]>([]);
+const [focused, setFocused] = createSignal<number | null>(null);
 const [editing, setEditing] = createSignal<number | null>(null);
 const [blocked, setBlocked] = createSignal(false);
 const seen = new Map<number, number>();
@@ -24,7 +25,7 @@ const looked = new Set<number>();
 let waiting: number[] = [];
 let hovered = false;
 
-export { banners, editing };
+export { banners, editing, focused };
 
 const showing = () => untrack(banners).filter((banner) => !banner.leaving);
 const noticeOf = (id: number) => untrack(notices)?.find((notice) => notice.id === id);
@@ -62,11 +63,27 @@ function stopTimer(id: number) {
 
 function startTimer(id: number) {
   stopTimer(id);
-  if (hovered || untrack(editing) === id || noticeOf(id)?.urgency === CRITICAL) return;
+  if (hovered || untrack(focused) === id || untrack(editing) === id || noticeOf(id)?.urgency === CRITICAL) return;
   timers.set(id, after(NOTIFICATION_TIMEOUT, () => hide(id)));
 }
 
+export function focusBanner() {
+  const newest = showing().at(-1);
+  if (!newest || untrack(editing) !== null) return;
+  const previous = untrack(focused);
+  stopTimer(newest.id);
+  setFocused(newest.id);
+  if (previous !== null && previous !== newest.id) startTimer(previous);
+}
+
+export function blurBanner() {
+  const previous = untrack(focused);
+  setFocused(null);
+  if (previous !== null) startTimer(previous);
+}
+
 export function editBanner(id: number | null) {
+  if (id !== null) blurBanner();
   const previous = untrack(editing);
   if (previous === id) return;
   setEditing(id);
@@ -75,6 +92,7 @@ export function editBanner(id: number | null) {
 }
 
 function hide(id: number) {
+  if (untrack(focused) === id) setFocused(null);
   if (untrack(editing) === id) setEditing(null);
   stopTimer(id);
   looked.delete(id);
@@ -132,6 +150,7 @@ createEffect(() => {
         }
         if (seen.get(notice.id) === notice.revision) continue;
         seen.set(notice.id, notice.revision);
+        if (notice.restored) continue;
         chime(notice);
         if (blocked()) {
           if (notice.transient || !notice.keep) expire(notice.id);
@@ -157,7 +176,7 @@ export function hoverBanner(id: number, inside: boolean) {
 export function hoverStack(inside: boolean) {
   hovered = inside;
   for (const banner of showing()) {
-    if (inside || untrack(editing) === banner.id) stopTimer(banner.id);
+    if (inside || untrack(focused) === banner.id || untrack(editing) === banner.id) stopTimer(banner.id);
     else if (looked.has(banner.id)) hide(banner.id);
     else startTimer(banner.id);
   }

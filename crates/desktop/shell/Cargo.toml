@@ -17,7 +17,7 @@ blocking = "1.7"
 gstreamer.workspace = true
 gstreamer-app = "0.25"
 futures-lite.workspace = true
-gio = "0.22"
+gio = { version = "0.22", features = ["v2_76"] }
 glib = { workspace = true, features = ["v2_76"] }
 i18n.workspace = true
 image.workspace = true

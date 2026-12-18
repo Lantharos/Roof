@@ -38,7 +38,6 @@ libc = "0.2"
 libpulse-binding = { version = "2.30", features = ["pa_v14"] }
 serde = "1"
 serde_json = "1"
-tar = { version = "0.4.47", default-features = false }
 settings = { path = "crates/system/settings" }
 status = { path = "crates/system/status" }
 tones = { path = "crates/system/tones" }

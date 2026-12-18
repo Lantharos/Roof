@@ -47,7 +47,9 @@ impl Notifications {
             self.publish(&store);
             removed
         };
-        if let Some(entry) = removed {
+        if let Some(entry) = removed
+            && entry.gtk.is_none()
+        {
             signal(
                 connection,
                 &entry.sender,
@@ -148,7 +150,7 @@ impl Notifications {
     }
 }
 
-fn entry(
+pub(super) fn entry(
     sender: String,
     app_name: String,
     app_icon: &str,
@@ -226,6 +228,7 @@ fn entry(
             .filter(|(key, _)| key != "default" && key != "inline-reply")
             .collect(),
         reply,
+        gtk: None,
         sender,
     }
 }

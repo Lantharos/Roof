@@ -1,5 +1,7 @@
 mod calendar;
 mod daemon;
+mod gtk;
+mod history;
 mod lock;
 mod markup;
 mod media;
@@ -172,6 +174,8 @@ async fn serve(
         .at(PATH, notifications.clone())
         .await?;
     connection.object_server().at(LOCK_PATH, lock).await?;
+    history::restore(&notifications);
+    gtk::serve(&connection, notifications.clone()).await?;
     connection.request_name(NAME).await?;
     let driver = notifications.clone();
     let worker = connection.clone();
@@ -229,11 +233,15 @@ async fn run(connection: &Connection, notifications: &Notifications, command: Co
                 .expect("never poisoned")
                 .see(&ids)
             {
+                history::save(notifications);
                 announce(connection).await;
             }
             return;
         }
-        Command::Changed => return announce(connection).await,
+        Command::Changed => {
+            history::save(notifications);
+            return announce(connection).await;
+        }
         Command::Expire(id) => return notifications.close(connection, id, Closed::Expired).await,
         Command::Media(bus, method) => return media::control(connection, &bus, method).await,
         Command::Invoke(id, key, token) => (id, "ActionInvoked", key, token),
@@ -245,10 +253,15 @@ async fn run(connection: &Connection, notifications: &Notifications, command: Co
         .expect("never poisoned")
         .get(id)
         .filter(|entry| entry.policy.enabled)
-        .map(|entry| (entry.sender.clone(), entry.resident));
-    let Some((sender, resident)) = found else {
+        .map(|entry| (entry.sender.clone(), entry.resident, entry.gtk.clone()));
+    let Some((sender, resident, gtk)) = found else {
         return;
     };
+    if let Some(notice) = gtk {
+        notice.invoke(connection, &value, token).await;
+        notifications.close(connection, id, Closed::Dismissed).await;
+        return;
+    }
     if let Some(token) = token {
         signal(connection, &sender, "ActivationToken", &(id, token)).await;
     }

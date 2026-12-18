@@ -29,6 +29,8 @@ export interface Desktop {
   twelveHour: boolean;
   dark: boolean;
   weekStart: "monday" | "sunday" | null;
+  lastProfile: string;
+  lockContent: boolean;
   showBanners: boolean;
   tileOrder: string[];
   tilesRemoved: string[];
@@ -66,11 +68,13 @@ export interface TaskbarSettings {
   pureBlack: boolean;
   touchOff: string[];
   weekday: boolean;
+  batteryPercentage: boolean;
   seconds: boolean;
 }
 
 export interface Keys {
   start: string[];
+  focusNotification: string[];
   notifications: string[];
   quick: string[];
   search: string[];
@@ -96,7 +100,7 @@ export interface Account {
 }
 
 export interface Network {
-  kind: "wireless" | "wired" | "connecting" | "offline";
+  kind: "wireless" | "wired" | "mobile" | "connecting" | "offline";
   strength?: number;
 }
 

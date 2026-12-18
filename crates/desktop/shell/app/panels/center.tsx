@@ -1,6 +1,8 @@
 import { createEffect, For, tw } from "@lantharos/adler";
 
-import { locked } from "../feeds.ts";
+import { writeSetting } from "./quick/state.ts";
+import { contextMenu } from "./quick/anchor.tsx";
+import { desktop, locked } from "../feeds.ts";
 import { t } from "../../../../../app/i18n/index.ts";
 import { PanelFrame } from "./frame/frame.tsx";
 import { createPanel } from "./frame/panel.ts";
@@ -48,8 +50,15 @@ function Notifications() {
 }
 
 export function NotificationCenter(props: { place: PanelPlace }) {
+  const menu = contextMenu(() => [
+    { label: t("notifications-clear-all"), enabled: shownNotices().length > 0,
+      run: () => dismiss(shownNotices().map(notice => notice.id)) },
+    { label: t("notifications-lock-screen-content"), checked: !!desktop()?.lockContent,
+      run: () => writeSetting("/com/lantharos/kestrel/lock-screen-content", String(!desktop()?.lockContent)) },
+  ]);
   return (
-    <PanelFrame surface="notifications" panel={center} place={props.place} shown={frame} leaving={leaving}>
+    <PanelFrame onMenu={menu.show} surface="notifications" panel={center} place={props.place} shown={frame} leaving={leaving}>
+      {menu.view}
       <Media />
       <Notifications />
       <view style={calendar}>

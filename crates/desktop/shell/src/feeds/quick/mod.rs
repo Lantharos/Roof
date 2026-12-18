@@ -23,6 +23,7 @@ use feeds::bus::{Bus, watch, watch_on};
 enum Command {
     Wifi(bool),
     Wired(String, bool),
+    Vpn(String, bool),
     Browse(bool),
     Disconnect,
     Bluetooth(bool),
@@ -105,6 +106,7 @@ impl Feed for Quick {
         let input = request["input"].as_bool().unwrap_or(false);
         let command = match request["action"].as_str().unwrap_or_default() {
             "wifi" => Command::Wifi(on),
+            "vpn" => Command::Vpn(text("path"), on),
             "wired" => Command::Wired(text("path"), on),
             "browse" => Command::Browse(on),
             "join" => return self.joins.try_send((text("path"), text("ssid"))).is_ok(),
@@ -180,6 +182,11 @@ async fn run(
 ) {
     match command {
         Command::Wifi(on) => wifi::set_enabled(connection, on).await,
+        Command::Vpn(path, on) => {
+            if let Err(error) = super::status::vpn::toggle(connection, &path, on).await {
+                eprintln!("shell: VPN connection failed: {error}");
+            }
+        }
         Command::Wired(path, on) => {
             if let Err(error) = super::status::wired::set_connected(connection, &path, on).await {
                 eprintln!("shell: wired connection failed: {error}");

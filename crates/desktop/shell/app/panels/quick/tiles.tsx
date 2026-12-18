@@ -3,10 +3,11 @@ import { post, type Child } from "@lantharos/adler";
 import { t } from "../../../../../../app/i18n/index.ts";
 import { airplane, battery, desktop } from "../../feeds.ts";
 import { lockScreen } from "../../start/launch.ts";
+import { networkExtras } from "./pages/connections.tsx";
 import { BluetoothMenu } from "./pages/bluetooth.tsx";
 import { signal, toggleWired, WifiMenu, WiredMenu } from "./pages/network.tsx";
 import { NightLightMenu, nightLightOn, nightLightSubtitle, toggleNightLight } from "./pages/night-light.tsx";
-import { awake, AwakeMenu, awakeSubtitle, KeyboardMenu, keepAwake, PowerMenu, profileIcon, profileName } from "./pages/power.tsx";
+import { toggleProfile, awake, AwakeMenu, awakeSubtitle, KeyboardMenu, keepAwake, PowerMenu, profileIcon, profileName } from "./pages/power.tsx";
 import { accelerometer, radios, act, bluetoothSwitch, bluez, keyboard, nightLight, openSettings, profiles, wifi, wired, writeSetting } from "./state.ts";
 
 export interface TileSpec {
@@ -84,14 +85,21 @@ function bluetoothTile(): TileSpec {
 function batterySubtitle(): string {
   const state = battery();
   if (!state?.present) return "";
-  if (state.charging) return state.percent >= 100 ? t("quick-settings-battery-full-short") : t("quick-settings-battery-charging");
-  return t("quick-settings-battery-discharging");
+  if (state.state === 4) return t("quick-settings-battery-full-short");
+  if (state.state !== 1 && state.state !== 2) return t("quick-settings-battery-plugged-in");
+  if (state.seconds <= 0) return t(state.charging ? "quick-settings-battery-charging" : "quick-settings-battery-discharging");
+  const minutes = Math.max(1, Math.round(state.seconds / 60));
+  const parts = [];
+  if (minutes >= 60) parts.push(t("quick-battery-hours", { hours: Math.floor(minutes / 60) }));
+  if (minutes % 60) parts.push(t("quick-battery-minutes", { minutes: minutes % 60 }));
+  return t(state.charging ? "quick-settings-battery-until-full" : "quick-settings-battery-left", { duration: parts.join(" ") });
 }
 
 export function tileSpecs(screenshot: () => void): TileSpec[] {
   return [
     networkTile(),
     wiredTile(),
+    ...networkExtras(),
     bluetoothTile(),
     {
       id: "airplane-0",
@@ -112,7 +120,7 @@ export function tileSpecs(screenshot: () => void): TileSpec[] {
       subtitle: () => profileName(profiles()?.active),
       checked: () => (profiles()?.active ?? "balanced") !== "balanced",
       shown: () => (profiles()?.profiles.length ?? 0) > 0,
-      press: () => act("profile", { profile: profiles()?.active === "balanced" ? "power-saver" : "balanced" }),
+      press: toggleProfile,
       menu: () => <PowerMenu />,
       settings: "power",
     },

@@ -1,4 +1,4 @@
-import { controlToplevel, createSignal, launch, symbol, tw, type Files, type Style } from "@lantharos/adler";
+import { createMemo, controlToplevel, createSignal, launch, post, symbol, tw, type Files, type Style } from "@lantharos/adler";
 
 import { accent } from "../../../../../../app/accent.ts";
 import { palette } from "../../../../../../app/palette.ts";
@@ -11,6 +11,12 @@ import { Previews, previewsFor } from "../previews/previews.tsx";
 import { desktop } from "../../feeds.ts";
 import { alertingApps, focusAlerting } from "../../overlays/alerts/alerting.ts";
 import { bare, groups, type Group } from "./groups.ts";
+import { appEntries } from "../../start/pins/menu.tsx";
+import { entryFile } from "../../start/launch.ts";
+import { contextMenu } from "../../panels/quick/anchor.tsx";
+import { closePreviews } from "../previews/state.ts";
+import { type dockSize, MoreApps, split } from "./overflow.tsx";
+import { pinDrop } from "./pins.ts";
 import { lifted } from "./launches.ts";
 import { MARK_PARTS, markPart, type MarkPart } from "./mark.ts";
 import { toggleStart } from "../../start/start.tsx";
@@ -43,28 +49,29 @@ export interface Slot {
   edge: Edge;
   metrics: Metrics;
   order: number[];
+  dock?: ReturnType<typeof dockSize>;
   island?: boolean;
 }
 
 const vertical = (edge: Edge) => edge === "left" || edge === "right";
 const outward = (edge: Edge) => (edge === "bottom" || edge === "right" ? 1 : -1);
 
-function activate(group: Group) {
+function activate(group: Group, preview: () => void) {
   closeStart();
   const { windows } = group;
   const alerting = alertingApps().find((id) => bare(id) === group.key);
   if (windows.length === 0) return alerting ? focusAlerting(alerting) : launch(group.app.id);
-  const current = windows.findIndex((window) => window.activated);
-  if (current === -1) return controlToplevel(windows[0]!.id, "activate");
-  if (windows.length === 1) return controlToplevel(windows[0]!.id, "minimize");
-  controlToplevel(windows[(current + 1) % windows.length]!.id, "activate");
+  if (windows.length > 1) return preview();
+  closePreviews();
+  controlToplevel(windows[0]!.id, windows[0]!.activated ? "minimize" : "activate");
 }
 
-function openFiles(group: Group, hover: (over: boolean) => void): Files | undefined {
-  if (!group.app.opensFiles) return undefined;
+function openFiles(group: Group, slot: Slot, hover: (over: boolean) => void): Files {
   return {
     hover,
-    drop: (uris) => {
+    drop: (uris, x, y) => {
+      if (pinDrop(uris, group.key, (vertical(slot.edge) ? y : x) > slot.metrics.button / 2)) return;
+      if (!group.app.opensFiles) return post("send-drop", uris);
       closeStart();
       launch(group.app.id, uris);
     },
@@ -117,14 +124,18 @@ function AppButton(props: { group: Group; slot: Slot; index: number }) {
   const lift = toward(LIFT);
   const icon: Style = { ...squeeze, groupHover: toward(HOVER_LIFT), width: iconSize, height: iconSize };
   const previews = previewsFor(group, slot);
-  const keyed = focusable({ id: `${slot.output}:app:${group.key}`, output: slot.output, order: [...slot.order, props.index], activate: () => activate(group), open: previews.openNow });
+  const menu = contextMenu(() => appEntries(group.app, false, group.windows), closePreviews);
+  const click = () => activate(group, previews.openNow);
+  const keyed = focusable({ id: `${slot.output}:app:${group.key}`, output: slot.output, order: [...slot.order, props.index], activate: click, open: previews.openNow });
   return (
     <view
       style={() => rounded({ ...(keyed() ? focusedButton : button), width: size, height: size })}
       represents={group.windows.map((window) => window.id)}
-      onClick={() => activate(group)}
+      onClick={click}
+      onMenu={menu.show}
+      givesFiles={settings?.showPinned ? entryFile(group.app) : undefined}
       onHover={previews.hover}
-      onFiles={openFiles(group, setOver)}
+      onFiles={openFiles(group, slot, setOver)}
     >
       {() => over() && <view style={rounded(dropping)} />}
       {() => {
@@ -145,6 +156,7 @@ function AppButton(props: { group: Group; slot: Slot; index: number }) {
         return shown?.progressVisible ? <Progress fraction={shown.progress} size={size} edge={slot.edge} /> : <Dots group={group} focused={focused} slot={slot} />;
       }}
       {() => count() > 0 && <Badge count={count()} />}
+      {menu.view}
       <Previews group={group} slot={slot} state={previews} />
     </view>
   );
@@ -171,14 +183,17 @@ export function StartButton(props: { slot: Slot }) {
 
 export function Apps(props: { slot: Slot }) {
   const { slot } = props;
-  const shown = () => {
+  const listed = createMemo(() => {
     const settings = desktop()?.taskbar;
     const pinned = settings?.showPinned === false ? [] : (desktop()?.pinned ?? []);
     return groups(pinned, { output: settings?.windowsPerDisplay ? slot.output : null, currentWorkspace: !!settings?.windowsPerWorkspace });
-  };
+  });
+  const divided = createMemo(() => split(listed(), slot));
   return (
-    <view style={{ direction: vertical(slot.edge) ? "column" : "row", align: "center", gap: slot.metrics.gap }}>
-      {() => shown().map((group, index) => <AppButton group={group} slot={slot} index={index} />)}
+    <view style={{ direction: vertical(slot.edge) ? "column" : "row", align: "center", gap: slot.metrics.gap }}
+      onLayout={(width, height) => slot.dock!.measure(vertical(slot.edge) ? height : width)}>
+      {() => divided().shown.map((group, index) => <AppButton group={group} slot={slot} index={index} />)}
+      {() => divided().hidden.length > 0 && <MoreApps slot={slot} items={divided().hidden} />}
     </view>
   );
 }

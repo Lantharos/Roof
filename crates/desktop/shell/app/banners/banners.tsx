@@ -1,10 +1,12 @@
-import { createMemo, createSignal, For, tw, untrack } from "@lantharos/adler";
+import { onKey, open, createMemo, createSignal, For, tw, untrack } from "@lantharos/adler";
 
+import { palette } from "../../../../../app/palette.ts";
+import { accent } from "../../../../../app/accent.ts";
 import { formats, t } from "../../../../../app/i18n/index.ts";
 import { Reply } from "../panels/notifications/card.tsx";
 import { Glyph } from "../glyph.tsx";
 import { panelGap, panelSide } from "../panels/frame/placement.ts";
-import { banners, closeBanner, editBanner, editing, hoverBanner, hoverStack } from "../panels/notifications/queue.ts";
+import { blurBanner, focused, banners, closeBanner, editBanner, editing, hoverBanner, hoverStack } from "../panels/notifications/queue.ts";
 import { activate, CRITICAL, dismiss, invoke, notices, sourceOf, type Notice } from "../panels/notifications/store.ts";
 import { createSwipe } from "../panels/notifications/swipe.ts";
 
@@ -19,20 +21,29 @@ function since(time: number): string {
   return new Date(time).toLocaleTimeString(formats(), { hour: "numeric", minute: "2-digit" });
 }
 
-function Actions(props: { notice: () => Notice }) {
+function Body({ text }: { text: string }) {
+  const parts = text.split(/(\b(?:https?:\/\/|www\.)[^\s<>"']*[^\s.,!?)\]>"'])/ig);
+  return <view class="flex-col text-[13px] text-ink-78">
+    {parts.map((part, index) => index % 2
+      ? <view style={{ color: accent.primary }} class="hover:bg-fill-10" onClick={() => open(/^www\./i.test(part) ? "https://" + part : part)}>{part}</view>
+      : part.trim() && <view>{part.trim()}</view>)}
+  </view>;
+}
+
+function Actions(props: { notice: () => Notice; selection: () => number }) {
   return () => {
     const notice = props.notice();
     if (notice.actions.length === 0 && !notice.reply) return null;
     return (
       <view class="flex gap-1.5 pt-2.5">
         {notice.reply && (
-          <view style={button} onClick={() => editBanner(notice.id)}>
+          <view style={() => props.selection() === 1 ? { ...button, background: palette.focus } : button} onClick={() => editBanner(notice.id)}>
             <view class="text-[13px] font-medium text-ink">{notice.reply.label || t("messages-reply")}</view>
           </view>
         )}
         <For each={() => props.notice().actions} by={(action) => action.key}>
           {(action) => (
-            <view style={button} onClick={() => invoke(props.notice(), action().key)}>
+            <view style={() => props.notice().actions.indexOf(action()) + Number(!!notice.reply) + 1 === props.selection() ? { ...button, background: palette.focus } : button} onClick={() => invoke(props.notice(), action().key)}>
               <view class="text-[13px] font-medium text-ink">{() => action().label}</view>
             </view>
           )}
@@ -48,10 +59,29 @@ function Banner(props: { id: number; leaving: () => boolean }) {
   if (!first) return null;
   let last = first;
   const notice = () => (last = found() ?? last);
+  const active = () => focused() === props.id;
+  const [choice, select] = createSignal(0);
+  const selection = () => active() ? choice() : -1;
+  onKey(key => {
+    if (!active()) return;
+    const current = notice();
+    const length = current.actions.length + Number(!!current.reply) + 1;
+    if (key.key === "Escape") return closeBanner(props.id);
+    if (key.key === "Delete") return dismiss([props.id]);
+    if (["Tab", "ISO_Left_Tab", "Left", "Right"].includes(key.key)) {
+      const step = key.shift || key.key === "Left" || key.key === "ISO_Left_Tab" ? -1 : 1;
+      return select((choice() + step + length) % length);
+    }
+    if (key.key !== "Return" && key.key !== "KP_Enter" && key.key !== "space") return;
+    if (choice() === 0) return activate(current);
+    if (current.reply && choice() === 1) return editBanner(props.id);
+    const action = current.actions[choice() - 1 - Number(!!current.reply)];
+    if (action) invoke(current, action.key);
+  });
   const swipe = createSwipe(() => dismiss([props.id]), true);
   const source = () => sourceOf(notice());
   const replying = createMemo(() => editing() === props.id && !!notice().reply);
-  const style = () => ({ ...(props.leaving() ? leaving : { ...shown, ...swipe.offset() }), layoutId: `banner-${props.id}` });
+  const style = () => ({ ...(props.leaving() ? leaving : { ...shown, ...swipe.offset(), borderColor: selection() === 0 ? palette.ink : shown.borderColor }), layoutId: `banner-${props.id}` });
   const [hovered, setHovered] = createSignal(false);
   return (
     <view
@@ -72,13 +102,13 @@ function Banner(props: { id: number; leaving: () => boolean }) {
         </view>
       </view>
       <view class="text-sm font-semibold text-ink">{() => notice().title}</view>
-      {() => notice().body && <view class="text-[13px] text-ink-78">{notice().body}</view>}
+      {() => notice().body && <Body text={notice().body} />}
       {() =>
         replying() ? (
           <view class="flex-col pt-2.5">
             <Reply notice={untrack(notice)} done={() => editBanner(null)} />
           </view>
-        ) : (hovered() || notice().expanded || notice().urgency === CRITICAL) && <Actions notice={notice} />
+        ) : (active() || hovered() || notice().expanded || notice().urgency === CRITICAL) && <Actions notice={notice} selection={selection} />
       }
     </view>
   );
@@ -88,7 +118,7 @@ export function Banners() {
   const any = createMemo(() => banners().length > 0);
   return () =>
     any() && (
-      <popup side={panelSide()} align="end" gap={panelGap()} grab={editing() !== null} onClose={() => editBanner(null)}>
+      <popup side={panelSide()} align="end" gap={panelGap()} grab={editing() !== null || focused() !== null} onClose={() => { blurBanner(); editBanner(null); }}>
         <view class="flex-col items-end gap-2" onHover={hoverStack}>
           <For each={banners} by={(banner) => banner.id}>
             {(banner) => <Banner id={banner().id} leaving={() => banner().leaving} />}

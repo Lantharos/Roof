@@ -88,3 +88,6 @@ crates/system/extensions/src/service.rs	Sandboxed apps cannot {action}
 crates/system/extensions/app/desktop/files.ts	Response
 crates/system/extensions/app/desktop/organizer.ts	Changed
 crates/system/extensions/app/desktop/appearance.ts	Open Runde
+crates/desktop/shell/src/connections/drives.rs	No key available
+crates/desktop/shell/src/connections/drives.rs	Incorrect passphrase
+crates/desktop/shell/src/connections/drives.rs	Failed to load device's parameters

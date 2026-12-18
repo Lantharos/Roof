@@ -1,9 +1,9 @@
+import { openSettings } from "../panels/quick/state.ts";
 import { available, openWidgets } from "../extensions/widgets/picker.tsx";
 import { app, apps, launch } from "@lantharos/adler";
 
 import { t } from "../../../../../app/i18n/index.ts";
 import type { MenuEntry } from "../../../../../app/menu/entries.ts";
-import { customise } from "../home/state.ts";
 import { allowed, unrestricted } from "../start/search/access.ts";
 import { toggleDesktop } from "./hiding/peek.ts";
 
@@ -20,6 +20,6 @@ export function taskbarMenu(output: number): MenuEntry[] {
     { label: t("taskbar-show-desktop"), run: toggleDesktop },
     ...(unrestricted() && available() ? [{ label: t("widgets-add"), run: () => openWidgets(output) }] : []),
     ...(monitor && allowed(monitor) ? [{ label: t("taskbar-system-monitor"), run: () => launch(monitor) }] : []),
-    ...(unrestricted() ? [{ label: t("taskbar-settings"), run: () => customise("taskbar", output) }] : []),
+    ...(unrestricted() ? [{ label: t("taskbar-settings"), run: () => openSettings("appearance/taskbar") }] : []),
   ];
 }

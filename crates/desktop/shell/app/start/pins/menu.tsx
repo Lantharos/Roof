@@ -1,9 +1,10 @@
-import { controlToplevel, createSignal, launch, onCleanup, post, toplevels, type AppInfo } from "@lantharos/adler";
+import { app as lookup, controlToplevel, createSignal, launch, onCleanup, post, toplevels, type Toplevel, type AppInfo } from "@lantharos/adler";
 import { t } from "../../../../../../app/i18n/index.ts";
 import type { MenuEntry } from "../../../../../../app/menu/entries.ts";
 import { desktop } from "../../feeds.ts";
 import { MenuAnchor, type MenuAt } from "../../panels/quick/anchor.tsx";
 import { bare } from "../../taskbar/dock/groups.ts";
+import { allowed } from "../search/access.ts";
 import { pinnedIds, type Cell } from "../apps.ts";
 import { open } from "../launch.ts";
 import { editName } from "../search/edit.ts";
@@ -36,11 +37,11 @@ export function context(index: number, entries: () => MenuEntry[]) {
   } };
 }
 
-export function appEntries(app: AppInfo, inside = false): MenuEntry[] {
+export function appEntries(app: AppInfo, inside = false, visible?: Toplevel[]): MenuEntry[] {
   const id = launcher(app.id);
-  const entries: MenuEntry[] = [{ label: t("gust-open"), run: () => open(app) }];
-  const windows = toplevels().filter(window => bare(window.appId) === bare(id));
-  if (!app.actions.some(action => action.id === "new-window"))
+  const entries: MenuEntry[] = app.launchable ? [{ label: t("gust-open"), run: () => open(app) }] : [];
+  const windows = visible ?? toplevels().filter(window => bare(window.appId) === bare(id));
+  if (app.launchable && !app.actions.some(action => action.id === "new-window"))
     entries.push({ label: t("window-menu-new-window"), run: () => open(app) });
   for (const action of app.actions) entries.push({ label: action.name, run: () => {
     recordLaunch("command:" + id + ":" + action.id);
@@ -62,16 +63,22 @@ export function appEntries(app: AppInfo, inside = false): MenuEntry[] {
     });
   }
   const prefs = desktop();
-  if (prefs?.taskbar.showPinned) {
+  if (app.launchable && prefs?.taskbar.showPinned) {
     const pinned = prefs.pinned.some(other => bare(other) === bare(id));
     entries.push({ label: t(pinned ? "window-menu-unpin" : "window-menu-pin"), run: () =>
       post("start", { favorites: pinned ? prefs.pinned.filter(other => bare(other) !== bare(id)) : [...prefs.pinned, id] }) });
   }
-  if (!prefs?.startPalette) {
+  if (!visible && !prefs?.startPalette) {
     const pinned = pinnedIds().has(id.replace(/\.desktop$/, ""));
     entries.push({ label: t(pinned ? "gust-unpin" : "gust-pin"), run: () => pinned ? unpin(id) : move(id, null) });
     if (inside) entries.push({ label: t("gust-move-out-of-folder"), run: () => move(id, null) });
   }
+  const monitor = "com.lantharos.barometer";
+  if (windows.length && app.launchable && bare(id) !== monitor && allowed(monitor) && lookup(monitor).launchable)
+    entries.push({ label: t("window-menu-show-in-barometer"), run: () => {
+      closeStart();
+      launch(monitor, ["barometer:" + id]);
+    } });
   if (windows.length) entries.push({ label: t("window-menu-close", { count: windows.length }),
     run: () => windows.forEach(window => controlToplevel(window.id, "close")) });
   return entries;

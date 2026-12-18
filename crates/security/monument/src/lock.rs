@@ -5,6 +5,10 @@ use feeds::appearance::AppearanceFeed;
 use feeds::battery::BatteryFeed;
 use feeds::{AccessibilityFeed, Account, DesktopFeed};
 use settings::Person;
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
+};
 
 use crate::L10N;
 use crate::backdrop::Backdrop;
@@ -16,6 +20,7 @@ use crate::session::{self, Session};
 pub(crate) fn run() -> Result<(), adler::Error> {
     crate::photos::advance();
     let person = Person::current().ok_or("this account has no name")?;
+    let edit = Arc::new(AtomicBool::new(false));
     run_script(
         AppOptions {
             role: Role::Lock,
@@ -42,13 +47,13 @@ pub(crate) fn run() -> Result<(), adler::Error> {
                 Some(person.user),
                 Authenticator::signed_in("lock-screen"),
             )?),
-            Box::new(Session::start()?),
+            Box::new(Session::start(edit.clone())?),
             Box::new(Power::start()),
             Box::new(Notices::start()?),
             Box::new(BatteryFeed::start()?),
             Box::new(Osd::start()?),
         ],
     )?;
-    session::unlocked();
+    session::unlocked(edit.load(Ordering::Relaxed));
     Ok(())
 }

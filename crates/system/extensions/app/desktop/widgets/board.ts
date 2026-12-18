@@ -82,11 +82,6 @@ export function save(item: Placement, remove = false) {
   commit(remove ? others : [...others, item]);
 }
 
-export function rememberWidgets() {
-  const before = positions;
-  return () => commit(before);
-}
-
 function commit(next: Placement[]) {
   positions = next;
   const data = JSON.stringify(positions);

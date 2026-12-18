@@ -53,16 +53,6 @@ function fit(screen: Screen, width: number, height: number, x: number, y: number
   };
 }
 
-export function dragged(item: Item, dx: number, dy: number) {
-  const origin = screens().find(screen => screen.id === item.output)!;
-  const x = origin.x + item.x + dx;
-  const y = origin.y + item.y + dy;
-  const cx = x + item.width / 2;
-  const cy = y + item.height / 2;
-  const target = screens().find(s => cx >= s.x && cy >= s.y && cx < s.x + s.width && cy < s.y + s.height) ?? origin;
-  return fit(target, item.width, item.height, x - target.x, y - target.y);
-}
-
 function area(screen: Screen, width: number, height: number) {
   const { work, id: output } = screen;
   const widgets = (controls() ?? []).flatMap(item => item.kind === "widget" && item.box?.output === output ? [item.box] : []);

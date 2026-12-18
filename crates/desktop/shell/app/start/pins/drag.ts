@@ -1,4 +1,4 @@
-import { after, createSignal, onCleanup, type Drag } from "@lantharos/adler";
+import { after, startFileDrag, createSignal, onCleanup, type Drag } from "@lantharos/adler";
 import { cells, type Cell } from "../apps.ts";
 import { folder, scrolled, setScrolled } from "../state.ts";
 import { combine, enter, launcher, move } from "./layout.ts";
@@ -28,6 +28,7 @@ function at(x: number, y: number, item: Cell): Target | null {
 
 export function dragFor(item: Cell, index: number) {
   const [held, set] = createSignal<{ x: number; y: number } | null>(null);
+  let exporting = false;
   let originX = 0, originY = 0, start = 0;
   let cancel = () => {};
   function stop() {
@@ -39,14 +40,24 @@ export function dragFor(item: Cell, index: number) {
   onCleanup(stop);
   const gesture: Drag = {
     start(x, y) {
+      exporting = false;
       start = scrolled();
       originX = index % COLUMNS * STRIDE + x;
       originY = (Math.floor(index / COLUMNS) - start) * PITCH + y;
     },
     move(dx, dy) {
+      if (exporting) return;
       if (!held() && Math.hypot(dx, dy) < 8) return;
       cancel();
       const y = originY + dy;
+      const x = originX + dx;
+      const outside = x < 0 || x > COLUMNS * STRIDE || y < -40 || y > PITCH * 4 + 24;
+      if (outside && item.kind === "app" && item.app.file) {
+        stop();
+        exporting = true;
+        startFileDrag([item.app.file], item.app.icon || undefined);
+        return;
+      }
       const step = y > PITCH * 4 - 20 ? 1 : y >= 0 && y < 20 ? -1 : 0;
       function hover() {
         set({ x: dx, y: dy + (scrolled() - start) * PITCH });

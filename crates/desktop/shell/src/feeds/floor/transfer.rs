@@ -16,6 +16,7 @@ struct Transfer {
     folder: String,
     cut: bool,
     output: Option<u32>,
+    point: Option<[f64; 2]>,
 }
 
 pub(super) fn start(json: &str, notifier: Notifier) -> bool {
@@ -48,7 +49,8 @@ pub(super) fn start(json: &str, notifier: Notifier) -> bool {
             {
                 notifier.publish(
                     "desktop-added",
-                    serde_json::json!({"output": output, "uris": added}).to_string(),
+                    serde_json::json!({"output": output, "uris": added, "point": task.point})
+                        .to_string(),
                 );
             }
         })

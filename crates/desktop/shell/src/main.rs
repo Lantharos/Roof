@@ -1,5 +1,6 @@
 mod audio;
 mod capture;
+mod connections;
 mod devices;
 mod feeds;
 mod osd;
@@ -31,6 +32,8 @@ static L10N: Localizer = localizer!(
 fn main() -> Result<(), adler::Error> {
     i18n::share_with_apps();
     let (outbox, inbox) = outbox::channel()?;
+    let pickers = pickers::Pickers::start()?;
+    connections::watch(pickers.copier())?;
     let dim = overlays::Dim::start()?;
     let notices = osd::Osd::start(outbox.clone())?;
     let capture = capture::Capture::start(notices.clone())?;
@@ -69,6 +72,7 @@ fn main() -> Result<(), adler::Error> {
             Box::new(::feeds::Account),
             Box::new(feeds::Tray::start()?),
             Box::new(feeds::Center::start()?),
+            Box::new(feeds::Alarms::start()?),
             Box::new(feeds::Sharing::connect()?),
             Box::new(feeds::Extensions::start()?),
             Box::new(feeds::Printing::start()?),
@@ -79,7 +83,7 @@ fn main() -> Result<(), adler::Error> {
             Box::new(feeds::Floor::start()?),
             Box::new(feeds::Start::new()?),
             Box::new(feeds::Focus::start()?),
-            Box::new(pickers::Pickers::start()?),
+            Box::new(pickers),
             Box::new(share::SendSheet::start()?),
             Box::new(keys),
             Box::new(osd::pens::Pens::connect()?),

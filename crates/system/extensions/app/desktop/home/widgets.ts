@@ -1,6 +1,7 @@
 import type { WidgetSize } from '@luft/extension-api';
 import { builtIn, refresh } from '../state.ts';
 import { board, followBoard, newWidget, placements, save, type Placement } from '../widgets/board.ts';
+import { followNetwork, traffic, usage } from './meters.ts';
 import { current } from '../weather.ts';
 import { request } from '../../platform/native.ts';
 
@@ -17,14 +18,25 @@ function content(kind: string) {
   let generation = 0;
   return {
     get: () => data,
-    async read(options?: Record<string, string>) {
+    async read(size: WidgetSize, options?: Record<string, string>) {
       const id = ++generation;
       const result = kind === 'weather' || kind === 'sun' ? await current()
-        : kind === 'storage' || kind === 'network' ? await request('desktopSample', kind)
+        : kind === 'network' ? await traffic()
+        : kind === 'storage' ? await request('desktopSample', size === 'extra-wide' ? 'drives' : 'storage')
         : kind === 'photo' || kind === 'stack' ? await request('desktopPhotos', options?.source || '/usr/share/backgrounds/luft/Luft')
         : undefined;
       if (id !== generation || result === undefined || JSON.stringify(data) === JSON.stringify(result)) return;
-      data = result;
+      if (kind === 'storage' && result && size !== 'small') {
+        if (!data) {
+          data = result;
+          refresh();
+        }
+        const categories = await usage();
+        if (id !== generation) return;
+        const details = { ...result, categories };
+        if (JSON.stringify(details) === JSON.stringify(data)) return;
+        data = details;
+      } else data = result;
       refresh();
     },
   };
@@ -47,7 +59,7 @@ export function catalog() {
       if (action === 'preview') {
         const choice = value as { display: string; size: WidgetSize } | null;
         selected = choice && available.includes(choice.size) ? newWidget(builtin, choice.size, choice.display) : undefined;
-        if (selected) void preview.read();
+        if (selected) void preview.read(selected.size);
       } else if (action === 'place' && selected) {
         const free = board(selected.display)?.free(selected);
         if (free) save(free);
@@ -66,13 +78,15 @@ export function catalog() {
         keep.add(key);
         if (active.has(key)) continue;
         const data = content(builtin);
+        let watching = false;
         const remove = builtIn('widget', () => ({
           builtin, box, size, sizes: available, plain: material === 'plain', options, data: data.get(),
         }), (action, value) => {
           if (action === 'remove') save(item, true);
           if (action === 'material') save({ ...item, material: material === 'plain' ? 'glass' : 'plain' });
           if (action === 'options') save({ ...item, options: value as Record<string, string> });
-          if (action === 'sample' || (action === 'visible' && value)) void data.read(options);
+          if (action === 'visible' && builtin === 'network' && !!value !== watching) followNetwork(watching = !!value);
+          if (action === 'sample' || (action === 'visible' && value)) void data.read(size, options);
           if (action === 'pin') {
             const free = screen.free(newWidget('sticky', size, item.display));
             if (free) {
@@ -87,7 +101,10 @@ export function catalog() {
             if (next) save(next);
           }
         });
-        active.set(key, remove);
+        active.set(key, () => {
+          if (watching) followNetwork(false);
+          remove();
+        });
       }
     }
     for (const [key, remove] of active) if (!keep.has(key)) {

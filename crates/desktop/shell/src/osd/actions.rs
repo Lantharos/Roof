@@ -161,6 +161,11 @@ impl Actions {
 
     fn lock_keys(&mut self, locks: Value) {
         let previous = self.locks.replace(locks.clone());
+        if let Some(on) = locks["numLock"].as_bool()
+            && previous.as_ref().is_none_or(|locks| locks["numLock"] != on)
+        {
+            let _ = self.system.send(Job::NumLock(on));
+        }
         let notices = self
             .keys
             .lock()

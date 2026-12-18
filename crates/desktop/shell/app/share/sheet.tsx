@@ -97,7 +97,7 @@ function Dialog(props: { sheet: Sheet }) {
       <view class="shrink-0 gap-3 items-center">
         <Glyph name="document-send" size={24} />
         <view class="grow text-lg font-semibold text-ink truncate">
-          {sheet.names.length === 1 ? t("send-sheet-title-one", { name: sheet.names[0]! }) : t("send-sheet-title", { count: sheet.names.length })}
+          {sheet.names.length === 0 ? t("post-send-text") : sheet.names.length === 1 ? t("send-sheet-title-one", { name: sheet.names[0]! }) : t("send-sheet-title", { count: sheet.names.length })}
         </view>
       </view>
       <Scroller scroll={(api) => scroll = api}>

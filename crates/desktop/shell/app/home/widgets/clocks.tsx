@@ -1,3 +1,4 @@
+import { dial, lunarPhase, moonGlyph } from "../../../../../../app/time.ts";
 import { createMemo, tw } from "@lantharos/adler";
 import { formats, t } from "../../../../../../app/i18n/index.ts";
 import { palette } from "../../../../../../app/palette.ts";
@@ -30,16 +31,6 @@ function World({ now, zones }: { now: () => Date; zones: string[] }) {
   </view>;
 }
 
-function dial(now: Date, seconds: boolean) {
-  const hand = (angle: number, length: number, width: number, extra = "") =>
-    '<path d="M0 4V-' + length + '" transform="rotate(' + angle + ')" stroke-width="' + width + '" ' + extra + '/>';
-  const ticks = Array.from({ length: 60 }, (_, i) =>
-    '<path transform="rotate(' + (6 * i) + ')" d="M0 -60v' + (i % 5 === 0 ? 8 : 3) + '" opacity="' + (i % 5 ? 0.4 : 1) + '"/>').join("");
-  return '<svg xmlns="http://www.w3.org/2000/svg" width="132" height="132"><g transform="translate(66 66)" stroke="white" stroke-width="2" stroke-linecap="round">'
-    + ticks + hand((now.getHours() + now.getMinutes() / 60) * 30, 30, 6) + hand(now.getMinutes() * 6, 46, 4)
-    + (seconds ? hand(now.getSeconds() * 6, 54, 1.5) : "") + '</g></svg>';
-}
-
 export function Clock({ current }: Widget) {
   const { builtin, options, size } = current();
   const seconds = createMemo(() => builtin === "analog" && options?.seconds !== "off" && profiles()?.active !== "power-saver");
@@ -61,10 +52,10 @@ export function Clock({ current }: Widget) {
 export function Moon() {
   const now = clock();
   const period = 29.530588853;
-  const phase = createMemo(() => ((now().getTime() - Date.UTC(2000, 0, 6, 18, 14)) / 86_400_000 / period) % 1);
+  const phase = createMemo(() => lunarPhase(now()));
   const lit = () => Math.round(50 - 50 * Math.cos(2 * Math.PI * phase()));
   return <view class="flex-col items-center gap-1">
-    <view class="text-4xl">{() => ["🌑", "🌒", "🌓", "🌔", "🌕", "🌖", "🌗", "🌘"][Math.round(phase() * 8) % 8]}</view>
+    <view class="text-4xl">{() => moonGlyph(phase())}</view>
     <view class="font-semibold">{() => t("widget-lit", { percent: lit() })}</view>
     <view class="text-xs text-quiet">{() => t(phase() < 0.5 ? "widget-full" : "widget-new", {
       days: Math.ceil(((phase() < 0.5 ? 0.5 : 1) - phase()) * period),

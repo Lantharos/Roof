@@ -7,6 +7,10 @@ import { desktop } from "../../feeds.ts";
 import { opened } from "../../panels/frame/panel.ts";
 import { usePanelsOn } from "../frame/anchors.ts";
 import { statusHalo } from "../ink/scope.ts";
+import { t } from "../../../../../../app/i18n/index.ts";
+import { shownPage } from "../../start/search/access.ts";
+import { contextMenu } from "../../panels/quick/anchor.tsx";
+import { openSettings } from "../../panels/quick/state.ts";
 import { focusable } from "../keyboard/focus.ts";
 import { dateText, narrowDate, narrowText, timeText } from "./clockText.ts";
 
@@ -65,6 +69,9 @@ function NarrowText(props: { now: () => Date; size: number }) {
 export function Clock(props: { slot: Slot; vertical: boolean }) {
   const now = clockNow();
   const { metrics } = props.slot;
+  const menu = contextMenu(() => !shownPage("language") ? [] : [
+    { label: t("taskbar-date-time-settings"), run: () => openSettings("language") },
+  ]);
   const toggle = () => {
     usePanelsOn(props.slot.output);
     center.toggle();
@@ -80,7 +87,8 @@ export function Clock(props: { slot: Slot; vertical: boolean }) {
     ...(props.vertical ? { width: metrics.button, padding: [8, 0, 8, 0] } : { height: metrics.button, padding: [0, metrics.padding, 0, metrics.padding] }),
   });
   return (
-    <view style={frame} onClick={toggle} onHover={center.pointing}>
+    <view style={frame} onMenu={menu.show} onClick={toggle} onHover={center.pointing}>
+      {menu.view}
       {props.vertical ? (
         <NarrowText now={now} size={metrics.verticalClock} />
       ) : (

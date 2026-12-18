@@ -6,10 +6,11 @@ mod dialogs;
 pub(crate) mod idle;
 mod keyring;
 pub(crate) mod kiosk;
+mod mount;
+mod network;
 mod polkit;
 mod shortcuts;
 mod showing;
-mod wifi;
 use zbus::Connection;
 use zbus::fdo::DBusProxy;
 use zbus::message::Header;
@@ -83,6 +84,10 @@ pub(crate) async fn serve(
     server
         .at(shortcuts::PATH, shortcuts::Shortcuts(showing.clone()))
         .await?;
+    server
+        .at(mount::PATH, mount::Handler(showing.clone()))
+        .await?;
+    bus.request_name(mount::NAME).await?;
     server.at(idle::PATH, idle::Idle).await?;
 
     bus.request_name(NAME).await?;
@@ -106,10 +111,10 @@ pub(crate) async fn serve(
         }
         system
             .object_server()
-            .at(wifi::PATH, wifi::Agent(showing))
+            .at(network::PATH, network::Agent::new(showing, bus.clone()))
             .await?;
         following = Box::pin(async move {
-            futures_lite::future::zip(following, wifi::follow(system)).await;
+            futures_lite::future::zip(following, network::follow(system)).await;
         });
     }
     Ok(Served {

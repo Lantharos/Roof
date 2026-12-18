@@ -7,6 +7,7 @@ const WM_KEYBINDINGS: &str = "/org/gnome/desktop/wm/keybindings/";
 pub struct Keys {
     pub tiling: std::collections::BTreeMap<String, Vec<String>>,
     pub start: Vec<String>,
+    pub focus_notification: Vec<String>,
     pub notifications: Vec<String>,
     pub quick: Vec<String>,
     pub search: Vec<String>,
@@ -95,6 +96,7 @@ impl Keys {
                 .chain(keys("toggle-gust", &[]))
                 .filter(|key| !key.is_empty())
                 .collect(),
+            focus_notification: keys("focus-active-notification", &[]),
             notifications: keys("toggle-message-tray", &["<Super>n", "<Super>m"]),
             quick: keys("toggle-quick-settings", &["<Super>s"]),
             search: list(SEARCH).unwrap_or_else(|| vec!["XF86Search".into()]),

@@ -9,6 +9,7 @@ import { PanelPopups } from "../../panels/frame/popups.tsx";
 import { alongOf, edgeOf, SPOTS, type Edge, type Island, layIslands, type IslandBox } from "../frame/model.ts";
 import type { AutoHide } from "../hiding/autohide.ts";
 import { arrival, type Fade } from "./fade.ts";
+import { dockSize } from "../dock/overflow.tsx";
 import { Group } from "../dock/group.tsx";
 import { barHalo, withInk, withSurface } from "../ink/scope.ts";
 import { focusedOutput } from "../keyboard/focus.ts";
@@ -42,7 +43,7 @@ function placed(output: number, box: IslandBox, margin: number): LayerPlace {
   };
 }
 
-function IslandLayer(props: { output: number; index: number; island: Island; box: () => IslandBox | undefined; current: TaskbarLayout; hide: AutoHide; fade: Fade; measured: (length: number) => void }) {
+function IslandLayer(props: { dock: ReturnType<typeof dockSize>; output: number; index: number; island: Island; box: () => IslandBox | undefined; current: TaskbarLayout; hide: AutoHide; fade: Fade; measured: (length: number) => void }) {
   const { output, island, current, hide } = props;
   const edge = edgeOf(island.spot);
   const across = vertical(edge);
@@ -84,7 +85,7 @@ function IslandLayer(props: { output: number; index: number; island: Island; box
                 props.measured(across ? height : width);
               }}
             >
-              <Group elements={island.elements} slot={{ output, edge, metrics, order: [props.index], island: true }} touch={false} />
+              <Group elements={island.elements} slot={{ output, edge, metrics, dock: props.dock, order: [props.index], island: true }} touch={false} />
             </view>
             {() => {
               const at = menuAt();
@@ -101,6 +102,17 @@ function IslandLayer(props: { output: number; index: number; island: Island; box
 export function Islands(props: { output: number; current: TaskbarLayout; hideOn: (edge: Edge) => AutoHide; fade: Fade }) {
   const { output, current } = props;
   const [lengths, setLengths] = createSignal<Record<string, number>>({});
+  const dock = dockSize(() => {
+    const screen = outputs().find(item => item.id === output);
+    const island = current.arrangement.find(item => item.elements.includes("dock"));
+    if (!screen || !island) return 0;
+    const edge = edgeOf(island.spot);
+    const { thickness, button, margin } = current.metrics;
+    const along = current.arrangement.filter(item => edgeOf(item.spot) === edge);
+    const occupied = along.reduce((sum, item) => sum + (lengths()[item.spot] ?? 0) + thickness - button + margin, margin);
+    const corners = vertical(edge) ? ["top", "bottom"].filter(side => current.arrangement.some(item => edgeOf(item.spot) === side)).length : 0;
+    return (vertical(edge) ? screen.height : screen.width) - occupied - corners * (thickness + margin);
+  });
   const boxes = createMemo(() => {
     const screen = outputs().find((candidate) => candidate.id === output);
     const measured = lengths();
@@ -116,6 +128,7 @@ export function Islands(props: { output: number; current: TaskbarLayout; hideOn:
     <For each={() => current.arrangement} by={(island) => island.spot}>
       {(island) => (
         <IslandLayer
+          dock={dock}
           output={output}
           index={SPOTS.indexOf(island().spot)}
           island={island()}

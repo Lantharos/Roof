@@ -136,6 +136,22 @@ impl Extensions {
     #[zbus(signal)]
     pub async fn input_samples_changed(emitter: &SignalEmitter<'_>) -> zbus::Result<()>;
 
+    async fn lock_weather(
+        &self,
+        #[zbus(connection)] connection: &Connection,
+        #[zbus(header)] header: Header<'_>,
+    ) -> fdo::Result<String> {
+        self.ask(
+            connection,
+            &header,
+            "read the weather",
+            "lockWeather",
+            json!([]),
+        )
+        .await
+        .map(|report| report.to_string())
+    }
+
     async fn desktop(
         &self,
         #[zbus(connection)] connection: &Connection,

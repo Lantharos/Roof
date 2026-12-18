@@ -1,3 +1,5 @@
+mod alarms;
+pub(crate) use alarms::Alarms;
 mod extensions;
 pub(crate) use extensions::Extensions;
 mod center;

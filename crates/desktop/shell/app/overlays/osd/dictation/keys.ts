@@ -16,12 +16,11 @@ function pressCopilot() {
 }
 
 function bind(accelerator: string, source: "copilot" | "dictate") {
-  const modifiers = accelerator.slice(0, accelerator.lastIndexOf(">") + 1);
   const press = source === "copilot" ? pressCopilot : toggle;
   let stopWaiting = () => {};
   let phase: "up" | "pressed" | "waiting" | "holding" = "up";
 
-  function pressed() {
+  function pressed(_: string | undefined, consumeHeldModifiers: () => void) {
     if (phase !== "up" || locked()) return;
     if (source === "copilot") {
       const key = dictationSettings()?.copilot;
@@ -34,7 +33,8 @@ function bind(accelerator: string, source: "copilot" | "dictate") {
     }
     phase = "waiting";
     stopWaiting = after(HOLD_MS, () => {
-      phase = !locked() && begin("hold", modifiers) ? "holding" : "pressed";
+      phase = !locked() && begin("hold") ? "holding" : "pressed";
+      if (phase === "holding") consumeHeldModifiers();
     });
   }
 

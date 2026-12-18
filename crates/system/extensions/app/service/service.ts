@@ -1,3 +1,4 @@
+import { current } from '../desktop/weather.ts';
 import { fileMethods } from '../desktop/file-actions.ts';
 import { event } from '../desktop/state.ts';
 import type { SettingValue } from '@luft/extension-api';
@@ -14,6 +15,12 @@ export function serveExtensions(manager: ExtensionManager): void {
   const methods: Record<string, Method> = {
     ...fileMethods,
     desktop: event,
+    lockWeather: async () => {
+      const report = await current();
+      if (!report) return null;
+      const { temperature, sunrise, sunset, condition } = report;
+      return { temperature, sunrise, sunset, condition };
+    },
     list: () => manager.all.map(installed => listed(installed, manager)),
     enable: (id: string) => manager.enable(id),
     disable: (id: string) => manager.disable(id),

@@ -43,6 +43,38 @@ fn text(said: &Value, key: &str) -> String {
 
 #[interface(name = "com.lantharos.Roof.Dialogs")]
 impl Dialogs {
+    #[allow(clippy::too_many_arguments)]
+    async fn add_launcher(
+        &self,
+        request: String,
+        app_id: String,
+        name: String,
+        site: String,
+        editable: bool,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] connection: &zbus::Connection,
+    ) -> fdo::Result<String> {
+        let asked =
+            json!({"kind":"launcher","appId":app_id,"name":name,"site":site,"editable":editable});
+        let said = self.show(&request, asked, &header, connection).await?;
+        Ok(text(&said, "name"))
+    }
+
+    async fn post_pin(
+        &self,
+        id: String,
+        device: String,
+        rejected: bool,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] connection: &zbus::Connection,
+    ) -> fdo::Result<String> {
+        let asked = json!({"kind":"credentials","network":device,"method":"post","rejected":rejected,"fields":[{"name":"pin","kind":"password"}]});
+        let answer = self
+            .show(&format!("post:{id}"), asked, &header, connection)
+            .await?;
+        Ok(text(&answer["values"], "pin"))
+    }
+
     async fn share_account(
         &self,
         request: String,

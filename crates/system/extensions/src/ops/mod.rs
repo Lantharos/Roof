@@ -388,13 +388,9 @@ impl Ops {
                         outbox.answer(id, Ok(result.to_string()));
                     });
             }
-            "writeDconf" | "desktopLook" => {
-                let change = if op == "desktopLook" {
-                    dconf::look(parse(json)?)?
-                } else {
-                    let (key, value): (String, Value) = parse(json)?;
-                    dconf::change(&key, &value)?
-                };
+            "writeDconf" => {
+                let (key, value): (String, Value) = parse(json)?;
+                let change = dconf::change(&key, &value)?;
                 let connection = self.buses.as_mut().ok_or("no desktop bus")?.session();
                 let outbox = self.outbox.clone();
                 self.buses

@@ -27,6 +27,7 @@ pub struct Taskbar {
     pub pure_black: bool,
     pub touch_off: Vec<String>,
     pub weekday: bool,
+    pub battery_percentage: bool,
     pub seconds: bool,
 }
 
@@ -96,6 +97,7 @@ impl Taskbar {
                 })
                 .unwrap_or_default(),
             weekday: clock("clock-show-weekday"),
+            battery_percentage: clock("show-battery-percentage"),
             seconds: clock("clock-show-seconds"),
         }
     }
@@ -120,6 +122,7 @@ impl Taskbar {
             "touchOff": self.touch_off,
             "weekday": self.weekday,
             "seconds": self.seconds,
+            "batteryPercentage": self.battery_percentage,
         })
     }
 }

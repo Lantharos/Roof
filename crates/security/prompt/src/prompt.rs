@@ -42,7 +42,7 @@ impl Prompt {
                 review["launchers"] = json!(crate::polkit::subject::parents(pid));
                 review
             }
-            "wifi" => {
+            "credentials" | "mount" => {
                 let mut first = String::new();
                 std::io::stdin().lock().read_line(&mut first).ok()?;
                 serde_json::from_str(&first).ok()?

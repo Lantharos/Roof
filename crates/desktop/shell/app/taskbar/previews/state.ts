@@ -24,9 +24,10 @@ function schedule(delay: number, run: () => void) {
 }
 
 export function closePreviews() {
+  if (leaving()) return;
   pending();
   setCardFocus(null);
-  if (!shown() || leaving()) return;
+  if (!shown()) return;
   setLeaving(true);
   pending = after(CLOSE_MS, () => {
     setShown(null);
@@ -54,7 +55,9 @@ export interface PreviewState {
 export function previewState(group: Group, slot: Slot, beforeOpen: () => void): PreviewState {
   const target = { key: group.key, output: slot.output };
   const mine = () => shown()?.key === target.key && shown()?.output === target.output;
-  const keep = (over: boolean) => (over ? pending() : schedule(CLOSE_DELAY, closePreviews));
+  const keep = (over: boolean) => {
+    if (!leaving()) over ? pending() : schedule(CLOSE_DELAY, closePreviews);
+  };
   const show = () => {
     if (group.windows.length === 0) return closePreviews();
     beforeOpen();

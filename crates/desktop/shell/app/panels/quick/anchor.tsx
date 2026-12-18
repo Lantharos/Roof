@@ -1,4 +1,4 @@
-import type { Style } from "@lantharos/adler";
+import { createSignal, type Style } from "@lantharos/adler";
 
 import { Menu } from "../../../../../../app/menu/menu.tsx";
 import type { MenuEntry } from "../../../../../../app/menu/entries.ts";
@@ -16,4 +16,19 @@ export function MenuAnchor(props: { at: MenuAt; close: () => void }) {
       <Menu atPointer entries={props.at.entries} onClose={props.close} />
     </view>
   );
+}
+
+export function contextMenu(entries: () => MenuEntry[], prepare?: () => void) {
+  const [at, set] = createSignal<MenuAt | null>(null);
+  return {
+    show(x: number, y: number) {
+      if (!entries().length) return;
+      prepare?.();
+      set({ x, y, entries });
+    },
+    view() {
+      const position = at();
+      return position && <MenuAnchor at={position} close={() => set(null)} />;
+    },
+  };
 }

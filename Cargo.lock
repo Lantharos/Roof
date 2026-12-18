@@ -966,16 +966,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "filetime"
-version = "0.2.30"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e1255e7a9f1902190d4c10a75f2f7f495d3d3ce13e9ba26e6c48683a0f4dbed7"
-dependencies = [
- "cfg-if",
- "libc",
-]
-
-[[package]]
 name = "filtra"
 version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2089,7 +2079,7 @@ dependencies = [
 [[package]]
 name = "kestrel-protocols"
 version = "0.1.0"
-source = "git+https://github.com/Lantharos/Kestrel#90363038eed0828b22d6af5ec43d97f46f4cd3de"
+source = "git+https://github.com/Lantharos/Kestrel#6eee6c95e5c570cc1e2d6d186206277eda1d0d71"
 dependencies = [
  "bitflags",
  "wayland-backend",
@@ -3276,6 +3266,7 @@ dependencies = [
  "rustix 1.1.6",
  "serde",
  "serde_json",
+ "settings",
  "tempfile",
  "tokio",
  "toml",
@@ -3530,6 +3521,7 @@ dependencies = [
  "roxmltree",
  "rustix 1.1.6",
  "serde_json",
+ "url",
  "zbus 6.6.0",
  "zgvariant",
  "zvariant",
@@ -3838,16 +3830,6 @@ dependencies = [
  "serde",
  "slotmap",
  "smallvec",
-]
-
-[[package]]
-name = "tar"
-version = "0.4.47"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "371538b942cd836601a670383ddda29bd103594ebfeec5b0aa66e3de8365287c"
-dependencies = [
- "filetime",
- "libc",
 ]
 
 [[package]]
@@ -4353,7 +4335,6 @@ dependencies = [
  "settings",
  "sha1",
  "status",
- "tar",
  "tones",
  "wayland-client",
  "wayland-protocols",

@@ -1,5 +1,9 @@
 use std::env;
 use std::os::fd::BorrowedFd;
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
+};
 use std::thread;
 
 use adler::{Feed, Update};
@@ -19,12 +23,15 @@ const SESSION: &str = "org.freedesktop.login1.Session";
 const DARK: &str = "ROOF_LOCK_DARK";
 
 pub(crate) struct Session {
+    edit: Arc<AtomicBool>,
+    requests: Outbox,
     inbox: Inbox,
 }
 
 impl Session {
-    pub(crate) fn start() -> Result<Self, adler::Error> {
+    pub(crate) fn start(edit: Arc<AtomicBool>) -> Result<Self, adler::Error> {
         let (outbox, inbox) = outbox::channel()?;
+        let requests = outbox.clone();
         let idle = Watcher::new()?.locking().idle;
         outbox.send(
             "shade",
@@ -41,11 +48,45 @@ impl Session {
                     eprintln!("monument: the login session can't be followed: {error}");
                 }
             })?;
-        Ok(Self { inbox })
+        Ok(Self {
+            inbox,
+            edit,
+            requests,
+        })
     }
 }
 
 impl Feed for Session {
+    fn receive(&mut self, topic: &str, _: &str) -> bool {
+        match topic {
+            "edit-after-unlock" => self.edit.store(true, Ordering::Relaxed),
+            "lock-weather" => {
+                let outbox = self.requests.clone();
+                thread::spawn(move || {
+                    let report = zbus::block_on(async {
+                        Connection::session()
+                            .await?
+                            .call_method(
+                                Some("com.lantharos.Roof.Extensions"),
+                                "/com/lantharos/Roof/Extensions",
+                                Some("com.lantharos.Roof.Extensions"),
+                                "LockWeather",
+                                &(),
+                            )
+                            .await?
+                            .body()
+                            .deserialize::<String>()
+                    });
+                    if let Ok(report) = report {
+                        outbox.send("weather", report);
+                    }
+                });
+            }
+            _ => return false,
+        }
+        true
+    }
+
     fn fd(&self) -> Option<BorrowedFd<'_>> {
         Some(self.inbox.fd())
     }
@@ -123,7 +164,7 @@ async fn set_locked_hint(
     Ok(())
 }
 
-pub(crate) fn unlocked() {
+pub(crate) fn unlocked(edit: bool) {
     let cleared = zbus::block_on(async {
         let bus = Connection::system().await?;
         if let Some(path) = own_session(&bus).await? {
@@ -133,5 +174,12 @@ pub(crate) fn unlocked() {
     });
     if let Err(error) = cleared {
         eprintln!("monument: logind still thinks the session is locked: {error}");
+    }
+    if edit
+        && let Err(error) = std::process::Command::new("gio")
+            .args(["open", "kestrel-settings:appearance/lock"])
+            .spawn()
+    {
+        eprintln!("monument: couldn't open lock screen settings: {error}");
     }
 }

@@ -31,6 +31,7 @@ impl Feed for DesktopFeed {
         }
         let keys = json!({
             "start": settings.keys.start,
+            "focusNotification": settings.keys.focus_notification,
             "notifications": settings.keys.notifications,
             "quick": settings.keys.quick,
             "search": settings.keys.search,
@@ -76,6 +77,8 @@ impl Feed for DesktopFeed {
                 "wallpaper": settings.wallpaper,
                 "wallpaperFocus": settings.wallpaper_focus,
                 "weekStart": settings.week_start,
+                "lastProfile": settings.last_profile,
+                "lockContent": settings.lock_content,
                 "showBanners": settings.show_banners,
                 "tileOrder": settings.tile_order,
                 "tilesRemoved": settings.tiles_removed,

@@ -62,6 +62,11 @@ enum Command {
     Remove {
         id: Option<u64>,
     },
+    #[serde(skip)]
+    Picture {
+        mime: String,
+        bytes: Vec<u8>,
+    },
     Text {
         text: String,
     },
@@ -83,7 +88,25 @@ enum Command {
     Insert,
 }
 
+#[derive(Clone)]
+pub(crate) struct Copier(Sender<Command>);
+impl Copier {
+    pub(crate) fn text(&self, text: String) {
+        let _ = self.0.try_send(Command::Text { text });
+    }
+    pub(crate) fn picture(&self, mime: &'static str, bytes: Vec<u8>) {
+        let _ = self.0.try_send(Command::Picture {
+            mime: mime.into(),
+            bytes,
+        });
+    }
+}
+
 impl Pickers {
+    pub(crate) fn copier(&self) -> Copier {
+        Copier(self.tx.clone())
+    }
+
     pub(crate) fn start() -> Result<Self, Error> {
         let (out, woken) = Notifier::new()?;
         let (tx, rx) = async_channel::unbounded();
@@ -213,6 +236,16 @@ impl Seat {
             Command::Remove { id } => {
                 self.history.remove(id);
                 self.publish();
+            }
+            Command::Picture { mime, bytes } => {
+                if let Some(mime) = history::preferred(&[mime])
+                    && let Some(Payload::Entry(entry)) = Payload::decode(mime, bytes.clone())
+                {
+                    self.history.add(entry);
+                    self.publish();
+                    self.files(None);
+                    self.offer(vec![(mime, bytes.into())], handle);
+                }
             }
             Command::Text { text } => {
                 self.copy(text, handle);

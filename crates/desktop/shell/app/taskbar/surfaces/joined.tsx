@@ -10,6 +10,7 @@ import { PanelPopups } from "../../panels/frame/popups.tsx";
 import { ALONGS, joinedGroups, type Along, type Edge, placeAlong } from "../frame/model.ts";
 import type { AutoHide } from "../hiding/autohide.ts";
 import { arrival, type Fade } from "./fade.ts";
+import { dockSize } from "../dock/overflow.tsx";
 import { Group } from "../dock/group.tsx";
 import { barHalo, withInk, withSurface } from "../ink/scope.ts";
 import { focusedOutput } from "../keyboard/focus.ts";
@@ -76,7 +77,9 @@ export function BarContent(props: { output: number; current: TaskbarLayout; styl
     height: across ? PEEK : "100%",
     hover: { background: palette.hover },
   };
-  const slot = { output, edge, metrics, order: [] as number[] };
+  const dock = dockSize(() => length() - peek - (present.length + 1) * metrics.inset
+    - present.reduce((total, along) => total + lengths()[along], 0));
+  const slot = { dock, output, edge, metrics, order: [] as number[] };
   const touching = { start: metrics.margin === 0, end: metrics.margin === 0 };
   const panels = (along: Along) => !across && <PanelPopups output={output} elements={groups[along]} place={() => alongBar(edge, along, touching)} />;
   return (

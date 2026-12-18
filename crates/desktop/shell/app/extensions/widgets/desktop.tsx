@@ -1,6 +1,6 @@
+import { openSettings } from "../../panels/quick/state.ts";
 import { Builtin } from "../../home/widgets/widget.tsx";
 import { editable, Options } from "../../home/widgets/options.tsx";
-import { customise, editing } from "../../home/state.ts";
 import { createEffect, createMemo, createSignal, displaysOn, For, windowsOver, type LayerPlace } from "@lantharos/adler";
 import { t } from "../../../../../../app/i18n/index.ts";
 import type { MenuEntry } from "../../../../../../app/menu/entries.ts";
@@ -27,7 +27,7 @@ function Widget({ current }: { current: () => Control }) {
   const configure = () => showOptions(true);
   const canEdit = !!builtin && editable(builtin);
   const entries = (): MenuEntry[] => [
-    { label: t("home-customise"), run: () => customise("", output) },
+    { label: t("home-appearance"), run: () => openSettings("appearance") },
     ...(canEdit ? [{ label: t("widget-options"), run: configure }] : []),
     { label: t("widgets-add"), run: () => openWidgets(output) },
     { label: t("widgets-size"), children: () => current().sizes!.map(size => ({
@@ -46,11 +46,9 @@ function Widget({ current }: { current: () => Control }) {
   const moving = movingSurface(place, offset => act(control, "move", offset));
   const body = (copy: boolean) => (
     <view class="w-full h-full relative items-center justify-center rounded-3xl overflow-hidden text-ink"
-      onMenu={(x, y) => menu.open(x + left, y + top)} onDrag={moving.drag} onClick={canEdit ? () => { if (editing()) configure(); } : undefined}>
+      onMenu={(x, y) => menu.open(x + left, y + top)} onDrag={moving.drag}>
       {!plain && <view class="absolute inset-0 rounded-3xl glass bg-glass" />}
       {() => visible() && (builtin ? <Builtin current={current} edit={configure} /> : <Tree current={current} edit={copy ? editor() : edit} />)}
-      {() => editing() && <view class="absolute size-6 rounded-full items-center justify-center bg-fill-20 hover:bg-fill-32"
-        style={{ inset: [7, 7, null, null] }} onClick={() => act(control, "remove")}>×</view>}
     </view>
   );
   return <view>

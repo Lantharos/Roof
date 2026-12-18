@@ -1,4 +1,4 @@
-import { createEffect, createMemo, outputs, quit, render } from "@lantharos/adler";
+import { after, post, createEffect, createMemo, outputs, quit, render } from "@lantharos/adler";
 
 import { followScheme } from "../../../../app/scheme.ts";
 import { Backdrop, Covers } from "./backdrop.tsx";
@@ -8,6 +8,7 @@ import { account, backdrop, desktop, powerMenu, session } from "./feeds.ts";
 import { alignment } from "./faces/look.ts";
 import { Monument } from "./faces/monument.tsx";
 import { createWake } from "./faces/wake.ts";
+import { Widgets } from "./widgets.tsx";
 import { Notices } from "./notices.tsx";
 import { followNotices, LockNotice } from "./osd.tsx";
 import { conversation } from "../../../../app/sign-in/conversation.ts";
@@ -19,8 +20,37 @@ import { Shade, shade } from "./shade.tsx";
 followScheme(desktop);
 followNotices();
 
-const talk = conversation("unlock", lift);
-const { progress, awake, wake, sleep, drag } = createWake({ woken: talk.start, asleep: talk.stop });
+let editing = false;
+function confirmed() {
+  if (editing) post("edit-after-unlock", true);
+  lift();
+}
+
+const talk = conversation("unlock", confirmed);
+const { progress, awake, wake, sleep, drag } = createWake({ woken: talk.start, asleep: () => {
+  editing = false;
+  talk.stop();
+} });
+let cancel = () => {};
+let held = false;
+const pull = {
+  start(x: number, y: number, width: number, height: number) {
+    held = false;
+    drag.start!(x, y, width, height);
+    if (!awake()) cancel = after(500, () => {
+      held = editing = true;
+      wake();
+    });
+  },
+  move(x: number, y: number) {
+    if (Math.hypot(x, y) > 8) cancel();
+    if (!held) drag.move!(x, y);
+  },
+  end(x: number, y: number) {
+    cancel();
+    if (!held) drag.end!(x, y);
+  },
+};
 const ready = createMemo(() => !!desktop() && !!backdrop());
 const look = () => desktop()!.lockLook;
 
@@ -38,8 +68,8 @@ render(() => (
       <view
         class="starting:opacity-0 starting:scale-[1.03] delay-[196ms] ease-smooth"
         style={panel.space}
-        onClick={wake}
-        onDrag={drag}
+        onClick={() => { if (!held) wake(); }}
+        onDrag={pull}
         onScroll={(delta) => (delta > 0 ? wake() : sleep())}
       >
         {() =>
@@ -50,8 +80,9 @@ render(() => (
               format={() => ({ twelveHour: desktop()!.twelveHour, seconds: desktop()!.showSeconds })}
               progress={progress}
               reserved={panel.reserved}
-              signIn={<Prompt panel={panel} person={account} conversation={talk} awake={awake} align={() => alignment(look().places.signIn)} wake={wake} sleep={sleep} confirmed={lift} />}
+              signIn={<Prompt panel={panel} person={account} conversation={talk} awake={awake} align={() => alignment(look().places.signIn)} wake={wake} sleep={sleep} confirmed={confirmed} />}
               side={<Notices />}
+              widgets={() => look().widgets.length > 0 && !awake() && <Widgets items={() => look().widgets} />}
             />
           )
         }

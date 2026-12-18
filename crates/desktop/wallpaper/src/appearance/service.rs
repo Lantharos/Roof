@@ -1,14 +1,11 @@
 use std::collections::HashMap;
-use std::path::Path;
 use std::sync::mpsc;
 use std::thread;
 
-use zbus::message::Header;
 use zbus::object_server::SignalEmitter;
-use zbus::{Connection, fdo, interface};
+use zbus::{Connection, interface};
 
 use super::Published;
-use super::themes;
 
 const NAME: &str = "com.lantharos.Roof.Appearance";
 const PATH: &str = "/com/lantharos/Roof/Appearance";
@@ -63,60 +60,6 @@ impl Appearance {
     fn wallpaper_chroma(&self) -> f64 {
         self.0.wallpaper_chroma
     }
-
-    async fn customise(
-        &self,
-        part: String,
-        #[zbus(header)] header: Header<'_>,
-        #[zbus(connection)] connection: &Connection,
-        #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
-    ) -> fdo::Result<()> {
-        refuse_sandboxed(&header, connection).await?;
-        if !matches!(
-            part.as_str(),
-            "" | "wallpaper" | "taskbar" | "colour" | "themes" | "lock"
-        ) {
-            return Err(fdo::Error::InvalidArgs(part));
-        }
-        Self::customise_requested(&emitter, &part).await?;
-        Ok(())
-    }
-
-    #[zbus(signal)]
-    async fn customise_requested(emitter: &SignalEmitter<'_>, part: &str) -> zbus::Result<()>;
-
-    async fn import_theme(
-        &self,
-        uri: String,
-        #[zbus(header)] header: Header<'_>,
-        #[zbus(connection)] connection: &Connection,
-    ) -> fdo::Result<()> {
-        refuse_sandboxed(&header, connection).await?;
-        let archive = settings::to_path(&uri)
-            .ok_or_else(|| fdo::Error::InvalidArgs(format!("{uri} isn't a file")))?;
-        let failed = |error: &dyn std::fmt::Display| fdo::Error::Failed(error.to_string());
-        let imported = themes::import(&archive).map_err(|error| failed(&error))?;
-        settings::change(connection, &imported.changes)
-            .await
-            .map_err(|error| failed(&error))?;
-        imported.applied().map_err(|error| failed(&error))
-    }
-}
-
-async fn refuse_sandboxed(header: &Header<'_>, connection: &Connection) -> fdo::Result<()> {
-    let sender = header
-        .sender()
-        .ok_or_else(|| fdo::Error::AccessDenied("The caller is unknown".into()))?;
-    let caller = fdo::DBusProxy::new(connection)
-        .await?
-        .get_connection_unix_process_id(sender.clone().into())
-        .await?;
-    if Path::new(&format!("/proc/{caller}/root/.flatpak-info")).exists() {
-        return Err(fdo::Error::AccessDenied(
-            "Sandboxed apps can't import a theme".into(),
-        ));
-    }
-    Ok(())
 }
 
 pub(super) struct Service {

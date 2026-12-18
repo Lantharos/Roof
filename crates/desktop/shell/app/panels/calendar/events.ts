@@ -20,6 +20,7 @@ interface ServiceEvent {
   allDay: boolean;
   location?: string;
   joinUrl?: string;
+  alerts?: number[];
 }
 
 export interface CalendarEvent {
@@ -32,6 +33,7 @@ export interface CalendarEvent {
   color: string;
   location?: string;
   joinUrl?: string;
+  alerts?: number[];
 }
 
 const service = feed<{ calendars: ServiceCalendar[]; events: ServiceEvent[] }>("calendar");

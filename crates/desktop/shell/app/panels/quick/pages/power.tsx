@@ -1,10 +1,26 @@
-import { after, createSignal, For } from "@lantharos/adler";
+import { createEffect, after, createSignal, For } from "@lantharos/adler";
 
 import { formats, t } from "../../../../../../../app/i18n/index.ts";
 import { desktop } from "../../../feeds.ts";
 import { MenuItem, MenuSeparator, PlainMenu, ToggleMenu } from "../menu.tsx";
 import { Slider } from "../slider.tsx";
-import { act, keyboard, openSettings, profiles } from "../state.ts";
+import { act, keyboard, openSettings, profiles, writeSetting } from "../state.ts";
+
+createEffect(() => {
+  const active = profiles()?.active;
+  const last = desktop()?.lastProfile;
+  if (last && active && active !== "balanced" && active !== last) {
+    writeSetting("/com/lantharos/kestrel/last-selected-power-profile", JSON.stringify(active));
+  }
+});
+
+export function toggleProfile() {
+  const state = profiles();
+  if (!state) return;
+  const last = desktop()?.lastProfile;
+  const other = last && state.profiles.includes(last) ? last : state.profiles.find(item => item !== "balanced");
+  if (other) act("profile", { profile: state.active === "balanced" ? other : "balanced" });
+}
 
 const PROFILE_NAMES: Record<string, string> = { "power-saver": "power-profile-power-saver", balanced: "power-profile-balanced", performance: "power-profile-performance" };
 const PROFILE_ICONS: Record<string, string> = {

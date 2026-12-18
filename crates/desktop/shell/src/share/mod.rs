@@ -35,6 +35,11 @@ struct Choice {
     app: Option<String>,
 }
 
+enum Payload {
+    Files(Vec<String>),
+    Text(String),
+}
+
 struct Active {
     serial: u64,
     answer: Sender<Choice>,
@@ -117,6 +122,37 @@ async fn discover(bus: &Connection, out: &Notifier) -> zbus::Result<()> {
 }
 
 impl Dialog<'_> {
+    async fn choose(&self, bus: &Connection, answer: Receiver<Choice>) -> fdo::Result<Choice> {
+        future::or(answer.recv(), async {
+            if let Err(e) = discover(bus, &self.0.out).await {
+                eprintln!("roof: nearby devices: {e}");
+            }
+            std::future::pending().await
+        })
+        .await
+        .map_err(|_| fdo::Error::NoReply(t!(crate::L10N, "send-closed")))
+    }
+
+    async fn text(
+        &self,
+        bus: &Connection,
+        serial: u64,
+        answer: Receiver<Choice>,
+        text: String,
+    ) -> fdo::Result<()> {
+        self.0.out.publish(
+            "send-sheet",
+            json!({"serial":serial,"names":[],"apps":[]}).to_string(),
+        );
+        if let Some(device) = self.choose(bus, answer).await?.device {
+            let proxy = Proxy::new(bus, POST, POST_PATH, POST).await?;
+            proxy
+                .call::<_, _, String>("SendText", &(device, text))
+                .await?;
+        }
+        Ok(())
+    }
+
     async fn show(
         &self,
         bus: &Connection,
@@ -133,14 +169,7 @@ impl Dialog<'_> {
             "send-sheet",
             json!({"serial":serial,"names":names,"apps":batch.apps}).to_string(),
         );
-        let choice = future::or(answer.recv(), async {
-            if let Err(e) = discover(bus, &self.0.out).await {
-                eprintln!("roof: nearby devices: {e}");
-            }
-            std::future::pending().await
-        })
-        .await
-        .map_err(|_| fdo::Error::NoReply(t!(crate::L10N, "send-closed")))?;
+        let choice = self.choose(bus, answer).await?;
         if let Some(device) = choice.device {
             let paths: Vec<_> = batch
                 .paths
@@ -175,7 +204,7 @@ impl Dialog<'_> {
 pub(crate) struct SendSheet {
     state: Arc<State>,
     woken: OwnedFd,
-    drops: Sender<Vec<String>>,
+    drops: Sender<Payload>,
 }
 
 impl SendSheet {
@@ -216,9 +245,14 @@ impl Feed for SendSheet {
             "send-focus" => {
                 *self.state.admission.focus.lock().expect("focus") = serde_json::from_str(json).ok()
             }
+            "send-text" => {
+                if let Ok(text) = serde_json::from_str(json) {
+                    let _ = self.drops.try_send(Payload::Text(text));
+                }
+            }
             "send-drop" => {
                 if let Ok(uris) = serde_json::from_str(json) {
-                    let _ = self.drops.try_send(uris);
+                    let _ = self.drops.try_send(Payload::Files(uris));
                 }
             }
             "send-choice" => {
@@ -235,13 +269,22 @@ impl Feed for SendSheet {
     }
 }
 
-async fn serve(state: Arc<State>, drops: Receiver<Vec<String>>) -> zbus::Result<()> {
+async fn serve(state: Arc<State>, drops: Receiver<Payload>) -> zbus::Result<()> {
     let bus = Connection::session().await?;
     bus.object_server().at(PATH, Share(state.clone())).await?;
     bus.request_name(NAME).await?;
     blocking::unblock(files::sweep).await;
-    while let Ok(uris) = drops.recv().await {
+    while let Ok(payload) = drops.recv().await {
         if let Ok((dialog, serial, answer)) = state.open() {
+            let uris = match payload {
+                Payload::Files(uris) => uris,
+                Payload::Text(text) => {
+                    if let Err(error) = dialog.text(&bus, serial, answer, text).await {
+                        eprintln!("roof: Post: {error}")
+                    }
+                    continue;
+                }
+            };
             let batch = blocking::unblock(move || Batch::dropped(uris)).await;
             match batch {
                 Ok(batch) => {

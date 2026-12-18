@@ -6,6 +6,9 @@ export interface Battery {
   present: boolean;
   percent: number;
   charging: boolean;
+  state: number;
+  seconds: number;
+  peripherals: { id: string; name: string; kind: number; percent: number; state: number }[];
 }
 
 const SIZE = 16;

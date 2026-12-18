@@ -17,6 +17,7 @@ type Group = (i32, i32, f64, u32, Vec<(String, String)>);
 pub(super) type Reply = Option<async_channel::Sender<bool>>;
 
 pub(super) struct Service {
+    login: async_channel::Sender<()>,
     layout: Arc<Mutex<Layout>>,
     bus: zbus::Connection,
 }
@@ -47,10 +48,12 @@ impl Service {
                 .name(NAME)
                 .build(),
         )?;
-        Ok(Self { layout, bus })
+        let login = super::login::follow(&bus);
+        Ok(Self { layout, bus, login })
     }
 
     pub(super) fn publish(&self, layout: &Layout) {
+        let _ = self.login.try_send(());
         self.layout
             .lock()
             .expect("display snapshot")

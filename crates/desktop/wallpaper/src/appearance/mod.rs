@@ -2,7 +2,6 @@ mod cast;
 mod glyphs;
 mod icons;
 mod service;
-mod themes;
 
 use std::collections::HashMap;
 use std::process::{Command, Stdio};

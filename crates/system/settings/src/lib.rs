@@ -8,6 +8,7 @@ mod lock_look;
 mod locking;
 mod media_keys;
 mod notices;
+pub mod pictures;
 mod region;
 mod snapshot;
 mod taskbar;
@@ -80,6 +81,8 @@ pub struct Settings {
     pub show_seconds: bool,
     pub dark: bool,
     pub week_start: Option<String>,
+    pub last_profile: String,
+    pub lock_content: bool,
     pub show_banners: bool,
     pub tile_order: Vec<String>,
     pub tiles_removed: Vec<String>,
@@ -189,6 +192,12 @@ impl Watcher {
             show_seconds: table.get::<bool>(CLOCK_SECONDS).unwrap_or(false),
             dark,
             week_start: string(WEEK_START).filter(|start| start != "automatic"),
+            last_profile: table
+                .get::<String>("/com/lantharos/kestrel/last-selected-power-profile")
+                .unwrap_or_else(|_| "power-saver".into()),
+            lock_content: table
+                .get::<bool>("/com/lantharos/kestrel/lock-screen-content")
+                .unwrap_or(false),
             show_banners: table.get::<bool>(SHOW_BANNERS).unwrap_or(true),
             tile_order: table.get::<Vec<String>>(TILE_ORDER).unwrap_or_default(),
             tiles_customized: table.get::<Vec<String>>(TILE_ORDER).is_ok()
@@ -251,6 +260,8 @@ impl Settings {
             tiling_mode: "off".into(),
             orientation_locked: false,
             natural_scroll: true,
+            last_profile: "power-saver".into(),
+            lock_content: false,
             show_banners: true,
             tiles_removed: default_removed(),
             enlarged_apps: default_enlarged(),

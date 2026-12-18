@@ -1,4 +1,5 @@
 mod input;
+mod login;
 mod service;
 
 use kestrel_protocols::input_mode::client::kestrel_input_mode_v1::KestrelInputModeV1;

@@ -1,8 +1,9 @@
-import { createMemo } from "@lantharos/adler";
+import { createMemo, post } from "@lantharos/adler";
 import { t } from "../../../../../../../app/i18n/index.ts";
-import { desktop } from "../../../feeds.ts";
+import { airplane, desktop } from "../../../feeds.ts";
 import { awake, keepAwake } from "../../../panels/quick/pages/power.tsx";
-import { act, bluez, wifi, writeSetting } from "../../../panels/quick/state.ts";
+import { nightLightOn, toggleNightLight } from "../../../panels/quick/pages/night-light.tsx";
+import { act, bluez, nightLight, radios, wifi, writeSetting } from "../../../panels/quick/state.ts";
 import { run, ACTIONS } from "../../launch.ts";
 import { recordLaunch } from "../history.ts";
 import { symbolIcon } from "../icons.ts";
@@ -33,6 +34,26 @@ const TOGGLES: Toggle[] = [
     shown: () => true,
     on: () => desktop()?.dark ?? false,
     flip: () => writeSetting("/org/gnome/desktop/interface/color-scheme", desktop()?.dark ? "'default'" : "'prefer-dark'"),
+  },
+  {
+    key: "night-light",
+    icon: "night-light",
+    turnOn: "start-night-light-on",
+    turnOff: "start-night-light-off",
+    keywords: "night light, warm colours, blue light",
+    shown: () => nightLight()?.available ?? false,
+    on: nightLightOn,
+    flip: toggleNightLight,
+  },
+  {
+    key: "airplane-mode",
+    icon: "airplane-mode",
+    turnOn: "start-airplane-on",
+    turnOff: "start-airplane-off",
+    keywords: "airplane mode, flight mode, radios",
+    shown: () => radios() ?? false,
+    on: () => airplane() ?? false,
+    flip: () => post("key", { name: "rfkill" }),
   },
   {
     key: "do-not-disturb",

@@ -173,17 +173,13 @@ export interface Loupe {
   color: string;
 }
 
-export interface WifiPrompt {
-  kind: "wifi";
-  network: string;
-  method: string;
-  rejected: boolean;
-}
 
 export type Prompt =
+  | import("./permissions/mount.tsx").MountPrompt
+  | import("./portal/launcher.tsx").LauncherPrompt
   | { kind: "administrator"; kiosk: boolean }
   | import("./review.tsx").ReviewPrompt
-  | WifiPrompt
+  | import("./permissions/credentials.tsx").CredentialsPrompt
   | ShortcutsPrompt
   | BindShortcutsPrompt
   | RecordShortcutsPrompt

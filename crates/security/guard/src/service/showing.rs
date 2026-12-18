@@ -13,6 +13,12 @@ use zbus::fdo;
 
 use crate::screensaver::Shield;
 
+#[derive(Default)]
+struct Pending {
+    ticket: Arc<()>,
+    child: Option<Child>,
+}
+
 struct Child {
     pid: u32,
     updates: File,
@@ -21,7 +27,7 @@ struct Child {
 pub(crate) struct Showing {
     program: PathBuf,
     shield: Arc<Shield>,
-    children: Mutex<HashMap<String, Option<Child>>>,
+    children: Mutex<HashMap<String, Pending>>,
     on_screen: OnScreen,
 }
 
@@ -89,59 +95,77 @@ impl Showing {
         args: &[&str],
         asked: Option<&Value>,
     ) -> fdo::Result<Value> {
-        self.children().insert(request.to_owned(), None);
+        let pending = Pending::default();
+        let ticket = pending.ticket.clone();
+        self.children().insert(request.to_owned(), pending);
         self.shield.unlocked().await;
-        if !self.children().contains_key(request) {
+        if !self
+            .children()
+            .get(request)
+            .is_some_and(|p| Arc::ptr_eq(&ticket, &p.ticket))
+        {
             return Ok(Value::Null);
         }
         let failed = |error: std::io::Error| fdo::Error::Failed(error.to_string());
         let (heard, updates) =
             pipe_with(PipeFlags::CLOEXEC).map_err(|error| failed(error.into()))?;
         let mut updates = File::from(updates);
-        if let Some(asked) = asked {
-            writeln!(updates, "{asked}").map_err(failed)?;
-        }
         let child = Command::new(&self.program)
             .args(args)
             .stdin(Stdio::from(heard))
             .stdout(Stdio::piped())
+            .kill_on_drop(true)
             .spawn()
             .map_err(failed)?;
-        self.children().insert(
-            request.to_owned(),
-            Some(Child {
+        if let Some(asked) = asked {
+            writeln!(updates, "{asked}").map_err(failed)?;
+        }
+        {
+            let mut children = self.children();
+            let Some(pending) = children
+                .get_mut(request)
+                .filter(|p| Arc::ptr_eq(&ticket, &p.ticket))
+            else {
+                return Ok(Value::Null);
+            };
+            pending.child = Some(Child {
                 pid: child.id(),
                 updates,
-            }),
-        );
+            });
+        }
         let _shown = self.on_screen.show();
         let output = child.output().await;
-        self.children().remove(request);
+        {
+            let mut children = self.children();
+            if children
+                .get(request)
+                .is_some_and(|p| Arc::ptr_eq(&ticket, &p.ticket))
+            {
+                children.remove(request);
+            }
+        }
         Ok(serde_json::from_slice(&output.map_err(failed)?.stdout).unwrap_or(Value::Null))
     }
 
     pub(crate) fn update(&self, request: &str, update: &Value) {
-        if let Some(Some(shown)) = self.children().get_mut(request) {
+        if let Some(shown) = self
+            .children()
+            .get_mut(request)
+            .and_then(|p| p.child.as_mut())
+        {
             let _ = writeln!(shown.updates, "{update}");
         }
     }
 
     pub(crate) fn cancel(&self, request: &str) {
-        let mut children = self.children();
-        match children.get(request) {
-            Some(Some(shown)) => {
-                if let Some(pid) = Pid::from_raw(shown.pid as i32) {
-                    let _ = kill_process(pid, Signal::TERM);
-                }
-            }
-            Some(None) => {
-                children.remove(request);
-            }
-            None => {}
+        if let Some(shown) = self.children().remove(request).and_then(|p| p.child)
+            && let Some(pid) = Pid::from_raw(shown.pid as i32)
+        {
+            let _ = kill_process(pid, Signal::TERM);
         }
     }
 
-    fn children(&self) -> std::sync::MutexGuard<'_, HashMap<String, Option<Child>>> {
+    fn children(&self) -> std::sync::MutexGuard<'_, HashMap<String, Pending>> {
         self.children.lock().expect("the prompt list stays usable")
     }
 }

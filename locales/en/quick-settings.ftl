@@ -97,3 +97,30 @@ auto-rotate-title = Auto-rotate
 quick-settings-screenshot = Screenshot
 
 displays-configuration-unavailable = The display configuration is no longer available.
+
+quick-settings-battery-plugged-in = Plugged in
+quick-settings-battery-until-full = { $duration } until full
+quick-settings-battery-left = { $duration } left
+quick-battery-hours = { $hours } hr
+quick-battery-minutes = { $minutes } min
+battery-device-mouse = Mouse
+battery-device-keyboard = Keyboard
+battery-device-phone = Phone
+battery-device-tablet = Tablet
+battery-device-controller = Controller
+battery-device-pen = Pen
+battery-device-touchpad = Touchpad
+battery-device-headset = Headset
+battery-device-speaker = Speaker
+battery-device-headphones = Headphones
+battery-device-remote = Remote
+battery-device-other = Device
+battery-device-low = { $name } battery is low
+battery-device-very-low = { $name } battery is very low
+battery-device-left = { $percent }% left
+
+network-menu-vpn = VPN
+network-menu-vpn-settings = VPN settings
+network-menu-mobile = Mobile
+network-menu-phone = Phone
+network-menu-tether = Bluetooth tethering

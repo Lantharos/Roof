@@ -1,11 +1,12 @@
-import { createMemo, createSignal, For, spawn, untrack, type Style } from "@lantharos/adler";
+import { createMemo, For, spawn, untrack, type Style } from "@lantharos/adler";
 import { t } from "../../../../../app/i18n/index.ts";
 import { desktopMenu } from "./menu.tsx";
 import { selection } from "./selection.ts";
 import { palette } from "../../../../../app/palette.ts";
 import { Glyph } from "../glyph.tsx";
 import { controls } from "../extensions/state.ts";
-import { arrange, dragged, free, remember, type Item, type Spot } from "./places.ts";
+import { fileActions } from "./actions.tsx";
+import { arrange, remember, type Item } from "./places.ts";
 import { home, pref, screens, type File } from "./state.ts";
 
 function files() {
@@ -27,12 +28,11 @@ const icons = createMemo(() => {
   geometry();
   return untrack(() => arrange(files()));
 });
-const [dragging, showDrag] = createSignal<{ item: Item; spot: Spot } | undefined>(undefined);
-
-export function dropped(output: number, uris: string[]) {
+export function dropped(output: number, uris: string[], x: number, y: number) {
   const known = new Set(icons().map(item => item.uri));
   const moved = uris.filter(uri => known.has(uri));
-  remember(moved, { output, x: 10, y: 10 });
+  const first = icons().find(item => item.uri === moved[0]);
+  if (first) remember(moved, { output, x: x - first.width / 2, y: y - first.height / 2 });
   return uris.filter(uri => !known.has(uri));
 }
 
@@ -52,8 +52,10 @@ export function iconSelection(output: number, rename: (file: File) => void) {
 type Selection = ReturnType<typeof iconSelection>;
 
 function Icon({ current, chosen }: { current: () => Item; chosen: Selection }) {
+  const actions = fileActions(current, current().output, chosen.selected);
   const menu = desktopMenu(current().output, () => [
     { label: t("home-open"), run: chosen.launch },
+    ...actions.entries(),
     ...(current().group === "files" ? [
       { label: t("gust-search-cut"), run: () => chosen.copy(true) },
       { label: t("gust-search-copy"), run: () => chosen.copy() },
@@ -61,37 +63,19 @@ function Icon({ current, chosen }: { current: () => Item; chosen: Selection }) {
     ] : []),
     ...(current().group === "files" && chosen.selected().length === 1 ? [{ label: t("home-rename"), run: chosen.rename }] : []),
     ...(current().group === "files" ? [{ label: t("home-move-trash"), run: chosen.trash }] : []),
-    ...(["drives", "network"].includes(current().group) ? [{
-      label: t("home-disconnect"), run: () => spawn("gio", "mount", "-u", current().uri),
-    }] : []),
   ]);
-  const [drag, setDrag] = createSignal<Spot | undefined>(undefined);
   const selected = () => chosen.selected().includes(current().uri);
   const context = (x: number, y: number) => {
     if (!selected()) chosen.select([current().uri]);
+    actions.load();
     menu.open(x + current().x, y + current().y);
   };
   const style = (): Style => {
     const { x, y, width, height } = current();
-    const point = drag() ?? current();
-    if (point.output !== current().output) return { width, height, opacity: 0, inset: [y, null, null, x] };
-    return { width, height, background: selected() ? palette.plate : undefined, inset: [point.y, null, null, point.x] };
-  };
-  const move = {
-    move(dx: number, dy: number) {
-      const item = current();
-      const spot = dragged(item, dx, dy);
-      setDrag(spot);
-      showDrag(spot.output !== item.output ? { item, spot } : undefined);
-    },
-    end() {
-      if (drag()) remember([current().uri], drag()!);
-      showDrag(undefined);
-      setDrag(undefined);
-    },
+    return { width, height, background: selected() ? palette.plate : undefined, inset: [y, null, null, x] };
   };
   return <view class="absolute flex-col items-center justify-center rounded-xl hover:bg-fill-14 gap-1" style={style}
-    onClick={() => chosen.click(current().uri)} onMenu={context} onDrag={free() ? move : undefined}
+    onClick={() => chosen.click(current().uri)} onMenu={context}
     onFiles={["folder", "user-home", "user-trash"].includes(current().kind) || ["drives", "network"].includes(current().group) ? {
       drop(uris) {
         if (uris.length === 0 || uris.includes(current().uri)) return;
@@ -99,9 +83,10 @@ function Icon({ current, chosen }: { current: () => Item; chosen: Selection }) {
         else spawn("gio", "copy", "--interactive", "--", ...uris, current().uri);
       },
     } : undefined}
-    givesFiles={free() ? undefined : () => ({ uris: selected() ? chosen.selected() : [current().uri] })}>
+    givesFiles={() => ({ uris: selected() ? chosen.selected() : [current().uri] })}>
     <Artwork current={current} />
     {menu.layer}
+    {actions.dialog}
   </view>;
 }
 
@@ -116,15 +101,7 @@ function Artwork({ current }: { current: () => Item }) {
 
 export function Icons({ output, chosen }: { output: number; chosen: Selection }) {
   return <>
-    <For each={chosen.items} by={item => item.uri + item.size + free()}>{item => <Icon current={item} chosen={chosen} />}</For>
-    {() => {
-      const moving = dragging();
-      if (!moving || moving.spot.output !== output) return;
-      const { item, spot } = moving;
-      return <view class="absolute flex-col items-center justify-center gap-1" style={{
-        width: item.width, height: item.height, inset: [spot.y, null, null, spot.x],
-      }}><Artwork current={() => item} /></view>;
-    }}
+    <For each={chosen.items} by={item => item.uri + item.size}>{item => <Icon current={item} chosen={chosen} />}</For>
     {() => {
       const box = chosen.rectangle();
       return box && <view class="absolute bg-fill-20 border border-ink/10 rounded-lg"

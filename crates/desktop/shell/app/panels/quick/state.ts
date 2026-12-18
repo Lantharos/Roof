@@ -1,4 +1,4 @@
-import { feed, post, spawn } from "@lantharos/adler";
+import { createMemo, feed, post, spawn } from "@lantharos/adler";
 
 export interface Network {
   ssid: string;
@@ -68,14 +68,19 @@ export const bluetoothSwitch = feed<boolean>("bluetooth-switch");
 export const radios = feed<boolean>("radios");
 export const accelerometer = feed<boolean>("accelerometer");
 export const brightness = feed<{ level: number | null; displays: { output: string; level: number }[] }>("brightness");
+export type LinkKind = "wired" | "phone" | "mobile" | "tether";
 export interface Ethernet {
+  kind: LinkKind;
   path: string;
   name: string;
   active: boolean;
   connecting: boolean;
 }
 
-export const wired = feed<Ethernet[]>("wired");
+const devices = feed<Ethernet[]>("wired");
+export const connections = (kind: LinkKind) => devices()?.filter(item => item.kind === kind) ?? [];
+export const wired = createMemo(() => connections("wired"));
+export const vpn = feed<{ path: string; name: string; active: string | null; connecting: boolean }[]>("vpn");
 export const wifi = feed<Wifi>("wifi");
 export const bluez = feed<Bluez>("bluez");
 export const profiles = feed<Profiles>("profiles");

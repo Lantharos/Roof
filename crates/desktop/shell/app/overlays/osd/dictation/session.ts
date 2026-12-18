@@ -41,7 +41,7 @@ export function toggle() {
   else if (mode === "toggle") end();
 }
 
-export function begin(asked: Mode, modifiers = ""): boolean {
+export function begin(asked: Mode): boolean {
   if (phase !== "idle") return false;
   if (!dictationSettings()?.enabled) {
     if (!offeredSetup) offerSetup();
@@ -56,9 +56,7 @@ export function begin(asked: Mode, modifiers = ""): boolean {
   target = focused?.active ? focused.activations : null;
   chime("recording-started");
   pill.listen();
-  const escapes = modifiers ? ["Escape", modifiers + "Escape"] : ["Escape"];
-  const releases = escapes.map((key) => shortcut(key, { pressed: cancel }));
-  releaseEscape = () => releases.forEach((release) => release());
+  releaseEscape = shortcut("Escape", { pressed: cancel });
   ask({ do: "start", session, layout: layout() });
   return true;
 }

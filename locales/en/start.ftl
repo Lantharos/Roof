@@ -118,3 +118,8 @@ window-menu-close = { $count ->
 
 desktop-icons-copy-failed = Couldn't copy or move the files
 desktop-icons-duplicate = Duplicate
+
+start-night-light-on = Turn on Night Light
+start-night-light-off = Turn off Night Light
+start-airplane-on = Turn on airplane mode
+start-airplane-off = Turn off airplane mode

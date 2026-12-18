@@ -11,6 +11,7 @@ pub(super) struct Reply {
 
 pub(super) struct Entry {
     pub(super) sender: String,
+    pub(super) gtk: Option<std::sync::Arc<super::gtk::Notice>>,
     pub(super) app: String,
     pub(super) name: String,
     pub(super) icon: Option<PathBuf>,
@@ -34,16 +35,19 @@ struct Stored {
     time: u64,
     revision: u32,
     seen: bool,
+    restored: bool,
 }
 
 #[derive(Default)]
 pub(super) struct Store {
     entries: BTreeMap<u32, Stored>,
     next: u32,
+    dirty: bool,
 }
 
 impl Store {
     pub(super) fn put(&mut self, replaces: u32, entry: Entry) -> u32 {
+        self.dirty |= entry.gtk.is_some();
         let time = now();
         if let Some(stored) = self.entries.get_mut(&replaces)
             && stored.entry.sender == entry.sender
@@ -52,6 +56,7 @@ impl Store {
             stored.time = time;
             stored.revision += 1;
             stored.seen = false;
+            stored.restored = false;
             return replaces;
         }
         self.next += 1;
@@ -60,9 +65,41 @@ impl Store {
             time,
             revision: 0,
             seen: false,
+            restored: false,
         };
         self.entries.insert(self.next, stored);
         self.next
+    }
+
+    pub(super) fn restore(&mut self, entry: Entry, time: u64, seen: bool) {
+        self.next += 1;
+        self.entries.insert(
+            self.next,
+            Stored {
+                entry,
+                time,
+                seen,
+                revision: 0,
+                restored: true,
+            },
+        );
+    }
+
+    pub(super) fn history(&mut self) -> Option<super::history::Saved> {
+        std::mem::take(&mut self.dirty).then(|| {
+            self.entries
+                .values()
+                .filter(|stored| stored.entry.policy.enabled && stored.entry.policy.keep)
+                .filter_map(|stored| Some((stored.time, stored.seen, stored.entry.gtk.clone()?)))
+                .collect()
+        })
+    }
+
+    pub(super) fn gtk_id(&self, app: &str, key: &str) -> Option<u32> {
+        self.entries.iter().find_map(|(&id, stored)| {
+            let notice = stored.entry.gtk.as_ref()?;
+            (notice.app == app && notice.key == key).then_some(id)
+        })
     }
 
     pub(super) fn get(&self, id: u32) -> Option<&Entry> {
@@ -70,7 +107,9 @@ impl Store {
     }
 
     pub(super) fn remove(&mut self, id: u32) -> Option<Entry> {
-        self.entries.remove(&id).map(|stored| stored.entry)
+        let entry = self.entries.remove(&id)?.entry;
+        self.dirty |= entry.gtk.is_some();
+        Some(entry)
     }
 
     pub(super) fn see(&mut self, ids: &[u32]) -> bool {
@@ -80,6 +119,7 @@ impl Store {
                 && !stored.seen
             {
                 stored.seen = true;
+                self.dirty |= stored.entry.gtk.is_some();
                 changed = true;
             }
         }
@@ -96,6 +136,7 @@ impl Store {
             let entry = &mut stored.entry;
             let policy = settings.notification_policy(&entry.app);
             if entry.policy != policy {
+                self.dirty |= entry.gtk.is_some();
                 entry.policy = policy;
                 changed = true;
             }
@@ -177,6 +218,7 @@ fn describe(id: u32, stored: &Stored) -> Value {
         "reply": reply,
         "time": stored.time,
         "revision": stored.revision,
+        "restored": stored.restored,
     })
 }
 

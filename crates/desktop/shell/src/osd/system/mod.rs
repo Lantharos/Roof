@@ -28,6 +28,7 @@ pub(crate) enum Job {
     Keyboard(KeyboardStep),
     Dimmed(bool),
     RotationLock,
+    NumLock(bool),
     Battery,
     Radios(Radio),
     Eject,
@@ -90,6 +91,31 @@ impl Worker {
             }
             Job::Dimmed(dimmed) => self.keyboard.dim(&self.session, dimmed).await,
             Job::RotationLock => devices::rotation_lock(&self.system, &self.osd).await,
+            Job::NumLock(on) => {
+                let key = "/org/gnome/desktop/peripherals/keyboard/numlock-state";
+                if settings::Snapshot::current().flag(key, !on) != on
+                    && let Err(error) = settings::change(
+                        &self.session,
+                        &settings::Changes::from([(key.into(), Some(on.into()))]),
+                    )
+                    .await
+                {
+                    eprintln!("shell: couldn't remember Num Lock: {error}");
+                }
+                if let Err(error) = self
+                    .system
+                    .call_method(
+                        Some("com.lantharos.Greeter1"),
+                        "/com/lantharos/Greeter1",
+                        Some("com.lantharos.Greeter1"),
+                        "SetNumLock",
+                        &on,
+                    )
+                    .await
+                {
+                    eprintln!("shell: couldn't share Num Lock with the login screen: {error}");
+                }
+            }
             Job::Battery => devices::battery(&self.system, &self.osd).await,
             Job::Radios(radio) => self.radios.toggle(&self.session, &self.osd, radio).await,
             Job::Eject => devices::eject(&self.system, &self.osd).await,

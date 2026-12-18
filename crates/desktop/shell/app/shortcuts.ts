@@ -2,6 +2,7 @@ import { togglePicker } from "./pickers/pickers.tsx";
 import { createEffect, createMemo, feed, launch, onCleanup, shortcut, untrack, type ShortcutHandlers, type ShortcutOptions } from "@lantharos/adler";
 
 import { open as openScreenshot, snapScreen, snapWindow, toggleRecording } from "./overlays/screenshot/state.ts";
+import { focusBanner } from "./panels/notifications/queue.ts";
 import { center } from "./panels/center.tsx";
 import { desktop, locked, type Keys } from "./feeds.ts";
 import { quick } from "./panels/quick/quick.tsx";
@@ -30,6 +31,7 @@ export function bindShortcuts() {
     const chosen = JSON.parse(keys()) as Keys | null;
     if (!chosen) return;
     bind(chosen.start, { released: toggleStart });
+    bind(chosen.focusNotification, { pressed: focusBanner });
     bind(chosen.notifications, { pressed: center.toggle });
     bind(chosen.quick, { pressed: quick.toggle });
     bind(chosen.search, { pressed: toggleStart });

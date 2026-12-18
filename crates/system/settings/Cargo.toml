@@ -12,6 +12,7 @@ libc.workspace = true
 roxmltree.workspace = true
 rustix.workspace = true
 serde_json.workspace = true
+url = "2"
 zbus.workspace = true
 zgvariant.workspace = true
 zvariant.workspace = true
