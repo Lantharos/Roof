@@ -48,28 +48,28 @@ export interface PreviewState {
   leaving(): boolean;
 }
 
-export function previewState(group: Group, slot: Slot, beforeOpen: () => void): PreviewState {
-  const target = { key: group.key, output: slot.output };
-  const mine = () => shown()?.key === target.key && shown()?.output === target.output;
+export function previewState(group: () => Group, slot: Slot, beforeOpen: () => void): PreviewState {
+  const mine = () => shown()?.key === group().key && shown()?.output === slot.output;
   const keep = (over: boolean) => {
     if (over || leaving()) pending();
     else schedule(CLOSE_DELAY, closePreviews);
   };
   const show = () => {
-    if (group.windows.length === 0) return closePreviews();
+    const current = group();
+    if (current.windows.length === 0) return closePreviews();
     beforeOpen();
     finishClosing();
     finishClosing = () => {};
     batch(() => {
       setLeaving(false);
-      setWindows(group.windows.map((window) => window.id));
-      if (!mine()) setShown(target);
+      setWindows(current.windows.map((window) => window.id));
+      if (!mine()) setShown({ key: current.key, output: slot.output });
     });
   };
   return {
     openNow() {
       pending();
-      if (group.windows.length === 0) return false;
+      if (group().windows.length === 0) return false;
       show();
       return true;
     },

@@ -2,13 +2,15 @@ mod closed;
 pub(crate) mod units;
 pub(crate) mod windows;
 
-use std::env;
 use std::fs;
+use std::os::fd::AsFd;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use i18n::t;
+use luft_identity::caller::{self, Caller};
 use zbus::message::Header;
+use zbus::names::BusName;
 use zbus::{Connection, fdo, interface};
 
 use crate::notices::{Action, Notice, Notices};
@@ -34,7 +36,8 @@ pub(crate) struct Memory {
 
 fn watchers() -> Vec<PathBuf> {
     let mut programs = vec![PathBuf::from("/usr/libexec").join(WATCHER)];
-    if let Some(built) = env::var_os("KESTREL_LUFT_APPS") {
+    #[cfg(debug_assertions)]
+    if let Some(built) = std::env::var_os("KESTREL_LUFT_APPS") {
         programs.push(PathBuf::from(built).join(WATCHER));
     }
     programs
@@ -43,12 +46,18 @@ fn watchers() -> Vec<PathBuf> {
 async fn admit(header: &Header<'_>, connection: &Connection) -> fdo::Result<()> {
     let denied = || fdo::Error::AccessDenied("Only kestrel-settings can report low memory".into());
     let sender = header.sender().ok_or_else(denied)?;
-    let pid = fdo::DBusProxy::new(connection)
+    let credentials = fdo::DBusProxy::new(connection)
         .await?
-        .get_connection_unix_process_id(sender.clone().into())
+        .get_connection_credentials(BusName::from(sender.to_owned()))
         .await?;
+    let process = credentials.process_fd().ok_or_else(denied)?;
+    let pidfd = process.as_fd();
+    if caller::sandboxed(pidfd) != Caller::You {
+        return Err(denied());
+    }
+    let pid = caller::pid_of(pidfd).ok_or_else(denied)?;
     let program = fs::read_link(format!("/proc/{pid}/exe")).map_err(|_| denied())?;
-    if watchers().contains(&program) {
+    if watchers().contains(&program) && caller::pid_of(pidfd) == Some(pid) {
         Ok(())
     } else {
         Err(denied())
@@ -186,8 +195,13 @@ impl Memory {
         Ok(())
     }
 
-    #[zbus(property)]
-    fn windows(&self) -> Vec<Listed> {
-        self.windows.listed()
+    #[zbus(property(emits_changed_signal = "invalidates"))]
+    async fn windows(
+        &self,
+        #[zbus(header)] header: Option<Header<'_>>,
+    ) -> fdo::Result<Vec<Listed>> {
+        let header = header.ok_or_else(|| fdo::Error::AccessDenied("caller is unknown".into()))?;
+        caller::refuse_sandboxed(self.notices.bus(), &header).await?;
+        Ok(self.windows.listed())
     }
 }

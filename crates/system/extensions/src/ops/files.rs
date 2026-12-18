@@ -8,20 +8,30 @@ use serde_json::{Value, json};
 const WRITABLE_BY_OTHERS: u32 = 0o022;
 const MOST_TEXT: u64 = 16 * 1024 * 1024;
 
+fn read_regular(path: &str) -> std::io::Result<String> {
+    let file = OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NONBLOCK)
+        .open(path)?;
+    let meta = file.metadata()?;
+    if !meta.is_file() {
+        return Err(ErrorKind::InvalidInput.into());
+    }
+    if meta.len() > MOST_TEXT {
+        return Err(ErrorKind::FileTooLarge.into());
+    }
+    std::io::read_to_string(file)
+}
+
 pub fn read(path: &str) -> Value {
-    match File::open(path).and_then(|file| {
-        if file.metadata()?.len() > MOST_TEXT {
-            return Err(ErrorKind::FileTooLarge.into());
-        }
-        std::io::read_to_string(file)
-    }) {
+    match read_regular(path) {
         Ok(text) => Value::String(text),
         Err(_) => Value::Null,
     }
 }
 
 pub fn toml(path: &str) -> Value {
-    let parsed = fs::read_to_string(path)
+    let parsed = read_regular(path)
         .map_err(|error| error.to_string())
         .and_then(|text| toml::from_str::<Value>(&text).map_err(|error| error.to_string()));
     match parsed {

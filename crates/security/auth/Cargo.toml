@@ -10,7 +10,6 @@ repository.workspace = true
 adler.workspace = true
 feeds.workspace = true
 futures-lite.workspace = true
-status.workspace = true
 rustix.workspace = true
 serde_json.workspace = true
 zbus.workspace = true

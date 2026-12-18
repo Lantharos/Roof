@@ -86,12 +86,34 @@ impl Notifications {
         mut hints: HashMap<String, OwnedVariant>,
         _expire_timeout: i32,
     ) -> u32 {
-        if hints.contains_key("sound-file")
+        let is_file_ref = |value: &str| value.starts_with('/') || value.starts_with("file://");
+        let has_file_hint = hints.contains_key("sound-file")
+            || is_file_ref(&app_icon)
+            || ["image-path", "image_path"].iter().any(|key| {
+                hints
+                    .get(*key)
+                    .and_then(|value| String::try_from(value.clone()).ok())
+                    .is_some_and(|value| is_file_ref(&value))
+            });
+        let mut app_icon = app_icon;
+        if has_file_hint
             && luft_identity::caller::refuse_sandboxed(connection, &header)
                 .await
                 .is_err()
         {
             hints.remove("sound-file");
+            if is_file_ref(&app_icon) {
+                app_icon.clear();
+            }
+            for key in ["image-path", "image_path"] {
+                if hints
+                    .get(key)
+                    .and_then(|value| String::try_from(value.clone()).ok())
+                    .is_some_and(|value| is_file_ref(&value))
+                {
+                    hints.remove(key);
+                }
+            }
         }
         let pid = match header.sender() {
             Some(name) => process_of(connection, name).await,
@@ -265,21 +287,30 @@ fn image(hints: &HashMap<String, OwnedVariant>) -> Option<PathBuf> {
         usize::try_from(stride).ok()?,
         usize::try_from(channels).ok()?,
     );
-    if channels < 3 || data.len() < stride * height.saturating_sub(1) + width * channels {
+    if !(1..=1024).contains(&width) || !(1..=1024).contains(&height) || !(3..=4).contains(&channels)
+    {
         return None;
     }
-    let rgba: Vec<u8> = (0..height)
-        .flat_map(|row| {
-            let line = &data[row * stride..row * stride + width * channels];
-            line.chunks_exact(channels).flat_map(|pixel| {
-                [
-                    pixel[0],
-                    pixel[1],
-                    pixel[2],
-                    if alpha && channels > 3 { pixel[3] } else { 255 },
-                ]
-            })
-        })
-        .collect();
+    let row_bytes = width.checked_mul(channels)?;
+    if stride < row_bytes {
+        return None;
+    }
+    let needed = stride.checked_mul(height - 1)?.checked_add(row_bytes)?;
+    if data.len() < needed {
+        return None;
+    }
+    let mut rgba = Vec::with_capacity(width * height * 4);
+    for row in 0..height {
+        let start = row * stride;
+        let line = &data[start..start + row_bytes];
+        for pixel in line.chunks_exact(channels) {
+            rgba.extend_from_slice(&[
+                pixel[0],
+                pixel[1],
+                pixel[2],
+                if alpha && channels > 3 { pixel[3] } else { 255 },
+            ]);
+        }
+    }
     picture::store_rgba(width as u32, height as u32, &rgba)
 }

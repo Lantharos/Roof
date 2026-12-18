@@ -90,7 +90,8 @@ impl Service {
             .get(DRAW_CURSOR)
             .and_then(|value| bool::try_from(value).ok())
             .unwrap_or(true);
-        let starting = recorder::start(area, cursor, files::stem(template));
+        let stem = files::stem(template)?;
+        let starting = recorder::start(area, cursor, stem);
         self.recorders().insert(sender.clone(), starting.recorder);
         let started = starting
             .started

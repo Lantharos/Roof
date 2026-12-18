@@ -56,6 +56,7 @@ pub(crate) async fn follow_revoked(
 ) -> zbus::Result<()> {
     let rule = MatchRule::builder()
         .msg_type(Type::Signal)
+        .sender(ROOF)
         .interface(SHARING)
         .member("Revoked")
         .path(PATH)

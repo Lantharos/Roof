@@ -1,4 +1,4 @@
-import { after, createEffect, createSignal, onKey, tw, untrack } from "@lantharos/adler";
+import { after, createEffect, createSignal, onCleanup, onKey, tw, untrack } from "@lantharos/adler";
 
 import { afterFluid } from "../motion.ts";
 import { choices, isGroup, type MenuAction, type MenuEntry, type MenuGroup } from "./entries.ts";
@@ -36,7 +36,12 @@ export function Menu(props: MenuProps) {
   const [leaving, setLeaving] = createSignal(false);
   const [waiting, setWaiting] = createSignal<MenuGroup | null>(null);
   let clearOutgoing = () => {};
+  let clearClose = () => {};
   let arrival = still;
+  onCleanup(() => {
+    clearOutgoing();
+    clearClose();
+  });
 
   const entriesOf = (stack: MenuGroup[]) => (stack.length > 0 ? (stack[stack.length - 1]!.children() ?? []) : props.entries());
   const current = () => entriesOf(pages());
@@ -55,8 +60,8 @@ export function Menu(props: MenuProps) {
     if (leaving()) return;
     setLeaving(true);
     pages().toReversed().forEach((group) => group.close?.());
-    if (anchored) afterFluid(props.onClose);
-    else after(CLOSE_MS, props.onClose);
+    if (anchored) clearClose = afterFluid(props.onClose);
+    else clearClose = after(CLOSE_MS, props.onClose);
   };
   const open = (group: MenuGroup) => {
     group.open?.();

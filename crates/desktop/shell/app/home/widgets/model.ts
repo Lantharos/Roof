@@ -1,7 +1,8 @@
-import { createEffect, createSignal, every, onCleanup } from "@lantharos/adler";
+import { after, createEffect, createSignal, displaysOn, every, onCleanup } from "@lantharos/adler";
 import { formats, t } from "../../../../../../app/i18n/index.ts";
+import { watchWallpaper } from "../../extensions/coverage.ts";
 import type { Control } from "../../extensions/state.ts";
-import { desktop } from "../../feeds.ts";
+import { desktop, locked } from "../../feeds.ts";
 
 export type Widget = { current: () => Control };
 const labels: Record<string, string> = {
@@ -15,10 +16,26 @@ export const time = (value: Date, timeZone?: string) => value.toLocaleTimeString
   hour: "numeric", minute: "2-digit", hour12: desktop()?.twelveHour, timeZone,
 });
 export const date = (value: Date) => value.toLocaleDateString(formats(), { weekday: "short", day: "numeric", month: "short" });
-export function clock(seconds: () => boolean = () => false) {
+let wallpaperSeen: (() => boolean) | undefined;
+export function widgetsActive() {
+  wallpaperSeen ??= watchWallpaper();
+  return wallpaperSeen() && !locked() && displaysOn();
+}
+export function clock(seconds: () => boolean = () => false, fallbackPeriod = 60_000) {
   const [now, set] = createSignal(new Date());
   createEffect(() => {
-    onCleanup(every(seconds() ? 1000 : 60_000, () => set(new Date())));
+    if (!widgetsActive()) return;
+    const period = seconds() ? 1000 : fallbackPeriod;
+    let stop = () => {};
+    const start = after(period - (Date.now() % period), () => {
+      set(new Date());
+      stop = every(period, () => set(new Date()));
+    });
+    set(new Date());
+    onCleanup(() => {
+      start();
+      stop();
+    });
   });
   return now;
 }

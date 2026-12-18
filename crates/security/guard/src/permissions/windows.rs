@@ -12,8 +12,8 @@ use zbus::names::BusName;
 use zbus::{Connection, DBusError, interface};
 
 use super::asking::{Asking, left_bus};
-use super::policy::recording_allowed;
 use super::sharing::now;
+use status::policy::Policy;
 
 pub(crate) const PATH: &str = "/com/lantharos/Roof/WindowCapture";
 
@@ -99,7 +99,7 @@ impl WindowCapture {
             }
             Caller::App(app) => app,
         };
-        if !recording_allowed() {
+        if !Policy::read().recording() {
             return Err(Refusal::Denied(t!(
                 crate::L10N,
                 "window-capture-error-managed"

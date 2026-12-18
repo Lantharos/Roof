@@ -159,17 +159,11 @@ async fn serve(
 ) -> zbus::Result<()> {
     let worker = Connection::system().await?;
     let session = Connection::session().await?;
-    thread::Builder::new()
-        .name("roof-quick-commands".into())
-        .spawn(move || {
-            let mut held: Option<OwnedFd> = None;
-            for command in commands {
-                zbus::block_on(run(
-                    &worker, &session, &notifier, &browsing, &mut held, command,
-                ));
-            }
-        })?;
-    std::future::pending().await
+    let mut held: Option<OwnedFd> = None;
+    for command in commands {
+        run(&worker, &session, &notifier, &browsing, &mut held, command).await;
+    }
+    Ok(())
 }
 
 async fn run(

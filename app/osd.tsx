@@ -1,4 +1,4 @@
-import { symbol, tw } from "@lantharos/adler";
+import { createMemo, symbol, tw } from "@lantharos/adler";
 
 import { accent } from "./accent.ts";
 import { palette } from "./palette.ts";
@@ -46,20 +46,20 @@ function Level(props: { level: () => number; max: () => number }) {
 
 export function Osd(props: { notice: () => Notice; level: () => number | undefined; shown: () => boolean }) {
   const style = () => ({ ...pill, opacity: props.shown() ? 1 : 0, settle: "smooth" as const, settleDuration: FADE_MS, starting: { opacity: 0 } });
+  const hasLabel = createMemo(() => props.notice().label !== undefined);
+  const hasLevel = createMemo(() => props.level() !== undefined);
+  const hasDetails = createMemo(() => hasLabel() || hasLevel());
   return (
     <view style={style}>
       <image style={{ width: ICON, height: ICON, shrink: 0 }} src={() => symbol(props.notice().icon)} fit="contain" tint={palette.ink} />
-      {() => {
-        const label = props.notice().label;
-        const level = props.level();
-        if (label === undefined && level === undefined) return null;
-        return (
+      {() =>
+        hasDetails() && (
           <view class="flex-col justify-center gap-1.5">
-            {label !== undefined && <view style={caption}>{label}</view>}
-            {level !== undefined && <Level level={() => props.level() ?? 0} max={() => props.notice().max ?? 1} />}
+            {() => hasLabel() && <view style={caption}>{() => props.notice().label}</view>}
+            {() => hasLevel() && <Level level={() => props.level() ?? 0} max={() => props.notice().max ?? 1} />}
           </view>
-        );
-      }}
+        )
+      }
     </view>
   );
 }

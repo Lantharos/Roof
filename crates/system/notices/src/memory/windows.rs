@@ -84,7 +84,7 @@ impl Windows {
 
 #[derive(Default)]
 struct Window {
-    app_id: String,
+    app: Option<(String, String)>,
     title: String,
     pid: u32,
     unit: String,
@@ -125,10 +125,10 @@ fn unit_of(pid: u32) -> String {
 }
 
 fn app_of(window: &Window) -> (String, String) {
-    match adler_apps::find_app(&window.app_id).filter(|_| !window.app_id.is_empty()) {
-        Some(found) => (format!("{}.desktop", window.app_id), found.name),
-        None => (String::new(), window.title.clone()),
-    }
+    window
+        .app
+        .clone()
+        .unwrap_or_else(|| (String::new(), window.title.clone()))
 }
 
 impl Tracker {
@@ -236,7 +236,12 @@ impl Dispatch<ExtForeignToplevelHandleV1, ()> for Tracker {
             }
             ext_foreign_toplevel_handle_v1::Event::AppId { app_id } => {
                 if let Some(window) = tracker.open.get_mut(&id) {
-                    window.app_id = app_id;
+                    window.app = (!app_id.is_empty())
+                        .then(|| {
+                            adler_apps::find_app(&app_id)
+                                .map(|found| (format!("{app_id}.desktop"), found.name))
+                        })
+                        .flatten();
                 }
             }
             _ => {}

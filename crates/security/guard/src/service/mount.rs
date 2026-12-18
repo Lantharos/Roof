@@ -112,11 +112,14 @@ impl Handler {
         #[zbus(header)] header: Header<'_>,
         #[zbus(connection)] bus: &Connection,
     ) -> fdo::Result<Answer> {
+        refuse_sandboxed(&header, bus, "org.Gtk.MountOperationHandler").await?;
         let apps: Vec<_> = pids
             .iter()
+            .take(64)
             .filter_map(|pid| {
-                std::fs::read_to_string(format!("/proc/{pid}/comm"))
-                    .ok()
+                (*pid > 0)
+                    .then(|| std::fs::read_to_string(format!("/proc/{pid}/comm")).ok())
+                    .flatten()
                     .map(|name| name.trim().to_string())
             })
             .collect();

@@ -1,9 +1,13 @@
 use std::io;
 use std::os::unix::net::UnixStream;
+use std::time::Duration;
 
-use async_io::Async;
+use async_io::{Async, Timer};
 use async_lock::Mutex;
+use futures_lite::future;
 use futures_lite::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+
+const MEASURE_TIMEOUT: Duration = Duration::from_secs(2);
 
 /// The socket luft-pinentry hands over with a passphrase prompt: it rates
 /// what's typed so far and takes the passphrase once it's entered, so
@@ -22,9 +26,14 @@ impl Channel {
             send(socket.get_mut(), b'Q', secret).await?;
             socket.read_line(&mut score).await
         };
-        match rated.await {
-            Ok(_) => score.trim().parse().unwrap_or(0),
-            Err(_) => 0,
+        match future::or(async { Some(rated.await) }, async {
+            Timer::after(MEASURE_TIMEOUT).await;
+            None
+        })
+        .await
+        {
+            Some(Ok(_)) => score.trim().parse().unwrap_or(0),
+            _ => 0,
         }
     }
 

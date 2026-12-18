@@ -1,4 +1,4 @@
-import { after, createEffect, createMemo, createSignal, outputs, untrack, windowsOver, type Area } from "@lantharos/adler";
+import { after, createEffect, createMemo, createSignal, onCleanup, outputs, untrack, windowsOver, type Area } from "@lantharos/adler";
 
 import { center } from "../../panels/center.tsx";
 import { quick } from "../../panels/quick/quick.tsx";
@@ -44,6 +44,7 @@ export function createAutoHide(output: number, edge: Edge): AutoHide {
   const wanted = () => mode() === "never" || hovered() > 0 || active() || focusedOutput() === output || (mode() === "windows" && windows().length === 0);
   const [revealed, setRevealed] = createSignal(true);
   let waiting = () => {};
+  onCleanup(() => waiting());
   createEffect(() => {
     const want = wanted();
     waiting();
@@ -54,6 +55,6 @@ export function createAutoHide(output: number, edge: Edge): AutoHide {
     revealed,
     active,
     hiding: () => mode() !== "never",
-    hover: (over) => setHovered((count) => count + (over ? 1 : -1)),
+    hover: (over) => setHovered((count) => Math.max(0, count + (over ? 1 : -1))),
   };
 }

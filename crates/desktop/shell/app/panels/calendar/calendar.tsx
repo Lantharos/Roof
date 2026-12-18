@@ -1,4 +1,4 @@
-import { after, createMemo, createSignal, For, tw, untrack } from "@lantharos/adler";
+import { after, createMemo, createSignal, For, onCleanup, tw, untrack } from "@lantharos/adler";
 
 import { accent } from "../../../../../../app/accent.ts";
 import { formats, t } from "../../../../../../app/i18n/index.ts";
@@ -62,6 +62,7 @@ export function Calendar(props: { close: () => void }) {
   const [span, setSpan] = createSignal<[number, number]>([base, base]);
   const selected = () => picked() ?? today;
   let settle = () => {};
+  onCleanup(() => settle());
 
   const show = (month: number) => {
     const from = untrack(target);

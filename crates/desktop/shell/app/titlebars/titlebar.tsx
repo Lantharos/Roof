@@ -1,4 +1,4 @@
-import { controlToplevel, createSignal, For, toplevels, tw, type Style, type Toplevel, type ToplevelAction } from "@lantharos/adler";
+import { controlToplevel, createMemo, createSignal, For, toplevels, tw, type Style, type Toplevel, type ToplevelAction } from "@lantharos/adler";
 
 import { Menu } from "../../../../../app/menu/menu.tsx";
 import { glyphs } from "../../../../../app/window-glyphs.ts";
@@ -51,10 +51,11 @@ function Bar(props: { window: () => Toplevel }) {
 
 function Titlebar(props: { window: () => Toplevel }) {
   const [menuAt, setMenuAt] = createSignal<[number, number] | null>(null);
+  const decorated = createMemo(() => props.window().decorated);
   return (
     <decoration class="w-full h-full" toplevel={props.window().id} onMenu={(x, y) => setMenuAt([x, y])}>
       <view style={() => (props.window().activated ? bar.activated : bar.backdrop)}>
-        {() => props.window().decorated && <Bar window={props.window} />}
+        {() => decorated() && <Bar window={props.window} />}
         {() => {
           const at = menuAt();
           return at && <MenuAnchor window={props.window} at={at} onClose={() => setMenuAt(null)} />;

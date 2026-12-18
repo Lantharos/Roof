@@ -18,6 +18,24 @@ use wayland_protocols_misc::zwp_virtual_keyboard_v1::client::{
 
 use super::keys::Keys;
 
+const HINT_AUTO_CAPITALIZATION: u32 = 4;
+const HINT_TITLECASE: u32 = 32;
+
+fn summarize_before(text: &str) -> &'static str {
+    if text.is_empty() {
+        return "";
+    }
+    let trailing_space = text.ends_with(' ');
+    let trimmed = text.trim_end();
+    let sentence_end = trimmed.is_empty() || trimmed.ends_with(['.', '!', '?']);
+    match (sentence_end, trailing_space) {
+        (true, true) => ". ",
+        (true, false) => ".",
+        (false, true) => "a ",
+        (false, false) => "a",
+    }
+}
+
 #[derive(Clone, Default, PartialEq, Eq)]
 pub(super) struct Field {
     pub(super) active: bool,
@@ -25,7 +43,7 @@ pub(super) struct Field {
     pub(super) activations: u32,
     pub(super) purpose: u32,
     pub(super) hints: u32,
-    pub(super) before: String,
+    pub(super) before: &'static str,
 }
 
 pub(super) struct Method {
@@ -120,7 +138,8 @@ impl Dispatch<ZwpInputMethodV2, ()> for Method {
             }
             zwp_input_method_v2::Event::Deactivate => method.pending.active = false,
             zwp_input_method_v2::Event::SurroundingText { text, cursor, .. } => {
-                method.pending.before = text.get(..cursor as usize).unwrap_or_default().to_owned();
+                let prefix = text.get(..cursor as usize).unwrap_or_default();
+                method.pending.before = summarize_before(prefix);
             }
             zwp_input_method_v2::Event::ContentType { hint, purpose } => {
                 method.pending.hints = raw(hint, |hint| hint.bits());
@@ -128,7 +147,11 @@ impl Dispatch<ZwpInputMethodV2, ()> for Method {
             }
             zwp_input_method_v2::Event::Done => {
                 method.dones = method.dones.wrapping_add(1);
-                method.field = method.pending.clone();
+                let mut committed = method.pending.clone();
+                if committed.hints & (HINT_AUTO_CAPITALIZATION | HINT_TITLECASE) == 0 {
+                    committed.before = "";
+                }
+                method.field = committed;
             }
             _ => {}
         }

@@ -158,12 +158,24 @@ impl CrashReports {
     }
 
     async fn prompted(&self, shown: &Value) -> Option<Answer> {
-        let output = async_process::Command::new(&self.prompt)
-            .args(["dialog", &shown.to_string()])
+        use futures_lite::io::AsyncWriteExt;
+        let mut child = match async_process::Command::new(&self.prompt)
+            .arg("dialog")
+            .stdin(async_process::Stdio::piped())
             .stdout(async_process::Stdio::piped())
-            .output()
-            .await;
-        let said: Value = match output {
+            .kill_on_drop(true)
+            .spawn()
+        {
+            Ok(child) => child,
+            Err(error) => {
+                eprintln!("notices: the crash report question couldn't be asked: {error}");
+                return None;
+            }
+        };
+        if let Some(mut stdin) = child.stdin.take() {
+            let _ = stdin.write_all(format!("{shown}\n").as_bytes()).await;
+        }
+        let said: Value = match child.output().await {
             Ok(output) => serde_json::from_slice(&output.stdout).ok()?,
             Err(error) => {
                 eprintln!("notices: the crash report question couldn't be asked: {error}");

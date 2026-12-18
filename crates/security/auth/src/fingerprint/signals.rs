@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::sync::mpsc::Sender;
 
 use futures_lite::StreamExt;
@@ -97,8 +98,24 @@ async fn lid(bus: Connection, events: Sender<Event>) -> zbus::Result<()> {
         .build()?;
     let mut changes = signals(&bus, rule).await?;
     while let Some(message) = changes.next().await {
-        message?;
-        let _ = events.send(Event::Lid(lid_closed(&bus).await));
+        let message = message?;
+        let Ok((interface, changed, invalidated)) =
+            message
+                .body()
+                .deserialize::<(String, HashMap<String, OwnedVariant>, Vec<String>)>()
+        else {
+            continue;
+        };
+        if interface != MANAGER {
+            continue;
+        }
+        if let Some(value) = changed.get("LidClosed") {
+            if let Ok(closed) = bool::try_from(value.clone()) {
+                let _ = events.send(Event::Lid(closed));
+            }
+        } else if invalidated.iter().any(|name| name == "LidClosed") {
+            let _ = events.send(Event::Lid(lid_closed(&bus).await));
+        }
     }
     Ok(())
 }

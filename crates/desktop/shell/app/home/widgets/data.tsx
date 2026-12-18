@@ -5,7 +5,7 @@ import { act } from "../../extensions/state.ts";
 import { battery } from "../../feeds.ts";
 import { ProgressBar } from "../../panels/printing/bars.tsx";
 import { profiles, wifi } from "../../panels/quick/state.ts";
-import { date, time, type Widget } from "./model.ts";
+import { date, time, widgetsActive, type Widget } from "./model.ts";
 
 function bytes(count: number) {
   const units = ["byte", "kilobyte", "megabyte", "gigabyte", "terabyte"];
@@ -180,7 +180,7 @@ export function Data({ current }: Widget) {
   const { control, builtin, kind } = current();
   const saving = createMemo(() => profiles()?.active === "power-saver");
   createEffect(() => {
-    if (kind === "catalog" || builtin === "batteries") return;
+    if (kind === "catalog" || builtin === "batteries" || !widgetsActive()) return;
     const interval = builtin === "network" ? saving() ? 10_000 : 2_000 : builtin === "storage" ? 60_000 : 1_800_000;
     onCleanup(every(interval, () => act(control, "sample")));
   });

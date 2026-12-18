@@ -119,7 +119,11 @@ impl Extensions {
     ) -> fdo::Result<()> {
         compositor(connection, &header).await?;
         let fd: std::os::fd::OwnedFd = socket.into();
-        self.outbox.send(Message::Graphics(fd.into()));
+        let socket = std::os::unix::net::UnixDatagram::from(fd);
+        socket
+            .set_nonblocking(true)
+            .map_err(|error| fdo::Error::Failed(error.to_string()))?;
+        self.outbox.send(Message::Graphics(socket));
         Ok(())
     }
 

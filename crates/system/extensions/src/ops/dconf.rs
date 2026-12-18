@@ -1,5 +1,7 @@
 use std::collections::HashMap;
 use std::env;
+use std::fs;
+use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
 use gvdb::read::File;
@@ -8,8 +10,31 @@ use zgvariant::serialized::Context;
 use zgvariant::{Endian, Variant, to_bytes};
 use zvariant::Value as Stored;
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct Stamp {
+    dev: u64,
+    ino: u64,
+    mtime: i64,
+    mtime_nsec: i64,
+    len: u64,
+}
+
+impl Stamp {
+    fn of(path: &Path) -> Option<Self> {
+        let meta = fs::metadata(path).ok()?;
+        Some(Self {
+            dev: meta.dev(),
+            ino: meta.ino(),
+            mtime: meta.mtime(),
+            mtime_nsec: meta.mtime_nsec(),
+            len: meta.len(),
+        })
+    }
+}
+
 pub struct Dconf {
     pub database: PathBuf,
+    cached: Option<(Stamp, File<'static>)>,
 }
 
 impl Dconf {
@@ -20,12 +45,23 @@ impl Dconf {
             .unwrap_or_default();
         Self {
             database: config.join("dconf/user"),
+            cached: None,
         }
     }
 
-    pub fn read(&self, keys: &[String]) -> Value {
-        let file = File::from_file(&self.database).ok();
-        let table = file.as_ref().and_then(|file| file.hash_table().ok());
+    pub fn read(&mut self, keys: &[String]) -> Value {
+        let stamp = Stamp::of(&self.database);
+        match (stamp, self.cached.as_ref().map(|(s, _)| *s)) {
+            (Some(now), Some(old)) if now == old => {}
+            (Some(now), _) => {
+                self.cached = File::from_file(&self.database).ok().map(|file| (now, file));
+            }
+            (None, _) => self.cached = None,
+        }
+        let table = self
+            .cached
+            .as_ref()
+            .and_then(|(_, file)| file.hash_table().ok());
         let values = keys.iter().map(|key| {
             let value = table
                 .as_ref()

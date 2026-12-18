@@ -67,24 +67,29 @@ function activate(group: Group, preview: () => void) {
   controlToplevel(windows[0]!.id, windows[0]!.activated ? "minimize" : "activate");
 }
 
-function openFiles(group: Group, slot: Slot, hover: (over: boolean) => void): Files {
+function openFiles(group: () => Group, slot: Slot, hover: (over: boolean) => void): Files {
   return {
     hover,
     drop: (uris, x, y) => {
-      if (pinDrop(uris, group.key, (vertical(slot.edge) ? y : x) > slot.metrics.button / 2)) return;
-      if (!group.app.opensFiles) return post("send-drop", uris);
+      const current = group();
+      if (pinDrop(uris, current.key, (vertical(slot.edge) ? y : x) > slot.metrics.button / 2)) return;
+      if (!current.app.opensFiles) return post("send-drop", uris);
       closeStart();
-      launch(group.app.id, uris);
+      launch(current.app.id, uris);
     },
   };
 }
 
-function Dots(props: { group: Group; focused: boolean; slot: Slot }) {
+function Dots(props: { group: () => Group; focused: () => boolean; slot: Slot }) {
   const { button: size } = props.slot.metrics;
   const across = vertical(props.slot.edge);
-  const count = Math.min(MOST_DOTS, props.group.windows.length);
-  const length = props.focused ? Math.min(DOT * 3, Math.floor((size - 8 - (count - 1) * DOT_GAP) / Math.max(1, count))) : DOT;
-  const dot = { width: across ? DOT : length, height: across ? length : DOT, radius: 2, background: props.focused ? accent.primary : palette.dot };
+  const count = createMemo(() => Math.min(MOST_DOTS, props.group().windows.length));
+  const dot = (): Style => {
+    const focused = props.focused();
+    const n = count();
+    const length = focused ? Math.min(DOT * 3, Math.floor((size - 8 - (n - 1) * DOT_GAP) / Math.max(1, n))) : DOT;
+    return { width: across ? DOT : length, height: across ? length : DOT, radius: 2, background: focused ? accent.primary : palette.dot };
+  };
   const edge: Style = {
     position: "absolute",
     inset: outward(props.slot.edge) > 0 ? (across ? [0, 0, 0, null] : [null, 0, 0, 0]) : across ? [0, null, 0, 0] : [0, 0, null, 0],
@@ -95,29 +100,35 @@ function Dots(props: { group: Group; focused: boolean; slot: Slot }) {
   };
   return (
     <view style={edge}>
-      {Array.from({ length: count }, () => (
+      {() => Array.from({ length: count() }, () => (
         <view style={dot} />
       ))}
     </view>
   );
 }
 
-function AppButton(props: { group: Group; slot: Slot; index: number }) {
-  const { group, slot } = props;
+function AppButton(props: { group: () => Group; slot: Slot; index: number }) {
+  const { slot } = props;
+  const group = props.group;
+  const initial = group();
   const { button: size, icon: iconSize, buttonRadius } = slot.metrics;
-  const focused = group.windows.some((window) => window.activated);
-  const settings = desktop()?.taskbar;
-  const entry = () => launcherEntry(group.key);
-  const urgent = createMemo(() => group.windows.some((window) => window.urgent) || entry()?.urgent === true);
+  const focused = createMemo(() => group().windows.some((window) => window.activated));
+  const entry = () => launcherEntry(group().key);
+  const urgent = createMemo(() => group().windows.some((window) => window.urgent) || entry()?.urgent === true);
   const progress = createMemo(() => {
     const shown = entry();
     return shown?.progressVisible ? shown.progress : undefined;
   });
+  const hasProgress = createMemo(() => progress() !== undefined);
   const count = createMemo(() => {
     const shown = entry();
-    return settings?.badges !== false && shown?.countVisible && shown.count > 0 ? shown.count : 0;
+    return desktop()?.taskbar.badges !== false && shown?.countVisible && shown.count > 0 ? shown.count : 0;
   });
-  const source = group.app.icon || group.windows.find((window) => window.windowIcon)?.windowIcon;
+  const source = createMemo(() => {
+    const current = group();
+    return current.app.icon || current.windows.find((window) => window.windowIcon)?.windowIcon;
+  });
+  const hasSource = createMemo(() => !!source());
   const [over, setOver] = createSignal(false);
   const rounded = (style: Style): Style => ({ ...style, radius: buttonRadius });
   const nudge = -outward(slot.edge);
@@ -129,37 +140,42 @@ function AppButton(props: { group: Group; slot: Slot; index: number }) {
   const lift = toward(LIFT);
   const icon: Style = { ...squeeze, groupHover: toward(HOVER_LIFT), width: iconSize, height: iconSize };
   const previews = previewsFor(group, slot);
-  const menu = contextMenu(() => appEntries(group.app, false, group.windows), closePreviews);
-  const click = () => activate(group, previews.openNow);
-  const keyed = focusable({ id: `${slot.output}:app:${group.key}`, output: slot.output, order: [...slot.order, props.index], activate: click, open: previews.openNow });
+  const menu = contextMenu(() => appEntries(group().app, false, group().windows), closePreviews);
+  const click = () => activate(group(), previews.openNow);
+  const keyed = focusable({ id: `${slot.output}:app:${initial.key}`, output: slot.output, order: [...slot.order, props.index], activate: click, open: previews.openNow });
   return (
     <view
       style={() => rounded({ ...(keyed() ? focusedButton : button), width: size, height: size })}
-      represents={group.windows.map((window) => window.id)}
+      represents={initial.windows.map((window) => window.id)}
       onClick={click}
       onMenu={menu.show}
-      givesFiles={settings?.showPinned ? entryFile(group.app) : undefined}
+      givesFiles={desktop()?.taskbar.showPinned ? entryFile(initial.app) : undefined}
       onHover={previews.hover}
       onFiles={openFiles(group, slot, setOver)}
     >
       {() => over() && <view style={rounded(dropping)} />}
       {() => {
         const attending = urgent();
-        const flash = startsAttention(group.key, attending) && settings?.flash !== false;
+        const flash = startsAttention(group().key, attending) && desktop()?.taskbar.flash !== false;
         return attending && <Attention flash={flash} radius={buttonRadius} />;
       }}
-      {focused && <view style={rounded(plate)} />}
-      <view style={() => ({ ...centred, ...hop, ...(lifted().includes(group.key) ? lift : {}) })}>
-        {source ? (
-          <image style={icon} src={source} fit="contain" />
-        ) : (
-          <image style={icon} src={symbol("application-x-executable")} fit="contain" tint={palette.ink} />
-        )}
+      {() => focused() && <view style={rounded(plate)} />}
+      <view style={() => ({ ...centred, ...hop, ...(lifted().includes(group().key) ? lift : {}) })}>
+        {() =>
+          hasSource() ? (
+            <image style={icon} src={() => source()!} fit="contain" />
+          ) : (
+            <image style={icon} src={symbol("application-x-executable")} fit="contain" tint={palette.ink} />
+          )
+        }
       </view>
-      {() => {
-        const fraction = progress();
-        return fraction !== undefined ? <Progress fraction={fraction} size={size} edge={slot.edge} /> : <Dots group={group} focused={focused} slot={slot} />;
-      }}
+      {() =>
+        hasProgress() ? (
+          <Progress fraction={progress() ?? 0} size={size} edge={slot.edge} />
+        ) : (
+          <Dots group={group} focused={focused} slot={slot} />
+        )
+      }
       {() => count() > 0 && <Badge count={count()} />}
       {menu.view}
       <Previews group={group} slot={slot} state={previews} />
@@ -198,8 +214,8 @@ export function Apps(props: { slot: Slot }) {
   return (
     <view style={{ direction: vertical(slot.edge) ? "column" : "row", align: "center", gap: slot.metrics.gap }}
       onLayout={(width, height) => slot.dock!.measure(vertical(slot.edge) ? height : width)}>
-      <For each={buttons} by={item => JSON.stringify(item)}>
-        {item => <AppButton {...item()} slot={slot} />}
+      <For each={buttons} by={(item) => `${item.group.key}:${item.group.windows.map((w) => w.id).join(",")}:${item.index}`}>
+        {(item) => <AppButton group={() => item().group} index={item().index} slot={slot} />}
       </For>
       {() => divided().hidden.length > 0 && <MoreApps slot={slot} items={divided().hidden} />}
     </view>

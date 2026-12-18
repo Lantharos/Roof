@@ -1,8 +1,8 @@
 use std::collections::HashMap;
-use std::process::Command;
 use std::thread;
 
 use async_channel::{Receiver, Sender};
+use async_process::Command;
 use futures_lite::{StreamExt, future};
 use i18n::t;
 use zbus::fdo::DBusProxy;
@@ -54,6 +54,7 @@ async fn tell(states: Receiver<bool>) -> zbus::Result<()> {
     let mut invoked = zbus::MessageStream::for_match_rule(
         zbus::MatchRule::builder()
             .msg_type(zbus::message::Type::Signal)
+            .sender(NOTIFICATIONS)
             .interface(NOTIFICATIONS)
             .member("ActionInvoked")
             .build()?,
@@ -93,7 +94,8 @@ async fn tell(states: Receiver<bool>) -> zbus::Result<()> {
             Heard::Settings => {
                 let _ = Command::new("gio")
                     .args(["open", "kestrel-settings:security"])
-                    .spawn();
+                    .status()
+                    .await;
                 continue;
             }
             Heard::Gone => return Ok(()),

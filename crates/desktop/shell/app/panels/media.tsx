@@ -1,4 +1,4 @@
-import { app, createMemo, feed, launch, post, symbol, tw } from "@lantharos/adler";
+import { app, createEffect, createMemo, feed, forgetImage, launch, onCleanup, post, symbol, tw } from "@lantharos/adler";
 
 import { palette } from "../../../../../app/palette.ts";
 import { Glyph } from "../glyph.tsx";
@@ -33,6 +33,16 @@ function raise(current: Player) {
 }
 
 function Cover(props: { player: () => Player }) {
+  const art = createMemo(() => props.player().cover);
+  let previous: string | null = null;
+  createEffect(() => {
+    const next = art();
+    if (previous && previous !== next) forgetImage(previous);
+    previous = next;
+  });
+  onCleanup(() => {
+    if (previous) forgetImage(previous);
+  });
   return (
     <view style={cover}>
       {() => {

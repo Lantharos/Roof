@@ -194,19 +194,23 @@ impl Showing {
             pending.updates = Some(updates);
         }
         let _shown = self.on_screen.show();
-        let output = child.output().await.map_err(failed)?;
-        if !output.status.success() {
-            return Ok(Value::Null);
-        }
-        Ok(serde_json::from_slice(&output.stdout).unwrap_or(Value::Null))
+        let mut output = child.output().await.map_err(failed)?;
+        let parsed = if output.status.success() {
+            serde_json::from_slice(&output.stdout).unwrap_or(Value::Null)
+        } else {
+            Value::Null
+        };
+        forget(&mut output.stdout);
+        Ok(parsed)
     }
 
     pub(crate) fn update(&self, request: &str, update: &Value) {
-        if let Some(updates) = self
+        let updates = self
             .children()
-            .get_mut(request)
-            .and_then(|p| p.updates.as_mut())
-        {
+            .get(request)
+            .and_then(|p| p.updates.as_ref())
+            .and_then(|file| file.try_clone().ok());
+        if let Some(mut updates) = updates {
             let _ = writeln!(updates, "{update}");
         }
     }
@@ -218,4 +222,11 @@ impl Showing {
     fn children(&self) -> std::sync::MutexGuard<'_, HashMap<String, Pending>> {
         self.children.lock().expect("the prompt list stays usable")
     }
+}
+
+pub(crate) fn forget(secret: &mut [u8]) {
+    for byte in secret.iter_mut() {
+        unsafe { std::ptr::write_volatile(byte, 0) };
+    }
+    std::sync::atomic::compiler_fence(Ordering::SeqCst);
 }

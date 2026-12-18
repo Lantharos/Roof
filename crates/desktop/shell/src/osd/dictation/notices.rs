@@ -71,19 +71,40 @@ impl Notices {
     async fn follow(&self) -> zbus::Result<()> {
         let rule = MatchRule::builder()
             .msg_type(Type::Signal)
+            .sender(NOTIFICATIONS)
             .path(PATH)
             .interface(NOTIFICATIONS)
-            .member("ActionInvoked")
             .build()?;
         let mut signals = MessageStream::for_match_rule(rule, &self.session, None).await?;
         while let Some(signal) = signals.next().await {
-            let (id, key): (u32, String) = signal?.body().deserialize()?;
-            let ours = self.sent.lock().expect("never poisoned").contains(&id);
-            if ours && key == ACTION {
-                let _ = Command::new("gio")
-                    .envs(::feeds::app_display())
-                    .args(["open", SETTINGS])
-                    .spawn();
+            let signal = signal?;
+            match signal.header().member().map(|member| member.as_str()) {
+                Some("ActionInvoked") => {
+                    let Ok((id, key)) = signal.body().deserialize::<(u32, String)>() else {
+                        continue;
+                    };
+                    let ours = self.sent.lock().expect("never poisoned").contains(&id);
+                    if ours
+                        && key == ACTION
+                        && let Ok(mut child) = Command::new("gio")
+                            .envs(::feeds::app_display())
+                            .args(["open", "--", SETTINGS])
+                            .spawn()
+                    {
+                        thread::spawn(move || {
+                            let _ = child.wait();
+                        });
+                    }
+                }
+                Some("NotificationClosed") => {
+                    if let Ok((id, _)) = signal.body().deserialize::<(u32, u32)>() {
+                        self.sent
+                            .lock()
+                            .expect("never poisoned")
+                            .retain(|&sent| sent != id);
+                    }
+                }
+                _ => {}
             }
         }
         Ok(())

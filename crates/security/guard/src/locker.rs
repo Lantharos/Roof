@@ -1,10 +1,12 @@
 use std::io;
 use std::os::fd::{AsFd, AsRawFd, BorrowedFd, OwnedFd};
+use std::os::unix::process::CommandExt;
 use std::path::PathBuf;
 use std::process::{Child, Command};
 use std::time::{Duration, Instant};
 
 use rustix::io::{FdFlags, fcntl_setfd};
+use rustix::pipe::{PipeFlags, pipe_with};
 use rustix::process::{Pid, PidfdFlags, pidfd_open};
 
 const READY_FD: &str = "LOCK_READY_FD";
@@ -50,12 +52,18 @@ impl Locker {
             return Ok(());
         }
         self.respawn_at = None;
-        let (ready, announce) = rustix::pipe::pipe()?;
-        fcntl_setfd(&ready, FdFlags::CLOEXEC)?;
+        let (ready, announce) = pipe_with(PipeFlags::CLOEXEC)?;
+        let announce_raw = announce.as_raw_fd();
         let mut command = Command::new(&self.program);
-        command.env(READY_FD, announce.as_raw_fd().to_string());
+        command.env(READY_FD, announce_raw.to_string());
         if dark {
             command.env(DARK, "1");
+        }
+        unsafe {
+            command.pre_exec(move || {
+                let fd = BorrowedFd::borrow_raw(announce_raw);
+                fcntl_setfd(fd, FdFlags::empty()).map_err(io::Error::from)
+            });
         }
         let child = command.spawn()?;
         drop(announce);

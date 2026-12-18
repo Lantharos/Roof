@@ -1,10 +1,10 @@
 use std::env;
 use std::fs::File;
 use std::io::{self, Write};
-use std::os::fd::{AsFd, FromRawFd, OwnedFd};
+use std::os::fd::{AsFd, BorrowedFd, FromRawFd, OwnedFd};
 
 use luft_identity::caller::pid_of;
-use rustix::io::{FdFlags, fcntl_setfd};
+use rustix::io::{FdFlags, fcntl_getfd, fcntl_setfd};
 
 use crate::access::{Caller, identify};
 use crate::policy::Policy;
@@ -26,6 +26,14 @@ fn inherited(name: &str) -> io::Result<OwnedFd> {
         .map_err(io::Error::other)?
         .parse()
         .map_err(io::Error::other)?;
+    if number <= 2 {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "inherited descriptor must not be stdio",
+        ));
+    }
+    let borrowed = unsafe { BorrowedFd::borrow_raw(number) };
+    fcntl_getfd(borrowed)?;
     let fd = unsafe { OwnedFd::from_raw_fd(number) };
     fcntl_setfd(&fd, FdFlags::CLOEXEC)?;
     Ok(fd)

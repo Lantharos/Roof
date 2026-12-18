@@ -60,7 +60,10 @@ enum Event {
     Ended(bool),
     Sleeping(bool),
     Lid(bool),
+    Stop,
 }
+
+const MAX_RETRIES: u8 = 3;
 
 #[derive(Clone, Copy, PartialEq)]
 enum State {
@@ -114,6 +117,23 @@ impl Fingerprint {
             })?;
         Ok(Self { inbox, events })
     }
+
+    pub fn stop(&self) {
+        let _ = self.events.send(Event::Stop);
+    }
+
+    pub fn stopper(&self) -> impl FnOnce() + Send + 'static {
+        let events = self.events.clone();
+        move || {
+            let _ = events.send(Event::Stop);
+        }
+    }
+}
+
+impl Drop for Fingerprint {
+    fn drop(&mut self) {
+        self.stop();
+    }
 }
 
 impl Feed for Fingerprint {
@@ -165,6 +185,7 @@ struct Watcher {
     restarting: bool,
     attempted: bool,
     confirmed: bool,
+    retries: u8,
     state: State,
 }
 
@@ -183,6 +204,7 @@ impl Watcher {
             restarting: false,
             attempted: false,
             confirmed: false,
+            retries: 0,
             state: State::Idle,
         }
     }
@@ -200,6 +222,7 @@ impl Watcher {
                     self.password = password;
                     self.confirmed = false;
                     self.attempted = false;
+                    self.retries = 0;
                     self.state = State::Idle;
                     self.restart();
                 }
@@ -209,6 +232,7 @@ impl Watcher {
                 Event::Message { .. } => {}
                 Event::Verified(verified) if self.running && self.state != State::Idle => {
                     self.attempted = true;
+                    self.retries = 0;
                     self.show(State::Shown(verified));
                 }
                 Event::Verified(_) => {}
@@ -220,12 +244,26 @@ impl Watcher {
                 }
                 Event::Ended(false) => self.stopped(),
                 Event::Sleeping(sleeping) => {
-                    self.asleep = sleeping;
-                    self.restart();
+                    if self.asleep != sleeping {
+                        self.asleep = sleeping;
+                        if !sleeping {
+                            self.retries = 0;
+                        }
+                        self.restart();
+                    }
                 }
                 Event::Lid(closed) => {
-                    self.lid_closed = closed;
-                    self.restart();
+                    if self.lid_closed != closed {
+                        self.lid_closed = closed;
+                        if !closed {
+                            self.retries = 0;
+                        }
+                        self.restart();
+                    }
+                }
+                Event::Stop => {
+                    self.reader.cancel();
+                    break;
                 }
             }
         }
@@ -258,7 +296,11 @@ impl Watcher {
         let restarting = std::mem::take(&mut self.restarting);
         self.running = false;
         self.reader = Reader::idle();
-        if restarting || (listened && !self.attempted) {
+        if restarting {
+            return self.begin();
+        }
+        if listened && !self.attempted && self.retries < MAX_RETRIES {
+            self.retries += 1;
             return self.begin();
         }
         if listened {

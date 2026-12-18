@@ -125,7 +125,7 @@ pub(crate) async fn serve(
     })
 }
 
-async fn require_owner(
+pub(crate) async fn require_owner(
     name: &'static str,
     expected_uid: u32,
     header: &Header<'_>,

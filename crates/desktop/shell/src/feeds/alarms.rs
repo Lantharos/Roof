@@ -56,7 +56,9 @@ impl Feed for Alarms {
 
     fn read(&mut self) -> Vec<Update> {
         let mut buffer = [0u8; 8];
-        let _ = rustix::io::read(&self.timer, &mut buffer);
+        if !matches!(rustix::io::read(&self.timer, &mut buffer), Ok(8)) {
+            return Vec::new();
+        }
         vec![Update {
             topic: "alarm",
             json: "{}".into(),
@@ -66,28 +68,28 @@ impl Feed for Alarms {
     fn receive(&mut self, topic: &str, json: &str) -> bool {
         match topic {
             "alarm-at" => {
-                let Ok(ms) = json.parse::<u64>() else {
-                    return false;
-                };
-                let Ok(it_value) = Timespec::try_from(std::time::Duration::from_millis(ms)) else {
-                    return false;
-                };
-                let spec = Itimerspec {
-                    it_interval: Timespec::default(),
-                    it_value,
-                };
-                timerfd_settime(
-                    &self.timer,
-                    TimerfdTimerFlags::ABSTIME | TimerfdTimerFlags::CANCEL_ON_SET,
-                    &spec,
-                )
-                .is_ok()
+                if let Ok(ms) = json.parse::<u64>()
+                    && let Ok(it_value) = Timespec::try_from(std::time::Duration::from_millis(ms))
+                {
+                    let spec = Itimerspec {
+                        it_interval: Timespec::default(),
+                        it_value,
+                    };
+                    let _ = timerfd_settime(
+                        &self.timer,
+                        TimerfdTimerFlags::ABSTIME | TimerfdTimerFlags::CANCEL_ON_SET,
+                        &spec,
+                    );
+                }
             }
             "reminder" => {
-                serde_json::from_str(json).is_ok_and(|notice| self.sender.try_send(notice).is_ok())
+                if let Ok(notice) = serde_json::from_str(json) {
+                    let _ = self.sender.try_send(notice);
+                }
             }
-            _ => false,
+            _ => {}
         }
+        false
     }
 }
 
@@ -178,8 +180,16 @@ async fn follow(receiver: async_channel::Receiver<Reminder>) -> zbus::Result<()>
                         let (id, action) = signal.body().deserialize::<(u32, String)>()?;
                         if action == "join"
                             && let Some(url) = links.get(&id)
+                            && (url.starts_with("https://") || url.starts_with("http://"))
                         {
-                            let _ = Command::new("gio").args(["open", url]).spawn();
+                            let url = url.clone();
+                            let _ =
+                                thread::Builder::new()
+                                    .name("roof-open".into())
+                                    .spawn(move || {
+                                        let _ =
+                                            Command::new("gio").args(["open", "--", &url]).status();
+                                    });
                         }
                     }
                     _ => (),

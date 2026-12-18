@@ -1,4 +1,4 @@
-import { after, createSignal, symbol, tw, type Style } from "@lantharos/adler";
+import { after, createSignal, onCleanup, symbol, tw, type Style } from "@lantharos/adler";
 
 import { palette } from "../../../../app/palette.ts";
 import type { ModelKey } from "./feeds.ts";
@@ -38,6 +38,10 @@ export function Key(props: {
   const [held, setHeld] = createSignal(false);
   let cancelHold: (() => void) | null = null;
   let heldDown = false;
+  onCleanup(() => {
+    cancelHold?.();
+    cancelHold = null;
+  });
 
   const style = () => ({
     ...props.look(),

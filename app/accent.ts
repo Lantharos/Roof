@@ -1,4 +1,4 @@
-import { feed, type Color, type Scheme } from "@lantharos/adler";
+import { createMemo, feed, type Color, type Scheme } from "@lantharos/adler";
 
 import { palette } from "./palette.ts";
 
@@ -48,11 +48,26 @@ function solid(look: Appearance, scheme: Scheme) {
   return scheme === "dark" && neutral(look) ? look.dark : look.light;
 }
 
-function tile(look: Appearance, scheme: Scheme) {
+function computeTile(look: Appearance, scheme: Scheme) {
   const dark = scheme === "dark";
   const fill = dark ? look.accent : look[scheme].primary;
   const alphas = dark && !neutral(look) ? GLASSY_TILE : SOLID_TILE;
   return { fill, alphas, ink: toHex(readableOver(fromHex(fill), alphas, fromHex(look[scheme].surface))) };
+}
+
+const tileCache = {
+  light: createMemo(() => {
+    const look = appearance();
+    return look ? computeTile(look, "light") : undefined;
+  }),
+  dark: createMemo(() => {
+    const look = appearance();
+    return look ? computeTile(look, "dark") : undefined;
+  }),
+};
+
+function tile(look: Appearance, scheme: Scheme) {
+  return tileCache[scheme]() ?? computeTile(look, scheme);
 }
 
 function accented(pick: (look: Appearance, scheme: Scheme) => string, fallback: Color): Color {
@@ -77,9 +92,18 @@ export const accent = {
   buttonHover: accented((look, scheme) => solid(look, scheme).primary, palette["fill-32"]),
   buttonPressed: accented((look, scheme) => solid(look, scheme).primary, palette["fill-34"]),
   onButton: accented((look, scheme) => solid(look, scheme).onPrimary, palette.ink),
-  tile: accented((look, scheme) => withAlpha(tile(look, scheme).fill, tile(look, scheme).alphas[0]), palette["fill-26"]),
-  tileHover: accented((look, scheme) => withAlpha(tile(look, scheme).fill, tile(look, scheme).alphas[1]), palette["fill-32"]),
-  tilePressed: accented((look, scheme) => withAlpha(tile(look, scheme).fill, tile(look, scheme).alphas[2]), palette["fill-38"]),
+  tile: accented((look, scheme) => {
+    const resolved = tile(look, scheme);
+    return withAlpha(resolved.fill, resolved.alphas[0]);
+  }, palette["fill-26"]),
+  tileHover: accented((look, scheme) => {
+    const resolved = tile(look, scheme);
+    return withAlpha(resolved.fill, resolved.alphas[1]);
+  }, palette["fill-32"]),
+  tilePressed: accented((look, scheme) => {
+    const resolved = tile(look, scheme);
+    return withAlpha(resolved.fill, resolved.alphas[2]);
+  }, palette["fill-38"]),
   onTile: accented((look, scheme) => tile(look, scheme).ink, palette.ink),
   onTileQuiet: accented((look, scheme) => withAlpha(tile(look, scheme).ink, 0.72), palette["ink-85"]),
   taskbar: accented(

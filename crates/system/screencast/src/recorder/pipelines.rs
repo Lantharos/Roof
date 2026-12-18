@@ -91,11 +91,15 @@ impl Pipeline {
         let mux = if self.extension == "mp4" { MP4 } else { WEBM };
         let sound = if self.sound { DESKTOP_SOUND } else { "" };
         let description = format!(
-            "pipewiresrc target-object={serial} do-timestamp=true keepalive-time=1000 resend-last=true ! {encoder} ! {mux} name=mux ! filesink name=file {sound}"
+            "pipewiresrc name=src do-timestamp=true keepalive-time=1000 resend-last=true ! {encoder} ! {mux} name=mux ! filesink name=file {sound}"
         );
         let pipeline = gst::parse::launch_full(&description, None, gst::ParseFlags::FATAL_ERRORS)?
             .downcast::<gst::Bin>()
             .expect("a launched pipeline is a bin");
+        pipeline
+            .by_name("src")
+            .expect("the pipeline names its pipewire source")
+            .set_property("target-object", serial);
         pipeline
             .by_name("file")
             .expect("the pipeline names its file sink")

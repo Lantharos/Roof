@@ -1,5 +1,5 @@
 import { dial, lunarPhase, moonGlyph } from "../../../../../../app/time.ts";
-import { createMemo, tw } from "@lantharos/adler";
+import { createEffect, createMemo, forgetImage, onCleanup, tw } from "@lantharos/adler";
 import { formats, t } from "../../../../../../app/i18n/index.ts";
 import { palette } from "../../../../../../app/palette.ts";
 import { profiles } from "../../panels/quick/state.ts";
@@ -38,10 +38,22 @@ export function Clock({ current }: Widget) {
   const zones = cities(options?.cities || defaultZones);
   const large = size === "large";
   if (builtin === "world") return <World now={now} zones={zones.slice(0, size === "small" || size === "wide" ? 4 : 6)} />;
+  const dialSvg = builtin === "analog" ? createMemo(() => dial(now(), seconds())) : undefined;
+  if (dialSvg) {
+    let previous: string | undefined;
+    createEffect(() => {
+      const next = dialSvg();
+      if (previous && previous !== next) forgetImage(previous);
+      previous = next;
+    });
+    onCleanup(() => {
+      if (previous) forgetImage(previous);
+    });
+  }
   return <view class="flex-col w-full items-center justify-center gap-4">
     <view style={size === "wide" ? tw("flex items-center gap-4") : tw("flex-col items-center gap-1")}>
-      {builtin === "analog"
-        ? <image style={{ width: large ? 224 : 132, height: large ? 224 : 132 }} fit="contain" tint={palette.ink} src={() => dial(now(), seconds())} />
+      {dialSvg
+        ? <image style={{ width: large ? 224 : 132, height: large ? 224 : 132 }} fit="contain" tint={palette.ink} src={dialSvg} />
         : <view style={{ fontSize: large ? 64 : size === "wide" ? 44 : 32, fontWeight: 600, tabular: true }}>{() => time(now())}</view>}
       {(builtin !== "analog" || size !== "small") && <view class="text-[13px] text-quiet">{() => date(now())}</view>}
     </view>
@@ -50,7 +62,7 @@ export function Clock({ current }: Widget) {
 }
 
 export function Moon() {
-  const now = clock();
+  const now = clock(() => false, 1_800_000);
   const period = 29.530588853;
   const phase = createMemo(() => lunarPhase(now()));
   const lit = () => Math.round(50 - 50 * Math.cos(2 * Math.PI * phase()));

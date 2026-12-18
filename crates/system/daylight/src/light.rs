@@ -46,6 +46,19 @@ impl NightLight {
         self.zone.as_ref().and_then(|(_, coordinates)| *coordinates)
     }
 
+    pub(crate) fn next_wake(
+        &self,
+        config: &Config,
+        now: &glib::DateTime,
+    ) -> Option<std::time::Duration> {
+        if !config.enabled {
+            return None;
+        }
+        let window = self.window(config);
+        let hour = luft_daylight::hours(now);
+        Some(schedule::next_wake(hour, &window))
+    }
+
     fn window(&self, config: &Config) -> Window {
         match self.sun() {
             Some(sun) if config.automatic => Window {

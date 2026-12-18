@@ -7,10 +7,18 @@ pub struct Timers {
     deadlines: HashMap<u64, Instant>,
 }
 
+const MAX_TIMER_SECS: f64 = 30.0 * 86_400.0;
+
 impl Timers {
     pub fn add(&mut self, id: u64, milliseconds: f64) {
         self.cancel(id);
-        let at = Instant::now() + Duration::from_secs_f64(milliseconds.max(0.0) / 1000.0);
+        let seconds = if milliseconds.is_finite() {
+            (milliseconds / 1000.0).clamp(0.0, MAX_TIMER_SECS)
+        } else {
+            0.0
+        };
+        let duration = Duration::try_from_secs_f64(seconds).unwrap_or(Duration::ZERO);
+        let at = Instant::now() + duration;
         self.pending.insert((at, id));
         self.deadlines.insert(id, at);
     }

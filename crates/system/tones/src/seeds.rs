@@ -1,3 +1,5 @@
+use std::sync::LazyLock;
+
 use crate::color::{Rgb, Tonal, WHITE, from_oklch, hue_distance, hue_of, lab_from_oklch, to_oklch};
 
 const ACCENT_TONE: f64 = 0.72;
@@ -54,13 +56,16 @@ pub fn seed_from_color(color: Rgb) -> Tonal {
     }
 }
 
+static NAMED_ACCENT_HUES: LazyLock<[(&'static str, f64); 8]> =
+    LazyLock::new(|| NAMED_ACCENTS.map(|(name, color)| (name, to_oklch(color)[2])));
+
 pub fn named_accent(Tonal { hue, chroma }: Tonal) -> &'static str {
     if chroma < CHROMA_FLOOR / 2.0 {
         return "slate";
     }
-    NAMED_ACCENTS
+    NAMED_ACCENT_HUES
         .iter()
-        .map(|(name, color)| (name, hue_distance(hue, to_oklch(*color)[2])))
+        .map(|(name, accent_hue)| (*name, hue_distance(hue, *accent_hue)))
         .fold(("blue", f64::MAX), |best, (name, distance)| {
             if distance < best.1 {
                 (name, distance)
@@ -72,9 +77,14 @@ pub fn named_accent(Tonal { hue, chroma }: Tonal) -> &'static str {
 }
 
 pub fn wallpaper_seeds(samples: &[Rgb]) -> Vec<Tonal> {
-    let main = seed_from_samples(samples);
+    let oklch: Vec<[f64; 3]> = samples.iter().map(|rgb| to_oklch(*rgb)).collect();
+    let main = seed_from_oklch(&oklch);
     let mut seeds = if is_neutral(main) { vec![] } else { vec![main] };
-    for seed in seeds_of(&evenly(samples), WALLPAPER_COLORS) {
+    let even: Vec<Sample> = oklch
+        .iter()
+        .map(|&color| Sample { color, weight: 1.0 })
+        .collect();
+    for seed in seeds_of(&even, WALLPAPER_COLORS) {
         if seeds.len() < WALLPAPER_COLORS
             && seeds
                 .iter()
@@ -86,33 +96,29 @@ pub fn wallpaper_seeds(samples: &[Rgb]) -> Vec<Tonal> {
     seeds
 }
 
-fn seed_from_samples(samples: &[Rgb]) -> Tonal {
-    let rows = (samples.len() as f64).sqrt().round().max(1.0);
-    let columns = (samples.len() as f64 / rows).round().max(1.0) as usize;
-    let weighted: Vec<Sample> = samples
+fn seed_from_oklch(oklch: &[[f64; 3]]) -> Tonal {
+    let rows = (oklch.len() as f64).sqrt().round().max(1.0);
+    let columns = (oklch.len() as f64 / rows).round().max(1.0) as usize;
+    let weighted: Vec<Sample> = oklch
         .iter()
         .enumerate()
-        .map(|(index, rgb)| Sample {
-            color: to_oklch(*rgb),
+        .map(|(index, &color)| Sample {
+            color,
             weight: toward_taskbar((index / columns) as f64, rows),
         })
         .collect();
     seeds_of(&weighted, 1).first().copied().unwrap_or(NEUTRAL)
 }
 
+#[cfg(test)]
+fn seed_from_samples(samples: &[Rgb]) -> Tonal {
+    let oklch: Vec<[f64; 3]> = samples.iter().map(|rgb| to_oklch(*rgb)).collect();
+    seed_from_oklch(&oklch)
+}
+
 fn toward_taskbar(row: f64, rows: f64) -> f64 {
     let depth = (row + 0.5) / rows;
     ((depth - IGNORED_TOP) / (1.0 - IGNORED_TOP)).max(0.0)
-}
-
-fn evenly(samples: &[Rgb]) -> Vec<Sample> {
-    samples
-        .iter()
-        .map(|rgb| Sample {
-            color: to_oklch(*rgb),
-            weight: 1.0,
-        })
-        .collect()
 }
 
 fn total_weight(samples: &[Sample]) -> f64 {

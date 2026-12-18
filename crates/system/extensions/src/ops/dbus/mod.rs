@@ -128,7 +128,10 @@ async fn send(connection: &Connection, call: Call) -> Result<String, String> {
     };
     let timeout = call
         .timeout
-        .map_or(DEFAULT_TIMEOUT, Duration::from_secs_f64);
+        .and_then(|seconds| Duration::try_from_secs_f64(seconds).ok())
+        .filter(|duration| !duration.is_zero())
+        .map(|duration| duration.min(Duration::from_secs(300)))
+        .unwrap_or(DEFAULT_TIMEOUT);
     let answered = async {
         if call.interactive || call.no_auto_start {
             let mut flags = MethodFlags::empty();

@@ -45,6 +45,8 @@ pub(super) async fn follow(
         MessageStream::for_match_rule(owners, &connection, None).await?,
         MessageStream::for_match_rule(changes, &connection, None).await?,
     );
+    let mut last_players = String::new();
+    let mut last_media = String::new();
     loop {
         let players = available(&connection).await;
         let player = players
@@ -53,7 +55,11 @@ pub(super) async fn follow(
             .or(players.last())
             .unwrap_or(&Value::Null)
             .to_string();
-        notifier.publish("players", Value::Array(players).to_string());
+        let players_json = Value::Array(players).to_string();
+        if players_json != last_players {
+            last_players.clone_from(&players_json);
+            notifier.publish("players", players_json);
+        }
         let changed = {
             let mut media = shown.media.lock().expect("never poisoned");
             let changed = *media != player;
@@ -63,7 +69,10 @@ pub(super) async fn follow(
         if changed {
             let _ = shown.commands.send(Command::Changed);
         }
-        notifier.publish("media", player);
+        if player != last_media {
+            last_media.clone_from(&player);
+            notifier.publish("media", player);
+        }
         if messages.next().await.is_none() {
             return Ok(());
         }
@@ -135,7 +144,13 @@ async fn player(connection: &Connection, bus: &str) -> Option<Value> {
         "seek": flag(&player, "CanSeek"),
         "title": field("xesam:title"),
         "artists": artists.join(", "),
-        "cover": cover.strip_prefix("file://"),
+        "cover": if cover.starts_with("file://") {
+            glib::filename_from_uri(&cover)
+                .ok()
+                .and_then(|(path, host)| host.is_none().then(|| path.to_string_lossy().into_owned()))
+        } else {
+            None
+        },
         "app": text(&root, "DesktopEntry"),
         "identity": text(&root, "Identity"),
         "raisable": flag(&root, "CanRaise"),

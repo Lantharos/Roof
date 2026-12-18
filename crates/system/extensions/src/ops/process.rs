@@ -19,6 +19,12 @@ pub struct Spawn {
     env: HashMap<String, String>,
 }
 
+impl Spawn {
+    pub fn program(&self) -> Option<&str> {
+        self.argv.first().map(String::as_str)
+    }
+}
+
 struct Running {
     pid: Pid,
     input: Option<mpsc::SyncSender<String>>,

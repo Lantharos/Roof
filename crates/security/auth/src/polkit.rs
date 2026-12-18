@@ -6,7 +6,7 @@ use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 use rustix::process::{Pid, Signal, kill_process};
 
 use crate::exchange::{Exchange, Halt, Reply};
-use crate::secret::forget;
+use crate::secret::{Secret, forget};
 
 const HELPER: &str = "/usr/lib/polkit-1/polkit-agent-helper-1";
 const DEVELOPMENT_HELPER: &str = "ROOF_POLKIT_HELPER";
@@ -16,7 +16,7 @@ const PASSWORD: &str = "password";
 /// A conversation with polkit's helper, which runs the computer's `polkit-1`
 /// rules for one administrator and tells polkit when they confirm.
 pub struct PolkitHelper {
-    cookie: String,
+    cookie: Secret,
     running: Option<Running>,
     way: String,
     halt: Halt,
@@ -31,7 +31,7 @@ struct Running {
 impl PolkitHelper {
     pub fn new(cookie: String) -> Self {
         Self {
-            cookie,
+            cookie: Secret::new(cookie.into_bytes()),
             running: None,
             way: PASSWORD.into(),
             halt: Halt::default(),
@@ -126,7 +126,7 @@ impl Exchange for PolkitHelper {
         self.halt.reached(move || {
             let _ = kill_process(pid, Signal::TERM);
         })?;
-        let cookie = std::mem::take(&mut self.cookie);
+        let cookie = std::mem::replace(&mut self.cookie, Secret::new(Vec::new()));
         let written = self.write(cookie.as_bytes());
         self.cookie = cookie;
         written?;

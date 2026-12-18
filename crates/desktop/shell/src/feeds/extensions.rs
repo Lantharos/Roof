@@ -48,7 +48,10 @@ impl Feed for Extensions {
         self.inbox.drain()
     }
     fn receive(&mut self, topic: &str, json: &str) -> bool {
-        topic == TOPIC && self.events.try_send(json.to_owned()).is_ok()
+        if topic == TOPIC {
+            let _ = self.events.try_send(json.to_owned());
+        }
+        false
     }
 }
 
@@ -99,9 +102,7 @@ async fn serve(updates: outbox::Outbox, events: Receiver<String>) -> zbus::Resul
             }
             Event::Refresh => "{}".to_string(),
             Event::FromShell(message) => {
-                if serde_json::from_str::<serde_json::Value>(&message)
-                    .is_ok_and(|v| v.get("state").is_some())
-                {
+                if message.starts_with("{\"state\":") {
                     state = Some(message.clone());
                 }
                 message

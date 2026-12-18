@@ -10,6 +10,12 @@ use crate::Error;
 use crate::inbox::Message;
 use crate::ops::Ops;
 
+#[derive(Default)]
+pub(super) struct Callbacks {
+    pub(super) receive: Option<v8::Global<v8::Function>>,
+    pub(super) fire: Option<v8::Global<v8::Function>>,
+}
+
 pub struct Engine {
     isolate: v8::OwnedIsolate,
     context: v8::Global<v8::Context>,
@@ -22,16 +28,19 @@ impl Engine {
             v8::V8::initialize_platform(v8::new_default_platform(0, false).make_shared());
             v8::V8::initialize();
         });
-        let mut params = v8::CreateParams::default();
-        if ops.isolated() {
-            params = params
-                .heap_limits(0, 192 << 20)
-                .set_code_range_size_in_bytes(64 << 20);
-        }
+        let (heap_limit, code_limit) = if ops.isolated() {
+            (192 << 20, 64 << 20)
+        } else {
+            (512 << 20, 128 << 20)
+        };
+        let params = v8::CreateParams::default()
+            .heap_limits(0, heap_limit)
+            .set_code_range_size_in_bytes(code_limit);
         let mut isolate = v8::Isolate::new(params);
         isolate.set_microtasks_policy(v8::MicrotasksPolicy::Explicit);
         isolate.set_slot(ops);
         isolate.set_slot(Timers::default());
+        isolate.set_slot(Callbacks::default());
         let context = {
             v8::scope!(let scope, &mut isolate);
             let context = v8::Context::new(scope, Default::default());
@@ -41,6 +50,19 @@ impl Engine {
         };
         let mut engine = Self { isolate, context };
         engine.evaluate(runtime)?;
+        {
+            v8::scope!(let scope, &mut engine.isolate);
+            let context = v8::Local::new(scope, &engine.context);
+            let scope = &mut v8::ContextScope::new(scope, context);
+            natives::hide(scope, context);
+        }
+        let callbacks = engine
+            .isolate
+            .get_slot::<Callbacks>()
+            .expect("set at startup");
+        if callbacks.receive.is_none() || callbacks.fire.is_none() {
+            return Err("the runtime never registered its callbacks".into());
+        }
         Ok(engine)
     }
 
@@ -64,13 +86,16 @@ impl Engine {
         if due.is_empty() {
             return Ok(());
         }
-        self.call("fire", |scope| {
-            let ids: Vec<v8::Local<v8::Value>> = due
-                .iter()
-                .map(|&id| v8::Number::new(scope, id as f64).into())
-                .collect();
-            vec![v8::Array::new_with_elements(scope, &ids).into()]
-        })
+        self.call(
+            |callbacks| callbacks.fire.clone(),
+            |scope| {
+                let ids: Vec<v8::Local<v8::Value>> = due
+                    .iter()
+                    .map(|&id| v8::Number::new(scope, id as f64).into())
+                    .collect();
+                Ok(vec![v8::Array::new_with_elements(scope, &ids).into()])
+            },
+        )
     }
 
     pub fn receive(&mut self, message: Message) -> Result<(), Error> {
@@ -84,12 +109,15 @@ impl Engine {
             Message::Event(id, json) => ("event", id, json),
             Message::Service(id, json) => ("service", id, json),
         };
-        self.call("receive", |scope| {
-            let kind = v8::String::new(scope, kind).expect("short");
-            let id = v8::Number::new(scope, id as f64);
-            let json = v8::String::new(scope, &json).expect("messages are capped");
-            vec![kind.into(), id.into(), json.into()]
-        })
+        self.call(
+            |callbacks| callbacks.receive.clone(),
+            |scope| {
+                let kind = v8::String::new(scope, kind).ok_or("kind is too large")?;
+                let id = v8::Number::new(scope, id as f64);
+                let json = v8::String::new(scope, &json).ok_or("message is too large")?;
+                Ok(vec![kind.into(), id.into(), json.into()])
+            },
+        )
     }
 
     fn evaluate(&mut self, source: &str) -> Result<(), Error> {
@@ -108,21 +136,25 @@ impl Engine {
 
     fn call(
         &mut self,
-        name: &str,
-        arguments: impl for<'s> FnOnce(&mut v8::PinScope<'s, '_>) -> Vec<v8::Local<'s, v8::Value>>,
+        pick: impl FnOnce(&Callbacks) -> Option<v8::Global<v8::Function>>,
+        arguments: impl for<'s> FnOnce(
+            &mut v8::PinScope<'s, '_>,
+        ) -> Result<Vec<v8::Local<'s, v8::Value>>, Error>,
     ) -> Result<(), Error> {
+        let callback = pick(
+            self.isolate
+                .get_slot::<Callbacks>()
+                .expect("set at startup"),
+        )
+        .ok_or("the runtime never set up its side")?;
         v8::scope!(let scope, &mut self.isolate);
         let context = v8::Local::new(scope, &self.context);
         let scope = &mut v8::ContextScope::new(scope, context);
         v8::tc_scope!(let scope, scope);
-        let roof = natives::global(scope, context);
-        let key = v8::String::new(scope, name).expect("short");
-        let function = roof
-            .get(scope, key.into())
-            .and_then(|value| v8::Local::<v8::Function>::try_from(value).ok())
-            .ok_or("the runtime never set up its side")?;
-        let arguments = arguments(scope);
-        let called = function.call(scope, roof.into(), &arguments);
+        let function = v8::Local::new(scope, &callback);
+        let receiver = v8::undefined(scope).into();
+        let arguments = arguments(scope)?;
+        let called = function.call(scope, receiver, &arguments);
         scope.perform_microtask_checkpoint();
         match called {
             Some(_) if !scope.has_caught() => Ok(()),

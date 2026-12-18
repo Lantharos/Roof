@@ -45,8 +45,10 @@ impl Dialog {
 
     /// What the person did next, or nothing once the prompt is gone.
     pub(super) async fn hear(&mut self) -> Option<Value> {
-        while let Some(Ok(line)) = self.output.next().await {
-            if let Ok(said) = serde_json::from_str(&line) {
+        while let Some(Ok(mut line)) = self.output.next().await {
+            let parsed = serde_json::from_str(&line).ok();
+            crate::service::showing::forget(unsafe { line.as_bytes_mut() });
+            if let Some(said) = parsed {
                 return Some(said);
             }
         }

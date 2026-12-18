@@ -1,11 +1,31 @@
 use std::env;
-use std::io::{BufRead, Write};
-use std::os::fd::BorrowedFd;
+use std::io::Write;
+use std::os::fd::{AsFd, BorrowedFd};
 
 use adler::{Feed, Update};
 use serde_json::{Value, json};
 
 use crate::pick::Screenshot;
+
+pub(crate) fn read_line() -> Option<String> {
+    let stdin = std::io::stdin();
+    let mut bytes = Vec::new();
+    let mut byte = [0u8; 1];
+    loop {
+        match rustix::io::read(stdin.as_fd(), &mut byte) {
+            Ok(0) => break,
+            Ok(_) => {
+                bytes.push(byte[0]);
+                if byte[0] == b'\n' {
+                    break;
+                }
+            }
+            Err(rustix::io::Errno::INTR) => {}
+            Err(_) => return None,
+        }
+    }
+    (!bytes.is_empty()).then(|| String::from_utf8(bytes).ok())?
+}
 
 pub(crate) struct Prompt {
     kind: String,
@@ -14,6 +34,7 @@ pub(crate) struct Prompt {
     lists_windows: bool,
     screenshot: Option<Screenshot>,
     loupe: Option<String>,
+    cleanup: Option<Box<dyn FnOnce()>>,
 }
 
 impl Prompt {
@@ -21,6 +42,7 @@ impl Prompt {
         let mut args = env::args().skip(1);
         let mut screenshot = None;
         let mut companions = Vec::new();
+        let mut cleanup = None;
         let shown = match args.next()?.as_str() {
             "pick" => {
                 let path = args.next()?;
@@ -32,33 +54,26 @@ impl Prompt {
                 "appId": args.next().unwrap_or_default(),
                 "title": args.next().unwrap_or_default(),
             }),
-            "dialog" => serde_json::from_str(&args.next()?).ok()?,
+            "dialog" | "credentials" | "mount" => serde_json::from_str(&read_line()?).ok()?,
             "headset" => json!({ "kind": "headset", "choices": args.collect::<Vec<_>>() }),
             "review" => {
-                let mut first = String::new();
-                std::io::stdin().lock().read_line(&mut first).ok()?;
-                let mut review: Value = serde_json::from_str(&first).ok()?;
+                let mut review: Value = serde_json::from_str(&read_line()?).ok()?;
                 let pid = u32::try_from(review["pid"].as_u64()?).ok()?;
                 review["launchers"] = json!(crate::polkit::subject::parents(pid));
                 review
             }
-            "credentials" | "mount" => {
-                let mut first = String::new();
-                std::io::stdin().lock().read_line(&mut first).ok()?;
-                serde_json::from_str(&first).ok()?
-            }
             "keyring" => {
-                let mut first = String::new();
-                std::io::stdin().lock().read_line(&mut first).ok()?;
-                let mut shown: Value = serde_json::from_str::<Value>(&first).ok()?["show"].take();
+                let mut shown: Value =
+                    serde_json::from_str::<Value>(&read_line()?).ok()?["show"].take();
                 shown["shown"] = shown["kind"].take();
                 shown["kind"] = json!("keyring");
                 shown
             }
             "polkit" => {
-                let (shown, feeds) = crate::polkit::read()?;
-                companions = feeds;
-                shown
+                let polkit = crate::polkit::read()?;
+                companions = polkit.feeds;
+                cleanup = Some(polkit.stop);
+                polkit.shown
             }
             _ => return None,
         };
@@ -69,6 +84,7 @@ impl Prompt {
             shown: Some(shown.to_string()),
             screenshot,
             loupe: None,
+            cleanup,
         };
         Some((prompt, companions))
     }
@@ -112,9 +128,9 @@ impl Feed for Prompt {
             }
             ("pick", Some(screenshot)) => {
                 let picked = screenshot.pick(&asked()).unwrap_or(Value::Null);
-                answer(&picked.to_string())
+                self.answer(&picked.to_string())
             }
-            ("answer", _) => answer(json),
+            ("answer", _) => self.answer(json),
             ("say", _) => {
                 say(json);
                 false
@@ -124,13 +140,18 @@ impl Feed for Prompt {
     }
 }
 
+impl Prompt {
+    fn answer(&mut self, json: &str) -> ! {
+        if let Some(cleanup) = self.cleanup.take() {
+            cleanup();
+        }
+        say(json);
+        std::process::exit(0);
+    }
+}
+
 fn say(json: &str) {
     let mut stdout = std::io::stdout().lock();
     let _ = writeln!(stdout, "{json}");
     let _ = stdout.flush();
-}
-
-fn answer(json: &str) -> ! {
-    say(json);
-    std::process::exit(0);
 }

@@ -83,7 +83,13 @@ fn foreground(app: Part, mut parts: Vec<Part>) -> io::Result<()> {
 }
 
 fn next_stopped(parts: &[Part]) -> io::Result<Option<(usize, bool)>> {
-    let Some((pid, status)) = wait(WaitOptions::empty())? else {
+    let waited = loop {
+        match wait(WaitOptions::empty()) {
+            Err(rustix::io::Errno::INTR) => continue,
+            result => break result?,
+        }
+    };
+    let Some((pid, status)) = waited else {
         return Ok(None);
     };
     Ok(parts

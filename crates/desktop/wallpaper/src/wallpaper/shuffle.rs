@@ -50,17 +50,19 @@ impl Shuffle {
             return None;
         }
         let shuffled = snapshot.time(SHUFFLED);
-        if shuffled == Some(0) {
+        if shuffled == Some(0) && self.since == 0 {
             return Some(0);
         }
-        let every = i64::from(snapshot.unsigned(EVERY, EVERY_DEFAULT));
+        let every = i64::from(snapshot.unsigned(EVERY, EVERY_DEFAULT).max(1));
         Some(shuffled.unwrap_or(0).max(self.since) + every * 60)
     }
 
     pub(crate) fn pick(
-        &self,
+        &mut self,
         snapshot: &Snapshot,
     ) -> HashMap<&'static str, Option<Variant<'static>>> {
+        let now = now();
+        self.since = now;
         let current = Some(Mode::Light.live(snapshot))
             .filter(|live| !live.is_empty())
             .unwrap_or_else(|| Mode::Light.picture(snapshot));
@@ -68,11 +70,11 @@ impl Shuffle {
             .into_iter()
             .filter(|uri| *uri != current)
             .collect();
-        let mut changes = HashMap::from([(SHUFFLED, Some(Variant::from(now())))]);
+        let mut changes = HashMap::from([(SHUFFLED, Some(Variant::from(now)))]);
         if candidates.is_empty() {
             return changes;
         }
-        let index = RandomState::new().hash_one(now()) as usize % candidates.len();
+        let index = RandomState::new().hash_one(now) as usize % candidates.len();
         let uri = candidates[index].clone();
         let focus = pictures::focus(snapshot, &uri);
         let live = pictures::live(Path::new(&uri));

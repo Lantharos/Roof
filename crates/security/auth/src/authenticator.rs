@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 use serde_json::{Value, json};
 
 use crate::exchange::{Exchange, Halt, Reply};
-use crate::secret::forget;
+use crate::secret::{Secret, forget};
 
 const SOCKET: &str = "/run/kestrel/authenticate";
 const DEVELOPMENT_SOCKET: &str = "KESTREL_AUTHENTICATE_SOCK";
@@ -51,7 +51,7 @@ pub struct Authenticator {
     stream: Option<UnixStream>,
     open: bool,
     listening: bool,
-    held: Option<Vec<u8>>,
+    held: Option<Secret>,
     cut: Arc<AtomicBool>,
     halt: Halt,
 }
@@ -103,7 +103,9 @@ impl Authenticator {
             })?;
             self.stream = Some(stream);
             if self.mode.is_none() {
-                self.send(serde_json::to_vec(&json!({ "type": "cancel_session" }))?)?;
+                self.send(Secret::new(serde_json::to_vec(
+                    &json!({ "type": "cancel_session" }),
+                )?))?;
             }
         }
         Ok(())
@@ -114,17 +116,18 @@ impl Authenticator {
         self.mode.is_none()
     }
 
-    fn request(&mut self, payload: Vec<u8>) -> io::Result<Value> {
+    fn request(&mut self, payload: Secret) -> io::Result<Value> {
         self.connect()?;
         self.send(payload)
     }
 
-    fn send(&mut self, mut payload: Vec<u8>) -> io::Result<Value> {
+    fn send(&mut self, payload: Secret) -> io::Result<Value> {
         let stream = self.stream.as_mut().expect("sent while connected");
-        let mut frame = Vec::with_capacity(4 + payload.len());
-        frame.extend_from_slice(&(payload.len() as u32).to_ne_bytes());
-        frame.extend_from_slice(&payload);
-        forget(&mut payload);
+        let bytes = payload.as_bytes();
+        let mut frame = Vec::with_capacity(4 + bytes.len());
+        frame.extend_from_slice(&(bytes.len() as u32).to_ne_bytes());
+        frame.extend_from_slice(bytes);
+        drop(payload);
         let written = stream.write_all(&frame);
         forget(&mut frame);
         written?;
@@ -142,7 +145,7 @@ impl Authenticator {
     /// On the login screen nobody tells greetd's sign-in rules the way in
     /// advance, so they ask, and the way picked answers. While the reader
     /// listens they ask again every moment, and the first time says so.
-    fn converse(&mut self, mut payload: Vec<u8>) -> io::Result<Reply> {
+    fn converse(&mut self, mut payload: Secret) -> io::Result<Reply> {
         loop {
             let reply = self.exchange(payload)?;
             let Some((answer, listens)) = self.automatic(&reply) else {
@@ -176,7 +179,7 @@ impl Authenticator {
         }
     }
 
-    fn exchange(&mut self, payload: Vec<u8>) -> io::Result<Reply> {
+    fn exchange(&mut self, payload: Secret) -> io::Result<Reply> {
         let reply = self.request(payload);
         if reply.is_err() {
             self.stream = None;
@@ -225,7 +228,7 @@ impl Exchange for Authenticator {
         self.picked.pick(way.unwrap_or(PASSWORD));
         let mode = way.filter(|way| *way != PASSWORD).or(self.mode);
         let begin = json!({ "type": "create_session", "username": user, "mode": mode });
-        self.converse(serde_json::to_vec(&begin)?)
+        self.converse(Secret::new(serde_json::to_vec(&begin)?))
     }
 
     fn respond(&mut self, answer: Vec<u8>) -> io::Result<Reply> {
@@ -236,22 +239,24 @@ impl Exchange for Authenticator {
         if let Some(held) = self.held.take() {
             return self.converse(held);
         }
-        self.converse(serde_json::to_vec(
+        self.converse(Secret::new(serde_json::to_vec(
             &json!({ "type": "post_auth_message_response" }),
-        )?)
+        )?))
     }
 
     fn cancel(&mut self) -> io::Result<()> {
         self.held = None;
         if std::mem::take(&mut self.open) {
-            self.request(serde_json::to_vec(&json!({ "type": "cancel_session" }))?)?;
+            self.request(Secret::new(serde_json::to_vec(
+                &json!({ "type": "cancel_session" }),
+            )?))?;
         }
         Ok(())
     }
 
     fn start_session(&mut self, command: &[String], environment: &[String]) -> io::Result<()> {
         let start = json!({ "type": "start_session", "cmd": command, "env": environment });
-        match self.request(serde_json::to_vec(&start)?)?["type"].as_str() {
+        match self.request(Secret::new(serde_json::to_vec(&start)?))?["type"].as_str() {
             Some("success") => Ok(()),
             _ => Err(io::Error::other("the session didn't start")),
         }
@@ -262,12 +267,15 @@ impl Exchange for Authenticator {
     }
 }
 
-fn answered(mut answer: Vec<u8>) -> io::Result<Vec<u8>> {
+fn answered(mut answer: Vec<u8>) -> io::Result<Secret> {
     let mut message = Vec::with_capacity(answer.len() + 64);
     message.extend_from_slice(br#"{"type":"post_auth_message_response","response":"#);
     let written = serde_json::to_writer(&mut message, &String::from_utf8_lossy(&answer));
     forget(&mut answer);
-    written?;
+    if let Err(error) = written {
+        forget(&mut message);
+        return Err(error.into());
+    }
     message.push(b'}');
-    Ok(message)
+    Ok(Secret::new(message))
 }

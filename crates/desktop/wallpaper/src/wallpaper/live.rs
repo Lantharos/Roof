@@ -129,3 +129,14 @@ impl Player {
         Ok(())
     }
 }
+
+impl Drop for Player {
+    fn drop(&mut self) {
+        if let Some(running) = self.running.take() {
+            running.stop();
+        }
+        for running in self.stopping.drain(..) {
+            running.stop();
+        }
+    }
+}

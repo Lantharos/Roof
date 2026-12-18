@@ -1,4 +1,4 @@
-import { For, createMemo, createSignal, every, onCleanup, type Child, type Style } from "@lantharos/adler";
+import { For, createEffect, createMemo, createSignal, every, forgetImage, onCleanup, type Child, type Style } from "@lantharos/adler";
 import { Slider } from "../../panels/quick/slider.tsx";
 import { ProgressBar } from "../../panels/printing/bars.tsx";
 import { accent } from "../../../../../../app/accent.ts";
@@ -12,6 +12,20 @@ function ringImage(size: number, stroke: number, value: number) {
   const length = Math.PI * 2 * radius;
   const filled = Math.round(value * length);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}"><g transform="translate(${size/2} ${size/2}) rotate(-90)" fill="none" stroke="white" stroke-width="${stroke}"><circle r="${radius}" opacity=".2"/><circle r="${radius}" stroke-dasharray="${filled} ${length}"/></g></svg>`;
+}
+
+function RingImage(props: { size: () => number; stroke: () => number; value: () => number; tint: typeof palette.ink }) {
+  const src = createMemo(() => ringImage(props.size(), props.stroke(), props.value()));
+  let previous: string | undefined;
+  createEffect(() => {
+    const next = src();
+    if (previous && previous !== next) forgetImage(previous);
+    previous = next;
+  });
+  onCleanup(() => {
+    if (previous) forgetImage(previous);
+  });
+  return <image src={src} tint={props.tint} style={() => ({ position: "absolute", width: props.size(), height: props.size() })} />;
 }
 
 function Picture({ node }: { node: () => Node }) {
@@ -29,8 +43,7 @@ function Picture({ node }: { node: () => Node }) {
   const path = createMemo(() => node().path!);
   return <view class="relative flex items-center justify-center" style={dimensions}>
     <image src={path} style={image} fit="cover" />
-    {() => ring() && <image src={() => ringImage(size(), 2, node().progress ?? 0)} tint={palette.ink}
-      style={() => ({ position: "absolute", width: size(), height: size() })} />}
+    {() => ring() && <RingImage size={size} stroke={() => 2} value={() => node().progress ?? 0} tint={palette.ink} />}
   </view>;
 }
 
@@ -78,7 +91,7 @@ function part(context: Context, node: () => Node): Child {
     case "ring": {
       const size = () => node().size ?? 48;
       return <view class="relative flex items-center justify-center" style={() => ({ width: size(), height: size() })}>
-        <image src={() => ringImage(size(), node().thickness ?? 5, node().value ?? 0)} tint={accent.primary} style={() => ({ position: "absolute", width: size(), height: size() })} />
+        <RingImage size={size} stroke={() => node().thickness ?? 5} value={() => node().value ?? 0} tint={accent.primary} />
         {() => node().icon ? <Glyph name={node().icon!} /> : <view class="text-xs text-ink font-semibold">{() => node().text}</view>}
       </view>;
     }

@@ -1,4 +1,4 @@
-import { after, createEffect, createSignal, every, onCleanup, tw, type Style } from "@lantharos/adler";
+import { after, createEffect, createMemo, createSignal, every, onCleanup, tw, type Style } from "@lantharos/adler";
 
 import { palette } from "../../../../../../app/palette.ts";
 import { center } from "../../panels/center.tsx";
@@ -40,8 +40,14 @@ function ticking(step: () => number) {
   return now;
 }
 
+let sharedClock: (() => Date) | undefined;
+
 export function clockNow() {
-  return ticking(() => (desktop()?.taskbar.seconds ? SECOND : MINUTE));
+  if (!sharedClock) {
+    const step = createMemo(() => (desktop()?.taskbar.seconds ? SECOND : MINUTE));
+    sharedClock = ticking(step);
+  }
+  return sharedClock;
 }
 
 const twelveHour = () => desktop()?.twelveHour ?? false;

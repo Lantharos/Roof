@@ -49,8 +49,13 @@ impl Person {
     }
 
     fn from_entry(entry: &libc::passwd) -> Self {
-        let text =
-            |pointer: *const libc::c_char| unsafe { CStr::from_ptr(pointer) }.to_string_lossy();
+        let text = |pointer: *const libc::c_char| {
+            if pointer.is_null() {
+                std::borrow::Cow::Borrowed("")
+            } else {
+                unsafe { CStr::from_ptr(pointer) }.to_string_lossy()
+            }
+        };
         let user = text(entry.pw_name).into_owned();
         let name = text(entry.pw_gecos)
             .split(',')

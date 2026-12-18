@@ -162,7 +162,7 @@ impl Session {
         let details = json!({"kind":"administrator", "kiosk":self.kiosk});
         let answer = future::race(
             self.showing
-                .show("administrator", &["dialog", &details.to_string()], None),
+                .show("administrator", &["dialog"], Some(&details)),
             async {
                 self.shield.wait_for_lock().await;
                 self.showing.cancel("administrator");

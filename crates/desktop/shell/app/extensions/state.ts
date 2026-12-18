@@ -17,6 +17,11 @@ const players = feed<unknown[]>("players");
 export function followExtensions() {
   const wallpaperVisible = watchWallpaper();
   const canType = createMemo(() => toplevels().some(window => window.activated && !window.minimized));
+  const appList = createMemo(() => installed().map(({ id, name, icon }) => ({ id: id.replace(/\.desktop$/, ""), name, icon })));
+  const onBattery = createMemo(() => !!battery()?.present && !battery()?.charging);
+  const saving = createMemo(() => profiles()?.active === "power-saver");
+  const noticeList = createMemo(() => notices()?.filter(n => n.enabled && n.urgency !== 2).map(({ id, name }) => ({ id, name })) ?? []);
+  const privacyList = createMemo(() => privacy()?.map(item => item.uses).flat() ?? []);
   let previous = "";
   createEffect(() => {
     const settings = desktop();
@@ -30,7 +35,7 @@ export function followExtensions() {
       active: !locked(),
       wallpaperVisible: wallpaperVisible(),
       canType: canType(),
-      apps: installed().map(({ id, name, icon }) => ({ id: id.replace(/\.desktop$/, ""), name, icon })),
+      apps: appList(),
       players: players() ?? [],
       audio: audio(),
       dark: settings.dark,
@@ -39,10 +44,10 @@ export function followExtensions() {
       wallpaperAccent: look.wallpaperAccent,
       squareCorners: !settings.taskbar.roundedCorners,
       banners: settings.showBanners,
-      notices: notices()?.filter(n => n.enabled && n.urgency !== 2).map(({ id, name }) => ({ id, name })) ?? [],
-      privacy: privacy()?.map(item => item.uses).flat() ?? [],
-      saving: profiles()?.active === "power-saver",
-      onBattery: !!battery()?.present && !battery()?.charging,
+      notices: noticeList(),
+      privacy: privacyList(),
+      saving: saving(),
+      onBattery: onBattery(),
       screens: screens.map(screen => ({ ...screen, main: screen === primaryOutput(), work: workArea(screen) })),
       taskbar: surfaces(),
       panels: panels(),

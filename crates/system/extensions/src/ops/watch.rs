@@ -51,9 +51,15 @@ impl FileWatches {
     }
 
     pub fn unwatch(&mut self, id: u64) {
-        for watchers in self.watched.values_mut() {
+        self.watched.retain(|&wd, watchers| {
             watchers.retain(|&(watcher, _)| watcher != id);
-        }
+            if watchers.is_empty() {
+                let _ = inotify::remove_watch(&self.inotify, wd);
+                false
+            } else {
+                true
+            }
+        });
     }
 
     pub fn changed(&mut self) -> Vec<u64> {

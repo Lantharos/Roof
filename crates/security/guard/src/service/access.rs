@@ -67,13 +67,7 @@ impl Access {
         });
         let said = self
             .showing
-            .show_for(
-                &header,
-                connection,
-                &request,
-                &["dialog", &asked.to_string()],
-                None,
-            )
+            .show_for(&header, connection, &request, &["dialog"], Some(&asked))
             .await?;
         let allowed = said["allow"] == true;
         let picked = choices

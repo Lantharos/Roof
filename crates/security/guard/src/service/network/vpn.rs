@@ -32,11 +32,11 @@ fn plugin(service: &str) -> Option<String> {
             return None;
         }
         let path = config.string("GNOME", "auth-dialog").ok()?;
-        let file = std::path::Path::new(path.as_str());
-        (file.starts_with("/usr")
+        let file = std::fs::canonicalize(path.as_str()).ok()?;
+        (file.starts_with("/usr/")
             && file.is_file()
-            && rustix::fs::access(file, rustix::fs::Access::EXEC_OK).is_ok())
-        .then(|| path.to_string())
+            && rustix::fs::access(&file, rustix::fs::Access::EXEC_OK).is_ok())
+        .then(|| file.to_string_lossy().into_owned())
     })
 }
 
@@ -86,25 +86,30 @@ impl Vpn<'_> {
                 .kill_on_drop(true)
                 .spawn()
                 .map_err(|_| unavailable())?;
-            child
+            let written = child
                 .stdin
                 .take()
                 .unwrap()
                 .write_all(input.as_bytes())
-                .await
-                .map_err(|_| unavailable())?;
-            let output = child.output().await.map_err(|_| unavailable())?;
+                .await;
+            crate::service::showing::forget(unsafe { input.as_bytes_mut() });
+            written.map_err(|_| unavailable())?;
+            let mut output = child.output().await.map_err(|_| unavailable())?;
             if !output.status.success() {
+                crate::service::showing::forget(&mut output.stdout);
                 return Err(unavailable());
             }
             if output.stdout.is_empty() {
                 return Ok(answers);
             }
             let config = KeyFile::new();
-            let text = std::str::from_utf8(&output.stdout).map_err(|_| unavailable())?;
-            config
-                .load_from_data(text, KeyFileFlags::NONE)
-                .map_err(|_| unavailable())?;
+            let loaded = std::str::from_utf8(&output.stdout)
+                .ok()
+                .and_then(|text| config.load_from_data(text, KeyFileFlags::NONE).ok());
+            crate::service::showing::forget(&mut output.stdout);
+            if loaded.is_none() {
+                return Err(unavailable());
+            }
             const UI: &str = "VPN Plugin UI";
             if config.integer(UI, "Version") != Ok(2) {
                 return Err(unavailable());

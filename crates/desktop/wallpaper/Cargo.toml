@@ -26,7 +26,6 @@ png.workspace = true
 settings.workspace = true
 tones.workspace = true
 rustix.workspace = true
-serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 zbus.workspace = true
 zgvariant.workspace = true

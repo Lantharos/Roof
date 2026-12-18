@@ -1,11 +1,12 @@
 use std::collections::HashMap;
-use std::fs;
 use std::io::Read;
 use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 
 use kestrel_protocols::shortcuts::client::kestrel_shortcut_inhibit_request_v1::KestrelShortcutInhibitRequestV1;
+use luft_identity::caller::{self, Caller};
+use luft_identity::program;
 use rustix::process::{Pid, PidfdFlags, pidfd_open};
 use zbus::OwnedVariant;
 use zbus::proxy;
@@ -18,7 +19,6 @@ const SHORTCUTS_INHIBITOR: &str = "shortcuts-inhibitor";
 const GRANTED: &str = "GRANTED";
 const DENIED: &str = "DENIED";
 const OWN_APPS: &str = "com.lantharos.";
-const SYSTEM_PROGRAMS: &str = "/usr/";
 
 #[proxy(
     interface = "org.freedesktop.impl.portal.PermissionStore",
@@ -58,9 +58,17 @@ pub(crate) struct Prompts {
 }
 
 fn own_app(asked: &Asked) -> bool {
-    asked.app_id.starts_with(OWN_APPS)
-        && fs::read_link(format!("/proc/{}/exe", asked.pid))
-            .is_ok_and(|program| program.starts_with(SYSTEM_PROGRAMS))
+    if !asked.app_id.starts_with(OWN_APPS) {
+        return false;
+    }
+    let Some(pid) = Pid::from_raw(asked.pid as i32) else {
+        return false;
+    };
+    let Ok(fd) = pidfd_open(pid, PidfdFlags::empty()) else {
+        return false;
+    };
+    matches!(caller::sandboxed(fd.as_fd()), Caller::You)
+        && program::of_process(fd.as_fd()).is_some()
 }
 
 fn answer(request: &KestrelShortcutInhibitRequestV1, allow: bool) {

@@ -41,7 +41,7 @@ impl Printing {
             .name("roof-printing".into())
             .spawn(move || {
                 if let Err(error) = zbus::block_on(serve(publisher, received)) {
-                    eprintln!("roof-taskbar: printing stopped: {error}");
+                    eprintln!("shell: printing stopped: {error}");
                 }
             })?;
         Ok(Self {

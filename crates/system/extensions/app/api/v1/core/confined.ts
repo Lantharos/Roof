@@ -23,7 +23,9 @@ export function realPath(path: string): string {
       continue;
     }
     if (++links > MAX_LINKS) throw new Error(`${path} goes through too many links`);
-    pending.unshift(...normalized(sync<string>('link', next), resolved));
+    const target = sync<string | null>('link', next);
+    if (target === null) throw new Error(`${path} cannot be resolved`);
+    pending.unshift(...normalized(target, resolved));
     resolved = '/';
   }
   return resolved;

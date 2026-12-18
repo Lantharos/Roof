@@ -69,6 +69,8 @@ export function QuickSettings(props: { place: PanelPlace }) {
     saveOrder([...ids, ...absent]);
   };
   const toggleMenu = (id: string) => setExpanded(expanded() === id ? null : id);
+  const hasOutputs = createMemo(() => audio()?.outputs.length !== 0);
+  const hasInputs = createMemo(() => (audio()?.inputs.length ?? 0) > 0);
   return (
     <PanelFrame surface="quick-settings" panel={quick} place={props.place} style={frame}>
       <view
@@ -87,8 +89,8 @@ export function QuickSettings(props: { place: PanelPlace }) {
               tileMenu={tileEntries}
             />
             <view class="flex-col gap-0.5">
-              {() => audio()?.outputs.length !== 0 && <VolumeSlider input={false} open={() => expanded() === "output"} toggle={() => toggleMenu("output")} />}
-              {() => (audio()?.inputs.length ?? 0) > 0 && <VolumeSlider input open={() => expanded() === "input"} toggle={() => toggleMenu("input")} />}
+              {() => hasOutputs() && <VolumeSlider input={false} open={() => expanded() === "output"} toggle={() => toggleMenu("output")} />}
+              {() => hasInputs() && <VolumeSlider input open={() => expanded() === "input"} toggle={() => toggleMenu("input")} />}
               <BrightnessSlider open={() => expanded() === "brightness"} toggle={() => toggleMenu("brightness")} />
             </view>
           </view>

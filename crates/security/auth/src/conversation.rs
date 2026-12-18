@@ -7,11 +7,12 @@ use adler::{Feed, Update};
 use serde_json::{Value, json};
 
 use crate::exchange::{Exchange, Halt, Reply, SessionStart};
+use crate::secret::Secret;
 use feeds::outbox::{self, Inbox, Outbox};
 
 enum Command {
     Begin { user: String, way: Option<String> },
-    Answer(Vec<u8>),
+    Answer(Secret),
     Cancel,
     Start(SessionStart),
 }
@@ -60,6 +61,16 @@ impl Conversation {
             halt,
         })
     }
+
+    pub fn halt(&self) -> Halt {
+        self.halt.clone()
+    }
+}
+
+impl Drop for Conversation {
+    fn drop(&mut self) {
+        self.halt.stop();
+    }
 }
 
 impl Feed for Conversation {
@@ -92,7 +103,7 @@ impl Feed for Conversation {
                 Command::Cancel
             }
             Some("answer") => match request["answer"].take() {
-                Value::String(answer) => Command::Answer(answer.into_bytes()),
+                Value::String(answer) => Command::Answer(Secret::new(answer.into_bytes())),
                 _ => return false,
             },
             Some("start") => match SessionStart::asked(&request) {
@@ -132,7 +143,7 @@ impl<E: Exchange> Talk<E> {
     fn handle(&mut self, command: Command) -> io::Result<()> {
         let mut reply = match command {
             Command::Begin { user, way } => self.exchange.begin(&user, way.as_deref())?,
-            Command::Answer(answer) => self.exchange.respond(answer)?,
+            Command::Answer(answer) => self.exchange.respond(answer.into_bytes())?,
             Command::Cancel => return self.exchange.cancel(),
             Command::Start(start) => {
                 start.on(&mut self.exchange)?;

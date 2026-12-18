@@ -330,6 +330,9 @@ impl Service {
         #[zbus(header)] header: Header<'_>,
         #[zbus(connection)] connection: &Connection,
     ) -> Result<(), PeekError> {
+        if !(-100..=100).contains(&dx) || !(-100..=100).contains(&dy) {
+            return Err(PeekError::InvalidArgs("scroll steps out of range".into()));
+        }
         let action = Action::Scroll { at: (x, y), dx, dy };
         self.control(window, action, header, connection).await
     }
@@ -354,6 +357,9 @@ impl Service {
         #[zbus(header)] header: Header<'_>,
         #[zbus(connection)] connection: &Connection,
     ) -> Result<(), PeekError> {
+        if hold > 10_000 {
+            return Err(PeekError::InvalidArgs("hold duration out of range".into()));
+        }
         let action = Action::Press {
             combo: parse_combo(&combo)?,
             hold: Duration::from_millis(u64::from(hold)),

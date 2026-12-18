@@ -107,13 +107,34 @@ pub(super) fn exists(id: &str) -> bool {
     entry_path(id).is_some_and(|path| shown(&path))
 }
 
-fn shown(path: &Path) -> bool {
-    let hidden = |key| {
-        listed(path, ENTRY, key)
-            .first()
-            .is_some_and(|value| value == "true")
+fn shown_in_category(path: &Path, category: Option<&str>) -> bool {
+    let Ok(text) = fs::read_to_string(path) else {
+        return false;
     };
-    !hidden("NoDisplay") && !hidden("Hidden")
+    let mut inside = false;
+    let mut matched_category = category.is_none();
+    for line in text.lines().map(str::trim) {
+        if line.starts_with('[') {
+            inside = line == ENTRY;
+        } else if inside && let Some((name, value)) = line.split_once('=') {
+            let value = value.trim();
+            match name.trim() {
+                "NoDisplay" | "Hidden" if value == "true" => return false,
+                "Categories" if !matched_category => {
+                    if let Some(wanted) = category {
+                        matched_category =
+                            value.split(';').map(str::trim).any(|item| item == wanted);
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    matched_category
+}
+
+fn shown(path: &Path) -> bool {
+    shown_in_category(path, None)
 }
 
 pub(super) fn first_in(category: &str) -> Option<String> {
@@ -124,12 +145,7 @@ pub(super) fn first_in(category: &str) -> Option<String> {
     found.sort_by(|a, b| a.0.cmp(&b.0));
     found
         .into_iter()
-        .find(|(_, path)| {
-            shown(path)
-                && listed(path, ENTRY, "Categories")
-                    .iter()
-                    .any(|listed| listed == category)
-        })
+        .find(|(_, path)| shown_in_category(path, Some(category)))
         .map(|(id, _)| id)
 }
 

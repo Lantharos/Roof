@@ -65,7 +65,7 @@ fn main() -> Result<(), Error> {
             memory
                 .get()
                 .await
-                .windows_changed(memory.signal_emitter())
+                .windows_invalidate(memory.signal_emitter())
                 .await
         });
         if let Err(error) = announced {

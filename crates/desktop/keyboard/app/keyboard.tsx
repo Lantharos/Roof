@@ -115,9 +115,10 @@ export function Keyboard(props: KeyboardProps) {
   const rows = () => {
     const current = shown();
     if (!current) return null;
-    const unit = () => unitFor(current);
+    const totalColumns = columns(current);
+    const unit = createMemo(() => unitFor(current));
     return current.rows.map((row) => (
-      <view class="flex-row" style={() => ({ width: columns(current) * unit() })}>
+      <view class="flex-row" style={() => ({ width: totalColumns * unit() })}>
         {visibleKeys(row, emojiOffered()).map((key) => (
           <Key
             model={key}

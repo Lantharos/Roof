@@ -363,7 +363,22 @@ impl Ops {
                     .watch(&self.outbox, id, parse(json)?)
             }
             "unwatch" => self.buses.as_mut().ok_or("no desktop bus")?.unwatch(id),
-            "spawn" => self.processes.spawn(&self.outbox, id, parse(json)?),
+            "spawn" => {
+                let spawn: process::Spawn = parse(json)?;
+                if self.isolated() {
+                    let allowed_dir = env::var_os("LUFT_EXTENSION_DIR")
+                        .ok_or_else(|| "extension folder not set".to_owned())?;
+                    let allowed_dir =
+                        std::fs::canonicalize(allowed_dir).map_err(|error| error.to_string())?;
+                    let program = spawn.program().ok_or_else(|| "nothing to run".to_owned())?;
+                    let resolved =
+                        std::fs::canonicalize(program).map_err(|error| error.to_string())?;
+                    if !resolved.starts_with(&allowed_dir) {
+                        return Err("helper must be inside the extension folder".into());
+                    }
+                }
+                self.processes.spawn(&self.outbox, id, spawn);
+            }
             "input" => self.processes.write(id, parse(json)?),
             "closeInput" => self.processes.close(id),
             "stop" => self.processes.stop(id),
@@ -411,7 +426,7 @@ impl Ops {
                         outbox.answer(id, written);
                     });
             }
-            "answer" => {
+            "answer" if self.buses.is_some() => {
                 let answered: Value = parse(json)?;
                 let result = match answered.get("error").and_then(Value::as_str) {
                     Some(error) => Err(error.to_owned()),

@@ -59,6 +59,25 @@ impl Store {
             stored.restored = false;
             return replaces;
         }
+        const MAX_PER_SENDER: usize = 50;
+        const MAX_TOTAL: usize = 200;
+        let sender_count = self
+            .entries
+            .values()
+            .filter(|stored| stored.entry.sender == entry.sender)
+            .count();
+        if sender_count >= MAX_PER_SENDER
+            && let Some(&oldest) = self
+                .entries
+                .iter()
+                .find(|(_, stored)| stored.entry.sender == entry.sender)
+                .map(|(id, _)| id)
+        {
+            self.entries.remove(&oldest);
+        }
+        while self.entries.len() >= MAX_TOTAL {
+            self.entries.pop_first();
+        }
         self.next += 1;
         let stored = Stored {
             entry,

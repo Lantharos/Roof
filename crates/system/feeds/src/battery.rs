@@ -37,6 +37,121 @@ impl Feed for BatteryFeed {
     }
 }
 
+#[derive(Default)]
+struct DisplayState {
+    present: bool,
+    percent: f64,
+    state: u32,
+    time_to_full: i64,
+    time_to_empty: i64,
+}
+
+impl DisplayState {
+    fn apply(&mut self, map: &mut HashMap<String, OwnedVariant>) {
+        if let Some(value) = map.remove("IsPresent").and_then(|v| bool::try_from(v).ok()) {
+            self.present = value;
+        }
+        if let Some(value) = map.remove("Percentage").and_then(|v| f64::try_from(v).ok()) {
+            self.percent = value;
+        }
+        if let Some(value) = map.remove("State").and_then(|v| u32::try_from(v).ok()) {
+            self.state = value;
+        }
+        if let Some(value) = map.remove("TimeToFull").and_then(|v| i64::try_from(v).ok()) {
+            self.time_to_full = value;
+        }
+        if let Some(value) = map
+            .remove("TimeToEmpty")
+            .and_then(|v| i64::try_from(v).ok())
+        {
+            self.time_to_empty = value;
+        }
+    }
+
+    fn json(&self, devices: &BTreeMap<String, AccessoryState>) -> serde_json::Value {
+        let seconds = if self.state == CHARGING {
+            self.time_to_full
+        } else {
+            self.time_to_empty
+        };
+        let peripherals: Vec<serde_json::Value> = devices
+            .iter()
+            .map(|(path, accessory)| accessory.json(path))
+            .collect();
+        json!({
+            "present": self.present,
+            "percent": self.percent.round(),
+            "charging": self.state == CHARGING || self.state == FULL,
+            "state": self.state,
+            "seconds": seconds,
+            "peripherals": peripherals,
+        })
+    }
+}
+
+struct AccessoryState {
+    name: String,
+    kind: u32,
+    percent: f64,
+    state: u32,
+}
+
+impl AccessoryState {
+    fn from_map(map: &mut HashMap<String, OwnedVariant>) -> Option<Self> {
+        if take::<bool>(map, "IsPresent")
+            && !take::<bool>(map, "PowerSupply")
+            && map.contains_key("Percentage")
+        {
+            Some(Self {
+                name: take::<String>(map, "Model"),
+                kind: take::<u32>(map, "Type"),
+                percent: take::<f64>(map, "Percentage"),
+                state: take::<u32>(map, "State"),
+            })
+        } else {
+            None
+        }
+    }
+
+    fn apply(&mut self, map: &mut HashMap<String, OwnedVariant>) -> bool {
+        if let Some(present) = map.remove("IsPresent").and_then(|v| bool::try_from(v).ok())
+            && !present
+        {
+            return false;
+        }
+        if let Some(supply) = map
+            .remove("PowerSupply")
+            .and_then(|v| bool::try_from(v).ok())
+            && supply
+        {
+            return false;
+        }
+        if let Some(name) = map.remove("Model").and_then(|v| String::try_from(v).ok()) {
+            self.name = name;
+        }
+        if let Some(kind) = map.remove("Type").and_then(|v| u32::try_from(v).ok()) {
+            self.kind = kind;
+        }
+        if let Some(percent) = map.remove("Percentage").and_then(|v| f64::try_from(v).ok()) {
+            self.percent = percent;
+        }
+        if let Some(state) = map.remove("State").and_then(|v| u32::try_from(v).ok()) {
+            self.state = state;
+        }
+        true
+    }
+
+    fn json(&self, path: &str) -> serde_json::Value {
+        json!({
+            "id": path,
+            "name": self.name,
+            "kind": self.kind,
+            "percent": self.percent.round(),
+            "state": self.state,
+        })
+    }
+}
+
 pub async fn watch(connection: Connection, notifier: Notifier) -> zbus::Result<()> {
     let rule = MatchRule::builder()
         .msg_type(Type::Signal)
@@ -45,7 +160,8 @@ pub async fn watch(connection: Connection, notifier: Notifier) -> zbus::Result<(
         .build()?;
     let mut stream = MessageStream::for_match_rule(rule, &connection, None).await?;
     let mut devices = BTreeMap::new();
-    let mut display = snapshot(&connection, DISPLAY).await;
+    let mut display = DisplayState::default();
+    display.apply(&mut properties(&connection, DISPLAY).await);
     if let Ok(list) = connection
         .call_method(
             Some(UPOWER),
@@ -60,8 +176,7 @@ pub async fn watch(connection: Connection, notifier: Notifier) -> zbus::Result<(
             read_accessory(&connection, path.as_str(), &mut devices).await;
         }
     }
-    display["peripherals"] = serde_json::Value::Array(devices.values().cloned().collect());
-    let mut previous = display.to_string();
+    let mut previous = display.json(&devices).to_string();
     notifier.publish("battery", previous.clone());
     while let Some(message) = stream.next().await {
         let message = message?;
@@ -79,13 +194,16 @@ pub async fn watch(connection: Connection, notifier: Notifier) -> zbus::Result<(
                 let Some(path) = header.path().map(|p| p.as_str()) else {
                     continue;
                 };
-                let (_, changed, invalidated) =
+                let (interface, mut changed, invalidated) =
                     message
                         .body()
                         .deserialize::<(String, HashMap<String, OwnedVariant>, Vec<String>)>()?;
-                if !changed.keys().chain(&invalidated).any(|key| {
+                if interface != DEVICE {
+                    continue;
+                }
+                let relevant = |key: &str| {
                     matches!(
-                        key.as_str(),
+                        key,
                         "IsPresent"
                             | "PowerSupply"
                             | "State"
@@ -95,19 +213,35 @@ pub async fn watch(connection: Connection, notifier: Notifier) -> zbus::Result<(
                             | "Type"
                             | "Model"
                     )
-                }) {
+                };
+                if !changed
+                    .keys()
+                    .chain(&invalidated)
+                    .any(|key| relevant(key.as_str()))
+                {
                     continue;
                 }
+                let needs_refresh = invalidated.iter().any(|key| relevant(key.as_str()));
                 if path == DISPLAY {
-                    display = snapshot(&connection, path).await;
+                    if needs_refresh {
+                        display = DisplayState::default();
+                        display.apply(&mut properties(&connection, path).await);
+                    } else {
+                        display.apply(&mut changed);
+                    }
                 } else if path.starts_with("/org/freedesktop/UPower/devices/") {
-                    read_accessory(&connection, path, &mut devices).await;
+                    if !needs_refresh && let Some(accessory) = devices.get_mut(path) {
+                        if !accessory.apply(&mut changed) {
+                            devices.remove(path);
+                        }
+                    } else {
+                        read_accessory(&connection, path, &mut devices).await;
+                    }
                 }
             }
             _ => continue,
         }
-        display["peripherals"] = serde_json::Value::Array(devices.values().cloned().collect());
-        let next = display.to_string();
+        let next = display.json(&devices).to_string();
         if next != previous {
             previous = next;
             notifier.publish("battery", previous.clone());
@@ -144,41 +278,12 @@ fn take<T: TryFrom<OwnedVariant> + Default>(
 async fn read_accessory(
     connection: &Connection,
     path: &str,
-    devices: &mut BTreeMap<String, serde_json::Value>,
+    devices: &mut BTreeMap<String, AccessoryState>,
 ) {
     let mut map = properties(connection, path).await;
-    if take::<bool>(&mut map, "IsPresent")
-        && !take::<bool>(&mut map, "PowerSupply")
-        && map.contains_key("Percentage")
-    {
-        devices.insert(
-            path.into(),
-            json!({
-                "id":path,
-                "name":take::<String>(&mut map,"Model"),
-                "kind":take::<u32>(&mut map,"Type"),
-                "percent":take::<f64>(&mut map,"Percentage").round(),
-                "state":take::<u32>(&mut map,"State"),
-            }),
-        );
+    if let Some(accessory) = AccessoryState::from_map(&mut map) {
+        devices.insert(path.into(), accessory);
     } else {
         devices.remove(path);
     }
-}
-
-async fn snapshot(connection: &Connection, path: &str) -> serde_json::Value {
-    let mut map = properties(connection, path).await;
-    let state = take::<u32>(&mut map, "State");
-    let seconds = if state == CHARGING {
-        take::<i64>(&mut map, "TimeToFull")
-    } else {
-        take::<i64>(&mut map, "TimeToEmpty")
-    };
-    json!({
-        "present":take::<bool>(&mut map, "IsPresent"),
-        "percent":take::<f64>(&mut map, "Percentage").round(),
-        "charging":state == CHARGING || state == FULL,
-        "state":state,
-        "seconds":seconds,
-    })
 }

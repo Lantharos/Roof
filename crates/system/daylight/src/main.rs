@@ -9,7 +9,7 @@ mod system;
 
 use std::collections::HashMap;
 use std::io::ErrorKind;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use settings::Watcher;
@@ -26,7 +26,7 @@ use service::{Service, Shown};
 
 type Error = Box<dyn std::error::Error + Send + Sync>;
 
-const CHECK_INTERVAL: Duration = Duration::from_secs(60);
+const MAX_WAIT: Duration = Duration::from_secs(3600);
 
 struct Daylight {
     settings: Watcher,
@@ -39,7 +39,6 @@ struct Daylight {
     system: Connection,
     messages: Messages,
     inbox: Inbox,
-    checked: Instant,
 }
 
 fn main() -> Result<(), Error> {
@@ -68,7 +67,6 @@ fn main() -> Result<(), Error> {
         system,
         messages,
         inbox,
-        checked: Instant::now(),
     };
     daylight.locate();
     daylight.update(false);
@@ -85,8 +83,10 @@ impl Daylight {
             PollFd::from_borrowed_fd(self.settings.fd(), PollFlags::IN),
             PollFd::from_borrowed_fd(self.inbox.fd(), PollFlags::IN),
         ];
-        let next_check = (self.checked + CHECK_INTERVAL).saturating_duration_since(Instant::now());
-        poll(&mut fds, Some(&Timespec::try_from(next_check)?))?;
+        let timeout = self
+            .next_wake()
+            .and_then(|delay| Timespec::try_from(delay.min(MAX_WAIT)).ok());
+        poll(&mut fds, timeout.as_ref())?;
         let [wayland_woke, settings, inbox] = fds.map(|fd| !fd.revents().is_empty());
         if wayland_woke {
             match wayland.read() {
@@ -116,11 +116,20 @@ impl Daylight {
                 }
             }
         }
-        if self.checked.elapsed() >= CHECK_INTERVAL {
-            self.checked = Instant::now();
-        }
         self.update(smooth);
         Ok(())
+    }
+
+    fn next_wake(&self) -> Option<Duration> {
+        let now = luft_daylight::now();
+        let light = self.light.next_wake(&self.config, &now);
+        let dark = self
+            .dark
+            .next_wake(&self.config, &now, self.light.daylight.as_ref());
+        match (light, dark) {
+            (Some(a), Some(b)) => Some(a.min(b)),
+            (a, b) => a.or(b),
+        }
     }
 
     fn reread_settings(&mut self) {

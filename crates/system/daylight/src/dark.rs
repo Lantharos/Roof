@@ -1,6 +1,9 @@
+use std::time::Duration;
+
 use luft_daylight::{Daylight, Plan, Schedule};
 
 use crate::config::Config;
+use crate::schedule;
 
 #[derive(Default)]
 pub(crate) struct DarkStyle {
@@ -10,6 +13,23 @@ pub(crate) struct DarkStyle {
 impl DarkStyle {
     pub(crate) fn restart(&mut self) {
         self.evaluated_at = None;
+    }
+
+    pub(crate) fn next_wake(
+        &self,
+        config: &Config,
+        now: &glib::DateTime,
+        daylight: Option<&Daylight>,
+    ) -> Option<Duration> {
+        let scheduled = Schedule::parse(&config.dark, config.dark_window())?;
+        let hour = luft_daylight::hours(now);
+        let targets = match (scheduled, daylight) {
+            (Schedule::Sunset { .. }, Some(Daylight::Sun(sun))) => [sun.sunrise, sun.sunset],
+            (Schedule::Sunset { unlocated }, None) => [unlocated.from, unlocated.to],
+            (Schedule::Custom(window), _) => [window.from, window.to],
+            _ => return Some(Duration::from_secs(3600)),
+        };
+        Some(schedule::duration_until(hour, &targets))
     }
 
     pub(crate) fn wanted(

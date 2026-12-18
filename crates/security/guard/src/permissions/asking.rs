@@ -26,9 +26,7 @@ impl Asking {
 
     pub(crate) async fn show(&self, asked: &Value) -> fdo::Result<Value> {
         let request = format!("permission-{}", self.serial.fetch_add(1, Ordering::Relaxed));
-        self.showing
-            .show(&request, &["dialog", &asked.to_string()], None)
-            .await
+        self.showing.show(&request, &["dialog"], Some(asked)).await
     }
 
     /// Shows a prompt until it's answered or `gone` happens first, in which
@@ -40,9 +38,7 @@ impl Asking {
     ) -> fdo::Result<Option<Value>> {
         let request = format!("permission-{}", self.serial.fetch_add(1, Ordering::Relaxed));
         let left = AtomicBool::new(false);
-        let asked = asked.to_string();
-        let args = ["dialog", asked.as_str()];
-        let shown = self.showing.show(&request, &args, None);
+        let shown = self.showing.show(&request, &["dialog"], Some(asked));
         let closed = async {
             gone.await;
             left.store(true, Ordering::Relaxed);

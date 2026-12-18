@@ -39,7 +39,7 @@ export function batterySvg(state: Battery): string {
   const charging = state.charging;
   const ink = tone(palette.ink).slice(0, 7);
   const fill = tone(charging ? CHARGING : state.percent <= LOW ? WARNING : palette.ink);
-  const level = Math.min(inner.width, Math.max(2, (inner.width * state.percent) / 100));
+  const level = Math.round(Math.min(inner.width, Math.max(2, (inner.width * state.percent) / 100)) * 2) / 2;
   const innerRadius = Math.max(radius - inset, 1);
   const cut = charging ? `<path d="${boltPath()}" fill="#000" stroke="#000" stroke-width="2" stroke-linejoin="round"/>` : "";
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${BATTERY_WIDTH}" height="${SIZE}" viewBox="0 0 ${BATTERY_WIDTH} ${SIZE}">

@@ -85,7 +85,7 @@ fn main() -> Result<(), Error> {
         let timeout = engine
             .next_deadline()
             .map(|deadline| deadline.saturating_duration_since(Instant::now()))
-            .map(|left| Timespec::try_from(left).expect("timers are near"));
+            .and_then(|left| Timespec::try_from(left).ok());
         let (woken, changed, jumped, visual) = {
             let ops = engine.ops();
             let mut fds = vec![
@@ -125,10 +125,9 @@ fn main() -> Result<(), Error> {
             let mut buf = [0u8; 65536];
             let socket = ops.graphics.as_ref().expect("polled");
             while let Ok(n) = socket.recv(&mut buf) {
-                messages.push(Message::Event(
-                    ops.visuals,
-                    String::from_utf8(buf[..n].to_vec())?,
-                ));
+                if let Ok(text) = String::from_utf8(buf[..n].to_vec()) {
+                    messages.push(Message::Event(ops.visuals, text));
+                }
             }
         }
         if woken {

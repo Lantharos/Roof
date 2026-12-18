@@ -58,10 +58,11 @@ export function Slider(props: SliderProps) {
     setDragged(clamped);
     props.set(clamped);
   };
+  const iconName = props.icon ? createMemo(props.icon) : undefined;
   return (
     <view class="flex grow items-center">
-      {props.icon && <view style={iconButton} onClick={props.toggle}>
-        {() => <Glyph name={props.icon!()} />}
+      {iconName && <view style={iconButton} onClick={props.toggle}>
+        {() => <Glyph name={iconName()} />}
       </view>}
       <view class="grow p-2">
         <view

@@ -75,33 +75,49 @@ async fn watch(changed: &mut impl FnMut(&Chosen)) -> Result<(), Box<dyn Error + 
         .await
         .inspect_err(|error| eprintln!("roof: no account language: {error}"))
         .ok();
+    enum Source {
+        Account,
+        Region,
+    }
+    let mut chosen = Chosen {
+        language: match &account {
+            Some(account) => account.language().await,
+            None => String::new(),
+        },
+        region: settings.get_ref().region(),
+    };
     let mut shown = None;
     loop {
-        let chosen = Chosen {
-            language: match &account {
-                Some(account) => account.language().await,
-                None => String::new(),
-            },
-            region: settings.get_ref().region(),
-        };
         if shown.as_ref() != Some(&chosen) {
             changed(&chosen);
-            shown = Some(chosen);
+            shown = Some(chosen.clone());
         }
         let account_changed = async {
             match &mut account {
                 Some(account) => {
                     if account.changes.next().await.is_none() {
-                        future::pending::<()>().await;
+                        future::pending::<Source>().await
+                    } else {
+                        Source::Account
                     }
                 }
-                None => future::pending::<()>().await,
+                None => future::pending::<Source>().await,
             }
         };
         let region_changed = async {
             let _ = settings.readable().await;
             settings.get_ref().drain();
+            Source::Region
         };
-        future::or(account_changed, region_changed).await;
+        match future::or(account_changed, region_changed).await {
+            Source::Account => {
+                if let Some(account) = &account {
+                    chosen.language = account.language().await;
+                }
+            }
+            Source::Region => {
+                chosen.region = settings.get_ref().region();
+            }
+        }
     }
 }

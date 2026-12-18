@@ -17,7 +17,7 @@ const SIDES = { bottom: "top", top: "bottom", left: "right", right: "left" } as 
 
 const frame = tw("flex-col p-2 rounded-[20px] glass bg-glass-deep");
 
-export function previewsFor(group: Group, slot: Slot): PreviewState {
+export function previewsFor(group: () => Group, slot: Slot): PreviewState {
   return previewState(group, slot, closePanels);
 }
 
@@ -35,14 +35,15 @@ function rowsOf<T>(items: T[], columns: number): T[][] {
   return Array.from({ length: Math.ceil(items.length / columns) }, (_, row) => items.slice(row * columns, (row + 1) * columns));
 }
 
-export function Previews(props: { group: Group; slot: Slot; state: PreviewState }) {
-  const { group, slot, state } = props;
-  const ids = group.windows.map((window) => window.id);
+export function Previews(props: { group: () => Group; slot: Slot; state: PreviewState }) {
+  const { slot, state } = props;
   createEffect(() => {
+    const ids = props.group().windows.map((window) => window.id);
     if (state.open() && previewed().some((id) => !ids.includes(id))) closePreviews();
   });
   return () => {
-    if (!state.open() || ids.length === 0) return null;
+    const group = props.group();
+    if (!state.open() || group.windows.length === 0) return null;
     const { width, columns, room } = sizes(group, slot);
     const gap = (slot.metrics.thickness - slot.metrics.button) / 2 + POPUP_GAP;
     return (

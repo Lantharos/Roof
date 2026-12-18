@@ -385,7 +385,6 @@ dependencies = [
  "futures-lite",
  "rustix 1.1.6",
  "serde_json",
- "status",
  "zbus 6.6.0",
 ]
 
@@ -961,7 +960,6 @@ dependencies = [
  "rustix 1.1.6",
  "serde_json",
  "settings",
- "status",
  "zbus 6.6.0",
 ]
 
@@ -2100,7 +2098,6 @@ dependencies = [
  "rustix 1.1.6",
  "serde",
  "serde_json",
- "settings",
  "wayland-client",
  "wayland-protocols-misc",
 ]
@@ -2564,6 +2561,7 @@ dependencies = [
  "i18n",
  "kestrel-protocols",
  "libc",
+ "luft-identity",
  "serde_json",
  "settings",
  "wayland-client",
@@ -3040,8 +3038,6 @@ dependencies = [
  "png",
  "rustix 1.1.6",
  "serde_json",
- "settings",
- "status",
  "zbus 6.6.0",
 ]
 
@@ -3697,6 +3693,7 @@ dependencies = [
  "futures-lite",
  "libc",
  "libpulse-binding",
+ "luft-identity",
  "serde_json",
  "zbus 6.6.0",
 ]
@@ -4330,7 +4327,6 @@ dependencies = [
  "png",
  "resvg",
  "rustix 1.1.6",
- "serde",
  "serde_json",
  "settings",
  "sha1",

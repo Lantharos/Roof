@@ -26,6 +26,7 @@ struct Drawn {
 
 pub(crate) struct Drawing {
     drawn: Option<Drawn>,
+    failed: Option<(PathBuf, Style, Vec<Target>)>,
     working: bool,
     sender: Sender<Done>,
     results: Receiver<Done>,
@@ -66,6 +67,7 @@ impl Drawing {
         let (sender, results) = channel();
         Ok(Self {
             drawn: None,
+            failed: None,
             working: false,
             sender,
             results,
@@ -93,6 +95,7 @@ impl Drawing {
             drawn.path == path && drawn.style == style && same_targets(&drawn.targets, &targets)
         });
         if current {
+            self.failed = None;
             let drawn = self.drawn.as_mut().expect("checked above");
             if drawn.focus != focus && style == Style::Zoom {
                 drawn.focus = focus;
@@ -104,7 +107,12 @@ impl Drawing {
             }
             return;
         }
-        if self.working {
+        if self.working
+            || self
+                .failed
+                .as_ref()
+                .is_some_and(|(p, s, t)| *p == path && *s == style && same_targets(t, &targets))
+        {
             return;
         }
         self.working = true;
@@ -134,6 +142,7 @@ impl Drawing {
                 Ok(look) => look,
                 Err(error) => {
                     eprintln!("wallpaper: couldn't open {}: {error}", job.path.display());
+                    self.failed = Some((job.path, job.style, job.targets));
                     continue;
                 }
             };
@@ -169,8 +178,10 @@ impl Drawing {
             };
             if let Err(error) = uploaded {
                 eprintln!("wallpaper: the wallpaper can't be shown: {error}");
+                self.failed = Some((drawn.path, drawn.style, drawn.targets));
                 continue;
             }
+            self.failed = None;
             for target in &drawn.targets {
                 let buffer = drawn
                     .shared

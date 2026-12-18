@@ -5,19 +5,26 @@ use std::path::PathBuf;
 const FILE: &str = "screencast-pipeline-blocklist";
 
 pub(crate) struct Blocklist {
-    file: PathBuf,
+    file: Option<PathBuf>,
     crashed: Vec<String>,
+}
+
+fn valid_display(display: &str) -> bool {
+    !display.is_empty() && display != "." && display != ".." && !display.contains(['/', '\0'])
 }
 
 impl Blocklist {
     pub(crate) fn load() -> Self {
-        let runtime = env::var_os("XDG_RUNTIME_DIR")
+        let file = env::var_os("XDG_RUNTIME_DIR")
+            .filter(|dir| !dir.is_empty())
             .map(PathBuf::from)
-            .unwrap_or_else(env::temp_dir);
-        let display = env::var("WAYLAND_DISPLAY").unwrap_or_default();
-        let file = runtime.join("kestrel").join(display).join(FILE);
-        let crashed = fs::read_to_string(&file)
-            .ok()
+            .and_then(|runtime| {
+                let display = env::var("WAYLAND_DISPLAY").ok()?;
+                valid_display(&display).then(|| runtime.join("kestrel").join(display).join(FILE))
+            });
+        let crashed = file
+            .as_ref()
+            .and_then(|path| fs::read_to_string(path).ok())
             .and_then(|text| serde_json::from_str(&text).ok())
             .unwrap_or_default();
         Self { file, crashed }
@@ -38,15 +45,18 @@ impl Blocklist {
     }
 
     fn write(&self, list: &[String]) {
+        let Some(file) = &self.file else {
+            return;
+        };
         if list.is_empty() {
-            let _ = fs::remove_file(&self.file);
+            let _ = fs::remove_file(file);
             return;
         }
-        if let Some(folder) = self.file.parent() {
+        if let Some(folder) = file.parent() {
             let _ = fs::create_dir_all(folder);
         }
         let _ = fs::write(
-            &self.file,
+            file,
             serde_json::to_string(list).expect("strings serialize"),
         );
     }

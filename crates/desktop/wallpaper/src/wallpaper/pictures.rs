@@ -81,6 +81,14 @@ pub(crate) enum Look {
 }
 
 pub(crate) fn prepare(job: &Job) -> Result<Look, Error> {
+    if job.style == Style::Hidden {
+        return Ok(Look::Composed(
+            job.targets
+                .iter()
+                .map(|target| (target.name, Pixels::black(target.physical)))
+                .collect(),
+        ));
+    }
     let displays: Vec<fit::Size> = job
         .targets
         .iter()
@@ -158,14 +166,19 @@ fn decode(path: &Path, displays: &[fit::Size]) -> Result<Pixels, Error> {
     let size = rgba.dimensions();
     let mut data = rgba.into_raw();
     for pixel in data.as_chunks_mut::<BYTES>().0 {
-        let alpha = u16::from(pixel[3]);
-        let over_black = |channel: u8| ((u16::from(channel) * alpha + 127) / 255) as u8;
-        *pixel = [
-            over_black(pixel[2]),
-            over_black(pixel[1]),
-            over_black(pixel[0]),
-            u8::MAX,
-        ];
+        let alpha = pixel[3];
+        if alpha == u8::MAX {
+            pixel.swap(0, 2);
+        } else {
+            let alpha = u16::from(alpha);
+            let over_black = |channel: u8| ((u16::from(channel) * alpha + 127) / 255) as u8;
+            *pixel = [
+                over_black(pixel[2]),
+                over_black(pixel[1]),
+                over_black(pixel[0]),
+                u8::MAX,
+            ];
+        }
     }
     Ok(Pixels { size, data })
 }

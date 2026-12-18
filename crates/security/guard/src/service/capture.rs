@@ -89,13 +89,7 @@ impl Capture {
         });
         let said = self
             .0
-            .show_for(
-                &header,
-                connection,
-                &request,
-                &["dialog", &asked.to_string()],
-                None,
-            )
+            .show_for(&header, connection, &request, &["dialog"], Some(&asked))
             .await?;
         Ok((chosen(&said), answered(&said)))
     }

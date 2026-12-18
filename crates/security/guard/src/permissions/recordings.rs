@@ -2,9 +2,9 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use kestrel_protocols::window_recordings::client::kestrel_window_recording_v1::KestrelWindowRecordingV1;
+use status::policy::Policy;
 use zbus::Connection;
 
-use super::policy::recording_allowed;
 use super::sharing::{self, Sharing, Stop, WINDOWS_RECORD, window_capture_grant};
 
 /// The windows apps record, as Kestrel reports them, kept in what is shared.
@@ -29,7 +29,7 @@ impl Recordings {
         recording: KestrelWindowRecordingV1,
         app: &str,
     ) {
-        if !recording_allowed() {
+        if !Policy::read().recording() {
             recording.stop();
             return;
         }

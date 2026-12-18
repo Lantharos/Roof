@@ -46,6 +46,7 @@ async fn subscribe() -> zbus::Result<(Connection, Changes)> {
     let connection = Connection::session().await?;
     let changed = MatchRule::builder()
         .msg_type(Type::Signal)
+        .sender(NAME)
         .path(PATH)
         .interface(PROPERTIES)
         .member("PropertiesChanged")

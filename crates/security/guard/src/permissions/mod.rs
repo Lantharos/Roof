@@ -4,7 +4,6 @@ mod drives;
 mod firewall;
 mod focus;
 mod location;
-mod policy;
 mod recordings;
 mod sharing;
 mod windows;

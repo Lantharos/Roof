@@ -9,7 +9,8 @@ use futures_lite::StreamExt;
 use luft_identity::permissions;
 use serde_json::json;
 use settings::Snapshot;
-use zbus::fdo::DBusProxy;
+use zbus::fdo::{self, DBusProxy};
+use zbus::message::Header;
 use zbus::{Connection, interface, proxy};
 
 use super::asking::Asking;
@@ -66,7 +67,14 @@ pub(crate) fn allowed_level() -> u32 {
     )
 }
 
+fn valid_desktop_id(app: &str) -> bool {
+    !app.is_empty() && app != "." && app != ".." && !app.contains(['/', '\0'])
+}
+
 fn desktop_file(app: &str) -> Option<PathBuf> {
+    if !valid_desktop_id(app) {
+        return None;
+    }
     let home = env::var_os("XDG_DATA_HOME")
         .map(PathBuf::from)
         .or_else(|| env::var_os("HOME").map(|home| Path::new(&home).join(".local/share")));
@@ -155,11 +163,24 @@ impl Agent {
 
 #[interface(name = "org.freedesktop.GeoClue2.Agent")]
 impl Agent {
-    async fn authorize_app(&self, desktop_id: String, req_accuracy_level: u32) -> (bool, u32) {
+    async fn authorize_app(
+        &self,
+        desktop_id: String,
+        req_accuracy_level: u32,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] connection: &Connection,
+    ) -> fdo::Result<(bool, u32)> {
+        let geoclue_uid = nix::unistd::User::from_name("geoclue")
+            .ok()
+            .flatten()
+            .map(|user| user.uid.as_raw())
+            .ok_or_else(|| fdo::Error::AccessDenied(GEOCLUE.into()))?;
+        crate::service::require_owner(GEOCLUE, geoclue_uid, &header, connection).await?;
         let Some(file) = desktop_file(&desktop_id) else {
-            return (false, 0);
+            return Ok((false, 0));
         };
-        let mut level = match self.saved(&desktop_id).await {
+        let saved = self.saved(&desktop_id).await;
+        let mut level = match saved {
             Some(level) => level,
             None => {
                 self.ask(&desktop_id, reason(&file), req_accuracy_level)
@@ -169,21 +190,23 @@ impl Agent {
         if level != 0 {
             level = level.min(allowed_level());
         }
-        let since = now().to_string();
-        let kept = permissions::set_values(
-            &self.session,
-            &permissions::Permission {
-                table: TABLE,
-                id: TABLE,
-            },
-            &desktop_id,
-            &[name_of(level), &since],
-        )
-        .await;
-        if let Err(error) = kept {
-            eprintln!("guard: the location answer for {desktop_id} wasn't kept: {error}");
+        if saved.is_none() {
+            let since = now().to_string();
+            let kept = permissions::set_values(
+                &self.session,
+                &permissions::Permission {
+                    table: TABLE,
+                    id: TABLE,
+                },
+                &desktop_id,
+                &[name_of(level), &since],
+            )
+            .await;
+            if let Err(error) = kept {
+                eprintln!("guard: the location answer for {desktop_id} wasn't kept: {error}");
+            }
         }
-        (level != 0, level)
+        Ok((level != 0, level))
     }
 
     #[zbus(property)]

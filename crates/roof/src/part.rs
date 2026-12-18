@@ -71,11 +71,18 @@ impl Part {
             "roof: {} stopped, so it's starting again",
             self.program.display()
         );
+        std::thread::sleep(Duration::from_millis(150 * self.crashes.len() as u64));
         let mut command = command(&self.program);
         if self.program.ends_with("roof-extensions") {
             command.env("ROOF_EXTENSIONS_RESTARTED", "1");
         }
         self.child = command.args(self.args).spawn()?;
         Ok(true)
+    }
+}
+
+impl Drop for Part {
+    fn drop(&mut self) {
+        self.stop();
     }
 }

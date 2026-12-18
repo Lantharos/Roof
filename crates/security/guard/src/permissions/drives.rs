@@ -58,6 +58,14 @@ pub(crate) struct DriveAccess {
     asked: Mutex<HashMap<String, Vec<Instant>>>,
 }
 
+struct Turn<'a>(&'a Mutex<bool>);
+
+impl Drop for Turn<'_> {
+    fn drop(&mut self) {
+        *self.0.lock().expect("never poisoned") = false;
+    }
+}
+
 impl DriveAccess {
     pub(crate) fn new(asking: Arc<Asking>, focus: Arc<Focus>, shield: Arc<Shield>) -> Self {
         Self {
@@ -80,8 +88,13 @@ impl DriveAccess {
         false
     }
 
-    fn take_turn(&self) -> bool {
-        !std::mem::replace(&mut *self.open.lock().expect("never poisoned"), true)
+    fn take_turn(&self) -> Option<Turn<'_>> {
+        let mut open = self.open.lock().expect("never poisoned");
+        if *open {
+            return None;
+        }
+        *open = true;
+        Some(Turn(&self.open))
     }
 
     async fn confirm(
@@ -101,7 +114,6 @@ impl DriveAccess {
         };
         let gone = future::or(left_bus(connection, sender), exited);
         let said = self.asking.show_until(&asked, gone).await;
-        *self.open.lock().expect("never poisoned") = false;
         match said.map_err(zbus::Error::from)? {
             Some(said) => Ok(said["allow"] == true),
             None => Err(Refusal::Closed(
@@ -190,9 +202,9 @@ impl DriveAccess {
         let Some(found) = mounted(&drive).await? else {
             return Err(Refusal::Unknown("That drive isn't mounted".into()));
         };
-        if !self.take_turn() {
+        let Some(_turn) = self.take_turn() else {
             return Err(busy());
-        }
+        };
         let sender = header.sender().map(ToString::to_string).unwrap_or_default();
         self.confirm(connection, &sender, &app, process, found)
             .await

@@ -1,4 +1,4 @@
-use crate::engine::Timers;
+use crate::engine::{Callbacks, Timers};
 use crate::ops::Ops;
 
 pub(super) fn install(scope: &mut v8::PinScope, context: v8::Local<v8::Context>) {
@@ -11,6 +11,7 @@ pub(super) fn install(scope: &mut v8::PinScope, context: v8::Local<v8::Context>)
         ("cancelTimer", v8::Function::new(scope, cancel_timer)),
         ("load", v8::Function::new(scope, load)),
         ("zoneChanged", v8::Function::new(scope, zone_changed)),
+        ("register", v8::Function::new(scope, register)),
     ];
     for (name, function) in natives {
         let name = v8::String::new(scope, name).expect("short");
@@ -24,20 +25,35 @@ pub(super) fn install(scope: &mut v8::PinScope, context: v8::Local<v8::Context>)
     context.global(scope).set(scope, key.into(), roof.into());
 }
 
-pub(super) fn global<'s>(
-    scope: &mut v8::PinScope<'s, '_>,
-    context: v8::Local<v8::Context>,
-) -> v8::Local<'s, v8::Object> {
+pub(super) fn hide(scope: &mut v8::PinScope, context: v8::Local<v8::Context>) {
     let key = v8::String::new(scope, "roof").expect("short");
-    context
-        .global(scope)
-        .get(scope, key.into())
-        .and_then(|value| value.to_object(scope))
-        .expect("installed at startup")
+    context.global(scope).delete(scope, key.into());
+}
+
+fn register(
+    scope: &mut v8::PinScope,
+    arguments: v8::FunctionCallbackArguments,
+    _: v8::ReturnValue,
+) {
+    let Ok(receive) = v8::Local::<v8::Function>::try_from(arguments.get(0)) else {
+        return throw(scope, "receive must be a function");
+    };
+    let Ok(fire) = v8::Local::<v8::Function>::try_from(arguments.get(1)) else {
+        return throw(scope, "fire must be a function");
+    };
+    let receive = v8::Global::new(scope, receive);
+    let fire = v8::Global::new(scope, fire);
+    let callbacks = scope.get_slot_mut::<Callbacks>().expect("set at startup");
+    if callbacks.receive.is_some() || callbacks.fire.is_some() {
+        return throw(scope, "callbacks already registered");
+    }
+    callbacks.receive = Some(receive);
+    callbacks.fire = Some(fire);
 }
 
 fn throw(scope: &mut v8::PinScope, message: &str) {
-    let message = v8::String::new(scope, message).expect("messages are short");
+    let message = v8::String::new(scope, message)
+        .unwrap_or_else(|| v8::String::new(scope, "runtime error").expect("short"));
     let error = v8::Exception::error(scope, message);
     scope.throw_exception(error);
 }
@@ -55,10 +71,10 @@ fn sync(
     let json = arguments.get(1).to_rust_string_lossy(scope);
     let ops = scope.get_slot_mut::<Ops>().expect("set at startup");
     match ops.sync(&op, &json) {
-        Ok(answer) => {
-            let answer = v8::String::new(scope, &answer).expect("answers fit");
-            result.set(answer.into());
-        }
+        Ok(answer) => match v8::String::new(scope, &answer) {
+            Some(answer) => result.set(answer.into()),
+            None => throw(scope, "answer is too large"),
+        },
         Err(error) => throw(scope, &error),
     }
 }

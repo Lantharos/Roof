@@ -1,7 +1,11 @@
 use std::collections::HashMap;
+use std::io;
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, ToSocketAddrs};
+use std::sync::Arc;
 use std::time::Duration;
 
 use i18n::t;
+use reqwest::dns::{Addrs, Name, Resolve, Resolving};
 use reqwest::header::{HeaderMap, HeaderName, HeaderValue, LOCATION};
 use reqwest::{Client, Method, Url, redirect};
 use serde::Deserialize;
@@ -31,6 +35,79 @@ struct Worker {
     client: Client,
 }
 
+struct SafeResolver;
+
+fn public_ipv4(ip: Ipv4Addr) -> bool {
+    let octets = ip.octets();
+    !(ip.is_private()
+        || ip.is_loopback()
+        || ip.is_link_local()
+        || ip.is_broadcast()
+        || ip.is_documentation()
+        || ip.is_unspecified()
+        || ip.is_multicast()
+        || (octets[0] == 100 && (octets[1] & 0b1100_0000) == 64)
+        || (octets[0] == 192 && octets[1] == 0 && octets[2] == 0)
+        || (octets[0] == 198 && (octets[1] == 18 || octets[1] == 19))
+        || octets[0] >= 240)
+}
+
+fn public_ipv6(ip: Ipv6Addr) -> bool {
+    if let Some(v4) = ip.to_ipv4_mapped() {
+        return public_ipv4(v4);
+    }
+    let segments = ip.segments();
+    !(ip.is_loopback()
+        || ip.is_unspecified()
+        || ip.is_multicast()
+        || (segments[0] & 0xfe00) == 0xfc00
+        || (segments[0] & 0xffc0) == 0xfe80
+        || (segments[0] == 0x2001 && segments[1] == 0x0db8))
+}
+
+fn allowed_ip(host: &str, ip: IpAddr) -> bool {
+    if matches!(host, "localhost" | "127.0.0.1" | "::1") {
+        return ip.is_loopback();
+    }
+    match ip {
+        IpAddr::V4(v4) => public_ipv4(v4),
+        IpAddr::V6(v6) => public_ipv6(v6),
+    }
+}
+
+impl Resolve for SafeResolver {
+    fn resolve(&self, name: Name) -> Resolving {
+        let host = name.as_str().to_owned();
+        Box::pin(async move {
+            let addrs: Vec<SocketAddr> = tokio::task::spawn_blocking(move || {
+                let resolved = (host.as_str(), 0).to_socket_addrs()?;
+                let mut filtered = Vec::new();
+                for addr in resolved {
+                    if !allowed_ip(&host, addr.ip()) {
+                        return Err(io::Error::new(
+                            io::ErrorKind::PermissionDenied,
+                            "address is not reachable",
+                        ));
+                    }
+                    filtered.push(addr);
+                }
+                if filtered.is_empty() {
+                    return Err(io::Error::new(
+                        io::ErrorKind::NotFound,
+                        "no addresses resolved",
+                    ));
+                }
+                Ok(filtered)
+            })
+            .await
+            .map_err(|error| Box::new(error) as Box<dyn std::error::Error + Send + Sync>)?
+            .map_err(|error| Box::new(error) as Box<dyn std::error::Error + Send + Sync>)?;
+            let iter: Addrs = Box::new(addrs.into_iter());
+            Ok(iter)
+        })
+    }
+}
+
 impl Worker {
     fn start() -> Result<Self, String> {
         let runtime = Builder::new_multi_thread()
@@ -42,6 +119,7 @@ impl Worker {
         let client = Client::builder()
             .user_agent("Luft")
             .redirect(redirect::Policy::none())
+            .dns_resolver(Arc::new(SafeResolver))
             .build()
             .map_err(|err| err.to_string())?;
         Ok(Self { runtime, client })

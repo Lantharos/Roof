@@ -22,7 +22,7 @@ function volumeIcon(sink: Sink | undefined, input: boolean): string {
 
 export function VolumeSlider(props: { input: boolean; open: () => boolean; toggle: () => void }) {
   const sink = () => current(props.input);
-  const hasMenu = () => ((props.input ? audio()?.inputs : audio()?.outputs) ?? []).length > 1;
+  const hasMenu = createMemo(() => ((props.input ? audio()?.inputs : audio()?.outputs) ?? []).length > 1);
   return (
     <view class="flex-col">
       {() => (

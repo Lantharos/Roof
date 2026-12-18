@@ -32,6 +32,7 @@ impl Notifications {
         };
         let rule = MatchRule::builder()
             .msg_type(Type::Signal)
+            .sender(NAME)
             .interface(NAME)
             .path(PATH)
             .build()?;

@@ -4,7 +4,6 @@ use std::path::PathBuf;
 use std::sync::LazyLock;
 
 use gvdb::read::{File, HashTable};
-use serde_json::json;
 use zvariant::Value;
 
 const DEFAULT_DATA_FOLDERS: &str = "/usr/local/share:/usr/share";
@@ -38,14 +37,6 @@ pub(crate) fn text(key: &str) -> Option<String> {
 
 pub(crate) fn pinned() -> Vec<String> {
     SCHEMAS.pinned.clone().unwrap_or_default()
-}
-
-pub fn theme_defaults() -> serde_json::Value {
-    json!({
-        "scheme": text(crate::COLOR_SCHEME),
-        "wallpaper": text(crate::PICTURE),
-        "wallpaper-dark": text(crate::PICTURE_DARK),
-    })
 }
 
 impl Defaults {
@@ -93,8 +84,12 @@ fn clock_format(default: String) -> String {
         .filter_map(env::var_os)
         .find(|value| !value.is_empty())
         .unwrap_or_default();
-    let name = CString::new(name.as_encoded_bytes()).unwrap();
-    let message = CString::new(format!("'{default}'")).unwrap();
+    let Ok(name) = CString::new(name.as_encoded_bytes()) else {
+        return default;
+    };
+    let Ok(message) = CString::new(format!("'{default}'")) else {
+        return default;
+    };
     unsafe {
         let locale = libc::newlocale(libc::LC_MESSAGES_MASK, name.as_ptr(), std::ptr::null_mut());
         if locale.is_null() {

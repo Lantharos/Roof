@@ -1,4 +1,4 @@
-import { symbol, tw, type Style } from "@lantharos/adler";
+import { createMemo, symbol, tw, type Style } from "@lantharos/adler";
 
 import { batterySvg, BATTERY_WIDTH } from "../../../../../../app/battery.ts";
 import { palette } from "../../../../../../app/palette.ts";
@@ -51,6 +51,8 @@ function Symbol(props: { name: () => string; size: number }) {
 }
 
 export function StatusIcons(props: { vertical: boolean; gap: number; size: number; battery: boolean }) {
+  const showBattery = createMemo(() => props.battery && !!battery()?.present);
+  const showPercent = createMemo(() => showBattery() && !!desktop()?.taskbar.batteryPercentage);
   return (
     <view style={{ direction: props.vertical ? "column" : "row", align: "center", gap: props.gap, groupPressed: { squeeze: true } }}>
       {() => airplane() && <Symbol name={() => "airplane-mode"} size={props.size} />}
@@ -58,12 +60,10 @@ export function StatusIcons(props: { vertical: boolean; gap: number; size: numbe
       <Symbol name={() => networkSymbol(network())} size={props.size} />
       {() => bluetooth() && <Symbol name={() => "bluetooth-active"} size={props.size} />}
       <Symbol name={() => soundSymbol(sound())} size={props.size} />
-      {() => props.battery && battery()?.present && desktop()?.taskbar.batteryPercentage &&
-        <view class="text-xs tabular-nums text-ink">{Math.round(battery()!.percent) + "%"}</view>}
-      {() => {
-        const state = battery();
-        return props.battery && state?.present && <image style={{ width: (BATTERY_WIDTH * props.size) / 16, height: props.size }} src={() => batterySvg(state)} fit="contain" />;
-      }}
+      {() => showPercent() &&
+        <view class="text-xs tabular-nums text-ink">{() => Math.round(battery()!.percent) + "%"}</view>}
+      {() => showBattery() &&
+        <image style={{ width: (BATTERY_WIDTH * props.size) / 16, height: props.size }} src={() => batterySvg(battery()!)} fit="contain" />}
     </view>
   );
 }

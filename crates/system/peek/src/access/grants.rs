@@ -29,6 +29,7 @@ pub(crate) struct WindowAccess {
     grants: Mutex<HashMap<String, Grant>>,
     asking: Mutex<HashMap<Key, Arc<OnceCell<bool>>>>,
     declined: Mutex<HashMap<Key, Task<()>>>,
+    prompting: async_lock::Mutex<()>,
 }
 
 fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -42,6 +43,7 @@ impl WindowAccess {
             grants: Mutex::default(),
             asking: Mutex::default(),
             declined: Mutex::default(),
+            prompting: async_lock::Mutex::new(()),
         })
     }
 
@@ -95,6 +97,10 @@ impl WindowAccess {
         level: Level,
         connection: &Connection,
     ) -> Answer<bool> {
+        let _turn = self.prompting.lock().await;
+        if self.held(caller, None).is_some_and(|held| held >= level) {
+            return Ok(true);
+        }
         let reply = prompt::ask(connection, level).await?;
         match reply {
             Reply::UntilQuit => self.grant(caller, level, connection).await,

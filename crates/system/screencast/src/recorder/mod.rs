@@ -94,6 +94,7 @@ struct Running {
     pipeline: gst::Element,
     bus: gst::Bus,
     file: PathBuf,
+    created: bool,
 }
 
 impl Drop for Running {
@@ -121,7 +122,9 @@ fn record(area: &Area, cursor: bool, stem: &Path, cancelled: &AtomicBool, outcom
     };
     if cancelled.load(Ordering::Relaxed) {
         blocklist.restore();
-        let _ = fs::remove_file(&running.file);
+        if running.created {
+            let _ = fs::remove_file(&running.file);
+        }
         let _ = outcomes
             .started
             .send_blocking(Err(Failure::recorder("Stopped before recording started")));
@@ -160,6 +163,7 @@ fn play(source: &Source, stem: &Path, blocklist: &Blocklist) -> Result<Running, 
             stem.file_name().unwrap_or_default().to_string_lossy(),
             candidate.extension
         ));
+        let created = !file.exists();
         let Ok(pipeline) = candidate.launch(&source.serial, &file.to_string_lossy()) else {
             continue;
         };
@@ -169,13 +173,17 @@ fn play(source: &Source, stem: &Path, blocklist: &Blocklist) -> Result<Running, 
             pipeline,
             bus,
             file,
+            created,
         };
         if running.pipeline.set_state(gst::State::Playing).is_ok() && reached_playing(&running) {
             return Ok(running);
         }
         let file = running.file.clone();
+        let created = running.created;
         drop(running);
-        let _ = fs::remove_file(file);
+        if created {
+            let _ = fs::remove_file(file);
+        }
     }
     Err(Failure::AllPipelinesFailed(
         "All pipelines failed to start".into(),

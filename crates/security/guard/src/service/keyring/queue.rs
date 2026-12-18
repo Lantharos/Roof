@@ -240,6 +240,9 @@ impl Prompts {
                 .as_ref()
                 .filter(|active| active.pending.is_none())
             {
+                if self.refused.len() >= 64 {
+                    self.refused.clear();
+                }
                 self.refused.insert(active.key.clone());
             }
             self.respond(DENIED, remember).await;

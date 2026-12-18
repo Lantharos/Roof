@@ -1,26 +1,46 @@
-import { createSignal, every, onCleanup, untrack } from "@lantharos/adler";
+import { createEffect, createMemo, createSignal, every, forgetImage, onCleanup, untrack } from "@lantharos/adler";
 import { t } from "../../../../../../app/i18n/index.ts";
 import { act } from "../../extensions/state.ts";
 import { Calendar } from "./calendar.tsx";
 import { Clock, Moon } from "./clocks.tsx";
 import { Data } from "./data.tsx";
-import { papers, type Widget } from "./model.ts";
+import { papers, widgetsActive, type Widget } from "./model.ts";
 
 function Photo({ current }: Widget) {
   const { control, options, builtin, kind } = current();
   const [index, set] = createSignal(0);
-  if (builtin === "stack" && kind === "widget") onCleanup(every(Number(options?.interval ?? 5) * 60_000, () => {
-    act(control, "sample");
-    set(i => i + 1);
-  }));
+  if (builtin === "stack" && kind === "widget") {
+    const minutes = Math.max(1, Number(options?.interval) || 5);
+    createEffect(() => {
+      if (!widgetsActive()) return;
+      onCleanup(every(minutes * 60_000, () => {
+        act(control, "sample");
+        set(i => i + 1);
+      }));
+    });
+  }
   const pictures = () => (current().data as string[] | undefined) ?? [];
+  const src = createMemo(() => {
+    const list = pictures();
+    return list.length ? list[index() % list.length]! : undefined;
+  });
+  let previous: string | undefined;
+  createEffect(() => {
+    const next = src();
+    if (previous && previous !== next) forgetImage(previous);
+    previous = next;
+  });
+  onCleanup(() => {
+    if (previous) forgetImage(previous);
+  });
+  const hasPhoto = createMemo(() => src() !== undefined);
   return <view class="w-full h-full items-center justify-center" onFiles={kind === "widget" ? {
     drop: uris => {
       if (uris[0]) act(control, "options", { ...options, source: uris[0] });
     },
   } : undefined}>
-    {() => pictures().length
-      ? <image class="w-full h-full" src={() => pictures()[index() % pictures().length]!} fit="cover" />
+    {() => hasPhoto()
+      ? <image class="w-full h-full" src={() => src()!} fit="cover" />
       : <view class="text-xs text-quiet">{t("widget-drop")}</view>}
   </view>;
 }

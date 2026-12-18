@@ -49,7 +49,8 @@ impl Activation {
             "Sandboxed apps can't ask for activation tokens",
         )
         .await?;
-        token_from_kestrel(pid)
+        blocking::unblock(move || token_from_kestrel(pid))
+            .await
             .map_err(|error| fdo::Error::Failed(error.to_string()))?
             .ok_or_else(|| {
                 fdo::Error::AccessDenied(
