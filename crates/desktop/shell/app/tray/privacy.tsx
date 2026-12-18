@@ -16,7 +16,7 @@ function seen(): boolean {
 export function Privacy() {
   return () =>
     (entries()?.length ?? 0) > 0 && (
-      <view style={() => (opened(privacy) ? openButton : button)} onClick={privacy.toggle} onHover={privacy.pointing}>
+      <view style={() => (opened(privacy) ? openButton : button)} onClick={privacy.toggle}>
         <view class="group-active:squeeze">
           <view style={() => ({ width: 8, height: 8, radius: 4, background: seen() ? SEEING : HEARING })} />
         </view>

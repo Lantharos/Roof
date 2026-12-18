@@ -15,41 +15,44 @@ import { Header } from "./header.tsx";
 import { listenToStartKeys } from "./keys.ts";
 import { List } from "./list.tsx";
 import {
-  closeStart,
   folder,
   query,
   resetStart,
   showingAll,
-  showStart,
-  startLeaving,
+  start,
   startShown,
 } from "./state.ts";
 
 const LIST_ROOM = 436;
 
-const shown = tw("w-[660px] h-[600px] flex-col gap-3.5 p-5 rounded-3xl glass bg-glass border border-ink/10 starting:opacity-0 starting:translate-y-14");
-const closing = tw("w-[660px] h-[600px] flex-col gap-3.5 p-5 rounded-3xl glass bg-glass border border-ink/10 opacity-0 translate-y-14");
-const header = tw("flex-col starting:opacity-0 starting:translate-y-3 delay-[24ms]");
-const body = tw("grow flex-col starting:opacity-0 starting:translate-y-3 delay-[40ms]");
-const footer = tw("flex-col starting:opacity-0 starting:translate-y-3 delay-[56ms]");
+const shown = tw("w-[660px] h-[600px] flex-col gap-3.5 p-5 rounded-3xl glass bg-glass border border-ink/10");
 const settledView = tw("grow flex-col");
 const arrivingView = tw("grow flex-col starting:opacity-0 starting:translate-y-2");
 
-export function toggleStart() {
-  if (startShown() && !startLeaving()) return closeStart();
+function prepareStart() {
   if (!startShown()) {
     resetStart();
     refreshApps();
     if (unrestricted()) adopt(installed());
   }
-  showStart();
+}
+
+export function preparePull() {
+  if (paletteMode()) return false;
+  prepareStart();
+  return true;
+}
+
+export function toggleStart() {
+  prepareStart();
+  start.toggle();
 }
 
 function Body() {
   const view = createMemo(() => (query() ? "search" : showingAll() ? "all" : `pinned:${folder() ?? ""}`));
   let style = settledView;
   return (
-    <view style={body}>
+    <view class="grow flex-col">
       {() => {
         const current = view();
         const shownStyle = style;
@@ -73,13 +76,13 @@ export function Start(props: { place: PanelPlace }) {
   listenToStartKeys();
   if (paletteMode()) return <Palette measure={measure} />;
   return (
-    <popup side={props.place.side} align={props.place.align} shift={props.place.shift} gap={props.place.gap} onClose={closeStart}>
-      <view onLayout={measure} style={() => (startLeaving() ? closing : shown)}>
-        <view style={header}>
+    <popup {...props.place} fluid={start.fluid} onClose={start.dismissed}>
+      <view onLayout={measure} style={shown}>
+        <view class="flex-col">
           <Header />
         </view>
         <Body />
-        <view style={footer}>
+        <view class="flex-col">
           <Footer />
         </view>
       </view>

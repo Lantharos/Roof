@@ -2,6 +2,7 @@ import { createEffect, createMemo, createSignal, For, onKey, outputs, post, type
 import { Scroller } from "../../../../../../app/scroller.tsx";
 import { desktop } from "../../feeds.ts";
 import { Glyph } from "../../glyph.tsx";
+import { suppliedPanel } from "../../panels/frame/panel.ts";
 import { panelRoom, type PanelPlace } from "../../panels/frame/placement.ts";
 import { alongOf } from "../../taskbar/frame/model.ts";
 import { layout } from "../../taskbar/frame/screens.ts";
@@ -27,11 +28,11 @@ function body(current: () => Control, edit: ReturnType<typeof editor>, drag?: Dr
   </>;
 }
 
-function Panel({ current, place }: { current: () => Control; place: PanelPlace }) {
+function Panel({ current, place, open }: { current: () => Control; place: PanelPlace; open: () => boolean }) {
   const edit = editor();
   const close = () => dismiss(current());
   onKey(key => key.key === "Escape" ? close() : edit.key(key));
-  return <popup {...place} onClose={close}>
+  return <popup {...place} fluid={open} onClose={close}>
     <view class="flex-col p-4 rounded-3xl glass bg-glass border border-ink/10"
       style={() => ({ width: current().width, maxHeight: panelRoom() })}>
       {body(current, edit)}
@@ -40,9 +41,9 @@ function Panel({ current, place }: { current: () => Control; place: PanelPlace }
 }
 
 export function ExtensionPanel(props: { anchor: string; place: () => PanelPlace }) {
-  const here = () => popups().filter(item => !item.window && item.anchor === props.anchor);
-  return <For each={here} by={item => item.control}>
-    {current => <Panel current={current} place={props.place()} />}
+  const panel = suppliedPanel(() => popups().find(item => !item.window && item.anchor === props.anchor));
+  return <For each={panel.items} by={item => item.control}>
+    {current => <Panel current={current} place={props.place()} open={panel.open} />}
   </For>;
 }
 

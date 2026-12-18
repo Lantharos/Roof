@@ -1,12 +1,12 @@
 import { after, createEffect, createSignal, onKey, tw, untrack } from "@lantharos/adler";
 
+import { afterFluid } from "../motion.ts";
 import { choices, isGroup, type MenuAction, type MenuEntry, type MenuGroup } from "./entries.ts";
 import { Page } from "./page.tsx";
 
 const CLOSE_MS = 120;
 const PAGE_MS = 260;
-const shown = tw("min-w-[176px] max-w-[420px] flex-col p-1.5 rounded-[18px] glass bg-glass border border-ink/10 starting:opacity-0 starting:translate-y-1.5");
-const closing = tw("min-w-[176px] max-w-[420px] flex-col p-1.5 rounded-[18px] glass bg-glass border border-ink/10 opacity-0 translate-y-1.5");
+const shown = tw("min-w-[176px] max-w-[420px] flex-col p-1.5 rounded-[18px] glass bg-glass border border-ink/10");
 const fadingIn = tw("min-w-[176px] max-w-[420px] flex-col p-1.5 rounded-[18px] glass bg-glass border border-ink/10 starting:opacity-0");
 const fadingOut = tw("min-w-[176px] max-w-[420px] flex-col p-1.5 rounded-[18px] glass bg-glass border border-ink/10 opacity-0");
 const still = tw("flex-col gap-0.5");
@@ -29,6 +29,7 @@ export interface MenuProps {
 }
 
 export function Menu(props: MenuProps) {
+  const anchored = !props.atPointer && !props.inline;
   const [pages, setPages] = createSignal<MenuGroup[]>([]);
   const [outgoing, setOutgoing] = createSignal<Outgoing | null>(null);
   const [lit, setLit] = createSignal(-1);
@@ -54,7 +55,8 @@ export function Menu(props: MenuProps) {
     if (leaving()) return;
     setLeaving(true);
     pages().toReversed().forEach((group) => group.close?.());
-    after(CLOSE_MS, props.onClose);
+    if (anchored) afterFluid(props.onClose);
+    else after(CLOSE_MS, props.onClose);
   };
   const open = (group: MenuGroup) => {
     group.open?.();
@@ -116,18 +118,12 @@ export function Menu(props: MenuProps) {
         );
       }}
   </>;
-  const style = () => props.atPointer ? (leaving() ? fadingOut : fadingIn) : leaving() ? closing : shown;
-  if (props.inline) return <view style={style}>{children}</view>;
-  return (
-    <popup
-      side={props.atPointer ? "bottom" : "top"}
-      align="start"
-      gap={props.atPointer ? 0 : 10}
-      fromCenter={!props.atPointer}
-      onClose={close}
-      style={style}
-    >
-      {children}
+  if (anchored) return (
+    <popup side="top" align="start" gap={10} fromCenter fluid={() => !leaving()} onClose={close}>
+      <view style={shown}>{children}</view>
     </popup>
   );
+  const style = () => leaving() ? fadingOut : fadingIn;
+  if (props.inline) return <view style={style}>{children}</view>;
+  return <popup side="bottom" align="start" onClose={close} style={style}>{children}</popup>;
 }

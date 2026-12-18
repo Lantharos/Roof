@@ -35,7 +35,6 @@ function Pill(props: { panel: Panel; output: number; children: Child }) {
         usePanelsOn(props.output);
         props.panel.toggle();
       }}
-      onHover={props.panel.pointing}
     >
       {props.children}
     </view>

@@ -1,4 +1,4 @@
-import { createEffect, outputs, tw, withScheme, type Style } from "@lantharos/adler";
+import { createEffect, outputs, tw, withScheme } from "@lantharos/adler";
 
 import { Scroller } from "../../../../../../app/scroller.tsx";
 import type { Slot } from "../dock/dock.tsx";
@@ -12,25 +12,10 @@ const POPUP_GAP = 10;
 const MOST_COLUMNS = 4;
 const CARD_WIDTH = 204;
 const ROW_GAP = 10;
-const SLIDE = 8;
-const LEAVE_SLIDE = 6;
 
 const SIDES = { bottom: "top", top: "bottom", left: "right", right: "left" } as const;
 
 const frame = tw("flex-col p-2 rounded-[20px] glass bg-glass-deep");
-
-function slide(slot: Slot, distance: number): Style {
-  switch (slot.edge) {
-    case "bottom":
-      return { y: distance };
-    case "top":
-      return { y: -distance };
-    case "left":
-      return { x: -distance };
-    case "right":
-      return { x: distance };
-  }
-}
 
 export function previewsFor(group: Group, slot: Slot): PreviewState {
   return previewState(group, slot, closePanels);
@@ -60,11 +45,10 @@ export function Previews(props: { group: Group; slot: Slot; state: PreviewState 
     if (!state.open() || ids.length === 0) return null;
     const { width, columns, room } = sizes(group, slot);
     const gap = (slot.metrics.thickness - slot.metrics.button) / 2 + POPUP_GAP;
-    const style = () => ({ ...frame, maxHeight: room, ...(state.leaving() ? { opacity: 0, ...slide(slot, LEAVE_SLIDE) } : { starting: { opacity: 0, ...slide(slot, SLIDE) } }) });
     return (
-      <popup side={SIDES[slot.edge]} align="center" gap={gap} grab={false}>
+      <popup side={SIDES[slot.edge]} align="center" gap={gap} grab={false} fluid={() => !state.leaving()}>
         {withScheme(null, () => (
-        <view style={style} onHover={state.keep}>
+        <view style={{ ...frame, maxHeight: room }} onHover={state.keep}>
           <Scroller>
             <view style={{ direction: "column", gap: ROW_GAP }}>
               {rowsOf(group.windows, columns).map((row) => (

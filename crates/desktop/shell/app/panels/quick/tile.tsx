@@ -1,4 +1,4 @@
-import { tw } from "@lantharos/adler";
+import { motion, tw } from "@lantharos/adler";
 
 import { accent } from "../../../../../../app/accent.ts";
 import { Glyph } from "../../glyph.tsx";
@@ -31,8 +31,13 @@ export interface TileProps {
 }
 
 export function Tile(props: TileProps) {
+  const surface = () => {
+    if (props.lifted()) return props.checked() ? shapes.liftedChecked : shapes.lifted;
+    const style = props.checked() ? shapes.checked : shapes.rest;
+    return motion() === "full" ? { ...style, pressed: { ...style.pressed, squeeze: true } } : style;
+  };
   return (
-    <view style={() => (props.lifted() ? (props.checked() ? shapes.liftedChecked : shapes.lifted) : props.checked() ? shapes.checked : shapes.rest)} onClick={props.press}>
+    <view style={surface} onClick={props.press}>
       <view class="h-8 flex items-center justify-between">
         {() => <Glyph name={props.icon()} size={22} tint={props.checked() ? accent.onTile : undefined} />}
         {props.hasMenu && (

@@ -10,9 +10,8 @@ import { PanelFrame } from "../frame/frame.tsx";
 import type { PanelPlace } from "../frame/placement.ts";
 import { createPanel } from "../frame/panel.ts";
 
-const frame = tw("w-[340px] flex-col gap-0.5 p-2 rounded-3xl glass bg-glass border border-ink/10 starting:opacity-0 starting:translate-y-14");
-const leaving = tw("w-[340px] flex-col gap-0.5 p-2 rounded-3xl glass bg-glass border border-ink/10 opacity-0 translate-y-14");
-const row = tw("flex items-center gap-3 p-2 starting:opacity-0 starting:translate-y-3 delay-[24ms]");
+const frame = tw("w-[340px] flex-col gap-0.5 p-2 rounded-3xl glass bg-glass border border-ink/10");
+const row = tw("flex items-center gap-3 p-2");
 const picture = tw("size-9 shrink-0 flex items-center justify-center rounded-[10px] bg-fill-10");
 const stopButton = tw("shrink-0 px-3.5 py-2 rounded-full bg-button hover:bg-button-hover active:bg-button-pressed active:squeeze");
 const stoppingButton = tw("shrink-0 px-3.5 py-2 rounded-full bg-button-pressed");
@@ -106,7 +105,7 @@ function Row(props: { entry: () => PrivacyEntry }) {
 
 export function PrivacyPanel(props: { place: PanelPlace }) {
   return (
-    <PanelFrame panel={privacy} place={props.place} shown={frame} leaving={leaving}>
+    <PanelFrame panel={privacy} place={props.place} style={frame}>
       <For each={() => entries() ?? []} by={keyOf}>
         {(entry) => <Row entry={entry} />}
       </For>

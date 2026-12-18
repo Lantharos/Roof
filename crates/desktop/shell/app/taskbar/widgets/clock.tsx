@@ -4,6 +4,7 @@ import { palette } from "../../../../../../app/palette.ts";
 import { center } from "../../panels/center.tsx";
 import type { Slot } from "../dock/dock.tsx";
 import { desktop } from "../../feeds.ts";
+import { pullPanel } from "../../panels/frame/pull.ts";
 import { opened } from "../../panels/frame/panel.ts";
 import { usePanelsOn } from "../frame/anchors.ts";
 import { statusHalo } from "../ink/scope.ts";
@@ -87,7 +88,7 @@ export function Clock(props: { slot: Slot; vertical: boolean }) {
     ...(props.vertical ? { width: metrics.button, padding: [8, 0, 8, 0] } : { height: metrics.button, padding: [0, metrics.padding, 0, metrics.padding] }),
   });
   return (
-    <view style={frame} onMenu={menu.show} onClick={toggle} onHover={center.pointing}>
+    <view style={frame} onMenu={menu.show} onClick={toggle} onDrag={pullPanel(props.slot, center)}>
       {menu.view}
       {props.vertical ? (
         <NarrowText now={now} size={metrics.verticalClock} />

@@ -17,7 +17,7 @@ interface Player {
 }
 
 const player = feed<Player | null>("media");
-const card = tw("flex items-center gap-0.5 p-2 rounded-2xl bg-fill-7 lens starting:opacity-0 starting:translate-y-3 delay-[24ms]");
+const card = tw("flex items-center gap-0.5 p-2 rounded-2xl bg-fill-7 lens");
 const open = tw("grow flex items-center gap-3 rounded-[10px] active:squeeze");
 const cover = tw("size-12 shrink-0 flex items-center justify-center rounded-[10px] bg-fill-10 overflow-hidden");
 const controlButton = tw("p-[9px] rounded-[10px] hover:bg-fill-10 active:bg-fill-24");

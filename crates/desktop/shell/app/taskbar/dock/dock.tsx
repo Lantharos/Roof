@@ -19,8 +19,9 @@ import { type dockSize, MoreApps, split } from "./overflow.tsx";
 import { pinDrop } from "./pins.ts";
 import { lifted } from "./launches.ts";
 import { MARK_PARTS, markPart, type MarkPart } from "./mark.ts";
-import { toggleStart } from "../../start/start.tsx";
-import { closeStart, startLeaving, startShown } from "../../start/state.ts";
+import { pullPanel } from "../../panels/frame/pull.ts";
+import { preparePull, toggleStart } from "../../start/start.tsx";
+import { closeStart, start, startLeaving, startShown } from "../../start/state.ts";
 
 const DOT = 4;
 const DOT_GAP = 3;
@@ -175,7 +176,7 @@ export function StartButton(props: { slot: Slot }) {
   };
   const keyed = focusable({ id: `${props.slot.output}:start`, output: props.slot.output, order: props.slot.order, activate: open });
   return (
-    <view style={() => sized(startShown() && !startLeaving() ? startButtonOpen : keyed() ? startButtonFocused : startButton)} onClick={open}>
+    <view style={() => sized(startShown() && !startLeaving() ? startButtonOpen : keyed() ? startButtonFocused : startButton)} onClick={open} onDrag={pullPanel(props.slot, start, preparePull)}>
       <view class="size-5 group-active:squeeze">
         {MARK_PARTS.map((part) => (
           <image style={markParts[part]} src={() => markPart(part)} fit="contain" />

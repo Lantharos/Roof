@@ -14,12 +14,11 @@ import { dismiss, groups, notices, see, shownNotices } from "./notifications/sto
 import { Calendar } from "./calendar/calendar.tsx";
 import { Media } from "./media.tsx";
 
-const frame = tw("w-[380px] flex-col gap-3.5 p-4 rounded-3xl glass bg-glass border border-ink/10 starting:opacity-0 starting:translate-y-14");
-const leaving = tw("w-[380px] flex-col gap-3.5 p-4 rounded-3xl glass bg-glass border border-ink/10 opacity-0 translate-y-14");
-const header = tw("flex items-center justify-between px-1 pt-1 h-[21px] starting:opacity-0 starting:translate-y-3 delay-[24ms]");
+const frame = tw("w-[380px] flex-col gap-3.5 p-4 rounded-3xl glass bg-glass border border-ink/10");
+const header = tw("flex items-center justify-between px-1 pt-1 h-[21px]");
 const clearAll = tw("px-2.5 py-2 rounded-full hover:bg-fill-10 active:bg-focus");
-const list = tw("flex-col min-h-0 starting:opacity-0 starting:translate-y-3 delay-[40ms]");
-const calendar = tw("flex-col shrink-0 starting:opacity-0 starting:translate-y-3 delay-[56ms]");
+const list = tw("flex-col min-h-0");
+const calendar = tw("flex-col shrink-0");
 
 export const center = createPanel();
 
@@ -57,7 +56,7 @@ export function NotificationCenter(props: { place: PanelPlace }) {
       run: () => writeSetting("/com/lantharos/kestrel/lock-screen-content", String(!desktop()?.lockContent)) },
   ]);
   return (
-    <PanelFrame onMenu={menu.show} surface="notifications" panel={center} place={props.place} shown={frame} leaving={leaving}>
+    <PanelFrame onMenu={menu.show} surface="notifications" panel={center} place={props.place} style={frame}>
       {menu.view}
       <Media />
       <Notifications />

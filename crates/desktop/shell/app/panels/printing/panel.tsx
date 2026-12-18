@@ -1,7 +1,8 @@
 import { t } from "../../../../../../app/i18n/index.ts";
-import { after, createEffect, createMemo, createSignal, For, onCleanup, tw, untrack, type Color } from "@lantharos/adler";
+import { createMemo, For, tw, type Color } from "@lantharos/adler";
 
 import { palette } from "../../../../../../app/palette.ts";
+import { suppliedPanel } from "../frame/panel.ts";
 import type { PanelPlace } from "../frame/placement.ts";
 import { privacy } from "../privacy/privacy.tsx";
 import { center } from "../center.tsx";
@@ -11,10 +12,8 @@ import { startShown } from "../../start/state.ts";
 import { InkBar, ProgressBar } from "./bars.tsx";
 import { cancel, dismiss, printerName, titleOf, view, type Job, type Look, type Marker, type View } from "./state.ts";
 
-const LEAVE_MS = 250;
 const SOME_LEFT = -3;
-const shown = tw("w-[380px] flex-col gap-3 p-3.5 rounded-3xl glass bg-glass border border-ink/10 ease-arrive starting:opacity-0 starting:translate-y-12");
-const leaving = tw("w-[380px] flex-col gap-3 p-3.5 rounded-3xl glass bg-glass border border-ink/10 opacity-0 translate-y-12");
+const shown = tw("w-[380px] flex-col gap-3 p-3.5 rounded-3xl glass bg-glass border border-ink/10");
 const iconButton = tw("size-8 flex items-center justify-center rounded-lg hover:bg-fill-15 active:squeeze");
 const textButton = tw("px-3.5 py-[7px] rounded-full bg-fill-10 hover:bg-fill-16 active:bg-checked active:squeeze");
 
@@ -119,12 +118,12 @@ function warningsOf(view: View): [string, boolean][] {
   return [...view.problems.map(({ text, serious }): [string, boolean] => [text, serious]), ...view.notes.map((note): [string, boolean] => [note, true])];
 }
 
-function Card(props: { view: () => View; leaving: () => boolean }) {
+function Card(props: { view: () => View }) {
   const warnings = createMemo(() => JSON.stringify(warningsOf(props.view())));
   const queue = createMemo(() => JSON.stringify(props.view().queue.map(({ id, printer, name }) => ({ id, printer, name }))));
   const markers = createMemo(() => JSON.stringify(props.view().markers));
   return (
-    <view style={() => (props.leaving() ? leaving : shown)}>
+    <view style={shown}>
       <Header view={props.view} />
       {() => props.view().look === "printing" && <Progress view={props.view} />}
       {() => warnings() !== "[]" && <Warnings list={JSON.parse(warnings())} />}
@@ -136,23 +135,12 @@ function Card(props: { view: () => View; leaving: () => boolean }) {
 
 export function PrintPanel(props: { place: () => PanelPlace }) {
   const allowed = () => !quick.shown() && !center.shown() && !privacy.shown() && !startShown();
-  const [cards, setCards] = createSignal<View[]>([]);
-  const [leaving, setLeaving] = createSignal(false);
-  createEffect(() => {
-    const current = allowed() && view();
-    if (current) {
-      setLeaving(false);
-      setCards([current]);
-    } else if (untrack(cards).length) {
-      setLeaving(true);
-      onCleanup(after(LEAVE_MS, () => setCards([])));
-    }
-  });
+  const panel = suppliedPanel(() => allowed() ? view() : null);
   return (
-    <For each={cards} by={() => "printing"}>
+    <For each={panel.items} by={() => "printing"}>
       {(card) => (
-        <popup {...props.place()} grab={false}>
-          <Card view={card} leaving={leaving} />
+        <popup {...props.place()} grab={false} fluid={panel.open}>
+          <Card view={card} />
         </popup>
       )}
     </For>

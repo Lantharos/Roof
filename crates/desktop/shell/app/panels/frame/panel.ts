@@ -1,43 +1,45 @@
-import { after, batch, createSignal, type Accessor } from "@lantharos/adler";
+import { batch, createEffect, createMemo, createSignal, onCleanup, untrack, type Accessor } from "@lantharos/adler";
 
-const CLOSE_MS = 167;
+import { afterFluid } from "../../../../../../app/motion.ts";
 
 export interface Panel {
   shown: Accessor<boolean>;
   leaving: Accessor<boolean>;
-  open(): void;
+  fluid: Accessor<boolean | number>;
+  pull(progress: number): void;
+  release(): void;
   close(): void;
   toggle(): void;
   dismissed(): void;
-  pointing(inside: boolean): void;
 }
 
 export const opened = (panel: Panel) => panel.shown() && !panel.leaving();
 
-export function createPanel(prepare: () => void = () => {}): Panel {
+export function createPanel(): Panel {
   const [shown, setShown] = createSignal(false);
   const [leaving, setLeaving] = createSignal(false);
+  const [progress, setProgress] = createSignal<number | null>(null);
   let finishClosing = () => {};
-  let pointerOnToggle = false;
-  let closedByToggle = false;
+  let dismissed = false;
 
   const open = () => {
     finishClosing();
     finishClosing = () => {};
     batch(() => {
-      if (leaving()) {
-        setShown(false);
-        setLeaving(false);
-      }
-      if (!shown()) prepare();
+      if (dismissed) setShown(false);
+      dismissed = false;
+      setLeaving(false);
       setShown(true);
     });
   };
 
   const close = () => {
     if (!shown() || leaving()) return;
-    setLeaving(true);
-    finishClosing = after(CLOSE_MS, () => {
+    batch(() => {
+      setLeaving(true);
+      setProgress(null);
+    });
+    finishClosing = afterFluid(() => {
       finishClosing = () => {};
       batch(() => {
         setShown(false);
@@ -49,23 +51,33 @@ export function createPanel(prepare: () => void = () => {}): Panel {
   return {
     shown,
     leaving,
-    open,
+    fluid: () => progress() ?? !leaving(),
+    pull(value) {
+      batch(() => {
+        setProgress(value);
+        if (!shown() || leaving()) open();
+      });
+    },
+    release: () => setProgress(null),
     close,
     toggle() {
-      if (closedByToggle) {
-        closedByToggle = false;
-        return;
-      }
       if (shown() && !leaving()) close();
       else open();
     },
     dismissed() {
-      closedByToggle = pointerOnToggle && shown() && !leaving();
+      dismissed = true;
       close();
     },
-    pointing(inside) {
-      pointerOnToggle = inside;
-      if (!inside) closedByToggle = false;
-    },
   };
+}
+
+export function suppliedPanel<T>(read: Accessor<T | null | undefined>) {
+  const source = createMemo(read);
+  const [items, setItems] = createSignal<T[]>([]);
+  createEffect(() => {
+    const current = source();
+    if (current != null) setItems([current]);
+    else if (untrack(items).length) onCleanup(afterFluid(() => setItems([])));
+  });
+  return { items, open: createMemo(() => source() != null) };
 }

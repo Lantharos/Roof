@@ -16,9 +16,8 @@ import { BrightnessSlider, VolumeSlider } from "./sliders.tsx";
 import { audio, openSettings } from "./state.ts";
 import { tileSpecs, type TileSpec } from "./tiles.tsx";
 
-const frame = tw("w-[420px] flex-col pl-3.5 pr-1 py-3.5 rounded-3xl glass bg-glass border border-ink/10 starting:opacity-0 starting:translate-y-14");
-const leaving = tw("w-[420px] flex-col pl-3.5 pr-1 py-3.5 rounded-3xl glass bg-glass border border-ink/10 opacity-0 translate-y-14");
-const content = tw("flex-col gap-3.5 pr-2.5 starting:opacity-0 starting:translate-y-3 delay-[24ms]");
+const frame = tw("w-[420px] flex-col pl-3.5 pr-1 py-3.5 rounded-3xl glass bg-glass border border-ink/10");
+const content = tw("flex-col gap-3.5 pr-2.5");
 
 export const quick = createPanel();
 
@@ -71,7 +70,7 @@ export function QuickSettings(props: { place: PanelPlace }) {
   };
   const toggleMenu = (id: string) => setExpanded(expanded() === id ? null : id);
   return (
-    <PanelFrame surface="quick-settings" panel={quick} place={props.place} shown={frame} leaving={leaving}>
+    <PanelFrame surface="quick-settings" panel={quick} place={props.place} style={frame}>
       <view
         class="relative flex-col min-h-0"
         onMenu={(x, y) => {
