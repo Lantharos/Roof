@@ -16,12 +16,13 @@ function files() {
   if (pref("desktop/home", true)) result.push({ uri: data.home, kind: "user-home", name: t("home-folder"), group: "special", modified: 0 });
   if (pref("desktop/trash", true)) result.push({ uri: "trash:///", kind: "user-trash", name: t("home-trash"), group: "special", modified: 0 });
   const sorted = pref("desktop/sort", "name");
+  const names = new Intl.Collator(undefined, { numeric: true });
   return result.concat(data.entries.filter(file => file.group === "files" || pref("desktop/" + file.group, true))
     .sort((a, b) => (sorted === "kind" ? a.kind.localeCompare(b.kind) : sorted === "modified" ? b.modified - a.modified : 0)
-      || a.name.localeCompare(b.name, undefined, { numeric: true })));
+      || names.compare(a.name, b.name)));
 }
 
-const geometry = createMemo(() => JSON.stringify([
+const geometry = createMemo(() => pref("desktop/icons") && JSON.stringify([
   home()?.files, home()?.prefs, screens(), (controls() ?? []).filter(item => item.kind === "widget").map(item => item.box),
 ]));
 const icons = createMemo(() => {

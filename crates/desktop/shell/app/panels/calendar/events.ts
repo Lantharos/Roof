@@ -1,4 +1,4 @@
-import { controls } from "../../extensions/state.ts";
+import { controls, type Control } from "../../extensions/state.ts";
 import { createMemo, feed } from "@lantharos/adler";
 
 import { formats, t } from "../../../../../../app/i18n/index.ts";
@@ -38,14 +38,48 @@ export interface CalendarEvent {
 
 const service = feed<{ calendars: ServiceCalendar[]; events: ServiceEvent[] }>("calendar");
 
+function sameAlerts(a?: number[], b?: number[]) {
+  if (a === b) return true;
+  if (!a || !b || a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
+
+function sameEvent(a: CalendarEvent, b: CalendarEvent) {
+  return a === b || a.id === b.id && a.calendarId === b.calendarId && a.start === b.start && a.end === b.end
+    && a.title === b.title && a.allDay === b.allDay && a.color === b.color && a.location === b.location && a.joinUrl === b.joinUrl
+    && sameAlerts(a.alerts, b.alerts);
+}
+
+type Provided = Pick<Control, "info" | "events">;
+
+function sameCalendar(a: Provided, b: Provided) {
+  if (a.info.id !== b.info.id || a.info.title !== b.info.title || a.info.color !== b.info.color) return false;
+  if (a.events === b.events) return true;
+  if (a.events.length !== b.events.length) return false;
+  for (let i = 0; i < a.events.length; i++) if (!sameEvent(a.events[i]!, b.events[i]!)) return false;
+  return true;
+}
+
+function extensionCalendars() {
+  let previous: Provided[] = [];
+  return createMemo(() => {
+    const next = (controls() ?? []).filter(item => item.kind === "calendar");
+    if (next.length !== previous.length || next.some((item, index) => !sameCalendar(item, previous[index]!))) previous = next;
+    return previous;
+  });
+}
+
+const extensions = extensionCalendars();
+
 export const calendars = createMemo(() => [
   ...(service()?.calendars.filter(calendar => calendar.shown) ?? []),
-  ...(controls()?.filter(item => item.kind === "calendar").map(item => item.info) ?? []),
+  ...extensions().map(item => item.info),
 ]);
 
 export const events = createMemo<CalendarEvent[]>(() => {
   const loaded = service();
-  const provided = controls()?.filter(item => item.kind === "calendar").flatMap(item => item.events) ?? [];
+  const provided = extensions().flatMap(item => item.events);
   if (!loaded) return provided;
   const colors = new Map(loaded.calendars.filter((calendar) => calendar.shown).map((calendar) => [calendar.id, calendar.color]));
   return loaded.events

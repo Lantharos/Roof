@@ -1,4 +1,4 @@
-import { createMemo, controlToplevel, createSignal, launch, post, symbol, tw, type Files, type Style } from "@lantharos/adler";
+import { For, createMemo, controlToplevel, createSignal, launch, post, symbol, tw, type Files, type Style } from "@lantharos/adler";
 
 import { accent } from "../../../../../../app/accent.ts";
 import { palette } from "../../../../../../app/palette.ts";
@@ -107,11 +107,15 @@ function AppButton(props: { group: Group; slot: Slot; index: number }) {
   const focused = group.windows.some((window) => window.activated);
   const settings = desktop()?.taskbar;
   const entry = () => launcherEntry(group.key);
-  const urgent = () => group.windows.some((window) => window.urgent) || entry()?.urgent === true;
-  const count = () => {
+  const urgent = createMemo(() => group.windows.some((window) => window.urgent) || entry()?.urgent === true);
+  const progress = createMemo(() => {
+    const shown = entry();
+    return shown?.progressVisible ? shown.progress : undefined;
+  });
+  const count = createMemo(() => {
     const shown = entry();
     return settings?.badges !== false && shown?.countVisible && shown.count > 0 ? shown.count : 0;
-  };
+  });
   const source = group.app.icon || group.windows.find((window) => window.windowIcon)?.windowIcon;
   const [over, setOver] = createSignal(false);
   const rounded = (style: Style): Style => ({ ...style, radius: buttonRadius });
@@ -152,8 +156,8 @@ function AppButton(props: { group: Group; slot: Slot; index: number }) {
         )}
       </view>
       {() => {
-        const shown = entry();
-        return shown?.progressVisible ? <Progress fraction={shown.progress} size={size} edge={slot.edge} /> : <Dots group={group} focused={focused} slot={slot} />;
+        const fraction = progress();
+        return fraction !== undefined ? <Progress fraction={fraction} size={size} edge={slot.edge} /> : <Dots group={group} focused={focused} slot={slot} />;
       }}
       {() => count() > 0 && <Badge count={count()} />}
       {menu.view}
@@ -189,10 +193,13 @@ export function Apps(props: { slot: Slot }) {
     return groups(pinned, { output: settings?.windowsPerDisplay ? slot.output : null, currentWorkspace: !!settings?.windowsPerWorkspace });
   });
   const divided = createMemo(() => split(listed(), slot));
+  const buttons = () => divided().shown.map((group, index) => ({ group, index }));
   return (
     <view style={{ direction: vertical(slot.edge) ? "column" : "row", align: "center", gap: slot.metrics.gap }}
       onLayout={(width, height) => slot.dock!.measure(vertical(slot.edge) ? height : width)}>
-      {() => divided().shown.map((group, index) => <AppButton group={group} slot={slot} index={index} />)}
+      <For each={buttons} by={item => JSON.stringify(item)}>
+        {item => <AppButton {...item()} slot={slot} />}
+      </For>
       {() => divided().hidden.length > 0 && <MoreApps slot={slot} items={divided().hidden} />}
     </view>
   );
