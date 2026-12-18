@@ -59,13 +59,14 @@ async fn can_mount(desk: &Desktop) -> bool {
 }
 
 async fn attach(desk: Desktop, volume: gio::Volume, interactive: bool) {
-    let op = interactive.then(|| operation(&desk));
     let cancel = gio::Cancellable::new();
     let removed = volume.connect_removed({
         let cancel = cancel.clone();
         move |_| cancel.cancel()
     });
+    let mut retry = false;
     loop {
+        let op = interactive.then(|| operation(&desk, retry));
         let (tx, rx) = async_channel::bounded(1);
         volume.mount(
             gio::MountMountFlags::NONE,
@@ -92,6 +93,7 @@ async fn attach(desk: Desktop, volume: gio::Volume, interactive: bool) {
                     .iter()
                     .any(|part| error.message().contains(part)) =>
             {
+                retry = true;
                 continue;
             }
             _ => {}
@@ -101,10 +103,19 @@ async fn attach(desk: Desktop, volume: gio::Volume, interactive: bool) {
     volume.disconnect(removed);
 }
 
-fn operation(desk: &Desktop) -> gio::MountOperation {
+fn operation(desk: &Desktop, retry: bool) -> gio::MountOperation {
     let operation = gio::MountOperation::new();
     let bus = desk.bus.clone();
     operation.connect_ask_password(move |op, message, user, domain, flags| {
+        op.stop_signal_emission_by_name("ask-password");
+        let prompt;
+        let message = if retry {
+            let title = message.lines().next().unwrap_or_default();
+            prompt = format!("{title}\n{}", t!(L10N, "drive-unlock-retry"));
+            &prompt
+        } else {
+            message
+        };
         let args = (
             "volume",
             message,
@@ -121,6 +132,7 @@ fn operation(desk: &Desktop) -> gio::MountOperation {
         let op = args[0].get::<gio::MountOperation>().ok()?;
         let message = args[1].get::<String>().ok()?;
         let choices = args[2].get::<Vec<String>>().ok()?;
+        op.stop_signal_emission_by_name("ask-question");
         ask(
             &op,
             &bus,
@@ -128,6 +140,21 @@ fn operation(desk: &Desktop) -> gio::MountOperation {
             ("volume", message, "drive-harddisk", choices).to_variant(),
         );
         None
+    });
+    let bus = desk.bus.clone();
+    operation.connect_aborted(move |_| {
+        bus.call(
+            Some(HANDLER),
+            HANDLER_PATH,
+            INTERFACE,
+            "Close",
+            None,
+            None,
+            gio::DBusCallFlags::NONE,
+            -1,
+            gio::Cancellable::NONE,
+            |_| {},
+        );
     });
     operation
 }

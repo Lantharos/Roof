@@ -32,7 +32,11 @@ fn plugin(service: &str) -> Option<String> {
             return None;
         }
         let path = config.string("GNOME", "auth-dialog").ok()?;
-        path.starts_with("/usr/").then(|| path.to_string())
+        let file = std::path::Path::new(path.as_str());
+        (file.starts_with("/usr")
+            && file.is_file()
+            && rustix::fs::access(file, rustix::fs::Access::EXEC_OK).is_ok())
+        .then(|| path.to_string())
     })
 }
 

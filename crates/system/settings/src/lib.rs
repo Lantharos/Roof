@@ -46,7 +46,6 @@ const PICTURE_DARK: &str = "/org/gnome/desktop/background/picture-uri-dark";
 const PINNED: &str = "/com/lantharos/kestrel/favorite-apps";
 const START: &str = "/com/lantharos/kestrel/gust-layout";
 const WEB_ENGINE: &str = "/com/lantharos/kestrel/search-web-engine";
-const DEFAULT_START: &str = r#"{"items":["net.imput.helium.desktop","com.lantharos.rover.desktop","com.lantharos.mailman.desktop","com.lantharos.draft.desktop","com.lantharos.magpie.desktop","com.lantharos.terminal.desktop","com.lantharos.schelf.desktop","com.lantharos.settings.desktop"],"folders":{}}"#;
 const WEEK_START: &str = "/com/lantharos/kestrel/week-start";
 const SHOW_BANNERS: &str = "/org/gnome/desktop/notifications/show-banners";
 const TILE_ORDER: &str = "/com/lantharos/kestrel/quick-tile-order";
@@ -167,8 +166,10 @@ impl Watcher {
                     "/com/lantharos/kestrel/wallpaper-focus"
                 })
                 .ok(),
-            pinned: table.get::<Vec<String>>(PINNED).unwrap_or_default(),
-            start: string(START).unwrap_or_else(|| DEFAULT_START.into()),
+            pinned: table
+                .get::<Vec<String>>(PINNED)
+                .unwrap_or_else(|_| defaults::pinned()),
+            start: string(START).unwrap_or_default(),
             start_palette: string("/com/lantharos/kestrel/gust-look").as_deref() == Some("palette"),
             pin_new: table
                 .get::<bool>("/com/lantharos/kestrel/gust-pin-new-apps")
@@ -254,7 +255,9 @@ impl Settings {
             wallpaper_focus: None,
             wallpaper: defaults::text(if dark { PICTURE_DARK } else { PICTURE })
                 .and_then(|picture| uri::to_path(&picture)),
-            start: DEFAULT_START.into(),
+            pinned: defaults::pinned(),
+            start: defaults::text(START).unwrap_or_default(),
+            twelve_hour: defaults::text(CLOCK_FORMAT).as_deref() == Some("12h"),
             pin_new: true,
             online_lookups: true,
             tiling_mode: "off".into(),

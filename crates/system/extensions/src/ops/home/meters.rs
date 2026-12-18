@@ -43,7 +43,8 @@ fn drives() -> Vec<Value> {
             let mount = path
                 .strip_prefix("/run/media/")
                 .or_else(|| path.strip_prefix("/media/"))
-                .or_else(|| path.strip_prefix("/mnt/"))?;
+                .or_else(|| path.strip_prefix("/mnt/"))
+                .or_else(|| path.strip_prefix("/var/mnt/"))?;
             if mount.is_empty() {
                 return None;
             }

@@ -39,6 +39,7 @@ calendar-source = Calendar
 
 notifications-lock-screen-content = Show notification content on the lock screen
 network-menu-sign-in = Sign in to the network
+drive-unlock-retry = Incorrect password. Try again.
 autorun-connected = “{ $driveName }” connected
 autorun-ready = The drive is ready to use
 autorun-open-with = Open with { $appName }
