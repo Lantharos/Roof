@@ -1,8 +1,9 @@
-import { after, createEffect, createMemo, createSignal, measureToplevels, motion, peek, toplevels, untrack, workspaces, type Toplevel } from "@lantharos/adler";
+import { after, createEffect, createMemo, createSignal, feed, measureToplevels, motion, peek, toplevels, untrack, workspaces, type Toplevel } from "@lantharos/adler";
 
+import { locked } from "../../feeds.ts";
 import { onActiveWorkspace } from "../switchers/switchable.ts";
 import { windowSlots, type Rect } from "./grid.ts";
-import { screenOutput, stripTop } from "./screen.ts";
+import { screenOutput, setCornerOutput, stripTop } from "./screen.ts";
 
 export const CARD_HEADER = 30;
 const MARGIN = 40;
@@ -52,7 +53,19 @@ createEffect(() => {
   untrack(measureToplevels);
 });
 
-export function openTaskView() {
+const hotCorner = feed<{ output: string }>("hot-corner");
+
+createEffect(() => {
+  const corner = hotCorner();
+  if (!corner) return;
+  untrack(() => {
+    if (locked() || opened()) return;
+    setCornerOutput(corner.output);
+    openTaskView();
+  });
+});
+
+function openTaskView() {
   stopClosing();
   setFocused(0);
   if (!opened()) peek("hide");
@@ -69,6 +82,7 @@ export function closeTaskView() {
   const finish = () => {
     peek(false);
     setOpened(false);
+    setCornerOutput(undefined);
   };
   if (motion() === "off") finish();
   else stopClosing = after(CLOSE_MS, finish);

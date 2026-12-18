@@ -1,4 +1,4 @@
-import { createMemo, outputs } from "@lantharos/adler";
+import { createMemo, createSignal, outputs } from "@lantharos/adler";
 
 export const THUMBNAIL_HEIGHT = 84;
 export const ITEM_PADDING = 6;
@@ -7,6 +7,12 @@ export const ITEM_GAP = 12;
 export const ITEM_HEIGHT = ITEM_PADDING * 3 + THUMBNAIL_HEIGHT + LABEL_HEIGHT;
 const STRIP_GAP = 20;
 
-export const screenOutput = createMemo(() => outputs().find((output) => output.main));
+const [cornerOutput, setCornerOutput] = createSignal<string | undefined>(undefined);
+export { setCornerOutput };
+
+export const screenOutput = createMemo(() => {
+  const name = cornerOutput();
+  return outputs().find((output) => output.name === name) ?? outputs().find((output) => output.main);
+});
 
 export const stripTop = createMemo(() => (screenOutput()?.height ?? 0) - ITEM_HEIGHT - STRIP_GAP);

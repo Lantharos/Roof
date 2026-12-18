@@ -7,7 +7,7 @@ use wayland_client::{Connection, Dispatch, QueueHandle, delegate_noop, globals::
 use super::Layout;
 
 pub(super) fn listen(globals: &GlobalList, qh: &QueueHandle<Layout>) -> Result<Mode, adler::Error> {
-    let manager: Manager = globals.bind(qh, 6..=6, ())?;
+    let manager: Manager = globals.bind(qh, 7..=7, ())?;
     let mode = manager.get_input_mode(qh, ());
     manager.destroy();
     Ok(mode)
@@ -33,6 +33,7 @@ impl Dispatch<Mode, ()> for Layout {
                 layout.orientation_managed = managed != 0;
                 layout.changed = true;
             }
+            Event::HotCorner { output } => layout.hot_corner = Some(output),
             _ => {}
         }
     }

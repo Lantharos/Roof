@@ -31,6 +31,7 @@ pub(crate) struct Monitors {
 
 #[derive(Clone, Default)]
 struct Layout {
+    hot_corner: Option<String>,
     direct: BTreeSet<String>,
     orientation_managed: bool,
     heads: Vec<Head>,
@@ -227,14 +228,21 @@ impl Feed for Monitors {
         }
         let _ = self.queue.dispatch_pending(&mut self.layout);
         let _ = self.connection.flush();
-        if !std::mem::take(&mut self.layout.changed) {
-            return Vec::new();
+        let mut updates = Vec::new();
+        if std::mem::take(&mut self.layout.changed) {
+            self.service.publish(&self.layout);
+            updates.push(Update {
+                topic: "monitors",
+                json: self.layout.describe(),
+            });
         }
-        self.service.publish(&self.layout);
-        vec![Update {
-            topic: "monitors",
-            json: self.layout.describe(),
-        }]
+        if let Some(output) = self.layout.hot_corner.take() {
+            updates.push(Update {
+                topic: "hot-corner",
+                json: json!({ "output": output }).to_string(),
+            });
+        }
+        updates
     }
 
     fn receive(&mut self, topic: &str, json: &str) -> bool {
