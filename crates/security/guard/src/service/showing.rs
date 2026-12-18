@@ -5,23 +5,49 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
+use crate::permissions::left_bus;
 use async_process::{Command, Stdio};
+use event_listener::Event;
+use futures_lite::future;
 use rustix::pipe::{PipeFlags, pipe_with};
-use rustix::process::{Pid, Signal, kill_process};
 use serde_json::Value;
-use zbus::fdo;
+use zbus::{Connection, fdo, message::Header};
 
 use crate::screensaver::Shield;
 
-#[derive(Default)]
 struct Pending {
-    ticket: Arc<()>,
-    child: Option<Child>,
+    cancelled: Arc<Event>,
+    updates: Option<File>,
 }
 
-struct Child {
-    pid: u32,
-    updates: File,
+impl Drop for Pending {
+    fn drop(&mut self) {
+        self.cancelled.notify(1);
+    }
+}
+
+struct Ticket<'a> {
+    showing: &'a Showing,
+    request: &'a str,
+    cancelled: Arc<Event>,
+}
+
+impl Drop for Ticket<'_> {
+    fn drop(&mut self) {
+        let mut children = self.showing.children();
+        if children
+            .get(self.request)
+            .is_some_and(|p| Arc::ptr_eq(&p.cancelled, &self.cancelled))
+        {
+            children.remove(self.request);
+        }
+    }
+}
+
+pub(super) fn client_request(header: &Header<'_>, request: &str) -> fdo::Result<String> {
+    let sender = header.sender().ok_or(zbus::Error::MissingField)?;
+    let path = header.path().ok_or(zbus::Error::MissingField)?;
+    Ok(format!("client:{sender}:{path}:{request}"))
 }
 
 pub(crate) struct Showing {
@@ -86,6 +112,23 @@ impl Showing {
         self.on_screen.any()
     }
 
+    pub(super) async fn show_for(
+        &self,
+        header: &Header<'_>,
+        bus: &Connection,
+        request: &str,
+        args: &[&str],
+        asked: Option<&Value>,
+    ) -> fdo::Result<Value> {
+        let key = client_request(header, request)?;
+        let sender = header.sender().expect("checked by client_request");
+        future::or(self.show(&key, args, asked), async {
+            left_bus(bus, sender.as_str()).await;
+            Ok(Value::Null)
+        })
+        .await
+    }
+
     /// Shows a prompt once the screen is unlocked and gives back what it
     /// answered. `asked` goes to it as its first update, for what other
     /// programs shouldn't see in its arguments.
@@ -95,17 +138,37 @@ impl Showing {
         args: &[&str],
         asked: Option<&Value>,
     ) -> fdo::Result<Value> {
-        let pending = Pending::default();
-        let ticket = pending.ticket.clone();
-        self.children().insert(request.to_owned(), pending);
+        let cancelled = Arc::new(Event::new());
+        let listener = cancelled.listen();
+        self.children().insert(
+            request.to_owned(),
+            Pending {
+                cancelled: cancelled.clone(),
+                updates: None,
+            },
+        );
+        let ticket = Ticket {
+            showing: self,
+            request,
+            cancelled,
+        };
+        future::or(
+            async {
+                listener.await;
+                Ok(Value::Null)
+            },
+            self.run(&ticket, args, asked),
+        )
+        .await
+    }
+
+    async fn run(
+        &self,
+        ticket: &Ticket<'_>,
+        args: &[&str],
+        asked: Option<&Value>,
+    ) -> fdo::Result<Value> {
         self.shield.unlocked().await;
-        if !self
-            .children()
-            .get(request)
-            .is_some_and(|p| Arc::ptr_eq(&ticket, &p.ticket))
-        {
-            return Ok(Value::Null);
-        }
         let failed = |error: std::io::Error| fdo::Error::Failed(error.to_string());
         let (heard, updates) =
             pipe_with(PipeFlags::CLOEXEC).map_err(|error| failed(error.into()))?;
@@ -123,46 +186,33 @@ impl Showing {
         {
             let mut children = self.children();
             let Some(pending) = children
-                .get_mut(request)
-                .filter(|p| Arc::ptr_eq(&ticket, &p.ticket))
+                .get_mut(ticket.request)
+                .filter(|p| Arc::ptr_eq(&ticket.cancelled, &p.cancelled))
             else {
                 return Ok(Value::Null);
             };
-            pending.child = Some(Child {
-                pid: child.id(),
-                updates,
-            });
+            pending.updates = Some(updates);
         }
         let _shown = self.on_screen.show();
-        let output = child.output().await;
-        {
-            let mut children = self.children();
-            if children
-                .get(request)
-                .is_some_and(|p| Arc::ptr_eq(&ticket, &p.ticket))
-            {
-                children.remove(request);
-            }
+        let output = child.output().await.map_err(failed)?;
+        if !output.status.success() {
+            return Ok(Value::Null);
         }
-        Ok(serde_json::from_slice(&output.map_err(failed)?.stdout).unwrap_or(Value::Null))
+        Ok(serde_json::from_slice(&output.stdout).unwrap_or(Value::Null))
     }
 
     pub(crate) fn update(&self, request: &str, update: &Value) {
-        if let Some(shown) = self
+        if let Some(updates) = self
             .children()
             .get_mut(request)
-            .and_then(|p| p.child.as_mut())
+            .and_then(|p| p.updates.as_mut())
         {
-            let _ = writeln!(shown.updates, "{update}");
+            let _ = writeln!(updates, "{update}");
         }
     }
 
     pub(crate) fn cancel(&self, request: &str) {
-        if let Some(shown) = self.children().remove(request).and_then(|p| p.child)
-            && let Some(pid) = Pid::from_raw(shown.pid as i32)
-        {
-            let _ = kill_process(pid, Signal::TERM);
-        }
+        self.children().remove(request);
     }
 
     fn children(&self) -> std::sync::MutexGuard<'_, HashMap<String, Pending>> {

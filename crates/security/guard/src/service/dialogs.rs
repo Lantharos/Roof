@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 use zbus::message::Header;
 use zbus::{fdo, interface};
 
-use super::showing::Showing;
+use super::showing::{Showing, client_request};
 use status::peer::refuse_sandboxed;
 
 pub(crate) const PATH: &str = "/com/lantharos/Roof/Dialogs";
@@ -22,7 +22,13 @@ impl Dialogs {
     ) -> fdo::Result<Value> {
         refuse_sandboxed(header, connection, REFUSAL).await?;
         self.0
-            .show(request, &["dialog", &asked.to_string()], None)
+            .show_for(
+                header,
+                connection,
+                request,
+                &["dialog", &asked.to_string()],
+                None,
+            )
             .await
     }
 
@@ -69,8 +75,16 @@ impl Dialogs {
         #[zbus(connection)] connection: &zbus::Connection,
     ) -> fdo::Result<String> {
         let asked = json!({"kind":"credentials","network":device,"method":"post","rejected":rejected,"fields":[{"name":"pin","kind":"password"}]});
+        refuse_sandboxed(&header, connection, REFUSAL).await?;
         let answer = self
-            .show(&format!("post:{id}"), asked, &header, connection)
+            .0
+            .show_for(
+                &header,
+                connection,
+                &format!("post:{id}"),
+                &["credentials"],
+                Some(&asked),
+            )
             .await?;
         Ok(text(&answer["values"], "pin"))
     }
@@ -115,7 +129,8 @@ impl Dialogs {
         #[zbus(connection)] connection: &zbus::Connection,
     ) -> fdo::Result<()> {
         refuse_sandboxed(&header, connection, REFUSAL).await?;
-        self.0.update(&request, &json!(choices));
+        self.0
+            .update(&client_request(&header, &request)?, &json!(choices));
         Ok(())
     }
 
@@ -195,8 +210,9 @@ impl Dialogs {
         Ok(said["answer"].as_str().unwrap_or("deny").to_owned())
     }
 
-    fn cancel(&self, request: String) {
-        self.0.cancel(&request);
+    fn cancel(&self, request: String, #[zbus(header)] header: Header<'_>) -> fdo::Result<()> {
+        self.0.cancel(&client_request(&header, &request)?);
+        Ok(())
     }
 
     #[zbus(property(emits_changed_signal = "false"))]

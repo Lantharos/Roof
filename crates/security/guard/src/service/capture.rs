@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 use zbus::message::Header;
 use zbus::{OwnedVariant, fdo, interface};
 
-use super::showing::Showing;
+use super::showing::{Showing, client_request};
 use status::peer::refuse_sandboxed;
 
 pub(crate) const PATH: &str = "/com/lantharos/Roof/Capture";
@@ -89,7 +89,13 @@ impl Capture {
         });
         let said = self
             .0
-            .show(&request, &["dialog", &asked.to_string()], None)
+            .show_for(
+                &header,
+                connection,
+                &request,
+                &["dialog", &asked.to_string()],
+                None,
+            )
             .await?;
         Ok((chosen(&said), answered(&said)))
     }
@@ -109,7 +115,13 @@ impl Capture {
             .collect();
         let said = self
             .0
-            .show(&request, &["pick", &screenshot, &layout], None)
+            .show_for(
+                &header,
+                connection,
+                &request,
+                &["pick", &screenshot, &layout],
+                None,
+            )
             .await?;
         let channel = |index: usize| said["color"][index].as_f64();
         Ok(match (channel(0), channel(1), channel(2)) {
@@ -118,7 +130,8 @@ impl Capture {
         })
     }
 
-    fn cancel(&self, request: String) {
-        self.0.cancel(&request);
+    fn cancel(&self, request: String, #[zbus(header)] header: Header<'_>) -> fdo::Result<()> {
+        self.0.cancel(&client_request(&header, &request)?);
+        Ok(())
     }
 }

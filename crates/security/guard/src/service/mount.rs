@@ -12,9 +12,6 @@ pub(super) const PATH: &str = "/org/gtk/MountOperationHandler";
 type Answer = (u32, HashMap<String, OwnedVariant>);
 pub(super) struct Handler(pub Arc<Showing>);
 
-fn session(header: &Header<'_>) -> String {
-    format!("mount:{}", header.sender().expect("session caller"))
-}
 impl Handler {
     async fn ask(
         &self,
@@ -23,8 +20,6 @@ impl Handler {
         mut form: Value,
     ) -> fdo::Result<Answer> {
         refuse_sandboxed(header, bus, "org.Gtk.MountOperationHandler").await?;
-        let request = session(header);
-        self.0.cancel(&request);
         form["kind"] = json!("mount");
         let saving = form["flags"].as_u64().is_some_and(|f| f & 8 != 0);
         if saving {
@@ -33,7 +28,10 @@ impl Handler {
                     .flag("/com/lantharos/kestrel/remember-mount-password", false)
             );
         }
-        let result = self.0.show(&request, &["mount"], Some(&form)).await?;
+        let result = self
+            .0
+            .show_for(header, bus, "mount", &["mount"], Some(&form))
+            .await?;
         let mut response = HashMap::new();
         if let Some(n) = result["choice"].as_i64() {
             response.insert("choice".into(), OwnedVariant::from(n as i32));
@@ -130,7 +128,9 @@ impl Handler {
         .await
     }
 
-    fn close(&self, #[zbus(header)] header: Header<'_>) {
-        self.0.cancel(&session(&header));
+    fn close(&self, #[zbus(header)] header: Header<'_>) -> fdo::Result<()> {
+        self.0
+            .cancel(&super::showing::client_request(&header, "mount")?);
+        Ok(())
     }
 }

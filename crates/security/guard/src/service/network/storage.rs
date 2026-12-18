@@ -24,7 +24,7 @@ async fn items(
     uuid: &str,
     setting: Option<&str>,
 ) -> zbus::Result<Vec<OwnedObjectPath>> {
-    let mut attrs = HashMap::from([(UUID, uuid)]);
+    let mut attrs = HashMap::from([("xdg:schema", SCHEMA), (UUID, uuid)]);
     if let Some(group) = setting {
         attrs.insert(SETTING, group);
     }

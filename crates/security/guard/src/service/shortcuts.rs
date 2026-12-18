@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 use zbus::message::Header;
 use zbus::{fdo, interface};
 
-use super::showing::Showing;
+use super::showing::{Showing, client_request};
 use status::peer::refuse_sandboxed;
 
 pub(crate) const PATH: &str = "/com/lantharos/Roof/Shortcuts";
@@ -22,7 +22,13 @@ impl Shortcuts {
     ) -> fdo::Result<Value> {
         refuse_sandboxed(header, connection, REFUSAL).await?;
         self.0
-            .show(request, &["dialog", &asked.to_string()], None)
+            .show_for(
+                header,
+                connection,
+                request,
+                &["dialog", &asked.to_string()],
+                None,
+            )
             .await
     }
 }
@@ -86,7 +92,8 @@ impl Shortcuts {
         Ok((said["saved"] == true, recorded(&said)))
     }
 
-    fn cancel(&self, request: String) {
-        self.0.cancel(&request);
+    fn cancel(&self, request: String, #[zbus(header)] header: Header<'_>) -> fdo::Result<()> {
+        self.0.cancel(&client_request(&header, &request)?);
+        Ok(())
     }
 }

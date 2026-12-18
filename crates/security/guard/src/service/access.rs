@@ -6,7 +6,7 @@ use serde_json::json;
 use zbus::message::Header;
 use zbus::{fdo, interface};
 
-use super::showing::Showing;
+use super::showing::{Showing, client_request};
 use crate::permissions::Focus;
 use status::peer::refuse_sandboxed;
 
@@ -67,7 +67,13 @@ impl Access {
         });
         let said = self
             .showing
-            .show(&request, &["dialog", &asked.to_string()], None)
+            .show_for(
+                &header,
+                connection,
+                &request,
+                &["dialog", &asked.to_string()],
+                None,
+            )
             .await?;
         let allowed = said["allow"] == true;
         let picked = choices
@@ -81,7 +87,8 @@ impl Access {
         Ok((allowed, picked))
     }
 
-    fn cancel(&self, request: String) {
-        self.showing.cancel(&request);
+    fn cancel(&self, request: String, #[zbus(header)] header: Header<'_>) -> fdo::Result<()> {
+        self.showing.cancel(&client_request(&header, &request)?);
+        Ok(())
     }
 }
