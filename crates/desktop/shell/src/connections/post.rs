@@ -4,9 +4,9 @@ use gio::prelude::*;
 use i18n::t;
 use std::cell::RefCell;
 use std::rc::Rc;
-const POST: &str = "com.lantharos.Kestrel.Post";
-const PATH: &str = "/com/lantharos/Kestrel/Post";
-const SCHEMA: &str = "com.lantharos.kestrel.post";
+const POST: &str = "com.lantharos.Luft.Post";
+const PATH: &str = "/com/lantharos/Luft/Post";
+const SCHEMA: &str = "com.lantharos.luft.post";
 
 pub(super) fn watch(
     desk: &Desktop,

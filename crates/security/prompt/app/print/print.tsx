@@ -145,7 +145,7 @@ export function Print(props: { prompt: PrintPrompt }) {
         {
           label: t("print-open-settings"),
           pick: () => {
-            spawn("gio", "open", "kestrel-settings:printers");
+            spawn("gio", "open", "luft-settings:printers");
             post("answer", {});
           },
         },

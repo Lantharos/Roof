@@ -106,7 +106,7 @@ impl Actions {
             "reboot" => Job::End(Ending::Restart),
             "shutdown" => Job::End(Ending::PowerOff),
             "control-center" => {
-                return self.launcher.command(&["gio", "open", "kestrel-settings:"]);
+                return self.launcher.command(&["gio", "open", "luft-settings:"]);
             }
             "play" | "pause" | "stop" | "previous" | "next" | "playback-rewind"
             | "playback-forward" | "playback-repeat" | "playback-random" => {

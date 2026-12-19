@@ -155,10 +155,10 @@ mod tests {
 
     #[test]
     fn reads_only_the_desktop_entry_group() {
-        let text = "[Desktop Entry]\nName[de]=Kestrel Sitzung\nName = Kestrel\nExec=/usr/bin/kestrel-session --wayland %U 100%%\nDesktopNames=Kestrel;GNOME;\n\n[Desktop Action Safe]\nName=Safe mode\n";
+        let text = "[Desktop Entry]\nName[de]=Kestrel Sitzung\nName = Kestrel\nExec=/usr/bin/luft-session --wayland %U 100%%\nDesktopNames=Kestrel;GNOME;\n\n[Desktop Action Safe]\nName=Safe mode\n";
         let session = Session::parse("kestrel", text).unwrap();
         assert_eq!(session.name, "Kestrel");
-        assert_eq!(session.exec, "/usr/bin/kestrel-session --wayland 100%");
+        assert_eq!(session.exec, "/usr/bin/luft-session --wayland 100%");
         assert_eq!(session.desktop_names, "Kestrel:GNOME");
     }
 

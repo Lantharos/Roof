@@ -11,7 +11,7 @@ const NOTIFICATIONS: &str = "org.freedesktop.Notifications";
 const PATH: &str = "/org/freedesktop/Notifications";
 const ICON: &str = "audio-input-microphone-symbolic";
 const ACTION: &str = "settings";
-const SETTINGS: &str = "kestrel-settings:input/dictation";
+const SETTINGS: &str = "luft-settings:input/dictation";
 
 #[derive(Clone)]
 pub(super) struct Notices {

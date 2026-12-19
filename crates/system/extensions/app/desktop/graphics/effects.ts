@@ -86,9 +86,9 @@ function cursorWarp({ scope, warps, shownAt }: DesktopFilterOptions) {
   return { Desktop: grid };
 }
 
-const key = '/com/lantharos/kestrel/screen-effects-off';
-const linesKey = '/com/lantharos/kestrel/app-lines';
-const shortcutKey = '/com/lantharos/kestrel/keybindings/screen-effects-off';
+const key = '/com/lantharos/luft/screen-effects-off';
+const linesKey = '/com/lantharos/luft/app-lines';
+const shortcutKey = '/com/lantharos/luft/keybindings/screen-effects-off';
 
 const filters: (() => void)[] = [];
 

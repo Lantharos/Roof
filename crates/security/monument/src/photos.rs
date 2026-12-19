@@ -4,8 +4,8 @@ use settings::{Changes, Snapshot, to_path};
 use zbus::Connection;
 use zgvariant::Variant;
 
-const FOLDER: &str = "/com/lantharos/kestrel/lock-screen-picture";
-const SHOWN: &str = "/com/lantharos/kestrel/lock-screen-picture-shown";
+const FOLDER: &str = "/com/lantharos/luft/lock-screen-picture";
+const SHOWN: &str = "/com/lantharos/luft/lock-screen-picture-shown";
 pub(crate) fn advance() {
     let snapshot = Snapshot::current();
     let Some(folder) = snapshot.text(FOLDER).filter(|uri| uri.ends_with('/')) else {

@@ -13,11 +13,11 @@ use status::pulse::wait;
 use super::{sample, theme};
 
 const EVENT_SOUNDS: &str = "/org/gnome/desktop/sound/event-sounds";
-const FEEDBACK: &str = "/com/lantharos/kestrel/sounds/volume-feedback";
-const RECORDING: &str = "/com/lantharos/kestrel/sounds/recording";
-const NOTIFICATIONS: &str = "/com/lantharos/kestrel/sounds/notifications";
-const SCREENSHOTS: &str = "/com/lantharos/kestrel/sounds/screenshots";
-const LOUDNESS: &str = "/com/lantharos/kestrel/sounds/volume";
+const FEEDBACK: &str = "/com/lantharos/luft/sounds/volume-feedback";
+const RECORDING: &str = "/com/lantharos/luft/sounds/recording";
+const NOTIFICATIONS: &str = "/com/lantharos/luft/sounds/notifications";
+const SCREENSHOTS: &str = "/com/lantharos/luft/sounds/screenshots";
+const LOUDNESS: &str = "/com/lantharos/luft/sounds/volume";
 const AUDIBLE_BELL: &str = "/org/gnome/desktop/wm/preferences/audible-bell";
 
 #[derive(Clone, PartialEq, Eq, Hash)]
@@ -73,12 +73,12 @@ impl Chime {
             Self::Named(name) => match name.as_str() {
                 "message-new-email" | "message-new-instant" | "dialog-information" => NOTIFICATIONS,
                 "device-added" | "device-removed" | "power-plug" | "battery-low" => {
-                    "/com/lantharos/kestrel/sounds/devices"
+                    "/com/lantharos/luft/sounds/devices"
                 }
-                "desktop-login" => "/com/lantharos/kestrel/sounds/sign-in",
+                "desktop-login" => "/com/lantharos/luft/sounds/sign-in",
                 "keyboard-tap" | "keyboard-tap-delete" | "keyboard-tap-space" => {
                     return settings.flag(EVENT_SOUNDS, true)
-                        && settings.flag("/com/lantharos/kestrel/sounds/keyboard", false);
+                        && settings.flag("/com/lantharos/luft/sounds/keyboard", false);
                 }
                 "screen-capture" => SCREENSHOTS,
                 "audio-volume-change" => FEEDBACK,

@@ -10,7 +10,7 @@ createEffect(() => {
   const active = profiles()?.active;
   const last = desktop()?.lastProfile;
   if (last && active && active !== "balanced" && active !== last) {
-    writeSetting("/com/lantharos/kestrel/last-selected-power-profile", JSON.stringify(active));
+    writeSetting("/com/lantharos/luft/last-selected-power-profile", JSON.stringify(active));
   }
 });
 

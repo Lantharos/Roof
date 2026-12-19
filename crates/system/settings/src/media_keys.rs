@@ -1,9 +1,9 @@
 use crate::Snapshot;
 
-const MEDIA_KEYS: &str = "/com/lantharos/kestrel/media-keys/";
-const KEYBINDINGS: &str = "/com/lantharos/kestrel/keybindings/";
-const CUSTOM: &str = "/com/lantharos/kestrel/media-keys/custom-keybindings";
-const LOCK_KEY_NOTICES: &str = "/com/lantharos/kestrel/media-keys/lock-key-notices";
+const MEDIA_KEYS: &str = "/com/lantharos/luft/media-keys/";
+const KEYBINDINGS: &str = "/com/lantharos/luft/keybindings/";
+const CUSTOM: &str = "/com/lantharos/luft/media-keys/custom-keybindings";
+const LOCK_KEY_NOTICES: &str = "/com/lantharos/luft/media-keys/lock-key-notices";
 
 const MEDIA_DEFAULTS: &[(&str, &[&str])] = &[
     ("volume-mute", &["XF86AudioMute"]),

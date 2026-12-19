@@ -63,7 +63,7 @@ export const copyEntry = (entry: ClipboardEntry) => post("picker", { action: "se
 
 function useEmoji(text: string, paste: boolean) {
   const remembered = [text, ...recent().filter((value) => value !== text)].slice(0, 9);
-  writeSetting("/com/lantharos/kestrel/emoji-recent", JSON.stringify(remembered));
+  writeSetting("/com/lantharos/luft/emoji-recent", JSON.stringify(remembered));
   post("picker", { action: "emoji", text, paste, terminal: terminal() });
 }
 

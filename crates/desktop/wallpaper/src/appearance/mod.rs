@@ -15,11 +15,11 @@ use tones::color::{Tonal, from_hex, to_hex};
 use tones::palette::{self, Scheme};
 use tones::seeds::{NEUTRAL, accent_color, named_accent, seed_from_color, wallpaper_seeds};
 
-const ACCENT: &str = "/com/lantharos/kestrel/accent";
-const ACCENT_COLOR: &str = "/com/lantharos/kestrel/accent-color";
-const PURE_BLACK: &str = "/com/lantharos/kestrel/pure-black";
-const ICON_STYLE: &str = "/com/lantharos/kestrel/app-icon-style";
-const ICON_TINT: &str = "/com/lantharos/kestrel/app-icon-tint";
+const ACCENT: &str = "/com/lantharos/luft/accent";
+const ACCENT_COLOR: &str = "/com/lantharos/luft/accent-color";
+const PURE_BLACK: &str = "/com/lantharos/luft/pure-black";
+const ICON_STYLE: &str = "/com/lantharos/luft/app-icon-style";
+const ICON_TINT: &str = "/com/lantharos/luft/app-icon-tint";
 const COLOR_SCHEME: &str = "/org/gnome/desktop/interface/color-scheme";
 const NAMED_ACCENT: &str = "/org/gnome/desktop/interface/accent-color";
 

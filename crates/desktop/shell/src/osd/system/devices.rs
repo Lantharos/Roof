@@ -8,7 +8,7 @@ use crate::osd::notice::{Notice, Osd};
 
 const SENSORS: &str = "net.hadess.SensorProxy";
 const SENSORS_PATH: &str = "/net/hadess/SensorProxy";
-const ORIENTATION_LOCK: &str = "/com/lantharos/kestrel/touchscreen/orientation-lock";
+const ORIENTATION_LOCK: &str = "/com/lantharos/luft/touchscreen/orientation-lock";
 const UPOWER: &str = "org.freedesktop.UPower";
 const DISPLAY: &str = "/org/freedesktop/UPower/devices/DisplayDevice";
 const DEVICE: &str = "org.freedesktop.UPower.Device";

@@ -190,7 +190,7 @@ export function tileSpecs(screenshot: () => void): TileSpec[] {
       subtitle: () => onOff(!desktop()?.orientationLocked),
       checked: () => !desktop()?.orientationLocked,
       shown: () => accelerometer() ?? false,
-      press: () => writeSetting("/com/lantharos/kestrel/touchscreen/orientation-lock", desktop()?.orientationLocked ? "false" : "true"),
+      press: () => writeSetting("/com/lantharos/luft/touchscreen/orientation-lock", desktop()?.orientationLocked ? "false" : "true"),
       settings: "display",
     },
     {

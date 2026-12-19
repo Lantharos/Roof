@@ -9,9 +9,9 @@ use wallpaper::Mode;
 use zbus::Connection;
 
 const DELAY: Duration = Duration::from_millis(1500);
-const SHUFFLE: &str = "/com/lantharos/kestrel/wallpaper-shuffle";
-const LOCK_PICTURE: &str = "/com/lantharos/kestrel/lock-screen-picture";
-const LOCK_PICTURE_SHOWN: &str = "/com/lantharos/kestrel/lock-screen-picture-shown";
+const SHUFFLE: &str = "/com/lantharos/luft/wallpaper-shuffle";
+const LOCK_PICTURE: &str = "/com/lantharos/luft/lock-screen-picture";
+const LOCK_PICTURE_SHOWN: &str = "/com/lantharos/luft/lock-screen-picture-shown";
 const CENTER: (f64, f64) = (0.5, 0.5);
 
 type Appearance = [(String, (f64, f64)); 2];

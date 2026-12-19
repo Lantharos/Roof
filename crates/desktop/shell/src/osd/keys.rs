@@ -46,8 +46,8 @@ const REPEATING: &[&str] = &[
 
 pub(crate) type Shared = Arc<Mutex<Option<MediaKeys>>>;
 
-const DICTATION_ENABLED: &str = "/com/lantharos/kestrel/dictation/enabled";
-const DICTATE: &str = "/com/lantharos/kestrel/keybindings/dictate";
+const DICTATION_ENABLED: &str = "/com/lantharos/luft/dictation/enabled";
+const DICTATE: &str = "/com/lantharos/luft/keybindings/dictate";
 
 pub(crate) struct KeysFeed {
     watcher: Watcher,
@@ -103,10 +103,10 @@ fn dictation(settings: &Snapshot) -> Value {
     json!({
         "enabled": settings.flag(DICTATION_ENABLED, false),
         "copilot": {
-            "seen": settings.flag("/com/lantharos/kestrel/copilot-key/seen", false),
-            "hold": settings.flag("/com/lantharos/kestrel/copilot-key/hold", true),
-            "press": settings.text("/com/lantharos/kestrel/copilot-key/press").unwrap_or_else(|| "search".into()),
-            "app": settings.text("/com/lantharos/kestrel/copilot-key/app"),
+            "seen": settings.flag("/com/lantharos/luft/copilot-key/seen", false),
+            "hold": settings.flag("/com/lantharos/luft/copilot-key/hold", true),
+            "press": settings.text("/com/lantharos/luft/copilot-key/press").unwrap_or_else(|| "search".into()),
+            "app": settings.text("/com/lantharos/luft/copilot-key/app"),
         },
         "dictate": settings.list(DICTATE).unwrap_or_else(|| vec!["<Super><Alt>".into()]),
     })

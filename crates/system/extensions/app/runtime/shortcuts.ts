@@ -8,7 +8,7 @@ export interface GrabbedShortcuts {
   readonly accelerators: Record<string, string[]>;
 }
 
-const APP_SHORTCUTS = '/com/lantharos/kestrel/global-shortcuts';
+const APP_SHORTCUTS = '/com/lantharos/luft/global-shortcuts';
 
 function appShortcuts(): string[] {
   const json = readKeys<Record<string, string>>([APP_SHORTCUTS])[APP_SHORTCUTS];

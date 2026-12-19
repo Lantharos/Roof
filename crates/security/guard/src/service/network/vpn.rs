@@ -170,7 +170,7 @@ impl Vpn<'_> {
     }
 
     async fn openconnect(&self, data: Values, known: Values) -> Result<Values, Refusal> {
-        let mut child = Command::new("/usr/libexec/kestrel-openconnect")
+        let mut child = Command::new("/usr/libexec/luft-openconnect")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .kill_on_drop(true)

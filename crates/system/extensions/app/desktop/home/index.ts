@@ -4,7 +4,7 @@ import { after, request } from '../../platform/native.ts';
 import { builtIn, refresh, state } from '../state.ts';
 import { catalog } from './widgets.ts';
 
-const root = '/com/lantharos/kestrel/';
+const root = '/com/lantharos/luft/';
 type Values = Record<string, boolean | string | null>;
 const keys = ['icons', 'arrangement', 'size', 'sort', 'home', 'trash', 'drives', 'network', 'places'];
 const paths = new Map(keys.map(key => ['desktop/' + key, root + 'desktop/' + key]));

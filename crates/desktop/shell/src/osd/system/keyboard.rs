@@ -4,8 +4,8 @@ use zbus::Connection;
 use crate::devices::BACKLIGHT;
 use crate::osd::notice::{Notice, Osd};
 
-const IDLE_DIM: &str = "/com/lantharos/kestrel/power/idle-dim";
-const IDLE_BRIGHTNESS: &str = "/com/lantharos/kestrel/power/idle-brightness";
+const IDLE_DIM: &str = "/com/lantharos/luft/power/idle-dim";
+const IDLE_BRIGHTNESS: &str = "/com/lantharos/luft/power/idle-brightness";
 const DEFAULT_IDLE_BRIGHTNESS: i32 = 30;
 
 #[derive(Clone, Copy)]

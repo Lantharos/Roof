@@ -59,7 +59,7 @@ function toggleFloating(window: Toplevel, settings: Preferences) {
   const apps = new Set(settings.floating);
   if (value) apps.add(window.appId);
   else apps.delete(window.appId);
-  writeSetting("/com/lantharos/kestrel/floating-apps", apps.size ? JSON.stringify([...apps]) : "@as []");
+  writeSetting("/com/lantharos/luft/floating-apps", apps.size ? JSON.stringify([...apps]) : "@as []");
 }
 
 function crossDisplay(window: Toplevel, verb: string, direction: Direction) {

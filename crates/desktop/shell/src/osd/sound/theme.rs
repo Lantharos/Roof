@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use settings::Snapshot;
 
 const THEME: &str = "/org/gnome/desktop/sound/theme-name";
-const CUSTOM: &str = "/com/lantharos/kestrel/sounds/custom";
+const CUSTOM: &str = "/com/lantharos/luft/sounds/custom";
 const DEFAULT_THEME: &str = "luft";
 const FALLBACK_THEME: &str = "freedesktop";
 const DEEPEST: usize = 8;

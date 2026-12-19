@@ -7,7 +7,7 @@ const SECRETS = 'org.freedesktop.secrets';
 const SERVICE_PATH = '/org/freedesktop/secrets';
 const SERVICE = 'org.freedesktop.Secret.Service';
 const DEFAULT_COLLECTION = '/org/freedesktop/secrets/aliases/default';
-const SCHEMA = 'com.lantharos.Kestrel.ExtensionSecret';
+const SCHEMA = 'com.lantharos.Luft.ExtensionSecret';
 const NO_PROMPT = '/';
 
 type Secret = [session: string, parameters: number[], value: number[], contentType: string];

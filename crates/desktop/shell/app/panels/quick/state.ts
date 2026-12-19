@@ -97,5 +97,5 @@ export function writeSetting(key: string, value: string) {
 }
 
 export function openSettings(page = "") {
-  spawn("gio", "open", `kestrel-settings:${page}`);
+  spawn("gio", "open", `luft-settings:${page}`);
 }

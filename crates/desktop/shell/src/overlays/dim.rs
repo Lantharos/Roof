@@ -43,11 +43,11 @@ impl Dim {
         if std::env::var_os("ROOF_SESSION_START").is_some() {
             let snapshot = settings::Snapshot::current();
             if snapshot
-                .text("/com/lantharos/kestrel/lock-screen-transition")
+                .text("/com/lantharos/luft/lock-screen-transition")
                 .as_deref()
                 == Some("slide")
                 && snapshot
-                    .text("/com/lantharos/kestrel/lock-screen-material")
+                    .text("/com/lantharos/luft/lock-screen-material")
                     .as_deref()
                     != Some("clear")
             {

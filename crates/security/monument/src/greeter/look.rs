@@ -11,7 +11,7 @@ const GREETER: &str = "com.lantharos.Greeter1";
 const GREETER_PATH: &str = "/com/lantharos/Greeter1";
 const BACKGROUND: &str = "/org/gnome/desktop/background/";
 const COLOR_SCHEME: &str = "/org/gnome/desktop/interface/color-scheme";
-const KESTREL: &str = "/com/lantharos/kestrel/";
+const KESTREL: &str = "/com/lantharos/luft/";
 const LOCK_KEYS: [&str; 6] = [
     "lock-screen-clock",
     "lock-screen-clock-color",

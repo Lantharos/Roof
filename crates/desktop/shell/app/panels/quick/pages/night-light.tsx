@@ -5,7 +5,7 @@ import { desktop } from "../../../feeds.ts";
 import { MenuItem, MenuSeparator, ToggleMenu } from "../menu.tsx";
 import { act, nightLight, openSettings, writeSetting } from "../state.ts";
 
-const ENABLED = "/com/lantharos/kestrel/night-light/enabled";
+const ENABLED = "/com/lantharos/luft/night-light/enabled";
 
 export const nightLightOn = () => (nightLight()?.enabled ?? false) && !nightLight()?.paused;
 

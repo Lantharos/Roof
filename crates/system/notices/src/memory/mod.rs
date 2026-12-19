@@ -18,7 +18,7 @@ use units::Holder;
 use windows::{Listed, Windows};
 
 pub(crate) const PATH: &str = "/com/lantharos/Roof/Memory";
-const WATCHER: &str = "kestrel-settings";
+const WATCHER: &str = "luft-settings";
 const MEGABYTE: f64 = 1e6;
 const GIGABYTE: f64 = 1e9;
 
@@ -44,7 +44,7 @@ fn watchers() -> Vec<PathBuf> {
 }
 
 async fn admit(header: &Header<'_>, connection: &Connection) -> fdo::Result<()> {
-    let denied = || fdo::Error::AccessDenied("Only kestrel-settings can report low memory".into());
+    let denied = || fdo::Error::AccessDenied("Only luft-settings can report low memory".into());
     let sender = header.sender().ok_or_else(denied)?;
     let credentials = fdo::DBusProxy::new(connection)
         .await?

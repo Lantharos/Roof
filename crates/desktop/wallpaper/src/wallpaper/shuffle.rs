@@ -13,9 +13,9 @@ use zbus::message::Type;
 use zbus::{Connection, MatchRule, MessageStream};
 use zgvariant::Variant;
 
-const FOLDER: &str = "/com/lantharos/kestrel/wallpaper-shuffle";
-const EVERY: &str = "/com/lantharos/kestrel/wallpaper-shuffle-every";
-const SHUFFLED: &str = "/com/lantharos/kestrel/wallpaper-shuffled";
+const FOLDER: &str = "/com/lantharos/luft/wallpaper-shuffle";
+const EVERY: &str = "/com/lantharos/luft/wallpaper-shuffle-every";
+const SHUFFLED: &str = "/com/lantharos/luft/wallpaper-shuffled";
 const EVERY_DEFAULT: u32 = 60;
 
 pub(crate) fn now() -> i64 {

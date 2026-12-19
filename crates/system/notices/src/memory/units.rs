@@ -3,7 +3,7 @@ use zbus::Connection;
 const SYSTEMD: &str = "org.freedesktop.systemd1";
 const SYSTEMD_PATH: &str = "/org/freedesktop/systemd1";
 const MANAGER: &str = "org.freedesktop.systemd1.Manager";
-const APP_PREFIXES: [&str; 4] = ["kestrel-", "flatpak-", "glib-", "gnome-"];
+const APP_PREFIXES: [&str; 4] = ["luft-", "flatpak-", "glib-", "gnome-"];
 const SIGKILL: i32 = 9;
 
 pub(crate) struct Holder {
@@ -135,7 +135,7 @@ mod tests {
             Some("org.gnome.TextEditor")
         );
         assert_eq!(
-            app_of("app-kestrel-com.lantharos.rover-77.scope").as_deref(),
+            app_of("app-luft-com.lantharos.rover-77.scope").as_deref(),
             Some("com.lantharos.rover")
         );
         assert_eq!(

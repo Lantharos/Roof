@@ -1,16 +1,16 @@
 use luft_daylight::Window;
 use settings::Snapshot;
 
-const ENABLED: &str = "/com/lantharos/kestrel/night-light/enabled";
-const TEMPERATURE: &str = "/com/lantharos/kestrel/night-light/temperature";
-const AUTOMATIC: &str = "/com/lantharos/kestrel/night-light/schedule-automatic";
-const FROM: &str = "/com/lantharos/kestrel/night-light/schedule-from";
-const TO: &str = "/com/lantharos/kestrel/night-light/schedule-to";
-pub(crate) const COORDINATES: &str = "/com/lantharos/kestrel/night-light/last-coordinates";
+const ENABLED: &str = "/com/lantharos/luft/night-light/enabled";
+const TEMPERATURE: &str = "/com/lantharos/luft/night-light/temperature";
+const AUTOMATIC: &str = "/com/lantharos/luft/night-light/schedule-automatic";
+const FROM: &str = "/com/lantharos/luft/night-light/schedule-from";
+const TO: &str = "/com/lantharos/luft/night-light/schedule-to";
+pub(crate) const COORDINATES: &str = "/com/lantharos/luft/night-light/last-coordinates";
 const LOCATION: &str = "/org/gnome/system/location/enabled";
-const DARK_SCHEDULE: &str = "/com/lantharos/kestrel/dark-schedule";
-const DARK_FROM: &str = "/com/lantharos/kestrel/dark-schedule-from";
-const DARK_TO: &str = "/com/lantharos/kestrel/dark-schedule-to";
+const DARK_SCHEDULE: &str = "/com/lantharos/luft/dark-schedule";
+const DARK_FROM: &str = "/com/lantharos/luft/dark-schedule-from";
+const DARK_TO: &str = "/com/lantharos/luft/dark-schedule-to";
 pub(crate) const COLOR_SCHEME: &str = "/org/gnome/desktop/interface/color-scheme";
 
 const UNKNOWN_PLACE: (f64, f64) = (91.0, 181.0);

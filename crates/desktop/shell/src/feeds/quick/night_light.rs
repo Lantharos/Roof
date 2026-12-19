@@ -10,10 +10,10 @@ use status::bus::{changes, property};
 
 const NIGHT_LIGHT: &str = "com.lantharos.Settings.NightLight";
 const NIGHT_LIGHT_PATH: &str = "/com/lantharos/Settings/NightLight";
-const ENABLED: &str = "/com/lantharos/kestrel/night-light/enabled";
-const AUTOMATIC: &str = "/com/lantharos/kestrel/night-light/schedule-automatic";
-const FROM: &str = "/com/lantharos/kestrel/night-light/schedule-from";
-const TO: &str = "/com/lantharos/kestrel/night-light/schedule-to";
+const ENABLED: &str = "/com/lantharos/luft/night-light/enabled";
+const AUTOMATIC: &str = "/com/lantharos/luft/night-light/schedule-automatic";
+const FROM: &str = "/com/lantharos/luft/night-light/schedule-from";
+const TO: &str = "/com/lantharos/luft/night-light/schedule-to";
 
 pub(super) async fn follow(connection: Connection, notifier: Notifier) -> zbus::Result<()> {
     let settings = Async::new(Watcher::new()?)?;

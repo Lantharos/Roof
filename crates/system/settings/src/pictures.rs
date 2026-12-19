@@ -6,7 +6,7 @@ use url::Url;
 
 use crate::{Snapshot, to_path};
 
-const CHOSEN: &str = "/com/lantharos/kestrel/wallpaper-focus-chosen";
+const CHOSEN: &str = "/com/lantharos/luft/wallpaper-focus-chosen";
 const STILL: &[&str] = &["jpg", "jpeg", "png", "webp", "avif", "jxl", "heic", "heif"];
 const LIVE: &[&str] = &["mp4", "webm", "mov", "mkv"];
 

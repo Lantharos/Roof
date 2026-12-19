@@ -23,8 +23,8 @@ use files::{Batch, Offered};
 
 const NAME: &str = "com.lantharos.Roof.Share";
 const PATH: &str = "/com/lantharos/Roof/Share";
-const POST: &str = "com.lantharos.Kestrel.Post";
-const POST_PATH: &str = "/com/lantharos/Kestrel/Post";
+const POST: &str = "com.lantharos.Luft.Post";
+const POST_PATH: &str = "/com/lantharos/Luft/Post";
 
 type Devices = Vec<(String, String, String, String, bool)>;
 

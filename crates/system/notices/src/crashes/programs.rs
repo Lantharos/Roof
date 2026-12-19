@@ -10,10 +10,10 @@ const LUFT_APP: &str = "com.lantharos.";
 const DESKTOP_ENTRY: &str = ".desktop";
 
 const PARTS: [(&str, &str); 16] = [
-    ("kestrel-post", "crash-reports-name-post"),
-    ("kestrel-search", "crash-reports-name-search"),
-    ("kestrel-settings", "crash-reports-name-desktop-settings"),
-    ("kestrel-watchdog", "crash-reports-name-watchdog"),
+    ("luft-post", "crash-reports-name-post"),
+    ("luft-search", "crash-reports-name-search"),
+    ("luft-settings", "crash-reports-name-desktop-settings"),
+    ("luft-watchdog", "crash-reports-name-watchdog"),
     ("luft-accounts", "crash-reports-name-accounts"),
     ("shield", "crash-reports-name-firewall"),
     ("luft-handwriting", "crash-reports-name-handwriting"),

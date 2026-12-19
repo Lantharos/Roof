@@ -111,19 +111,19 @@ impl Request {
         let mut changes = Changes::new();
         if let Some(layout) = self.layout {
             changes.insert(
-                "/com/lantharos/kestrel/gust-layout".into(),
+                "/com/lantharos/luft/gust-layout".into(),
                 Some(layout.to_string().into()),
             );
         }
         if let Some(ids) = self.known {
             changes.insert(
-                "/com/lantharos/kestrel/gust-known-apps".into(),
+                "/com/lantharos/luft/gust-known-apps".into(),
                 Some(ids.into()),
             );
         }
         if let Some(ids) = self.favorites {
             changes.insert(
-                "/com/lantharos/kestrel/favorite-apps".into(),
+                "/com/lantharos/luft/favorite-apps".into(),
                 Some(ids.into()),
             );
         }

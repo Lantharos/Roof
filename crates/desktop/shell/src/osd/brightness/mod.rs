@@ -29,8 +29,8 @@ use scale::{Control, MOST_STEPS, Scale, stepped};
 const DETECT_DELAY: Duration = Duration::from_millis(1500);
 const DETECT_RETRIES: [u64; 3] = [10, 60, 300];
 const SAVE_DELAY: Duration = Duration::from_millis(300);
-const IDLE_DIM: &str = "/com/lantharos/kestrel/power/idle-dim";
-const IDLE_BRIGHTNESS: &str = "/com/lantharos/kestrel/power/idle-brightness";
+const IDLE_DIM: &str = "/com/lantharos/luft/power/idle-dim";
+const IDLE_BRIGHTNESS: &str = "/com/lantharos/luft/power/idle-brightness";
 const DEFAULT_IDLE_BRIGHTNESS: i32 = 30;
 const SCALING_FLOOR: f64 = 0.01;
 

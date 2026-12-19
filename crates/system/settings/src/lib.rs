@@ -42,23 +42,23 @@ const NATURAL_SCROLL: &str = "/org/gnome/desktop/peripherals/touchpad/natural-sc
 const CLOCK_SECONDS: &str = "/org/gnome/desktop/interface/clock-show-seconds";
 const PICTURE: &str = "/org/gnome/desktop/background/picture-uri";
 const PICTURE_DARK: &str = "/org/gnome/desktop/background/picture-uri-dark";
-const PINNED: &str = "/com/lantharos/kestrel/favorite-apps";
-const START: &str = "/com/lantharos/kestrel/gust-layout";
-const WEB_ENGINE: &str = "/com/lantharos/kestrel/search-web-engine";
-const WEEK_START: &str = "/com/lantharos/kestrel/week-start";
+const PINNED: &str = "/com/lantharos/luft/favorite-apps";
+const START: &str = "/com/lantharos/luft/gust-layout";
+const WEB_ENGINE: &str = "/com/lantharos/luft/search-web-engine";
+const WEEK_START: &str = "/com/lantharos/luft/week-start";
 const SHOW_BANNERS: &str = "/org/gnome/desktop/notifications/show-banners";
-const TILE_ORDER: &str = "/com/lantharos/kestrel/quick-tile-order";
-const TILES_REMOVED: &str = "/com/lantharos/kestrel/quick-tiles-removed";
+const TILE_ORDER: &str = "/com/lantharos/luft/quick-tile-order";
+const TILES_REMOVED: &str = "/com/lantharos/luft/quick-tiles-removed";
 const INPUT_SOURCES: &str = "/org/gnome/desktop/input-sources/sources";
 const RECENT_SOURCES: &str = "/org/gnome/desktop/input-sources/mru-sources";
 const SCREEN_KEYBOARD: &str = "/org/gnome/desktop/a11y/applications/screen-keyboard-enabled";
 const DEFAULT_REMOVED: [&str; 3] = ["screenshot", "settings", "lock"];
-const ENLARGED_APPS: &str = "/com/lantharos/kestrel/x11-upscaled-apps";
+const ENLARGED_APPS: &str = "/com/lantharos/luft/x11-upscaled-apps";
 const DEFAULT_ENLARGED: [&str; 4] = ["XCalc", "XClock", "XEyes", "Xmessage"];
-const SEE_THROUGH_APPS: &str = "/com/lantharos/kestrel/see-through-apps";
+const SEE_THROUGH_APPS: &str = "/com/lantharos/luft/see-through-apps";
 const WINDOW_SWITCHER_WORKSPACE: &str =
-    "/com/lantharos/kestrel/window-switcher/current-workspace-only";
-const APP_SWITCHER_WORKSPACE: &str = "/com/lantharos/kestrel/app-switcher/current-workspace-only";
+    "/com/lantharos/luft/window-switcher/current-workspace-only";
+const APP_SWITCHER_WORKSPACE: &str = "/com/lantharos/luft/app-switcher/current-workspace-only";
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Settings {
@@ -160,43 +160,43 @@ impl Watcher {
             wallpaper,
             wallpaper_focus: table
                 .get::<(f64, f64)>(if dark {
-                    "/com/lantharos/kestrel/wallpaper-focus-dark"
+                    "/com/lantharos/luft/wallpaper-focus-dark"
                 } else {
-                    "/com/lantharos/kestrel/wallpaper-focus"
+                    "/com/lantharos/luft/wallpaper-focus"
                 })
                 .ok(),
             pinned: table
                 .get::<Vec<String>>(PINNED)
                 .unwrap_or_else(|_| defaults::pinned()),
             start: string(START).unwrap_or_default(),
-            start_palette: string("/com/lantharos/kestrel/gust-look").as_deref() == Some("palette"),
+            start_palette: string("/com/lantharos/luft/gust-look").as_deref() == Some("palette"),
             pin_new: table
-                .get::<bool>("/com/lantharos/kestrel/gust-pin-new-apps")
+                .get::<bool>("/com/lantharos/luft/gust-pin-new-apps")
                 .unwrap_or(true),
             known_apps: table
-                .get::<Vec<String>>("/com/lantharos/kestrel/gust-known-apps")
+                .get::<Vec<String>>("/com/lantharos/luft/gust-known-apps")
                 .unwrap_or_default(),
             online_lookups: table
-                .get::<bool>("/com/lantharos/kestrel/online-lookups")
+                .get::<bool>("/com/lantharos/luft/online-lookups")
                 .unwrap_or(true),
-            emoji_tone: string("/com/lantharos/kestrel/emoji-skin-tone").unwrap_or_default(),
+            emoji_tone: string("/com/lantharos/luft/emoji-skin-tone").unwrap_or_default(),
             emoji_recent: table
-                .get::<Vec<String>>("/com/lantharos/kestrel/emoji-recent")
+                .get::<Vec<String>>("/com/lantharos/luft/emoji-recent")
                 .unwrap_or_default(),
             web_engine: string(WEB_ENGINE).unwrap_or_else(|| "duckduckgo".into()),
             twelve_hour: string(CLOCK_FORMAT).as_deref() == Some("12h"),
             orientation_locked: table
-                .get::<bool>("/com/lantharos/kestrel/touchscreen/orientation-lock")
+                .get::<bool>("/com/lantharos/luft/touchscreen/orientation-lock")
                 .unwrap_or(false),
             natural_scroll: table.get::<bool>(NATURAL_SCROLL).unwrap_or(true),
             show_seconds: table.get::<bool>(CLOCK_SECONDS).unwrap_or(false),
             dark,
             week_start: string(WEEK_START).filter(|start| start != "automatic"),
             last_profile: table
-                .get::<String>("/com/lantharos/kestrel/last-selected-power-profile")
+                .get::<String>("/com/lantharos/luft/last-selected-power-profile")
                 .unwrap_or_else(|_| "power-saver".into()),
             lock_content: table
-                .get::<bool>("/com/lantharos/kestrel/lock-screen-content")
+                .get::<bool>("/com/lantharos/luft/lock-screen-content")
                 .unwrap_or(false),
             show_banners: table.get::<bool>(SHOW_BANNERS).unwrap_or(true),
             tile_order: table.get::<Vec<String>>(TILE_ORDER).unwrap_or_default(),
@@ -219,16 +219,16 @@ impl Watcher {
             enlarged_apps: table
                 .get::<Vec<String>>(ENLARGED_APPS)
                 .unwrap_or_else(|_| default_enlarged()),
-            tiling_mode: string("/com/lantharos/kestrel/window-tiling")
+            tiling_mode: string("/com/lantharos/luft/window-tiling")
                 .unwrap_or_else(|| "off".into()),
-            tiling_layout: string("/com/lantharos/kestrel/tiling-layout")
+            tiling_layout: string("/com/lantharos/luft/tiling-layout")
                 .unwrap_or_else(|| "dwindle".into()),
-            tiling_gap: string("/com/lantharos/kestrel/tiling-gaps")
+            tiling_gap: string("/com/lantharos/luft/tiling-gaps")
                 .unwrap_or_else(|| "medium".into()),
-            tiling_new: string("/com/lantharos/kestrel/tiling-new-windows")
+            tiling_new: string("/com/lantharos/luft/tiling-new-windows")
                 .unwrap_or_else(|| "beside-focused".into()),
             floating_apps: table
-                .get::<Vec<String>>("/com/lantharos/kestrel/floating-apps")
+                .get::<Vec<String>>("/com/lantharos/luft/floating-apps")
                 .unwrap_or_default(),
             see_through_apps: table
                 .get::<Vec<String>>(SEE_THROUGH_APPS)

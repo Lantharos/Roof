@@ -3,7 +3,7 @@ use gvdb::read::File;
 use crate::{Snapshot, Watcher};
 
 const SHOWN: &str = "/org/gnome/desktop/notifications/show-in-lock-screen";
-const CONTENT: &str = "/com/lantharos/kestrel/lock-screen-content";
+const CONTENT: &str = "/com/lantharos/luft/lock-screen-content";
 const APPLICATIONS: &str = "/org/gnome/desktop/notifications/application";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -50,7 +50,7 @@ fn canonical(app: &str) -> String {
     id
 }
 
-const RULES: &str = "/com/lantharos/kestrel/notifications/application";
+const RULES: &str = "/com/lantharos/luft/notifications/application";
 const CHILDREN: &str = "/org/gnome/desktop/notifications/application-children";
 
 #[derive(Debug, PartialEq, Eq)]

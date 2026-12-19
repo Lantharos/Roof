@@ -12,7 +12,7 @@ use crate::exchange::{Exchange, Halt, Reply};
 use crate::secret::{Secret, forget};
 
 const SOCKET: &str = "/run/kestrel/authenticate";
-const DEVELOPMENT_SOCKET: &str = "KESTREL_AUTHENTICATE_SOCK";
+const DEVELOPMENT_SOCKET: &str = "LUFT_AUTHENTICATE_SOCK";
 const LIMIT: usize = 64 * 1024;
 const WAY_QUESTION: &str =
     "Sign in with (fingerprint/security-key/smart-card/recovery-key/password): ";

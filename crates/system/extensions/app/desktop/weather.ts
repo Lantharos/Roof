@@ -6,7 +6,7 @@ import { readKeys, watchDconf } from '../platform/dconf.ts';
 import { after, cancel } from '../platform/native.ts';
 import { monotonicMs } from '../platform/system.ts';
 
-const preference = '/com/lantharos/kestrel/online-lookups';
+const preference = '/com/lantharos/luft/online-lookups';
 const interval = 30 * 60 * 1000;
 const LATEST_TIME_S = 4_102_444_800;
 const MOST_HOURS = 12;

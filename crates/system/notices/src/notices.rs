@@ -13,7 +13,7 @@ const IMAGE: &str = "image-path";
 const SYSTEM_SCOPE: &str = "x-gnome-privacy-scope";
 const CRITICAL: u8 = 2;
 const NEVER_EXPIRES: i32 = -1;
-const SETTINGS: &str = "kestrel-settings:";
+const SETTINGS: &str = "luft-settings:";
 
 #[derive(Clone, Debug)]
 pub(crate) enum Action {

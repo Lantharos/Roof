@@ -1,7 +1,7 @@
 use gvdb::read::HashTable;
 use serde_json::{Value, json};
 
-const KESTREL: &str = "/com/lantharos/kestrel/";
+const KESTREL: &str = "/com/lantharos/luft/";
 const INTERFACE: &str = "/org/gnome/desktop/interface/";
 const DEFAULT_ARRANGEMENT: [(&str, &[&str]); 2] = [
     ("bottom-center", &["gust", "dock"]),

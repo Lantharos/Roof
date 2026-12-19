@@ -1,6 +1,6 @@
 const OVERLAY_KEY: &str = "/org/gnome/mutter/overlay-key";
-const KEYBINDINGS: &str = "/com/lantharos/kestrel/keybindings/";
-const SEARCH: &str = "/com/lantharos/kestrel/media-keys/search";
+const KEYBINDINGS: &str = "/com/lantharos/luft/keybindings/";
+const SEARCH: &str = "/com/lantharos/luft/media-keys/search";
 const WM_KEYBINDINGS: &str = "/org/gnome/desktop/wm/keybindings/";
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

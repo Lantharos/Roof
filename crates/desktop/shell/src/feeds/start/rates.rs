@@ -60,7 +60,7 @@ pub(super) async fn watch(out: &Outbox, wanted: Receiver<()>) {
     }
     while wanted.recv().await.is_ok() {
         if Instant::now() < next
-            || !settings::Snapshot::current().flag("/com/lantharos/kestrel/online-lookups", true)
+            || !settings::Snapshot::current().flag("/com/lantharos/luft/online-lookups", true)
         {
             continue;
         }

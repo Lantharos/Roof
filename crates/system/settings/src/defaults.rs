@@ -9,7 +9,7 @@ use zvariant::Value;
 const DEFAULT_DATA_FOLDERS: &str = "/usr/local/share:/usr/share";
 const BACKGROUND: &str = "org.gnome.desktop.background";
 const INTERFACE: &str = "org.gnome.desktop.interface";
-const KESTREL: &str = "com.lantharos.kestrel";
+const KESTREL: &str = "com.lantharos.luft";
 
 #[derive(Default)]
 struct Defaults {

@@ -108,10 +108,10 @@ pub fn change(key: &str, value: &Value) -> Result<Vec<u8>, String> {
     let name = key.rsplit('/').next().unwrap_or_default();
     let wrong = || format!("{value} doesn't fit {key}");
     let encoded: Variant = match name {
-        "places" if key == "/com/lantharos/kestrel/desktop/places" => {
+        "places" if key == "/com/lantharos/luft/desktop/places" => {
             Variant::from(value.as_str().ok_or_else(wrong)?)
         }
-        "icons" if key == "/com/lantharos/kestrel/desktop/icons" => {
+        "icons" if key == "/com/lantharos/luft/desktop/icons" => {
             Variant::Bool(value.as_bool().ok_or_else(wrong)?)
         }
         "placed" | "app-lines" => Variant::from(value.as_str().ok_or_else(wrong)?),

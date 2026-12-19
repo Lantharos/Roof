@@ -25,7 +25,7 @@ impl Handler {
         if saving {
             form["remember"] = json!(
                 settings::Snapshot::current()
-                    .flag("/com/lantharos/kestrel/remember-mount-password", false)
+                    .flag("/com/lantharos/luft/remember-mount-password", false)
             );
         }
         let result = self
@@ -46,7 +46,7 @@ impl Handler {
             }
             let remember = saving && result["remember"] == true && result["anonymous"] != true;
             if saving && result["anonymous"] != true && form["remember"] != remember {
-                let _ = gio::Settings::new("com.lantharos.kestrel").set_boolean(REMEMBER, remember);
+                let _ = gio::Settings::new("com.lantharos.luft").set_boolean(REMEMBER, remember);
             }
             response.insert(
                 "password_save".into(),

@@ -1,6 +1,6 @@
 use serde_json::{Value, json};
 
-const KEYS: &str = "/com/lantharos/kestrel/";
+const KEYS: &str = "/com/lantharos/luft/";
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct LockLook {

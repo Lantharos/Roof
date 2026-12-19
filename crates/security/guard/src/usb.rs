@@ -93,7 +93,7 @@ async fn tell(states: Receiver<bool>) -> zbus::Result<()> {
             Heard::Restarted => {}
             Heard::Settings => {
                 let _ = Command::new("gio")
-                    .args(["open", "kestrel-settings:security"])
+                    .args(["open", "luft-settings:security"])
                     .status()
                     .await;
                 continue;

@@ -3,10 +3,10 @@ import { spawn } from '../platform/process.ts';
 
 const SCHEMAS = [
   'org.gnome.desktop.wm.keybindings',
-  'com.lantharos.kestrel.keybindings',
+  'com.lantharos.luft.keybindings',
   'org.gnome.mutter.keybindings',
   'org.gnome.mutter.wayland.keybindings',
-  'com.lantharos.kestrel.media-keys',
+  'com.lantharos.luft.media-keys',
 ];
 const MODIFIERS: Record<string, string> = {
   ctrl: 'ctrl', control: 'ctrl', primary: 'ctrl', shift: 'shift', alt: 'alt', mod1: 'alt',

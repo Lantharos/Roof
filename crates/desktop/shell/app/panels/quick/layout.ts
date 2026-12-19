@@ -3,8 +3,8 @@ import { spawn } from "@lantharos/adler";
 import { desktop } from "../../feeds.ts";
 import { writeSetting } from "./state.ts";
 
-const ORDER = "/com/lantharos/kestrel/quick-tile-order";
-const REMOVED = "/com/lantharos/kestrel/quick-tiles-removed";
+const ORDER = "/com/lantharos/luft/quick-tile-order";
+const REMOVED = "/com/lantharos/luft/quick-tiles-removed";
 
 const list = (ids: string[]) => `[${ids.map((id) => `'${id}'`).join(", ")}]`;
 

@@ -53,7 +53,7 @@ export function NotificationCenter(props: { place: PanelPlace }) {
     { label: t("notifications-clear-all"), enabled: shownNotices().length > 0,
       run: () => dismiss(shownNotices().map(notice => notice.id)) },
     { label: t("notifications-lock-screen-content"), checked: !!desktop()?.lockContent,
-      run: () => writeSetting("/com/lantharos/kestrel/lock-screen-content", String(!desktop()?.lockContent)) },
+      run: () => writeSetting("/com/lantharos/luft/lock-screen-content", String(!desktop()?.lockContent)) },
   ]);
   return (
     <PanelFrame onMenu={menu.show} surface="notifications" panel={center} place={props.place} style={frame}>

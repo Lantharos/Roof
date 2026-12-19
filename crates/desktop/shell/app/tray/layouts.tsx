@@ -17,7 +17,7 @@ const openButton = tw("group h-10 flex items-center px-2 rounded-xl bg-pressed")
 function extras(layout: string | undefined): MenuEntry[] {
   const keys = layout && app(KEYS_APP).launchable;
   return [
-    ...(keys ? [{ label: t("taskbar-show-keyboard-layout"), run: () => launch(KEYS_APP, [`kestrel-keys:view/${encodeURIComponent(layout)}`]) }] : []),
+    ...(keys ? [{ label: t("taskbar-show-keyboard-layout"), run: () => launch(KEYS_APP, [`luft-keys:view/${encodeURIComponent(layout)}`]) }] : []),
     { label: t("taskbar-keyboard-settings"), run: () => openSettings("input") },
   ];
 }

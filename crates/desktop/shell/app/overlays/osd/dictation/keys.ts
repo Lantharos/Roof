@@ -24,7 +24,7 @@ function bind(accelerator: string, source: "copilot" | "dictate") {
     if (phase !== "up" || locked()) return;
     if (source === "copilot") {
       const key = dictationSettings()?.copilot;
-      if (!key?.seen) writeSetting("/com/lantharos/kestrel/copilot-key/seen", "true");
+      if (!key?.seen) writeSetting("/com/lantharos/luft/copilot-key/seen", "true");
       if (key?.hold === false) {
         phase = "pressed";
         press();

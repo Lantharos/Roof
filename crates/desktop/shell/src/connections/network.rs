@@ -54,7 +54,7 @@ pub(super) fn watch(desk: &Desktop) -> Option<gio::SignalSubscription> {
             let uri = value("ConnectivityCheckUri");
             let encode = |s: &str| glib::Uri::escape_string(s, None, false);
             let link = format!(
-                "kestrel-signin:?network={}&url={}",
+                "luft-signin:?network={}&url={}",
                 encode(name),
                 encode(uri)
             );

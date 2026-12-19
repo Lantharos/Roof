@@ -9,7 +9,7 @@ use settings::Watcher;
 
 use crate::notices::{Action, Notice, Notices};
 
-const INCIDENTS: &str = "/var/lib/kestrel-watchdog/incidents";
+const INCIDENTS: &str = "/var/lib/luft-watchdog/incidents";
 const ICON: &str = "video-display-symbolic";
 struct Incident {
     id: String,

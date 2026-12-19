@@ -3,7 +3,7 @@ import { readKeys, watchDconf, writeKey } from '../../platform/dconf.ts';
 import { state, watch } from '../state.ts';
 import { spacingFor, UNIT } from './spacing.ts';
 
-const path = '/com/lantharos/kestrel/widgets/placed';
+const path = '/com/lantharos/luft/widgets/placed';
 const spans: Record<WidgetSize, [number, number]> = {
   small: [1, 1], wide: [2, 1], tall: [1, 2], large: [2, 2], 'extra-wide': [4, 1], 'extra-large': [4, 2],
 };

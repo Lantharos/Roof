@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
-const FOLDER: &str = "/var/lib/kestrel-greeter";
+const FOLDER: &str = "/var/lib/luft-greeter";
 const DEVELOPMENT_FOLDER: &str = "KESTREL_GREETER_STATE_DIR";
 const POLICY: &str = "/run/luft/policy/policy.json";
 

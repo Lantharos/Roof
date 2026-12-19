@@ -177,7 +177,7 @@ pub(crate) fn unlocked(edit: bool) {
     }
     if edit
         && let Err(error) = std::process::Command::new("gio")
-            .args(["open", "kestrel-settings:appearance/lock"])
+            .args(["open", "luft-settings:appearance/lock"])
             .spawn()
     {
         eprintln!("monument: couldn't open lock screen settings: {error}");

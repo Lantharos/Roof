@@ -14,7 +14,7 @@ pub(super) const SENSORS: &str = "net.hadess.SensorProxy";
 pub(super) const SENSORS_PATH: &str = "/net/hadess/SensorProxy";
 pub(super) const PROPERTIES: &str = "org.freedesktop.DBus.Properties";
 const BUS: &str = "org.freedesktop.DBus";
-const AMBIENT_ENABLED: &str = "/com/lantharos/kestrel/power/ambient-enabled";
+const AMBIENT_ENABLED: &str = "/com/lantharos/luft/power/ambient-enabled";
 
 pub(crate) enum Light {
     Enabled(bool),

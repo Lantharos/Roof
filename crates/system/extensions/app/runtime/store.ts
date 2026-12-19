@@ -9,7 +9,7 @@ export interface Problem {
   detail: string;
 }
 
-const PREFIX = '/com/lantharos/kestrel/';
+const PREFIX = '/com/lantharos/luft/';
 const DISABLED = `${PREFIX}disabled-extensions`;
 const SETTINGS = `${PREFIX}extension-settings`;
 const PROBLEMS = `${PREFIX}extension-problems`;

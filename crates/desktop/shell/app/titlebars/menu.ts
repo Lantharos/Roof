@@ -6,8 +6,8 @@ import { desktop } from "../feeds.ts";
 import { writeSetting } from "../panels/quick/state.ts";
 import { placeEntries } from "./places.ts";
 
-const ENLARGED_APPS = "/com/lantharos/kestrel/x11-upscaled-apps";
-const SEE_THROUGH_APPS = "/com/lantharos/kestrel/see-through-apps";
+const ENLARGED_APPS = "/com/lantharos/luft/x11-upscaled-apps";
+const SEE_THROUGH_APPS = "/com/lantharos/luft/see-through-apps";
 
 const list = (ids: string[]) => `[${ids.map((id) => `'${id}'`).join(", ")}]`;
 

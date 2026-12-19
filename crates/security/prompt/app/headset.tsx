@@ -14,7 +14,7 @@ const DEVICES: Record<HeadsetChoice, { title: () => string; icon: string }> = {
 export function Headset(props: { prompt: HeadsetPrompt }) {
   const answer = (device: HeadsetChoice | null) => post("answer", { device });
   const openSettings = () => {
-    spawn("gio", "open", "kestrel-settings:sound");
+    spawn("gio", "open", "luft-settings:sound");
     answer(null);
   };
   return (

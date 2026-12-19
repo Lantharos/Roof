@@ -2,7 +2,7 @@ use settings::Snapshot;
 
 pub const COLOR_SCHEME: &str = "/org/gnome/desktop/interface/color-scheme";
 pub const PICTURE_OPTIONS: &str = "/org/gnome/desktop/background/picture-options";
-pub const LIVE_ON_BATTERY: &str = "/com/lantharos/kestrel/live-wallpaper-on-battery";
+pub const LIVE_ON_BATTERY: &str = "/com/lantharos/luft/live-wallpaper-on-battery";
 const CENTER: (f64, f64) = (0.5, 0.5);
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -30,15 +30,15 @@ impl Mode {
 
     pub fn live_key(self) -> &'static str {
         match self {
-            Self::Light => "/com/lantharos/kestrel/live-wallpaper",
-            Self::Dark => "/com/lantharos/kestrel/live-wallpaper-dark",
+            Self::Light => "/com/lantharos/luft/live-wallpaper",
+            Self::Dark => "/com/lantharos/luft/live-wallpaper-dark",
         }
     }
 
     pub fn focus_key(self) -> &'static str {
         match self {
-            Self::Light => "/com/lantharos/kestrel/wallpaper-focus",
-            Self::Dark => "/com/lantharos/kestrel/wallpaper-focus-dark",
+            Self::Light => "/com/lantharos/luft/wallpaper-focus",
+            Self::Dark => "/com/lantharos/luft/wallpaper-focus-dark",
         }
     }
 

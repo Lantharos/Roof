@@ -122,7 +122,7 @@ export function Emoji(): Panel {
     focus(to);
   }
   function setTone(index: number) {
-    writeSetting("/com/lantharos/kestrel/emoji-skin-tone", "'" + tones[index] + "'");
+    writeSetting("/com/lantharos/luft/emoji-skin-tone", "'" + tones[index] + "'");
     focus("grid");
   }
   return {
