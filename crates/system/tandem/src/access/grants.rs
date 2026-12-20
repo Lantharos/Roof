@@ -276,7 +276,6 @@ impl WindowAccess {
             id,
         )
         .await?;
-        self.revoke(caller, connection);
         let watch = tasks::spawn(Self::revoke_when_ended(
             Arc::downgrade(self),
             caller.clone(),

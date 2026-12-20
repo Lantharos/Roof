@@ -49,7 +49,7 @@ pub(crate) struct Model {
 pub(crate) enum Order {
     Activate(u64),
     Observe(u32),
-    Caption(String),
+    Caption(String, Option<[i32; 2]>),
     Handoff(u64, bool),
     Scope(String, bool),
     Inspect(u64, OwnedFd),

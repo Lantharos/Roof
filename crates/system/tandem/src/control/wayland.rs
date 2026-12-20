@@ -128,7 +128,12 @@ impl Tracker {
         for order in self.heard.desk.take_orders() {
             match order {
                 Order::Observe(mode) => self.heard.controls.observe(mode),
-                Order::Caption(text) => self.heard.controls.caption(text),
+                Order::Caption(text, at) => {
+                    let [x, y] = at.unwrap_or_default();
+                    self.heard
+                        .controls
+                        .caption(u32::from(at.is_some()), x, y, text)
+                }
                 Order::Scope(unit, enabled) => {
                     self.heard.controls.agent_scope(unit, u32::from(enabled))
                 }

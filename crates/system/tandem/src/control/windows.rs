@@ -38,7 +38,25 @@ impl Windows {
         Self { desk }
     }
 
-    pub(crate) async fn inspect(&self, id: u64) -> Answer<String> {
+    pub(crate) async fn inspect(
+        &self,
+        connection: &zbus::Connection,
+        window: &Window,
+    ) -> Answer<String> {
+        let id = window.id;
+        if !window.semantics {
+            if window.pid == 0
+                || window.title.trim().is_empty()
+                || self.listed().iter().any(|other| {
+                    other.id != id
+                        && other.pid == window.pid
+                        && other.title.trim() == window.title.trim()
+                })
+            {
+                return Ok("[]".into());
+            }
+            return Ok(super::accessibility::inspect(connection, window, self.desk.scale()).await);
+        }
         let (socket, reply) = std::os::unix::net::UnixDatagram::pair()?;
         let socket = async_io::Async::new(socket)?;
         self.desk
@@ -58,8 +76,8 @@ impl Windows {
         .await
     }
 
-    pub(crate) fn caption(&self, text: String) {
-        self.desk.order(super::desk::Order::Caption(text));
+    pub(crate) fn caption(&self, text: String, at: Option<[i32; 2]>) {
+        self.desk.order(super::desk::Order::Caption(text, at));
     }
 
     pub(crate) async fn draw(
@@ -74,7 +92,8 @@ impl Windows {
             "circle" | "arrow" => points.len() == 4 && points[..2] != points[2..],
             "stroke" => (4..=512).contains(&points.len()) && points.len().is_multiple_of(2),
             "label" => points.len() == 2 && !text.is_empty(),
-            "say" => points.is_empty() && !text.is_empty(),
+            "inside" => matches!(points.len(), 0 | 2) && !text.is_empty(),
+            "say" | "above" => points.is_empty() && !text.is_empty(),
             _ => false,
         };
         if !valid

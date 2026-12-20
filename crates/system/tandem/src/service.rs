@@ -210,14 +210,15 @@ impl Service {
     async fn caption(
         &self,
         text: String,
+        at: Vec<i32>,
         #[zbus(header)] header: Header<'_>,
         #[zbus(connection)] connection: &Connection,
     ) -> Result<(), TandemError> {
-        if text.len() > 240 || text.chars().any(char::is_control) {
+        if !matches!(at.len(), 0 | 2) || text.len() > 240 || text.chars().any(char::is_control) {
             return Err(TandemError::InvalidArgs(t!(L10N, "tandem-error-drawing")));
         }
         self.request_private(header, connection).await?;
-        self.windows.caption(text);
+        self.windows.caption(text, at.as_slice().try_into().ok());
         Ok(())
     }
 
@@ -309,11 +310,17 @@ impl Service {
         let window = self
             .permitted(&caller, window, Level::See, connection)
             .await?;
-        if !window.semantics {
+        let nodes = self.windows.inspect(connection, &window).await?;
+        self.require_open(connection).await?;
+        let current = self.windows.by_id(window.id)?;
+        if current.identifier != window.identifier
+            || current.pid != window.pid
+            || current.title != window.title
+            || (self.policy.held(&caller) < Some(Level::See)
+                && !(self.policy.held(&caller).is_some() && self.policy.scoped(&caller, &current)))
+        {
             return Ok("[]".into());
         }
-        let nodes = self.windows.inspect(window.id).await?;
-        self.require_open(connection).await?;
         Ok(nodes)
     }
 

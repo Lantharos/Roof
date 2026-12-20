@@ -1,3 +1,4 @@
+mod accessibility;
 mod apps;
 mod capture;
 mod desk;
