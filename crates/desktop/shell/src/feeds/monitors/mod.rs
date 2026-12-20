@@ -1,3 +1,5 @@
+mod board;
+use kestrel_protocols::workspaces::client::kestrel_workspace_manager_v1::KestrelWorkspaceManagerV1;
 mod input;
 mod login;
 mod service;
@@ -28,10 +30,12 @@ pub(crate) struct Monitors {
     layout: Layout,
     service: service::Service,
     _input: KestrelInputModeV1,
+    workspaces: KestrelWorkspaceManagerV1,
 }
 
 #[derive(Clone, Default)]
 struct Layout {
+    board: Option<(bool, String)>,
     hot_corner: Option<String>,
     direct: BTreeSet<String>,
     orientation_managed: bool,
@@ -154,6 +158,7 @@ impl Monitors {
         let (globals, queue) = registry_queue_init::<Layout>(&connection)?;
         let manager: Manager = globals.bind(&queue.handle(), 4..=4, ())?;
         let input = input::listen(&globals, &queue.handle())?;
+        let workspaces = globals.bind(&queue.handle(), 3..=3, ())?;
         let service = service::Service::start(queue.handle(), manager.clone(), connection.clone())?;
         connection.flush()?;
         Ok(Self {
@@ -163,6 +168,7 @@ impl Monitors {
             layout: Layout::default(),
             service,
             _input: input,
+            workspaces,
         })
     }
 
@@ -230,6 +236,7 @@ impl Feed for Monitors {
         let _ = self.queue.dispatch_pending(&mut self.layout);
         let _ = self.connection.flush();
         let mut updates = Vec::new();
+        updates.extend(self.layout.board_update());
         if std::mem::take(&mut self.layout.changed) {
             self.service.publish(&self.layout);
             updates.push(Update {
@@ -247,6 +254,11 @@ impl Feed for Monitors {
     }
 
     fn receive(&mut self, topic: &str, json: &str) -> bool {
+        if topic == "board" {
+            board::request(&self.workspaces, json);
+            let _ = self.connection.flush();
+            return true;
+        }
         if topic != "switch-monitor" {
             return false;
         }

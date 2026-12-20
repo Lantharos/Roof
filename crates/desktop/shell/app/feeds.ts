@@ -26,6 +26,7 @@ export interface Desktop {
   webEngine: string;
   orientationLocked: boolean;
   naturalScroll: boolean;
+  board: boolean;
   twelveHour: boolean;
   dark: boolean;
   weekStart: "monday" | "sunday" | null;

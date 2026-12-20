@@ -76,6 +76,7 @@ pub struct Settings {
     pub twelve_hour: bool,
     pub orientation_locked: bool,
     pub natural_scroll: bool,
+    pub board: bool,
     pub show_seconds: bool,
     pub dark: bool,
     pub week_start: Option<String>,
@@ -189,6 +190,9 @@ impl Watcher {
                 .get::<bool>("/com/lantharos/luft/touchscreen/orientation-lock")
                 .unwrap_or(false),
             natural_scroll: table.get::<bool>(NATURAL_SCROLL).unwrap_or(true),
+            board: table
+                .get::<bool>("/com/lantharos/luft/board")
+                .unwrap_or(true),
             show_seconds: table.get::<bool>(CLOCK_SECONDS).unwrap_or(false),
             dark,
             week_start: string(WEEK_START).filter(|start| start != "automatic"),
@@ -262,6 +266,7 @@ impl Settings {
             tiling_mode: "off".into(),
             orientation_locked: false,
             natural_scroll: true,
+            board: true,
             last_profile: "power-saver".into(),
             lock_content: false,
             show_banners: true,

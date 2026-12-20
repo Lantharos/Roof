@@ -1,3 +1,5 @@
+import { boardShown, setBoard } from "./windows/board.ts";
+import { closeStart } from "./start/state.ts";
 import { togglePicker } from "./pickers/pickers.tsx";
 import { createEffect, createMemo, feed, launch, onCleanup, shortcut, untrack, type ShortcutHandlers, type ShortcutOptions } from "@lantharos/adler";
 
@@ -13,6 +15,18 @@ function bind(accelerators: string[], handlers: ShortcutHandlers, options?: Shor
 }
 
 export function bindShortcuts() {
+  let lastTap = -Infinity;
+  function startKey() {
+    const now = Date.now();
+    if (desktop()?.board && now - lastTap < 250) {
+      lastTap = -Infinity;
+      closeStart();
+      setBoard(!boardShown());
+      return;
+    }
+    lastTap = now;
+    toggleStart();
+  }
   const pen = feed<{ actions: string[] }>("pen-actions");
   createEffect(() => {
     const update = pen();
@@ -30,7 +44,7 @@ export function bindShortcuts() {
   createEffect(() => {
     const chosen = JSON.parse(keys()) as Keys | null;
     if (!chosen) return;
-    bind(chosen.start, { released: toggleStart });
+    bind(chosen.start, { released: startKey });
     bind(chosen.focusNotification, { pressed: focusBanner });
     bind(chosen.notifications, { pressed: center.toggle });
     bind(chosen.quick, { pressed: quick.toggle });

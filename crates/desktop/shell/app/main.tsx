@@ -1,3 +1,5 @@
+import { boardShown } from "./windows/board.ts";
+import { primaryOutput } from "./taskbar/frame/screens.ts";
 import { followBatteries } from "./panels/notifications/battery.ts";
 import { followReminders } from "./panels/calendar/reminders.ts";
 import { SendSheet } from "./share/sheet.tsx";
@@ -54,6 +56,7 @@ followCapture();
 hideLayer();
 render(() => (
   <view>
+    {() => boardShown() && <layer class="w-full h-full glass bg-glass" place={() => ({ output: primaryOutput()?.id, level: "bottom", anchor: ["top", "left", "bottom", "right"], width: 0, height: 0, exclusiveZone: -1 })} />}
     <Home />
     <DesktopWidgets />
     <FloatingPopups />

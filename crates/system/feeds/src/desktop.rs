@@ -71,6 +71,7 @@ impl Feed for DesktopFeed {
                 "webEngine": settings.web_engine,
                 "orientationLocked": settings.orientation_locked,
                 "naturalScroll": settings.natural_scroll,
+                "board": settings.board,
                 "twelveHour": settings.twelve_hour,
                 "showSeconds": settings.show_seconds,
                 "dark": settings.dark,

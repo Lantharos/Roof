@@ -1,3 +1,5 @@
+import { BoardDock } from "./board.tsx";
+import { boardShown } from "../../windows/board.ts";
 import { startupLayout } from "../../../../../../app/startup.ts";
 import { createSignal, outputs, tw, withScheme, type Child, type Style } from "@lantharos/adler";
 
@@ -77,13 +79,14 @@ export function StatusCorner(props: { output: number; current: TaskbarLayout; fa
             </view>
           )}
         </Anchored>
+        {() => boardShown() && <BoardDock />}
         <Anchored slot={slot} element="status">
           <Pill panel={quick} output={output}>
             <StatusIcons vertical={false} gap={10} size={16} battery />
           </Pill>
         </Anchored>
         <Anchored slot={slot} element="clock">
-          <Pill panel={center} output={output}>
+          <Pill panel={boardShown() ? quick : center} output={output}>
             <TimeText size={13} />
           </Pill>
           {() => panelOutput() === output && withScheme(null, () => <Banners />)}

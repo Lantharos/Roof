@@ -1,3 +1,4 @@
+import { boardShown } from "../../windows/board.ts";
 import { createMemo, feed, inputMode, outputs, type Output } from "@lantharos/adler";
 
 import { taskbarKeys } from "../../extensions/catalog.ts";
@@ -50,7 +51,9 @@ function usesTouch(output: Output) {
 const touchOutputs = createMemo(() => new Set(outputs().filter(usesTouch).map((output) => output.id)));
 
 export function layout(output = primaryOutput()?.id) {
-  return touchOutputs().has(output) ? touchBar() : regularBar();
+  const bar = touchOutputs().has(output) ? touchBar() : regularBar();
+  if (bar && boardShown() && output === primaryOutput()?.id) return { ...bar, shown: false, startButton: true, edge: "bottom" as const, vertical: false };
+  return bar;
 }
 
 export function workArea(screen: Output) {

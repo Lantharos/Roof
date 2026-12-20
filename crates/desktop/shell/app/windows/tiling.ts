@@ -1,3 +1,4 @@
+import { boardShown } from "./board.ts";
 import { controlToplevel, createEffect, createMemo, onCleanup, outputs, shortcut, toplevels, workspaces, type Toplevel } from "@lantharos/adler";
 
 import { desktop, locked, type Desktop } from "../feeds.ts";
@@ -30,6 +31,7 @@ function sync() {
   for (const id of floating.keys()) if (!live.has(id)) floating.delete(id);
   if (settings.mode !== "off") {
     for (const window of windows) {
+      if (boardShown() && window.workspace === workspaces().active) continue;
       if (!window.tileable || !window.workArea || window.minimized || window.fullscreen || window.maximized || window.sticky) continue;
       if (!floating.has(window.id)) floating.set(window.id, settings.floating.includes(window.appId));
       if (floating.get(window.id)) continue;
@@ -112,6 +114,7 @@ export function followWindows() {
   createEffect(sync);
   followPicker();
   const bindings = createMemo(() => {
+    if (boardShown()) return "[]";
     const settings = desktop()?.tiling;
     return JSON.stringify(settings ? Object.entries(settings.keys).filter(([key]) => enabled(key, settings.mode)) : []);
   });

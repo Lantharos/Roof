@@ -1,3 +1,5 @@
+import { boardShown } from "../../windows/board.ts";
+import { primaryOutput } from "../../taskbar/frame/screens.ts";
 import { openSettings } from "../../panels/quick/state.ts";
 import { Builtin } from "../../home/widgets/widget.tsx";
 import { editable, Options } from "../../home/widgets/options.tsx";
@@ -20,7 +22,7 @@ function Widget({ current }: { current: () => Control }) {
   const { output, width, height, top, left } = current().box!;
   const area = { x: left, y: top, width, height };
   const windows = windowsOver(() => output, () => area);
-  const visible = createMemo(() => displaysOn() && !locked() && uncovered(area, windows()));
+  const visible = createMemo(() => displaysOn() && !locked() && (!boardShown() || output !== primaryOutput()?.id) && uncovered(area, windows()));
   createEffect(() => act(control, "visible", visible()));
 
   const [options, showOptions] = createSignal(false);
@@ -52,9 +54,9 @@ function Widget({ current }: { current: () => Control }) {
     </view>
   );
   return <view>
-    <layer class="w-full h-full" place={place} style={moving.opacity} onKey={key => edit.key(key)}>
+    {() => (!boardShown() || output !== primaryOutput()?.id) && <layer class="w-full h-full" place={place} style={moving.opacity} onKey={key => edit.key(key)}>
       {body(false)}
-    </layer>
+    </layer>}
     {() => options() && !locked() && <Options current={current} close={() => showOptions(false)} />}
     {menu.layer}
     {moving.copy(() => body(true))}

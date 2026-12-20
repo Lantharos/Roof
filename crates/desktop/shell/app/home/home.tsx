@@ -1,3 +1,5 @@
+import { boardShown } from "../windows/board.ts";
+import { primaryOutput } from "../taskbar/frame/screens.ts";
 import { openSettings } from "../panels/quick/state.ts";
 import { createEffect, feed, For, open, post, untrack } from "@lantharos/adler";
 import { t } from "../../../../../app/i18n/index.ts";
@@ -47,7 +49,7 @@ export function Home() {
     });
   });
   return <>
-    <For each={() => unrestricted() ? screens() : []} by={screen => screen.id}>
+    <For each={() => unrestricted() ? screens().filter(screen => !boardShown() || screen.id !== primaryOutput()?.id) : []} by={screen => screen.id}>
       {screen => <Desktop output={screen().id} />}
     </For>
   </>;
