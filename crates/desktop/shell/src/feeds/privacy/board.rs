@@ -88,6 +88,7 @@ fn share_use(kind: &str) -> Option<&'static str> {
     match kind {
         "screen" => Some("screen"),
         "control" => Some("control"),
+        "windows-see" | "windows-use" | "windows-private" => Some("tandem"),
         "windows-record" => Some("windows"),
         _ => None,
     }

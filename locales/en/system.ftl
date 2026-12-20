@@ -26,7 +26,7 @@ crash-reports-name-dictation = Dictation
 crash-reports-name-thumbnails = Thumbnails
 crash-reports-name-updates = Updates
 crash-reports-name-usb-protection = USB protection
-crash-reports-name-peek = Peek
+crash-reports-name-tandem = Tandem
 crash-reports-name-encryption = Device encryption
 
 ## Health

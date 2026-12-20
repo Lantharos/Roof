@@ -16,7 +16,7 @@ const DESKTOP: [&str; 9] = [
     "notices",
     "daylight",
     "screencast",
-    "peek",
+    "tandem",
 ];
 const LOGIN_SCREEN: &str = "monument";
 const GREETER: &str = "--greeter";

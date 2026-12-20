@@ -37,6 +37,7 @@ title-bar-menu-monitor-right = Move to display on the right
 
 ## Privacy indicator
 
+privacy-tandem = Tandem
 privacy-camera = Camera
 privacy-microphone = Microphone
 # The app sees the screen

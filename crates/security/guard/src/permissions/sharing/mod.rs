@@ -68,6 +68,14 @@ pub(crate) fn window_capture_grant(app: &str) -> String {
     format!("{STORED}{app}")
 }
 
+fn covers(granted: &str, requested: &str) -> bool {
+    granted == requested
+        || matches!(
+            (granted, requested),
+            ("windows-use", "windows-see" | "windows-private") | ("windows-see", "windows-private")
+        )
+}
+
 impl Sharing {
     pub(crate) fn new() -> Self {
         Self(Mutex::new(Shared {
@@ -116,10 +124,11 @@ impl Sharing {
         shared.uses.len() != before
     }
 
-    pub(crate) fn remember(&self, app: &str, kind: &str) -> String {
+    pub(crate) fn remember(&self, app: &str, kind: &str, revision: &str) -> String {
         let mut shared = self.shared();
         let id = random_id();
         shared.grants.push(Grant {
+            revision: revision.to_owned(),
             id: id.clone(),
             app: app.to_owned(),
             kind: kind.to_owned(),
@@ -129,11 +138,21 @@ impl Sharing {
         id
     }
 
+    pub(crate) fn remembered(&self, app: &str, kind: &str, revision: &str) -> Option<String> {
+        self.shared()
+            .grants
+            .iter()
+            .find(|grant| {
+                grant.app == app && covers(&grant.kind, kind) && grant.revision == revision
+            })
+            .map(|grant| grant.id.clone())
+    }
+
     pub(crate) fn remembers(&self, id: &str, app: &str, kind: &str) -> bool {
         self.shared()
             .grants
             .iter()
-            .any(|grant| grant.id == id && grant.app == app && grant.kind == kind)
+            .any(|grant| grant.id == id && grant.app == app && covers(&grant.kind, kind))
     }
 
     /// Forgets a remembered choice, and gives back the app whose stored
@@ -194,6 +213,7 @@ impl Sharing {
     pub(crate) fn list(&self) -> Vec<Listed> {
         let shared = self.shared();
         let stored = shared.stored.iter().map(|(app, since)| Grant {
+            revision: String::new(),
             id: window_capture_grant(app),
             app: app.clone(),
             kind: WINDOWS_RECORD.to_owned(),

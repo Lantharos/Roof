@@ -24,7 +24,7 @@ const PARTS: [(&str, &str); 16] = [
     ("luft-thumbnailer", "crash-reports-name-thumbnails"),
     ("updater", "crash-reports-name-updates"),
     ("portguard", "crash-reports-name-usb-protection"),
-    ("peek", "crash-reports-name-peek"),
+    ("tandem", "crash-reports-name-tandem"),
     ("trustd", "crash-reports-name-encryption"),
 ];
 

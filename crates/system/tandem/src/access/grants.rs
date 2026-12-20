@@ -1,0 +1,223 @@
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, MutexGuard, Weak};
+
+use async_executor::Task;
+use async_lock::OnceCell;
+use i18n::t;
+use zbus::Connection;
+
+use super::callers::Caller;
+use super::launches::Launches;
+use super::prompt::{self, Reply};
+use super::{Level, lifetime, sharing};
+use crate::L10N;
+use crate::errors::{Answer, TandemError};
+use crate::tasks;
+
+struct Grant {
+    level: Level,
+    shared: String,
+    _watch: Task<()>,
+}
+
+type Key = (Caller, Level);
+
+/// What the person allowed each program to do with their windows, until
+/// it quits, and what they declined.
+pub(crate) struct WindowAccess {
+    desk: Arc<crate::control::Desk>,
+    pub(crate) switch: super::switch::Switch,
+    pub(crate) launches: Arc<Launches>,
+    grants: Mutex<HashMap<Caller, Grant>>,
+    asking: Mutex<HashMap<Key, Arc<OnceCell<bool>>>>,
+    declined: Mutex<HashMap<Key, Task<()>>>,
+    prompting: async_lock::Mutex<()>,
+}
+
+fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().expect("never poisoned")
+}
+
+impl WindowAccess {
+    pub(crate) fn new(desk: Arc<crate::control::Desk>) -> std::io::Result<Arc<Self>> {
+        Ok(Arc::new(Self {
+            desk,
+            switch: super::switch::Switch::load()?,
+            launches: Arc::default(),
+            grants: Mutex::default(),
+            asking: Mutex::default(),
+            declined: Mutex::default(),
+            prompting: async_lock::Mutex::new(()),
+        }))
+    }
+
+    pub(crate) fn held(&self, caller: &Caller) -> Option<Level> {
+        if !self.switch.enabled() {
+            return None;
+        }
+        locked(&self.grants).get(caller).map(|grant| grant.level)
+    }
+
+    pub(crate) async fn require(
+        self: &Arc<Self>,
+        caller: &Caller,
+        level: Level,
+        connection: &Connection,
+    ) -> Answer<()> {
+        self.switch.generation()?;
+        if self.held(caller).is_some_and(|held| held >= level) {
+            return Ok(());
+        }
+        let declined = locked(&self.declined)
+            .keys()
+            .any(|(unit, declined)| unit == caller && *declined <= level);
+        if declined {
+            return Err(TandemError::Denied(t!(
+                L10N,
+                "tandem-error-declined-until-quit"
+            )));
+        }
+        let key = (caller.clone(), level);
+        let asking = locked(&self.asking).entry(key.clone()).or_default().clone();
+        let allowed = asking
+            .get_or_try_init(|| self.ask(caller, level, connection))
+            .await
+            .copied();
+        locked(&self.asking).remove(&key);
+        match allowed? {
+            true => Ok(()),
+            false => Err(TandemError::Denied(t!(L10N, "tandem-error-not-allowed"))),
+        }
+    }
+
+    async fn ask(
+        self: &Arc<Self>,
+        caller: &Caller,
+        level: Level,
+        connection: &Connection,
+    ) -> Answer<bool> {
+        let generation = self.switch.generation()?;
+        let _turn = self.prompting.lock().await;
+        if generation != self.switch.generation()?
+            || locked(&self.declined)
+                .keys()
+                .any(|(who, denied)| who == caller && *denied <= level)
+        {
+            return Ok(false);
+        }
+        if self.held(caller).is_some_and(|held| held >= level) {
+            return Ok(true);
+        }
+        let reply = prompt::ask(
+            connection,
+            level,
+            caller.app.as_deref().unwrap_or_default(),
+            &caller.revision,
+        )
+        .await?;
+        match reply {
+            Reply::UntilQuit => self.grant(caller, level, connection, "").await?,
+            Reply::Deny => {
+                self.decline(caller, level);
+                return Ok(false);
+            }
+            Reply::Always(id) => self.grant(caller, level, connection, &id).await?,
+        }
+        if self.switch.generation().ok() != Some(generation) {
+            self.revoke(caller, connection);
+            return Err(TandemError::Denied(t!(L10N, "tandem-disabled")));
+        }
+        Ok(true)
+    }
+
+    pub(crate) fn revoke_all(&self, connection: &Connection) {
+        let grants = {
+            let mut current = locked(&self.grants);
+            self.desk.observe(0);
+            std::mem::take(&mut *current)
+        };
+        for grant in grants.into_values() {
+            sharing::end(connection, grant.shared);
+        }
+    }
+
+    fn decline(self: &Arc<Self>, caller: &Caller, level: Level) {
+        let key = (caller.clone(), level);
+        let access = Arc::downgrade(self);
+        let forgotten = key.clone();
+        let watch = tasks::spawn(async move {
+            lifetime::ended(forgotten.0.unit.clone()).await;
+            if let Some(access) = access.upgrade() {
+                locked(&access.declined).remove(&forgotten);
+            }
+        });
+        locked(&self.declined).insert(key, watch);
+    }
+
+    async fn grant(
+        self: &Arc<Self>,
+        caller: &Caller,
+        level: Level,
+        connection: &Connection,
+        id: &str,
+    ) -> Answer<()> {
+        let shared = sharing::begin(
+            connection,
+            caller.app.as_deref().unwrap_or(&caller.unit),
+            level,
+            id,
+        )
+        .await?;
+        self.revoke(caller, connection);
+        let watch = tasks::spawn(Self::revoke_when_ended(
+            Arc::downgrade(self),
+            caller.clone(),
+            connection.clone(),
+        ));
+        let grant = Grant {
+            level,
+            shared,
+            _watch: watch,
+        };
+        let mut grants = locked(&self.grants);
+        grants.insert(caller.clone(), grant);
+        self.presence(&grants);
+        Ok(())
+    }
+
+    async fn revoke_when_ended(access: Weak<Self>, caller: Caller, connection: Connection) {
+        lifetime::ended(caller.unit.clone()).await;
+        if let Some(access) = access.upgrade() {
+            access.revoke(&caller, &connection);
+        }
+    }
+
+    fn presence(&self, grants: &HashMap<Caller, Grant>) {
+        self.desk
+            .observe(if grants.values().any(|g| g.level >= Level::See) {
+                2
+            } else {
+                0
+            });
+    }
+
+    pub(crate) fn revoke(&self, caller: &Caller, connection: &Connection) {
+        let mut grants = locked(&self.grants);
+        let Some(grant) = grants.remove(caller) else {
+            return;
+        };
+        self.presence(&grants);
+        sharing::end(connection, grant.shared);
+    }
+
+    pub(crate) fn revoke_shared(self: &Arc<Self>, shared: &str, connection: &Connection) {
+        let caller = locked(&self.grants)
+            .iter()
+            .find(|(_, grant)| grant.shared == shared)
+            .map(|(caller, _)| caller.clone());
+        if let Some(caller) = caller {
+            self.decline(&caller, Level::Private);
+            self.revoke(&caller, connection);
+        }
+    }
+}

@@ -145,7 +145,7 @@ export interface TrayMenu {
 export const tray = feed<TrayItem[]>("tray");
 export const trayMenu = feed<TrayMenu | null>("trayMenu");
 
-export type PrivacyUse = "camera" | "microphone" | "screen" | "control" | "windows" | "typing";
+export type PrivacyUse = "camera" | "microphone" | "screen" | "control" | "windows" | "tandem" | "typing";
 
 export interface PrivacyEntry {
   extensionControl?: number;

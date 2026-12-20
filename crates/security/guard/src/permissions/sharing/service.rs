@@ -107,7 +107,16 @@ impl Service {
         #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
     ) -> fdo::Result<String> {
         refuse_sandboxed(&header, connection, REFUSAL).await?;
-        let id = self.sharing.remember(&app, &kind);
+        if matches!(
+            kind.as_str(),
+            "windows-use" | "windows-see" | "windows-private"
+        ) {
+            return Err(fdo::Error::AccessDenied(i18n::t!(
+                crate::L10N,
+                "guard-tandem-required"
+            )));
+        }
+        let id = self.sharing.remember(&app, &kind, "");
         Self::changed(&emitter).await?;
         Ok(id)
     }
@@ -152,6 +161,29 @@ impl Service {
             .sender()
             .ok_or_else(|| fdo::Error::AccessDenied("The caller is unknown".into()))?
             .to_string();
+        let tandem = matches!(
+            kind.as_str(),
+            "windows-use" | "windows-see" | "windows-private"
+        );
+        if tandem
+            && !status::peer::runs(
+                connection,
+                header.sender().ok_or(zbus::Error::MissingField)?,
+                std::path::Path::new("/usr/libexec/roof/tandem"),
+            )
+            .await
+        {
+            return Err(fdo::Error::AccessDenied(i18n::t!(
+                crate::L10N,
+                "guard-tandem-required"
+            )));
+        }
+        if tandem && !grant.is_empty() && !self.sharing.remembers(&grant, &app, &kind) {
+            return Err(fdo::Error::AccessDenied(i18n::t!(
+                crate::L10N,
+                "guard-tandem-revoked"
+            )));
+        }
         let remembered = (!grant.is_empty()).then_some(grant);
         let id = self
             .sharing
@@ -168,7 +200,19 @@ impl Service {
         #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
     ) -> fdo::Result<()> {
         refuse_sandboxed(&header, connection, REFUSAL).await?;
-        if self.sharing.end(&id) {
+        let owner = Stop::Portal(
+            header
+                .sender()
+                .ok_or(zbus::Error::MissingField)?
+                .to_string(),
+        );
+        if self
+            .sharing
+            .stops(&id)
+            .iter()
+            .any(|(used, stop)| used == &id && stop == &owner)
+            && self.sharing.end(&id)
+        {
             Self::changed(&emitter).await?;
         }
         Ok(())

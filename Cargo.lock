@@ -62,6 +62,8 @@ dependencies = [
  "adler-script",
  "adler-text",
  "adler-wayland",
+ "rustix 1.1.6",
+ "serde_json",
 ]
 
 [[package]]
@@ -123,7 +125,7 @@ name = "adler-wayland"
 version = "0.1.0"
 dependencies = [
  "kbvm",
- "kestrel-protocols",
+ "kestrel-protocols 0.1.0 (git+https://github.com/Lantharos/Kestrel)",
  "rustix 1.1.6",
  "wayland-client",
  "wayland-protocols",
@@ -707,7 +709,7 @@ dependencies = [
  "async-io",
  "futures-lite",
  "glib",
- "kestrel-protocols",
+ "kestrel-protocols 0.1.0",
  "luft-daylight",
  "rustix 1.1.6",
  "settings",
@@ -1502,7 +1504,7 @@ dependencies = [
  "futures-lite",
  "gio",
  "i18n",
- "kestrel-protocols",
+ "kestrel-protocols 0.1.0",
  "luft-identity",
  "luft-shelter",
  "nix",
@@ -2080,6 +2082,17 @@ dependencies = [
 [[package]]
 name = "kestrel-protocols"
 version = "0.1.0"
+dependencies = [
+ "bitflags",
+ "wayland-backend",
+ "wayland-client",
+ "wayland-protocols",
+ "wayland-scanner",
+]
+
+[[package]]
+name = "kestrel-protocols"
+version = "0.1.0"
 source = "git+https://github.com/Lantharos/Kestrel#0c35e4e4a715d6d610b669f073a5ea152b47056d"
 dependencies = [
  "bitflags",
@@ -2097,7 +2110,7 @@ dependencies = [
  "feeds",
  "i18n",
  "kbvm",
- "kestrel-protocols",
+ "kestrel-protocols 0.1.0",
  "rustix 1.1.6",
  "serde",
  "serde_json",
@@ -2562,7 +2575,7 @@ dependencies = [
  "async-process",
  "futures-lite",
  "i18n",
- "kestrel-protocols",
+ "kestrel-protocols 0.1.0",
  "libc",
  "luft-identity",
  "serde_json",
@@ -2807,30 +2820,6 @@ name = "pastey"
 version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2ee67f1008b1ba2321834326597b8e186293b049a023cdef258527550b9935b4"
-
-[[package]]
-name = "peek"
-version = "0.1.0"
-dependencies = [
- "async-channel",
- "async-executor",
- "async-io",
- "async-lock",
- "async-process",
- "event-listener",
- "futures-lite",
- "i18n",
- "kestrel-protocols",
- "libc",
- "luft-identity",
- "reis",
- "rustix 1.1.6",
- "status",
- "wayland-client",
- "wayland-protocols",
- "xkbcommon",
- "zbus 6.6.0",
-]
 
 [[package]]
 name = "percent-encoding"
@@ -3556,7 +3545,7 @@ dependencies = [
  "i18n",
  "image",
  "kbvm",
- "kestrel-protocols",
+ "kestrel-protocols 0.1.0",
  "libpulse-binding",
  "libpulse-sys",
  "luft-identity",
@@ -3830,6 +3819,30 @@ dependencies = [
  "serde",
  "slotmap",
  "smallvec",
+]
+
+[[package]]
+name = "tandem"
+version = "0.1.0"
+dependencies = [
+ "async-channel",
+ "async-executor",
+ "async-io",
+ "async-lock",
+ "async-process",
+ "event-listener",
+ "futures-lite",
+ "i18n",
+ "kestrel-protocols 0.1.0",
+ "libc",
+ "luft-identity",
+ "reis",
+ "rustix 1.1.6",
+ "status",
+ "wayland-client",
+ "wayland-protocols",
+ "xkbcommon",
+ "zbus 6.6.0",
 ]
 
 [[package]]

@@ -22,6 +22,7 @@ const SYMBOLS: Record<PrivacyUse, string> = {
   screen: "screen-shared",
   control: "preferences-desktop-remote-desktop",
   windows: "media-record",
+  tandem: "input-mouse",
   typing: "input-keyboard",
 };
 
@@ -31,6 +32,7 @@ const LABELS: Record<PrivacyUse, string> = {
   screen: "privacy-screen",
   control: "privacy-control",
   windows: "privacy-windows",
+  tandem: "privacy-tandem",
   typing: "privacy-typing",
 };
 
@@ -65,6 +67,7 @@ function stop(entry: PrivacyEntry) {
 
 function name(entry: PrivacyEntry): string {
   if (entry.dictation) return t("privacy-dictation");
+  if (entry.app.startsWith("/")) return entry.app.split("/").at(-1)!;
   if (entry.app) {
     const known = app(entry.app);
     return known.file ? known.name : entry.app;

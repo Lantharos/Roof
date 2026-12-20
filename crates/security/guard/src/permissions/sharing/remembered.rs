@@ -11,6 +11,7 @@ pub(crate) struct Grant {
     pub(crate) id: String,
     pub(crate) app: String,
     pub(crate) kind: String,
+    pub(crate) revision: String,
     pub(crate) since: i64,
 }
 
@@ -39,6 +40,7 @@ pub(crate) fn load() -> Vec<Grant> {
             Some(Grant {
                 id: grant["id"].as_str()?.to_owned(),
                 app: grant["app"].as_str()?.to_owned(),
+                revision: grant["revision"].as_str().unwrap_or_default().to_owned(),
                 kind: grant["kind"].as_str()?.to_owned(),
                 since: grant["since"].as_i64()?,
             })
@@ -52,7 +54,7 @@ pub(crate) fn save(grants: &[Grant]) {
     };
     let grants: Vec<Value> = grants
         .iter()
-        .map(|grant| json!({ "id": grant.id, "app": grant.app, "kind": grant.kind, "since": grant.since }))
+        .map(|grant| json!({ "id": grant.id, "app": grant.app, "kind": grant.kind, "revision":grant.revision, "since": grant.since }))
         .collect();
     let partial = path.with_extension("json.partial");
     let saved = path

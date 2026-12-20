@@ -144,9 +144,10 @@ export interface WindowCapturePrompt {
   appId: string;
 }
 
-export interface PeekPrompt {
-  kind: "peek";
-  level: "see" | "use";
+export interface TandemPrompt {
+  kind: "tandem";
+  app: string;
+  level: "private" | "see" | "use";
 }
 
 export interface DrivePrompt {
@@ -197,7 +198,7 @@ export type Prompt =
   | HeadsetPrompt
   | CrashPrompt
   | WindowCapturePrompt
-  | PeekPrompt
+  | TandemPrompt
   | DrivePrompt
   | LocationPrompt
   | FirewallPrompt;

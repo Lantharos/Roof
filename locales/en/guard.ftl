@@ -35,3 +35,6 @@ changes-error-unknown = No setting called { $setting }.
 changes-error-twice = { $setting } would change twice.
 changes-error-read = Couldn’t read { $setting }.
 changes-error-extra = Unexpected setting { $setting }.
+
+guard-tandem-required = Only Tandem can request desktop access.
+guard-tandem-revoked = Tandem access was revoked.

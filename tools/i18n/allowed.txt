@@ -55,7 +55,7 @@ crates/security/monument/app/faces/faces.ts	Noto Serif
 crates/security/monument/app/faces/faces.ts	Open Runde
 crates/security/prompt/app/print/paper.ts	Monarch
 crates/system/notices/src/memory/mod.rs	Only luft-settings can report low memory
-crates/system/peek/src/access/scopes.rs	Program started with peek
+crates/system/tandem/src/access/scopes.rs	Program started with tandem
 crates/system/screencast/src/recorder/mod.rs	All pipelines failed to start
 crates/system/screencast/src/recorder/mod.rs	Stopped before recording started
 crates/system/screencast/src/recorder/mod.rs	The recording ended

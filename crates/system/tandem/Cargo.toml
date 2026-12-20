@@ -1,0 +1,30 @@
+[package]
+name = "tandem"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+async-channel.workspace = true
+async-executor = "1.13"
+async-io.workspace = true
+async-lock.workspace = true
+async-process.workspace = true
+event-listener.workspace = true
+futures-lite.workspace = true
+i18n.workspace = true
+kestrel-protocols.workspace = true
+libc.workspace = true
+luft-identity.workspace = true
+reis = "0.7.1"
+rustix = { workspace = true, features = ["fs", "net"] }
+status.workspace = true
+wayland-client.workspace = true
+wayland-protocols = { workspace = true, features = ["unstable"] }
+xkbcommon = { version = "0.9.0", default-features = false }
+zbus.workspace = true
+
+[lints]
+workspace = true

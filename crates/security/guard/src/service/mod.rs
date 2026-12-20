@@ -79,7 +79,10 @@ pub(crate) async fn serve(
         )
         .await?;
     server
-        .at(dialogs::PATH, dialogs::Dialogs(showing.clone()))
+        .at(
+            dialogs::PATH,
+            dialogs::Dialogs(showing.clone(), shared.sharing.clone()),
+        )
         .await?;
     server
         .at(shortcuts::PATH, shortcuts::Shortcuts(showing.clone()))

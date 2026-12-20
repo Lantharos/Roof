@@ -10,7 +10,10 @@ use status::peer::refuse_sandboxed;
 pub(crate) const PATH: &str = "/com/lantharos/Roof/Dialogs";
 const REFUSAL: &str = "Sandboxed apps can't open portal dialogs";
 
-pub(crate) struct Dialogs(pub(crate) Arc<Showing>);
+pub(crate) struct Dialogs(
+    pub(crate) Arc<Showing>,
+    pub(crate) Arc<crate::permissions::Sharing>,
+);
 
 impl Dialogs {
     async fn show(
@@ -192,16 +195,48 @@ impl Dialogs {
         self.confirm(&request, asked, &header, connection).await
     }
 
-    async fn allow_peek(
+    async fn allow_tandem(
         &self,
         request: String,
         level: String,
+        app: String,
+        revision: String,
         #[zbus(header)] header: Header<'_>,
         #[zbus(connection)] connection: &zbus::Connection,
-    ) -> fdo::Result<String> {
-        let asked = json!({ "kind": "peek", "level": level });
+    ) -> fdo::Result<(String, String)> {
+        let sender = header.sender().ok_or(zbus::Error::MissingField)?;
+        if !status::peer::runs(
+            connection,
+            sender,
+            std::path::Path::new("/usr/libexec/roof/tandem"),
+        )
+        .await
+        {
+            return Err(fdo::Error::AccessDenied(i18n::t!(
+                crate::L10N,
+                "guard-tandem-required"
+            )));
+        }
+        let kind = match level.as_str() {
+            "private" => "windows-private",
+            "see" => "windows-see",
+            "use" => "windows-use",
+            _ => return Err(fdo::Error::InvalidArgs(level)),
+        };
+        if !app.is_empty()
+            && let Some(id) = self.1.remembered(&app, kind, &revision)
+        {
+            return Ok(("always".into(), id));
+        }
+        let asked = json!({ "kind": "tandem", "level": level, "app":app });
         let said = self.show(&request, asked, &header, connection).await?;
-        Ok(said["answer"].as_str().unwrap_or("deny").to_owned())
+        let answer = text(&said, "answer");
+        let id = if answer == "always" && !app.is_empty() {
+            self.1.remember(&app, kind, &revision)
+        } else {
+            String::new()
+        };
+        Ok((answer, id))
     }
 
     fn cancel(&self, request: String, #[zbus(header)] header: Header<'_>) -> fdo::Result<()> {
