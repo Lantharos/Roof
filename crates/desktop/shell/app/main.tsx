@@ -1,3 +1,4 @@
+import { BoardNotes } from "./windows/notes.tsx";
 import { boardShown } from "./windows/board.ts";
 import { followBatteries } from "./panels/notifications/battery.ts";
 import { followReminders } from "./panels/calendar/reminders.ts";
@@ -58,6 +59,7 @@ render(() => (
     <For each={() => boardShown() ? outputs() : []} by={screen => screen.id}>
       {screen => <layer class="w-full h-full glass bg-glass" place={() => ({ output: screen().id, level: "bottom", anchor: ["top", "left", "bottom", "right"], width: 0, height: 0, exclusiveZone: -1 })} />}
     </For>
+    <BoardNotes />
     <Home />
     <DesktopWidgets />
     <FloatingPopups />

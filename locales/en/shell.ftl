@@ -55,3 +55,5 @@ send-hint = Open LocalSend on a device on the same network.
 send-cancel = Cancel
 send-closed = The Send sheet closed.
 send-unavailable = The app is unavailable.
+
+board-text = Type here…

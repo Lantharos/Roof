@@ -64,7 +64,7 @@ export function editor() {
   };
 }
 
-export function Entry(props: { node: () => Node; selectOnOpen?: boolean; control?: number; edit: ReturnType<typeof editor>; change?: (text: string) => void }) {
+export function Entry(props: { node: () => Node; selectOnOpen?: boolean; fontSize?: number; maxLength?: number; control?: number; edit: ReturnType<typeof editor>; change?: (text: string) => void }) {
   const { node, control, edit } = props;
   const [text, setText] = createSignal("");
   const [caret, move] = createSignal(0);
@@ -132,8 +132,13 @@ export function Entry(props: { node: () => Node; selectOnOpen?: boolean; control
             replacement = event.text;
           }
       }
-      value.splice(from, to - from, replacement);
-      move(from + [...replacement].length);
+      const insert = [...replacement];
+      if (props.maxLength !== undefined) {
+        const available = props.maxLength - value.length + (to - from);
+        if (insert.length > available) insert.length = Math.max(0, available);
+      }
+      value.splice(from, to - from, insert.join(""));
+      move(from + insert.length);
       select(caret());
       setText(value.join(""));
       props.change?.(text());
@@ -145,22 +150,43 @@ export function Entry(props: { node: () => Node; selectOnOpen?: boolean; control
     },
   };
   edit.add(field);
-  const position = (at: number) => measureText([...text()].slice(0, at).join(""), { fontSize: 14 }).width;
+  const fontSize = props.fontSize ?? 14;
+  const height = Math.ceil(fontSize * 1.4);
+  const position = (at: number) => measureText([...text()].slice(0, at).join(""), { fontSize }).width;
   const x = createMemo(() => position(caret()));
   const offset = () => Math.max(0, x() + 1 - width());
-  return <view class="px-3 py-2 rounded-xl bg-field" onClick={field.focus}>
-    <view class="relative overflow-hidden h-5 items-center" onLayout={setWidth}>
+  function indexAt(target: number) {
+    let low = 0;
+    let high = [...text()].length;
+    while (low < high) {
+      const mid = (low + high) >> 1;
+      if (target < (position(mid) + position(mid + 1)) / 2) high = mid;
+      else low = mid + 1;
+    }
+    return low;
+  }
+  let start = 0;
+  return <view class="px-3 py-2 rounded-xl bg-field" onClick={field.focus} onDrag={{
+    start: x => {
+      field.focus();
+      start = x - 12 + offset();
+      move(indexAt(start));
+      select(caret());
+    },
+    move: dx => move(indexAt(start + dx)),
+  }}>
+    <view class="relative overflow-hidden items-center" style={{ height }} onLayout={setWidth}>
       {() => {
         if (edit.focused() !== field || anchor() === caret()) return;
         const start = position(anchor());
-        return <view class="absolute h-5 rounded-sm bg-fill-20" style={{
-          inset: [0, null, null, Math.min(start, x()) - offset()], width: Math.abs(start - x()),
+        return <view class="absolute rounded-sm bg-fill-20" style={{
+          height, inset: [0, null, null, Math.min(start, x()) - offset()], width: Math.abs(start - x()),
         }} />;
       }}
-      <view style={() => ({ fontSize: 14, shrink: 0, color: text() ? palette.ink : palette.quiet, x: -offset() })}>
+      <view style={() => ({ fontSize, shrink: 0, color: text() ? palette.ink : palette.quiet, x: -offset() })}>
         {() => text() || node().placeholder || node().label}
       </view>
-      {() => edit.focused() === field && <view class="absolute w-px h-4 bg-ink" style={() => ({ inset: [2, null, null, x() - offset()] })} />}
+      {() => edit.focused() === field && <view class="absolute w-px bg-ink" style={() => ({ height: height - 4, inset: [2, null, null, x() - offset()] })} />}
     </view>
   </view>;
 }
