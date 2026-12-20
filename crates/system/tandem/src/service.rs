@@ -324,6 +324,7 @@ impl Service {
         let window = self
             .permitted(&caller, window, Level::See, connection)
             .await?;
+        self.windows.activity();
         let nodes = self.windows.inspect(connection, &window).await?;
         self.require_open(connection).await?;
         let current = self.windows.by_id(window.id)?;
@@ -350,6 +351,7 @@ impl Service {
         let window = self
             .permitted(&caller, window, Level::See, connection)
             .await?;
+        self.windows.activity();
         let subject = Subject::Window {
             identifier: &window.identifier,
             settled: self.redrawing(),
@@ -369,6 +371,7 @@ impl Service {
         self.require_open(connection).await?;
         self.policy.require(&caller, Level::See, connection).await?;
         self.require_open(connection).await?;
+        self.windows.activity();
         let late = TandemError::TimedOut(t!(L10N, "tandem-error-screen-picture-late"));
         capture(Subject::Screen, output.into(), late).await
     }

@@ -76,6 +76,10 @@ impl Windows {
         .await
     }
 
+    pub(crate) fn activity(&self) {
+        self.desk.order(super::desk::Order::Activity);
+    }
+
     pub(crate) fn caption(&self, text: String, at: Option<[i32; 2]>) {
         self.desk.order(super::desk::Order::Caption(text, at));
     }

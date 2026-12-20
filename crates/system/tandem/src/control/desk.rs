@@ -49,6 +49,7 @@ pub(crate) struct Model {
 pub(crate) enum Order {
     Activate(u64),
     Observe(u32),
+    Activity,
     Color(u32),
     Caption(String, Option<[i32; 2]>),
     Handoff(u64, bool),
