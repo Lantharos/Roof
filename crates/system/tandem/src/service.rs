@@ -144,7 +144,10 @@ impl Service {
     ) -> Answer<()> {
         let (caller, _) = self.caller(&header, connection).await?;
         let window = self.permitted(&caller, id, Level::Use, connection).await?;
-        self.windows.bring_forward(id).await?;
+        if window.paused {
+            return Err(TandemError::Busy(t!(L10N, "tandem-error-paused")));
+        }
+
         let picture = self.windows.picture(id).await?;
         for (x, y) in action.points() {
             let inside = x >= 0.0
@@ -166,6 +169,9 @@ impl Service {
         let missing =
             TandemError::NotFound(t!(L10N, "tandem-error-no-window-id", id = id.to_string()));
         let sent = send(window.identifier, missing, action).await;
+        if sent.is_err() && self.windows.by_id(id)?.paused {
+            return Err(TandemError::Busy(t!(L10N, "tandem-error-paused")));
+        }
         *self.last_input.lock().expect("never poisoned") = Some(Instant::now());
         sent
     }
@@ -296,8 +302,13 @@ impl Service {
         #[zbus(connection)] connection: &Connection,
     ) -> Result<(), TandemError> {
         let (caller, _) = self.caller(&header, connection).await?;
-        self.permitted(&caller, window, Level::Use, connection)
-            .await?;
+        if self
+            .permitted(&caller, window, Level::Use, connection)
+            .await?
+            .paused
+        {
+            return Err(TandemError::Busy(t!(L10N, "tandem-error-paused")));
+        }
         self.windows.bring_forward(window).await
     }
 

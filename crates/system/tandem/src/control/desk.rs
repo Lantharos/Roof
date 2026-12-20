@@ -17,6 +17,8 @@ pub(crate) struct Window {
     pub(crate) title: String,
     pub(crate) pid: u32,
     pub(crate) activated: bool,
+    pub(crate) independent: bool,
+    pub(crate) paused: bool,
     pub(crate) pointed: Option<[i32; 4]>,
     pub(crate) frame: Option<(i32, i32)>,
 }

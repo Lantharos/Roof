@@ -96,6 +96,8 @@ impl Windows {
             ("height".into(), owned(picture.height.into())),
             ("scale".into(), owned(picture.scale.into())),
             ("focused".into(), owned(window.activated.into())),
+            ("independent".into(), owned(window.independent.into())),
+            ("paused".into(), owned(window.paused.into())),
             (
                 "access".into(),
                 owned(level.map_or("ask", Level::name).into()),

@@ -74,6 +74,21 @@ impl Eis {
         Ok(())
     }
 
+    pub(crate) fn wait(&self, duration: Duration) -> io::Result<()> {
+        if duration.is_zero() {
+            return Ok(());
+        }
+        let timeout = Timespec::try_from(duration).map_err(failed)?;
+        if poll(
+            &mut [PollFd::new(&self.context, PollFlags::empty())],
+            Some(&timeout),
+        )? != 0
+        {
+            return Err(io::ErrorKind::ConnectionReset.into());
+        }
+        Ok(())
+    }
+
     fn read(&self) -> io::Result<()> {
         let timeout = Timespec::try_from(ANSWER_WITHIN).expect("waits are short");
         let ready = poll(

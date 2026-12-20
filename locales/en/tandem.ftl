@@ -49,3 +49,4 @@ tandem-private-description = It can open apps on a private display, see them and
 tandem-disabled = Tandem is off.
 tandem-settings-only = Only Settings can change Tandem access.
 tandem-disconnected = The Tandem permission service disconnected.
+tandem-error-paused = The person took back control of this window. Wait for them to resume Tandem.

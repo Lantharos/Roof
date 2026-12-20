@@ -145,14 +145,14 @@ fn perform(eis: &Eis, action: &Action) -> Answer<()> {
             eis.move_to(*from);
             eis.button(button_code(*button), true);
             for step in 1..=DRAG_STEPS {
-                thread::sleep(DRAG_INTERVAL);
+                eis.wait(DRAG_INTERVAL)?;
                 let part = f64::from(step) / f64::from(DRAG_STEPS);
                 eis.move_to((
                     from.0 + (to.0 - from.0) * part,
                     from.1 + (to.1 - from.1) * part,
                 ));
             }
-            thread::sleep(DRAG_INTERVAL);
+            eis.wait(DRAG_INTERVAL)?;
             eis.button(button_code(*button), false);
         }
         Action::Scroll { at, dx, dy } => {
@@ -207,7 +207,7 @@ fn press_combo(eis: &Eis, combo: &Combo, hold: Duration) -> Answer<()> {
     if holds_key {
         held.iter().for_each(|press| eis.press(*press, true));
     }
-    thread::sleep(hold);
+    eis.wait(hold)?;
     held.iter().rev().for_each(|press| eis.press(*press, false));
     Ok(())
 }

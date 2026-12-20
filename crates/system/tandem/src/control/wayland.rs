@@ -31,7 +31,7 @@ use super::desk::{Desk, Order, Output, Window};
 type Error = Box<dyn std::error::Error + Send + Sync>;
 
 const OUTPUT: &str = "wl_output";
-const CONTROL_VERSION: u32 = 11;
+const CONTROL_VERSION: u32 = 12;
 
 static NEXT: AtomicU64 = AtomicU64::new(1);
 
@@ -219,6 +219,8 @@ impl Dispatch<ExtForeignToplevelHandleV1, u64> for Heard {
                             title: String::new(),
                             pid: 0,
                             activated: false,
+                            independent: false,
+                            paused: false,
                             pointed: None,
                             frame: None,
                         },
@@ -258,10 +260,14 @@ impl Dispatch<KestrelToplevelControlV1, u64> for Heard {
             kestrel_toplevel_control_v1::Event::Process { pid } => {
                 heard.edit(id, |window| window.pid = pid);
             }
-            kestrel_toplevel_control_v1::Event::State { state } => {
-                let activated =
-                    matches!(state, WEnum::Value(state) if state.contains(State::Activated));
-                heard.edit(id, |window| window.activated = activated);
+            kestrel_toplevel_control_v1::Event::State {
+                state: WEnum::Value(flags),
+            } => {
+                heard.edit(id, |window| {
+                    window.activated = flags.contains(State::Activated);
+                    window.independent = flags.contains(State::TandemSeat);
+                    window.paused = flags.contains(State::TandemPaused);
+                });
             }
             kestrel_toplevel_control_v1::Event::Pointed {
                 x,
