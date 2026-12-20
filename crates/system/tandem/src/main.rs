@@ -2,7 +2,6 @@ mod access;
 mod control;
 mod errors;
 mod host;
-mod inspect;
 mod policy;
 mod service;
 mod tasks;

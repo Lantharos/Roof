@@ -127,9 +127,11 @@ dependencies = [
  "kbvm",
  "kestrel-protocols 0.1.0 (git+https://github.com/Lantharos/Kestrel)",
  "rustix 1.1.6",
+ "wayland-backend",
  "wayland-client",
  "wayland-protocols",
  "wayland-protocols-wlr",
+ "wayland-scanner",
 ]
 
 [[package]]

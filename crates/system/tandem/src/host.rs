@@ -59,9 +59,9 @@ impl Hidden {
         let handle = env::var(HANDLE).map_err(io::Error::other)?;
         Ok(Self {
             policy: Policy::Hidden {
+                input: Default::default(),
                 owner,
                 handle,
-                inspector: crate::inspect::Inspector::new(inherited("TANDEM_INSPECT_FD")?.into())?,
             },
             ready: File::from(inherited(READY)?),
         })
@@ -76,7 +76,42 @@ impl Hidden {
     }
 }
 
-pub(crate) async fn check(process: &OwnedFd) -> crate::errors::Answer<()> {
+#[derive(Default)]
+pub(crate) struct PrivateInput {
+    active: std::sync::Mutex<Option<std::sync::Arc<crate::control::Input>>>,
+}
+
+impl PrivateInput {
+    pub(crate) fn input(&self) -> crate::errors::Answer<std::sync::Arc<crate::control::Input>> {
+        self.active
+            .lock()
+            .unwrap()
+            .clone()
+            .ok_or_else(|| io::Error::from(io::ErrorKind::ConnectionAborted).into())
+    }
+
+    pub(crate) fn watch(self: &std::sync::Arc<Self>, fd: OwnedFd) -> io::Result<()> {
+        let mut active = self.active.lock().unwrap();
+        if active.is_some() {
+            return Ok(());
+        }
+        let revoked = async_io::Async::new(File::from(fd))?;
+        let input = std::sync::Arc::<crate::control::Input>::default();
+        *active = Some(input.clone());
+        let owner = std::sync::Arc::downgrade(self);
+        crate::tasks::spawn(async move {
+            let _ = revoked.readable().await;
+            input.revoke();
+            if let Some(owner) = owner.upgrade() {
+                owner.active.lock().unwrap().take();
+            }
+        })
+        .detach();
+        Ok(())
+    }
+}
+
+pub(crate) async fn check(process: &OwnedFd) -> crate::errors::Answer<OwnedFd> {
     static BUS: async_lock::OnceCell<zbus::Connection> = async_lock::OnceCell::new();
     let bus = BUS
         .get_or_try_init(|| async {
@@ -86,13 +121,14 @@ pub(crate) async fn check(process: &OwnedFd) -> crate::errors::Answer<()> {
                 .await
         })
         .await?;
-    bus.call_method(
-        Some(crate::NAME),
-        crate::service::PATH,
-        Some(crate::NAME),
-        "CheckPrivate",
-        &(zbus::Fd::from(process),),
-    )
-    .await?;
-    Ok(())
+    let reply = bus
+        .call_method(
+            Some(crate::NAME),
+            crate::service::PATH,
+            Some(crate::NAME),
+            "CheckPrivate",
+            &(zbus::Fd::from(process),),
+        )
+        .await?;
+    Ok(reply.body().deserialize::<zbus::OwnedFd>()?.into())
 }

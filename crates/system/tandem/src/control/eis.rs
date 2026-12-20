@@ -23,6 +23,7 @@ const NEEDED: [DeviceCapability; 4] = [
 
 /// A sender connection to Kestrel's EIS, with the devices of one window.
 pub(crate) struct Eis {
+    socket: UnixStream,
     context: ei::Context,
     converter: EiEventConverter,
     resumed: Vec<Device>,
@@ -38,11 +39,12 @@ fn failed(error: impl std::fmt::Display) -> io::Error {
 
 impl Eis {
     pub(crate) fn connect(socket: UnixStream, mapping: String) -> io::Result<Self> {
-        let context = ei::Context::new(socket)?;
+        let context = ei::Context::new(socket.try_clone()?)?;
         let greeted = reis::handshake::ei_handshake_blocking(&context, NAME, ContextType::Sender)
             .map_err(failed)?;
         let converter = EiEventConverter::new(&context, greeted);
         let mut eis = Self {
+            socket,
             context,
             converter,
             resumed: Vec::new(),
@@ -61,6 +63,22 @@ impl Eis {
         Ok(eis)
     }
 
+    pub(crate) fn socket(&self) -> io::Result<UnixStream> {
+        self.socket.try_clone()
+    }
+    pub(crate) fn connected(&self) -> bool {
+        poll(
+            &mut [PollFd::new(&self.socket, PollFlags::empty())],
+            Some(&Timespec::default()),
+        ) == Ok(0)
+    }
+    pub(crate) fn refresh(&mut self) -> io::Result<()> {
+        self.sync()?;
+        if NEEDED.iter().any(|&cap| self.device(cap).is_none()) {
+            return Err(io::ErrorKind::NotConnected.into());
+        }
+        Ok(())
+    }
     pub(crate) fn keys(&self) -> &Keys {
         self.keys.as_ref().expect("connecting waits for the keymap")
     }

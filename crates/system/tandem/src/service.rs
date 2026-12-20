@@ -13,7 +13,7 @@ use zbus::{Connection, OwnedFd as PassedFd, interface};
 use crate::L10N;
 use crate::access::{Caller, Level, WindowAccess};
 use crate::control::{
-    Action, Described, Subject, Window, Windows, capture, parse_combo, send, text_keys,
+    Action, Described, Subject, Window, Windows, capture, parse_combo, text_keys,
 };
 use crate::errors::{Answer, TandemError};
 use crate::policy::Policy;
@@ -92,7 +92,7 @@ impl Service {
             Policy::Desktop { access } => {
                 access.switch.generation()?;
             }
-            Policy::Hidden { .. } => crate::host::check(&process).await?,
+            Policy::Hidden { input, .. } => input.watch(crate::host::check(&process).await?)?,
         }
         Ok((caller, process))
     }
@@ -168,7 +168,14 @@ impl Service {
         self.require_open(connection).await?;
         let missing =
             TandemError::NotFound(t!(L10N, "tandem-error-no-window-id", id = id.to_string()));
-        let sent = send(window.identifier, missing, action).await;
+        let input = match &self.policy {
+            Policy::Hidden { input, .. } => input.input()?,
+            Policy::Desktop { access } => access.input(&caller)?,
+        };
+        let sent = input.send(window.identifier, missing, action).await;
+        if sent.is_err() && input.revoked() {
+            return Err(TandemError::Denied(t!(L10N, "tandem-error-not-allowed")));
+        }
         if sent.is_err() && self.windows.by_id(id)?.paused {
             return Err(TandemError::Busy(t!(L10N, "tandem-error-paused")));
         }
@@ -232,20 +239,18 @@ impl Service {
         &self,
         process: PassedFd,
         #[zbus(connection)] connection: &Connection,
-    ) -> Result<(), TandemError> {
+    ) -> Result<PassedFd, TandemError> {
         let access = self.desktop()?;
         access.switch.generation()?;
         let pid = pid_of(process.as_fd());
-        let owner = pid.and_then(crate::access::identify);
-        if pid != pid_of(process.as_fd())
-            || owner
-                .as_ref()
-                .and_then(|owner| access.held(owner))
-                .is_none()
-        {
+        let Some(owner) = pid
+            .and_then(crate::access::identify)
+            .filter(|_| pid == pid_of(process.as_fd()))
+        else {
             return Err(TandemError::Denied(t!(L10N, "tandem-error-not-allowed")));
-        }
-        self.require_open(connection).await
+        };
+        self.require_open(connection).await?;
+        access.watch(&owner)
     }
 
     async fn list(
@@ -312,6 +317,61 @@ impl Service {
         self.windows.bring_forward(window).await
     }
 
+    async fn handoff(
+        &self,
+        window: u64,
+        away: bool,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] connection: &Connection,
+    ) -> Result<(), TandemError> {
+        let (caller, _) = self.caller(&header, connection).await?;
+        let access = self.desktop()?;
+        self.permitted(&caller, window, Level::Use, connection)
+            .await?;
+        access.handoff(&caller, window, away).await
+    }
+
+    async fn draw(
+        &self,
+        window: u64,
+        kind: String,
+        points: Vec<i32>,
+        text: String,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] connection: &Connection,
+    ) -> Result<(), TandemError> {
+        let (caller, _) = self.caller(&header, connection).await?;
+        if self
+            .permitted(&caller, window, Level::Use, connection)
+            .await?
+            .paused
+        {
+            return Err(TandemError::Busy(t!(L10N, "tandem-error-paused")));
+        }
+        self.windows.draw(window, kind, points, text).await
+    }
+
+    async fn sketch(
+        &self,
+        window: u64,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] connection: &Connection,
+    ) -> Result<Vec<i32>, TandemError> {
+        let (caller, _) = self.caller(&header, connection).await?;
+        let target = self
+            .permitted(&caller, window, Level::See, connection)
+            .await?;
+        if target.sketch.is_empty() {
+            return Ok(Vec::new());
+        }
+        let scale = self.windows.picture(window).await?.scale;
+        Ok(target
+            .sketch
+            .into_iter()
+            .map(|p| (f64::from(p) * scale).round() as i32)
+            .collect())
+    }
+
     async fn mark(
         &self,
         window: u64,
@@ -359,20 +419,12 @@ impl Service {
         let window = self
             .permitted(&caller, window, Level::See, connection)
             .await?;
-        if let Policy::Hidden { inspector, .. } = &self.policy
-            && self
-                .windows
-                .listed()
-                .iter()
-                .filter(|w| w.pid == window.pid)
-                .count()
-                == 1
-            && let Some(nodes) = inspector.inspect(window.pid).await
-        {
-            self.require_open(connection).await?;
-            return Ok(nodes);
+        if !window.semantics {
+            return Ok("[]".into());
         }
-        Ok("[]".into())
+        let nodes = self.windows.inspect(window.id).await?;
+        self.require_open(connection).await?;
+        Ok(nodes)
     }
 
     async fn capture_window(
@@ -413,6 +465,7 @@ impl Service {
     async fn launch(
         &self,
         process: PassedFd,
+        workspace: bool,
         #[zbus(header)] header: Header<'_>,
         #[zbus(connection)] connection: &Connection,
     ) -> Result<String, TandemError> {
@@ -421,7 +474,14 @@ impl Service {
         self.require_open(connection).await?;
         self.policy.require(&caller, Level::Use, connection).await?;
         self.require_open(connection).await?;
-        self.policy.launch(&caller, &own, &program).await
+        let handle = self.policy.launch(&caller, &own, &program).await?;
+        if workspace {
+            let access = self.desktop()?;
+            access
+                .scope(&caller, access.launches.by_handle(&handle, &caller)?)
+                .await?;
+        }
+        Ok(handle)
     }
 
     async fn wait_for_window(
@@ -491,10 +551,25 @@ impl Service {
         to_x: f64,
         to_y: f64,
         button: u32,
+        modifiers: String,
         #[zbus(header)] header: Header<'_>,
         #[zbus(connection)] connection: &Connection,
     ) -> Result<(), TandemError> {
+        let modifiers = if modifiers.is_empty() {
+            Vec::new()
+        } else {
+            let combo = parse_combo(&modifiers)?;
+            if !combo.keys.is_empty() {
+                return Err(TandemError::InvalidArgs(t!(
+                    L10N,
+                    "tandem-error-unknown-modifier",
+                    modifier = modifiers.as_str()
+                )));
+            }
+            combo.modifiers
+        };
         let action = Action::Drag {
+            modifiers,
             from: (x, y),
             to: (to_x, to_y),
             button: mouse_button(button)?,

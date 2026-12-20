@@ -18,7 +18,10 @@ pub(crate) struct Window {
     pub(crate) pid: u32,
     pub(crate) activated: bool,
     pub(crate) independent: bool,
+    pub(crate) away: bool,
+    pub(crate) semantics: bool,
     pub(crate) paused: bool,
+    pub(crate) sketch: Vec<i32>,
     pub(crate) pointed: Option<[i32; 4]>,
     pub(crate) frame: Option<(i32, i32)>,
 }
@@ -46,6 +49,10 @@ pub(crate) struct Model {
 pub(crate) enum Order {
     Activate(u64),
     Observe(u32),
+    Handoff(u64, bool),
+    Scope(String, bool),
+    Inspect(u64, OwnedFd),
+    Draw(u64, String, Vec<i32>, String),
     Mark(u64, [i32; 4]),
     Measure(async_channel::Sender<()>),
 }
@@ -93,6 +100,12 @@ impl Desk {
         let _ = rustix::io::write(&self.wake, &[1]);
     }
 
+    pub(crate) fn scope(&self, unit: String, enabled: bool) {
+        self.order(Order::Scope(unit, enabled))
+    }
+    pub(crate) fn handoff(&self, id: u64, away: bool) {
+        self.order(Order::Handoff(id, away))
+    }
     pub(crate) fn observe(&self, mode: u32) {
         self.order(Order::Observe(mode));
     }

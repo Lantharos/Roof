@@ -38,6 +38,60 @@ impl Windows {
         Self { desk }
     }
 
+    pub(crate) async fn inspect(&self, id: u64) -> Answer<String> {
+        let (socket, reply) = std::os::unix::net::UnixDatagram::pair()?;
+        let socket = async_io::Async::new(socket)?;
+        self.desk
+            .order(super::desk::Order::Inspect(id, reply.into()));
+        let mut buffer = vec![0; 150_000];
+        future::or(
+            async {
+                let len = socket.recv(&mut buffer).await?;
+                buffer.truncate(len);
+                String::from_utf8(buffer).map_err(|e| std::io::Error::other(e).into())
+            },
+            async {
+                Timer::after(Duration::from_millis(350)).await;
+                Ok("[]".into())
+            },
+        )
+        .await
+    }
+
+    pub(crate) async fn draw(
+        &self,
+        id: u64,
+        kind: String,
+        mut points: Vec<i32>,
+        text: String,
+    ) -> Answer<()> {
+        let picture = self.picture(id).await?;
+        let valid = match kind.as_str() {
+            "circle" | "arrow" => points.len() == 4 && points[..2] != points[2..],
+            "stroke" => (4..=512).contains(&points.len()) && points.len().is_multiple_of(2),
+            "label" => points.len() == 2 && !text.is_empty(),
+            "say" => points.is_empty() && !text.is_empty(),
+            _ => false,
+        };
+        if !valid
+            || text.len() > 240
+            || text.chars().any(char::is_control)
+            || points
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .any(|p| p[0] as u32 >= picture.width || p[1] as u32 >= picture.height)
+        {
+            return Err(TandemError::InvalidArgs(t!(L10N, "tandem-error-drawing")));
+        }
+        for p in &mut points {
+            *p = (f64::from(*p) / picture.scale).floor() as i32
+        }
+        self.desk
+            .order(super::desk::Order::Draw(id, kind, points, text));
+        Ok(())
+    }
+
     pub(crate) fn mark(&self, id: u64, area: [i32; 4]) {
         self.desk.order(super::desk::Order::Mark(id, area));
     }
@@ -97,6 +151,7 @@ impl Windows {
             ("scale".into(), owned(picture.scale.into())),
             ("focused".into(), owned(window.activated.into())),
             ("independent".into(), owned(window.independent.into())),
+            ("workspace".into(), owned(window.away.into())),
             ("paused".into(), owned(window.paused.into())),
             (
                 "access".into(),

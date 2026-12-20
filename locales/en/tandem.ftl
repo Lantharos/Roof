@@ -50,3 +50,6 @@ tandem-disabled = Tandem is off.
 tandem-settings-only = Only Settings can change Tandem access.
 tandem-disconnected = The Tandem permission service disconnected.
 tandem-error-paused = The person took back control of this window. Wait for them to resume Tandem.
+
+tandem-error-handoff = This window can’t move between workspaces.
+tandem-error-drawing = Check the drawing coordinates or shorten the message.

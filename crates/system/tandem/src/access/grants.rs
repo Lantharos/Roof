@@ -15,6 +15,11 @@ use crate::errors::{Answer, TandemError};
 use crate::tasks;
 
 struct Grant {
+    revoked: std::os::fd::OwnedFd,
+    _lifetime: std::os::fd::OwnedFd,
+    windows: std::collections::HashSet<u64>,
+    scopes: Vec<String>,
+    input: Arc<crate::control::Input>,
     level: Level,
     shared: String,
     _watch: Task<()>,
@@ -39,6 +44,67 @@ fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 impl WindowAccess {
+    pub(crate) async fn handoff(&self, caller: &Caller, id: u64, away: bool) -> Answer<()> {
+        {
+            let mut grants = locked(&self.grants);
+            let grant = grants
+                .get_mut(caller)
+                .filter(|g| g.level == Level::Use)
+                .ok_or_else(|| TandemError::Denied(t!(L10N, "tandem-error-not-allowed")))?;
+            if away {
+                grant.windows.insert(id);
+            } else {
+                grant.windows.remove(&id);
+            }
+            self.desk.handoff(id, away);
+        }
+        self.desk.measure().await;
+        if self
+            .desk
+            .model()
+            .windows
+            .iter()
+            .any(|w| w.id == id && w.away == away)
+        {
+            Ok(())
+        } else {
+            Err(TandemError::Busy(t!(L10N, "tandem-error-handoff")))
+        }
+    }
+    pub(crate) async fn scope(&self, caller: &Caller, launch: Arc<super::Launch>) -> Answer<()> {
+        {
+            let mut grants = locked(&self.grants);
+            let grant = grants
+                .get_mut(caller)
+                .filter(|g| g.level == Level::Use)
+                .ok_or_else(|| TandemError::Denied(t!(L10N, "tandem-error-not-allowed")))?;
+            grant.scopes.push(launch.unit.clone());
+            self.desk.scope(launch.unit.clone(), true);
+        }
+        let desk = self.desk.clone();
+        tasks::spawn(async move {
+            launch.gone().await;
+            desk.scope(launch.unit.clone(), false)
+        })
+        .detach();
+        self.desk.measure().await;
+        Ok(())
+    }
+    pub(crate) fn watch(&self, caller: &Caller) -> Answer<zbus::OwnedFd> {
+        let grants = locked(&self.grants);
+        let grant = grants
+            .get(caller)
+            .ok_or_else(|| TandemError::Denied(t!(L10N, "tandem-error-not-allowed")))?;
+        Ok(grant.revoked.try_clone()?.into())
+    }
+
+    pub(crate) fn input(&self, caller: &Caller) -> Answer<Arc<crate::control::Input>> {
+        locked(&self.grants)
+            .get(caller)
+            .filter(|g| g.level == Level::Use)
+            .map(|g| g.input.clone())
+            .ok_or_else(|| TandemError::Denied(t!(L10N, "tandem-error-not-allowed")))
+    }
     pub(crate) fn new(desk: Arc<crate::control::Desk>) -> std::io::Result<Arc<Self>> {
         Ok(Arc::new(Self {
             desk,
@@ -137,6 +203,7 @@ impl WindowAccess {
             std::mem::take(&mut *current)
         };
         for grant in grants.into_values() {
+            grant.input.revoke();
             sharing::end(connection, grant.shared);
         }
     }
@@ -161,6 +228,10 @@ impl WindowAccess {
         connection: &Connection,
         id: &str,
     ) -> Answer<()> {
+        let (revoked, lifetime) = rustix::pipe::pipe_with(
+            rustix::pipe::PipeFlags::CLOEXEC | rustix::pipe::PipeFlags::NONBLOCK,
+        )
+        .map_err(std::io::Error::from)?;
         let shared = sharing::begin(
             connection,
             caller.app.as_deref().unwrap_or(&caller.unit),
@@ -175,6 +246,11 @@ impl WindowAccess {
             connection.clone(),
         ));
         let grant = Grant {
+            revoked,
+            _lifetime: lifetime,
+            windows: Default::default(),
+            scopes: Vec::new(),
+            input: Arc::default(),
             level,
             shared,
             _watch: watch,
@@ -206,7 +282,14 @@ impl WindowAccess {
         let Some(grant) = grants.remove(caller) else {
             return;
         };
+        for id in grant.windows {
+            self.desk.handoff(id, false);
+        }
+        for unit in grant.scopes {
+            self.desk.scope(unit, false);
+        }
         self.presence(&grants);
+        grant.input.revoke();
         sharing::end(connection, grant.shared);
     }
 

@@ -31,7 +31,7 @@ use super::desk::{Desk, Order, Output, Window};
 type Error = Box<dyn std::error::Error + Send + Sync>;
 
 const OUTPUT: &str = "wl_output";
-const CONTROL_VERSION: u32 = 12;
+const CONTROL_VERSION: u32 = 13;
 
 static NEXT: AtomicU64 = AtomicU64::new(1);
 
@@ -128,6 +128,29 @@ impl Tracker {
         for order in self.heard.desk.take_orders() {
             match order {
                 Order::Observe(mode) => self.heard.controls.observe(mode),
+                Order::Scope(unit, enabled) => {
+                    self.heard.controls.agent_scope(unit, u32::from(enabled))
+                }
+                Order::Handoff(id, away) => {
+                    if let Some(tracked) = self.heard.tracked.get(&id) {
+                        tracked.control.handoff(u32::from(away))
+                    }
+                }
+                Order::Inspect(id, reply) => {
+                    use std::os::fd::AsFd;
+                    if let Some(tracked) = self.heard.tracked.get(&id) {
+                        tracked.control.inspect(reply.as_fd())
+                    }
+                }
+                Order::Draw(id, kind, points, text) => {
+                    if let Some(tracked) = self.heard.tracked.get(&id) {
+                        tracked.control.draw(
+                            kind,
+                            points.into_iter().flat_map(i32::to_ne_bytes).collect(),
+                            text,
+                        );
+                    }
+                }
                 Order::Mark(id, [x, y, w, h]) => {
                     if let Some(tracked) = self.heard.tracked.get(&id) {
                         tracked.control.mark(x, y, w, h)
@@ -220,7 +243,10 @@ impl Dispatch<ExtForeignToplevelHandleV1, u64> for Heard {
                             pid: 0,
                             activated: false,
                             independent: false,
+                            away: false,
+                            semantics: false,
                             paused: false,
+                            sketch: Vec::new(),
                             pointed: None,
                             frame: None,
                         },
@@ -266,7 +292,19 @@ impl Dispatch<KestrelToplevelControlV1, u64> for Heard {
                 heard.edit(id, |window| {
                     window.activated = flags.contains(State::Activated);
                     window.independent = flags.contains(State::TandemSeat);
+                    window.semantics = flags.contains(State::Semantics);
+                    window.away = flags.contains(State::TandemWorkspace);
                     window.paused = flags.contains(State::TandemPaused);
+                });
+            }
+            kestrel_toplevel_control_v1::Event::Sketch { points } => {
+                heard.edit(id, |window| {
+                    window.sketch = points
+                        .as_chunks::<4>()
+                        .0
+                        .iter()
+                        .map(|v| i32::from_ne_bytes(*v))
+                        .collect()
                 });
             }
             kestrel_toplevel_control_v1::Event::Pointed {

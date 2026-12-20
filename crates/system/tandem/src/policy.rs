@@ -19,7 +19,7 @@ pub(crate) enum Policy {
     Hidden {
         owner: Caller,
         handle: String,
-        inspector: crate::inspect::Inspector,
+        input: Arc<crate::host::PrivateInput>,
     },
     Desktop {
         access: Arc<WindowAccess>,

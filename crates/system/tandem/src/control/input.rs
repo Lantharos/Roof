@@ -1,7 +1,7 @@
 use std::io::{self, BufRead, BufReader, IoSlice, Lines};
 use std::os::fd::{AsFd, OwnedFd};
 use std::os::unix::net::UnixStream;
-use std::process::{ChildStdout, Command, Stdio};
+use std::process::{Child, ChildStdout, Command, Stdio};
 use std::thread;
 use std::time::Duration;
 
@@ -24,11 +24,27 @@ pub(crate) type Point = (f64, f64);
 
 pub(crate) enum Action {
     Move(Point),
-    Click { at: Point, button: u32, count: u32 },
-    Drag { from: Point, to: Point, button: u32 },
-    Scroll { at: Point, dx: i32, dy: i32 },
+    Click {
+        at: Point,
+        button: u32,
+        count: u32,
+    },
+    Drag {
+        from: Point,
+        to: Point,
+        button: u32,
+        modifiers: Vec<Keysym>,
+    },
+    Scroll {
+        at: Point,
+        dx: i32,
+        dy: i32,
+    },
     Type(Vec<Keysym>),
-    Press { combo: Combo, hold: Duration },
+    Press {
+        combo: Combo,
+        hold: Duration,
+    },
 }
 
 impl Action {
@@ -46,46 +62,193 @@ enum Dropped {
     Elsewhere,
 }
 
-/// Sends input to one window through a confined remote input session, so
-/// none of it reaches anything else.
-pub(crate) async fn send(identifier: String, missing: TandemError, action: Action) -> Answer<()> {
-    let (done, result) = async_channel::bounded(1);
-    thread::Builder::new()
-        .name("tandem-input".into())
-        .spawn(move || {
-            let _ = done.send_blocking(run(&identifier, missing, &action));
-        })?;
-    result
-        .recv()
-        .await
-        .expect("the input thread always answers")
+struct Request {
+    identifier: String,
+    missing: TandemError,
+    action: Action,
+    reply: async_channel::Sender<Answer<()>>,
 }
 
-fn run(identifier: &str, missing: TandemError, action: &Action) -> Answer<()> {
-    let (control, theirs) = UnixStream::pair()?;
-    let mut remote = Command::new(status::screencast::program())
-        .args(["--window", identifier, "remote", "--confined"])
-        .stdin(Stdio::from(OwnedFd::from(theirs)))
-        .stdout(Stdio::piped())
-        .spawn()?;
-    let mut said = BufReader::new(remote.stdout.take().expect("stdout is piped")).lines();
-    if !said
-        .next()
-        .is_some_and(|line| line.is_ok_and(|line| line == "ready"))
-    {
-        let _ = remote.wait();
-        return Err(missing);
-    }
-    let sent = deliver(&control, &mut said, identifier, action);
-    drop(control);
-    let _ = remote.wait();
-    match sent? {
-        None => Ok(()),
-        Some(Dropped::Held) => Err(TandemError::Busy(t!(L10N, "tandem-error-input-held"))),
-        Some(Dropped::Elsewhere) => Err(TandemError::Busy(t!(L10N, "tandem-error-input-dropped"))),
+#[derive(Default)]
+pub(crate) struct Input {
+    revoked: std::sync::atomic::AtomicBool,
+    worker: async_lock::OnceCell<async_channel::Sender<Request>>,
+    cancel: std::sync::Arc<std::sync::Mutex<Option<UnixStream>>>,
+}
+
+impl Drop for Input {
+    fn drop(&mut self) {
+        self.revoke();
     }
 }
 
+impl Input {
+    pub(crate) fn revoked(&self) -> bool {
+        self.revoked.load(std::sync::atomic::Ordering::SeqCst)
+    }
+    pub(crate) fn revoke(&self) {
+        self.revoked
+            .store(true, std::sync::atomic::Ordering::SeqCst);
+        if let Some(worker) = self.worker.get() {
+            worker.close();
+        }
+        if let Some(socket) = self.cancel.lock().unwrap().take() {
+            let _ = socket.shutdown(std::net::Shutdown::Both);
+        }
+    }
+}
+
+impl Input {
+    pub(crate) async fn send(
+        &self,
+        identifier: String,
+        missing: TandemError,
+        action: Action,
+    ) -> Answer<()> {
+        let worker = self
+            .worker
+            .get_or_try_init(|| async {
+                let (send, recv) = async_channel::bounded::<Request>(1);
+                let cancel = self.cancel.clone();
+                thread::Builder::new()
+                    .name("tandem-input".into())
+                    .spawn(move || {
+                        let mut session: Option<Session> = None;
+                        while let Ok(request) = recv.recv_blocking() {
+                            if recv.is_closed() {
+                                break;
+                            }
+                            if session.as_ref().is_some_and(|s| {
+                                s.identifier != request.identifier || !s.eis.connected()
+                            }) {
+                                session = None;
+                            }
+                            let result = (|| {
+                                if session.is_none() {
+                                    let next = Session::open(request.identifier, request.missing)?;
+                                    *cancel.lock().unwrap() = Some(next.eis.socket()?);
+                                    session = Some(next);
+                                }
+                                if recv.is_closed() {
+                                    return Err(
+                                        io::Error::from(io::ErrorKind::ConnectionAborted).into()
+                                    );
+                                }
+                                session.as_mut().unwrap().send(&request.action)
+                            })();
+                            if result.is_err() {
+                                session = None;
+                                cancel.lock().unwrap().take();
+                            }
+                            let _ = request.reply.try_send(result);
+                        }
+                    })?;
+                Ok::<_, io::Error>(send)
+            })
+            .await?;
+        if self.revoked() {
+            self.revoke();
+            return Err(io::Error::from(io::ErrorKind::ConnectionAborted).into());
+        }
+        let (reply, result) = async_channel::bounded(1);
+        worker
+            .send(Request {
+                identifier,
+                missing,
+                action,
+                reply,
+            })
+            .await
+            .map_err(|_| io::Error::from(io::ErrorKind::BrokenPipe))?;
+        result
+            .recv()
+            .await
+            .map_err(|_| io::Error::from(io::ErrorKind::BrokenPipe))?
+    }
+}
+
+struct Session {
+    identifier: String,
+    child: Child,
+    control: UnixStream,
+    said: Lines<BufReader<ChildStdout>>,
+    eis: Eis,
+}
+
+impl Drop for Session {
+    fn drop(&mut self) {
+        let _ = self.control.shutdown(std::net::Shutdown::Both);
+        let _ = self.child.wait();
+    }
+}
+
+impl Session {
+    fn open(identifier: String, missing: TandemError) -> Answer<Self> {
+        let (control, theirs) = UnixStream::pair()?;
+        let mut remote = Command::new(status::screencast::program())
+            .args(["--window", &identifier, "remote", "--confined"])
+            .stdin(Stdio::from(OwnedFd::from(theirs)))
+            .stdout(Stdio::piped())
+            .spawn()?;
+        let mut said = BufReader::new(remote.stdout.take().expect("stdout is piped")).lines();
+        if !said
+            .next()
+            .is_some_and(|line| line.is_ok_and(|line| line == "ready"))
+        {
+            drop(control);
+            let _ = remote.wait();
+            return Err(missing);
+        }
+        let connect = || -> io::Result<Eis> {
+            let (ours, theirs) = UnixStream::pair()?;
+            hand_over(&control, Some(&theirs))?;
+            drop(theirs);
+            Eis::connect(ours, format!("window:{identifier}"))
+        };
+        let eis = match connect() {
+            Ok(eis) => eis,
+            Err(error) => {
+                drop(control);
+                let _ = remote.wait();
+                return Err(error.into());
+            }
+        };
+        Ok(Self {
+            identifier,
+            child: remote,
+            control,
+            said,
+            eis,
+        })
+    }
+
+    fn send(&mut self, action: &Action) -> Answer<()> {
+        self.eis.refresh()?;
+        perform(&self.eis, action)?;
+        self.eis.sync()?;
+        hand_over(&self.control, None)?;
+        let mut dropped = None;
+        loop {
+            let line = self
+                .said
+                .next()
+                .ok_or_else(|| io::Error::from(io::ErrorKind::UnexpectedEof))??;
+            match line.as_str() {
+                "synced" => break,
+                "dropped held" => dropped = Some(Dropped::Held),
+                "dropped elsewhere" => dropped = dropped.or(Some(Dropped::Elsewhere)),
+                _ => {}
+            }
+        }
+        match dropped {
+            None => Ok(()),
+            Some(Dropped::Held) => Err(TandemError::Busy(t!(L10N, "tandem-error-input-held"))),
+            Some(Dropped::Elsewhere) => {
+                Err(TandemError::Busy(t!(L10N, "tandem-error-input-dropped")))
+            }
+        }
+    }
+}
 fn hand_over(control: &UnixStream, socket: Option<&UnixStream>) -> io::Result<()> {
     let fds = socket.map(|socket| [socket.as_fd()]);
     let mut space = [std::mem::MaybeUninit::uninit(); rustix::cmsg_space!(ScmRights(1))];
@@ -102,31 +265,6 @@ fn hand_over(control: &UnixStream, socket: Option<&UnixStream>) -> io::Result<()
     Ok(())
 }
 
-fn deliver(
-    control: &UnixStream,
-    said: &mut Lines<BufReader<ChildStdout>>,
-    identifier: &str,
-    action: &Action,
-) -> Answer<Option<Dropped>> {
-    let (ours, eis) = UnixStream::pair()?;
-    hand_over(control, Some(&eis))?;
-    drop(eis);
-    let mut eis = Eis::connect(ours, format!("window:{identifier}"))?;
-    perform(&eis, action)?;
-    eis.sync()?;
-    hand_over(control, None)?;
-    let mut dropped = None;
-    for line in said {
-        match line?.as_str() {
-            "synced" => break,
-            "dropped held" => dropped = Some(Dropped::Held),
-            "dropped elsewhere" => dropped = dropped.or(Some(Dropped::Elsewhere)),
-            _ => {}
-        }
-    }
-    Ok(dropped)
-}
-
 fn button_code(button: u32) -> u32 {
     BUTTONS[button as usize - 1]
 }
@@ -141,7 +279,19 @@ fn perform(eis: &Eis, action: &Action) -> Answer<()> {
                 eis.button(button_code(*button), false);
             }
         }
-        Action::Drag { from, to, button } => {
+        Action::Drag {
+            from,
+            to,
+            button,
+            modifiers,
+        } => {
+            let held = modifiers
+                .iter()
+                .map(|sym| eis.keys().press(*sym))
+                .collect::<Answer<Vec<_>>>()?;
+            for press in &held {
+                eis.press(*press, true)
+            }
             eis.move_to(*from);
             eis.button(button_code(*button), true);
             for step in 1..=DRAG_STEPS {
@@ -154,6 +304,9 @@ fn perform(eis: &Eis, action: &Action) -> Answer<()> {
             }
             eis.wait(DRAG_INTERVAL)?;
             eis.button(button_code(*button), false);
+            for press in held.into_iter().rev() {
+                eis.press(press, false)
+            }
         }
         Action::Scroll { at, dx, dy } => {
             eis.move_to(*at);
