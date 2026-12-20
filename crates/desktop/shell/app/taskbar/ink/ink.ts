@@ -87,6 +87,7 @@ function surfaceOf(look: TaskbarSettings["look"], chosen: Scheme, opaque: boolea
       return { tint: SOLID[chosen], glass: false };
     case "accent":
       return { tint: ACCENT[chosen], glass: true };
+    case "gradient-blur":
     case "transparent":
       return { tint: "#00000000", glass: false };
   }
@@ -103,7 +104,7 @@ function floorScheme(style: Scheme, opaque: boolean, under: Floor | null): Schem
 function choose(settings: TaskbarSettings, style: Scheme, under: Floor | null): TaskbarInk {
   const opaque = settings.look === "glass" && settings.pureBlack && style === "dark";
   const chosen = floorScheme(style, opaque, under);
-  const transparent = settings.look === "transparent";
+  const transparent = settings.look === "transparent" || settings.look === "gradient-blur";
   const resting: TaskbarInk = { surface: chosen, ink: chosen, backing: null, halo: transparent ? "soft" : "none", status: transparent ? "soft" : "none", behind: null };
   if (!under) return { ...resting, surface: style, ink: style };
   const surface = surfaceOf(settings.look, chosen, opaque)!;

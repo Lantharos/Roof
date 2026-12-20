@@ -55,7 +55,7 @@ export interface TaskbarSettings {
   shown: boolean;
   startButton: boolean;
   arrangement: [string, string[]][];
-  look: "glass" | "solid" | "transparent" | "accent";
+  look: "glass" | "solid" | "gradient-blur" | "transparent" | "accent";
   style: "bar" | "floating" | "separate";
   size: number;
   autoHide: "never" | "always" | "windows" | "typing";

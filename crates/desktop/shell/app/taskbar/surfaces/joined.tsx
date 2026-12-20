@@ -114,7 +114,7 @@ export function BarContent(props: { output: number; current: TaskbarLayout; styl
 export function Frame(props: { current: TaskbarLayout; style: () => Style }) {
   const outlined = props.current.style !== "bar";
   return withSurface(() => (
-    <view style={() => ({ ...props.style(), layoutId: FRAME_KEY, morph: "bottom", settle: "smooth", ...surfaceOf(props.current.settings, outlined) })} />
+    <view style={() => ({ ...props.style(), layoutId: FRAME_KEY, morph: "bottom", settle: "smooth", ...surfaceOf(props.current.settings, props.current.edge, outlined) })} />
   ));
 }
 

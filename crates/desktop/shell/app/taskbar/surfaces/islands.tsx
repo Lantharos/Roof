@@ -63,7 +63,7 @@ function IslandLayer(props: { dock: ReturnType<typeof dockSize>; output: number;
     settleDuration: SLIDE_MS,
     ...(props.box() ? props.fade.style() : { opacity: 0 }),
   });
-  const surface = (): Style => ({ position: "absolute", inset: onEdge(edge, metrics.margin), radius: metrics.radius, ...surfaceOf(current.settings, true) });
+  const surface = (): Style => ({ position: "absolute", inset: onEdge(edge, metrics.margin), radius: metrics.radius, ...surfaceOf(current.settings, edge, true) });
   const touching = () => {
     const box = props.box() ?? fallback;
     const screen = outputs().find((candidate) => candidate.id === output);
