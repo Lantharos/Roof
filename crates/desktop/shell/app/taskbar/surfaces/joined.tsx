@@ -14,7 +14,7 @@ import { dockSize } from "../dock/overflow.tsx";
 import { Group } from "../dock/group.tsx";
 import { barHalo, withInk, withSurface } from "../ink/scope.ts";
 import { focusedOutput } from "../keyboard/focus.ts";
-import type { TaskbarLayout } from "../frame/layout.ts";
+import { extendsOverWallpaper, type TaskbarLayout } from "../frame/layout.ts";
 import { surfaceOf } from "./look.ts";
 import { taskbarMenu } from "../menu.ts";
 import { BarOutline } from "./outline.tsx";
@@ -118,6 +118,28 @@ export function Frame(props: { current: TaskbarLayout; style: () => Style }) {
   ));
 }
 
+function WallpaperBlur(props: { output: number; current: TaskbarLayout; hide: AutoHide }) {
+  const { output, current, hide } = props;
+  const depth = Math.round(current.metrics.thickness * 1.5);
+  const place = () => alongEdge(output, current.edge, depth, 0, { level: "bottom", input: false });
+  return (
+    <layer class="w-full h-full" place={place}>
+      <view style={() => ({ ...slide(current.edge, depth, hide), glass: true, glassFade: current.edge })} />
+    </layer>
+  );
+}
+
+function slide(edge: Edge, distance: number, hide: AutoHide): Style {
+  return {
+    width: "100%",
+    height: "100%",
+    ...away(edge, hide.revealed() ? 0 : distance),
+    starting: arrival(edge, distance),
+    settle: "smooth",
+    settleDuration: SLIDE_MS,
+  };
+}
+
 function Bar(props: { output: number; current: TaskbarLayout; hide: AutoHide }) {
   const { output, current, hide } = props;
   const box = frameBox(current);
@@ -133,17 +155,12 @@ function Bar(props: { output: number; current: TaskbarLayout; hide: AutoHide }) 
     };
   });
   const blurred = current.settings.look === "glass" || current.settings.look === "accent";
-  const slid = (): Style => ({
-    width: "100%",
-    height: "100%",
-    ...away(current.edge, hide.revealed() ? 0 : current.clearance),
-    starting: arrival(current.edge, current.clearance),
-    settle: "smooth",
-    settleDuration: SLIDE_MS,
-  });
+  const extended = () => extendsOverWallpaper(current) && !hide.overlapping();
   return (
-    <view style={slid}>
-      <Frame current={current} style={() => ({ ...box, radius: current.metrics.radius })} />
+    <view style={() => slide(current.edge, current.clearance, hide)}>
+      {() => extended()
+        ? <WallpaperBlur output={output} current={current} hide={hide} />
+        : <Frame current={current} style={() => ({ ...box, radius: current.metrics.radius })} />}
       {withInk(() => (
         <view style={box}>
           <BarContent output={output} current={current} />

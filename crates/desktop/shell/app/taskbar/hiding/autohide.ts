@@ -4,6 +4,7 @@ import { center } from "../../panels/center.tsx";
 import { quick } from "../../panels/quick/quick.tsx";
 import { startShown } from "../../start/state.ts";
 import { panelOutput } from "../frame/anchors.ts";
+import { extendsOverWallpaper } from "../frame/layout.ts";
 import type { Edge } from "../frame/model.ts";
 import { focusedOutput } from "../keyboard/focus.ts";
 import { layout } from "../frame/screens.ts";
@@ -25,6 +26,7 @@ function band(screen: { width: number; height: number }, edge: Edge, depth: numb
 
 export interface AutoHide {
   revealed: () => boolean;
+  overlapping: () => boolean;
   hiding: () => boolean;
   active: () => boolean;
   hover(over: boolean): void;
@@ -36,12 +38,14 @@ export function createAutoHide(output: number, edge: Edge): AutoHide {
   const screen = createMemo(() => outputs().find((candidate) => candidate.id === output));
   const watched = createMemo(() => {
     const shown = screen();
-    const clearance = layout(output)?.clearance ?? 0;
-    return mode() === "windows" && shown ? band(shown, edge, clearance) : null;
+    const current = layout(output);
+    if (!current || !shown || (current.autoHide !== "windows" && !extendsOverWallpaper(current))) return null;
+    return band(shown, edge, current.clearance);
   });
   const windows = windowsOver(() => output, watched);
+  const overlapping = createMemo(() => windows().length > 0);
   const active = () => panelOutput() === output && layout(output)?.edge === edge && (startShown() || center.shown() || quick.shown());
-  const wanted = () => mode() === "never" || hovered() > 0 || active() || focusedOutput() === output || (mode() === "windows" && windows().length === 0);
+  const wanted = () => mode() === "never" || hovered() > 0 || active() || focusedOutput() === output || (mode() === "windows" && !overlapping());
   const [revealed, setRevealed] = createSignal(true);
   let waiting = () => {};
   onCleanup(() => waiting());
@@ -53,6 +57,7 @@ export function createAutoHide(output: number, edge: Edge): AutoHide {
   });
   return {
     revealed,
+    overlapping,
     active,
     hiding: () => mode() !== "never",
     hover: (over) => setHovered((count) => Math.max(0, count + (over ? 1 : -1))),

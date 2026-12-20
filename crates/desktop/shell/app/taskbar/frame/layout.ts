@@ -34,6 +34,10 @@ export interface TaskbarLayout {
   reserved: number;
 }
 
+export function extendsOverWallpaper(current: TaskbarLayout) {
+  return !current.touch && current.style === "bar" && current.settings.look === "gradient-blur";
+}
+
 function metricsOf(settings: TaskbarSettings, touch: boolean, style: TaskbarSettings["style"]): Metrics {
   const size = taskbarSize(settings.size);
   if (touch) return { ...size, ...TOUCH, margin: 0, radius: 0, inset: TOUCH_INSET, gap: TOUCH_SLOT_GAP };
