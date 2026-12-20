@@ -33,6 +33,11 @@ impl Layout {
 
 pub(super) fn request(manager: &KestrelWorkspaceManagerV1, body: &str) {
     match serde_json::from_str(body) {
+        Ok(Value::Number(progress)) => {
+            if let Some(progress) = progress.as_f64() {
+                manager.track_board(progress)
+            }
+        }
         Ok(Value::Bool(shown)) => manager.set_board(u32::from(shown)),
         Ok(Value::String(identifier)) => manager.enter_window(identifier),
         _ => {}

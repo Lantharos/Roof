@@ -52,7 +52,7 @@ const touchOutputs = createMemo(() => new Set(outputs().filter(usesTouch).map((o
 
 export function layout(output = primaryOutput()?.id) {
   const bar = touchOutputs().has(output) ? touchBar() : regularBar();
-  if (bar && boardShown() && output === primaryOutput()?.id) return { ...bar, shown: false, startButton: true, edge: "bottom" as const, vertical: false };
+  if (bar && boardShown()) return { ...bar, shown: false, startButton: true, edge: "bottom" as const, vertical: false };
   return bar;
 }
 

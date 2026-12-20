@@ -1,5 +1,4 @@
 import { boardShown } from "./windows/board.ts";
-import { primaryOutput } from "./taskbar/frame/screens.ts";
 import { followBatteries } from "./panels/notifications/battery.ts";
 import { followReminders } from "./panels/calendar/reminders.ts";
 import { SendSheet } from "./share/sheet.tsx";
@@ -10,7 +9,7 @@ import { Home } from "./home/home.tsx";
 import { DesktopWidgets } from "./extensions/widgets/desktop.tsx";
 import { FloatingPopups } from "./extensions/popups/panel.tsx";
 import { followExtensions } from "./extensions/state.ts";
-import { hideLayer, render } from "@lantharos/adler";
+import { For, hideLayer, outputs, render } from "@lantharos/adler";
 
 import { followScheme } from "../../../../app/scheme.ts";
 import { confirmStartup } from "../../../../app/startup.ts";
@@ -56,7 +55,9 @@ followCapture();
 hideLayer();
 render(() => (
   <view>
-    {() => boardShown() && <layer class="w-full h-full glass bg-glass" place={() => ({ output: primaryOutput()?.id, level: "bottom", anchor: ["top", "left", "bottom", "right"], width: 0, height: 0, exclusiveZone: -1 })} />}
+    <For each={() => boardShown() ? outputs() : []} by={screen => screen.id}>
+      {screen => <layer class="w-full h-full glass bg-glass" place={() => ({ output: screen().id, level: "bottom", anchor: ["top", "left", "bottom", "right"], width: 0, height: 0, exclusiveZone: -1 })} />}
+    </For>
     <Home />
     <DesktopWidgets />
     <FloatingPopups />

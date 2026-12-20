@@ -1,4 +1,4 @@
-import { boardShown, setBoard } from "../../windows/board.ts";
+import { boardShown, setBoard, trackBoard } from "../../windows/board.ts";
 import { onSwipe, settleWorkspaces, slideWorkspaces, workspaces } from "@lantharos/adler";
 
 import { panStrip } from "../../windows/tiling.ts";
@@ -41,11 +41,13 @@ export function followSwipes() {
   onSwipe(4, "horizontal", (phase, distance, velocity) => {
     if (desktop()?.tiling.mode === "scrolling") slide(phase, distance, velocity);
   });
+  let boardStart = 0;
   let vertical: "board" | "tasks" | undefined;
   onSwipe(4, "vertical", (phase, distance, velocity) => {
     if (phase === "begin") {
       active = !locked();
       start = progress();
+      boardStart = Number(boardShown());
       vertical = opened() || !desktop()?.board ? "tasks" : undefined;
       direction = desktop()?.board || desktop()?.naturalScroll === false ? 1 : -1;
       return;
@@ -53,10 +55,11 @@ export function followSwipes() {
     if (!active) return;
     if (!vertical && distance !== 0) vertical = boardShown() || distance < 0 ? "board" : "tasks";
     if (vertical === "board") {
-      if (phase === "update") return;
+      const position = Math.max(0, Math.min(1, boardStart - distance));
+      if (phase === "update" && !locked()) return trackBoard(position);
       active = false;
-      const up = distance < 0;
-      if (phase === "end" && !locked() && up !== boardShown() && destination(0, Math.abs(distance), velocity * Math.sign(distance), 1)) setBoard(up);
+      const target = phase === "cancel" || locked() ? boardStart : destination(boardStart, position, -velocity, 1);
+      setBoard(target === 1);
       return;
     }
     const position = Math.max(0, Math.min(1, start + distance * direction));

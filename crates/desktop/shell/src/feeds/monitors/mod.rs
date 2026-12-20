@@ -158,7 +158,7 @@ impl Monitors {
         let (globals, queue) = registry_queue_init::<Layout>(&connection)?;
         let manager: Manager = globals.bind(&queue.handle(), 4..=4, ())?;
         let input = input::listen(&globals, &queue.handle())?;
-        let workspaces = globals.bind(&queue.handle(), 3..=3, ())?;
+        let workspaces = globals.bind(&queue.handle(), 4..=4, ())?;
         let service = service::Service::start(queue.handle(), manager.clone(), connection.clone())?;
         connection.flush()?;
         Ok(Self {
