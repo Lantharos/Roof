@@ -72,6 +72,9 @@ impl Eis {
             Some(&Timespec::default()),
         ) == Ok(0)
     }
+    pub(crate) fn retarget(&mut self, mapping: String) {
+        self.mapping = mapping;
+    }
     pub(crate) fn refresh(&mut self) -> io::Result<()> {
         self.sync()?;
         if NEEDED.iter().any(|&cap| self.device(cap).is_none()) {

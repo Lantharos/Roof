@@ -1,4 +1,4 @@
-use std::io::{self, BufRead, BufReader, IoSlice, Lines};
+use std::io::{self, BufRead, BufReader, IoSlice, Lines, Write};
 use std::os::fd::{AsFd, OwnedFd};
 use std::os::unix::net::UnixStream;
 use std::process::{Child, ChildStdout, Command, Stdio};
@@ -118,9 +118,7 @@ impl Input {
                             if recv.is_closed() {
                                 break;
                             }
-                            if session.as_ref().is_some_and(|s| {
-                                s.identifier != request.identifier || !s.eis.connected()
-                            }) {
+                            if session.as_ref().is_some_and(|s| !s.eis.connected()) {
                                 session = None;
                             }
                             let result = (|| {
@@ -128,6 +126,10 @@ impl Input {
                                     let next = Session::open(request.identifier, request.missing)?;
                                     *cancel.lock().unwrap() = Some(next.eis.socket()?);
                                     session = Some(next);
+                                } else if let Some(current) = session.as_mut()
+                                    && current.identifier != request.identifier
+                                {
+                                    current.retarget(request.identifier)?;
                                 }
                                 if recv.is_closed() {
                                     return Err(
@@ -220,6 +222,19 @@ impl Session {
             said,
             eis,
         })
+    }
+
+    fn retarget(&mut self, identifier: String) -> io::Result<()> {
+        let len = u16::try_from(identifier.len()).map_err(|_| io::ErrorKind::InvalidInput)?;
+        self.control.write_all(&[0])?;
+        self.control.write_all(&len.to_be_bytes())?;
+        self.control.write_all(identifier.as_bytes())?;
+        if self.said.next().transpose()?.as_deref() != Some("synced") {
+            return Err(io::ErrorKind::ConnectionAborted.into());
+        }
+        self.eis.retarget(format!("window:{identifier}"));
+        self.identifier = identifier;
+        Ok(())
     }
 
     fn send(&mut self, action: &Action) -> Answer<()> {
