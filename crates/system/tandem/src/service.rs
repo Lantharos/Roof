@@ -24,165 +24,12 @@ const REDRAWING: Duration = Duration::from_secs(2);
 pub(crate) struct Service {
     policy: Policy,
     windows: Windows,
+    actions: async_lock::Mutex<()>,
     last_input: Mutex<Option<Instant>>,
 }
 
-fn mouse_button(button: u32) -> Answer<u32> {
-    match button {
-        1..=3 => Ok(button),
-        _ => Err(TandemError::InvalidArgs(t!(
-            L10N,
-            "tandem-error-mouse-button"
-        ))),
-    }
-}
-
-impl Service {
-    pub(crate) fn new(policy: Policy, windows: Windows) -> Self {
-        Self {
-            policy,
-            windows,
-            last_input: Mutex::default(),
-        }
-    }
-
-    async fn identify(
-        &self,
-        header: &Header<'_>,
-        connection: &Connection,
-    ) -> Answer<(Caller, OwnedFd)> {
-        let sender = header
-            .sender()
-            .ok_or_else(|| TandemError::Failed(t!(L10N, "tandem-error-no-caller")))?;
-        let credentials = DBusProxy::new(connection)
-            .await?
-            .get_connection_credentials(BusName::Unique(sender.to_owned()))
-            .await?;
-        let process = credentials
-            .process_fd()
-            .ok_or_else(|| TandemError::Failed(t!(L10N, "tandem-error-no-caller")))?
-            .as_fd()
-            .try_clone_to_owned()?;
-        if caller::sandboxed(process.as_fd()) != caller::Caller::You {
-            return Err(TandemError::Denied(t!(L10N, "tandem-error-sandboxed")));
-        }
-        let pid = pid_of(process.as_fd());
-        let caller = pid.and_then(crate::access::identify);
-        let Some(caller) = caller.filter(|_| pid_of(process.as_fd()) == pid) else {
-            return Err(TandemError::Denied(t!(L10N, "tandem-error-unknown-caller")));
-        };
-        self.policy.admit(&caller)?;
-        Ok((caller, process))
-    }
-
-    fn desktop(&self) -> Answer<&std::sync::Arc<WindowAccess>> {
-        match &self.policy {
-            Policy::Desktop { access } => Ok(access),
-            Policy::Hidden { .. } => Err(TandemError::Denied(t!(L10N, "tandem-error-not-allowed"))),
-        }
-    }
-
-    async fn caller(
-        &self,
-        header: &Header<'_>,
-        connection: &Connection,
-    ) -> Answer<(Caller, OwnedFd)> {
-        let (caller, process) = self.identify(header, connection).await?;
-        match &self.policy {
-            Policy::Desktop { access } => {
-                access.switch.generation()?;
-            }
-            Policy::Hidden { input, .. } => input.watch(crate::host::check(&process).await?)?,
-        }
-        Ok((caller, process))
-    }
-
-    async fn require_open(&self, connection: &Connection) -> Answer<()> {
-        self.policy.screen().require_open(connection).await
-    }
-
-    fn describe(&self, window: &Window, caller: &Caller) -> Described {
-        let level = self.policy.held(caller);
-        self.windows
-            .describe(window, level, &self.policy.handle_of(caller, window))
-    }
-
-    async fn permitted(
-        &self,
-        caller: &Caller,
-        id: u64,
-        level: Level,
-        connection: &Connection,
-    ) -> Answer<Window> {
-        self.require_open(connection).await?;
-        self.windows.by_id(id)?;
-        self.policy.require(caller, level, connection).await?;
-        self.require_open(connection).await?;
-        self.windows.by_id(id)
-    }
-
-    fn may_capture() -> Answer<()> {
-        match Organization::read().screenshots() {
-            true => Ok(()),
-            false => Err(TandemError::Denied(t!(L10N, "screenshot-managed"))),
-        }
-    }
-
-    fn redrawing(&self) -> bool {
-        self.last_input
-            .lock()
-            .expect("never poisoned")
-            .is_some_and(|sent| sent.elapsed() < REDRAWING)
-    }
-
-    async fn control(
-        &self,
-        id: u64,
-        action: Action,
-        header: Header<'_>,
-        connection: &Connection,
-    ) -> Answer<()> {
-        let (caller, _) = self.caller(&header, connection).await?;
-        let window = self.permitted(&caller, id, Level::Use, connection).await?;
-        if window.paused {
-            return Err(TandemError::Busy(t!(L10N, "tandem-error-paused")));
-        }
-
-        let picture = self.windows.picture(id).await?;
-        for (x, y) in action.points() {
-            let inside = x >= 0.0
-                && y >= 0.0
-                && x < f64::from(picture.width)
-                && y < f64::from(picture.height);
-            if !inside {
-                return Err(TandemError::InvalidArgs(t!(
-                    L10N,
-                    "tandem-error-outside",
-                    x = x.to_string(),
-                    y = y.to_string(),
-                    width = picture.width.to_string(),
-                    height = picture.height.to_string()
-                )));
-            }
-        }
-        self.require_open(connection).await?;
-        let missing =
-            TandemError::NotFound(t!(L10N, "tandem-error-no-window-id", id = id.to_string()));
-        let input = match &self.policy {
-            Policy::Hidden { input, .. } => input.input()?,
-            Policy::Desktop { access } => access.input(&caller)?,
-        };
-        let sent = input.send(window.identifier, missing, action).await;
-        if sent.is_err() && input.revoked() {
-            return Err(TandemError::Denied(t!(L10N, "tandem-error-not-allowed")));
-        }
-        if sent.is_err() && self.windows.by_id(id)?.paused {
-            return Err(TandemError::Busy(t!(L10N, "tandem-error-paused")));
-        }
-        *self.last_input.lock().expect("never poisoned") = Some(Instant::now());
-        sent
-    }
-}
+mod session;
+use session::mouse_button;
 
 #[interface(name = "com.lantharos.Roof.Tandem")]
 impl Service {
@@ -220,6 +67,18 @@ impl Service {
             )
             .await?;
         Ok(())
+    }
+
+    async fn request_desktop(
+        &self,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] connection: &Connection,
+    ) -> Result<(), TandemError> {
+        let (caller, _) = self.caller(&header, connection).await?;
+        self.require_open(connection).await?;
+        self.desktop()?
+            .require(&caller, Level::See, connection)
+            .await
     }
 
     async fn request_private(
@@ -261,15 +120,22 @@ impl Service {
     ) -> Result<Vec<Described>, TandemError> {
         let (caller, _) = self.caller(&header, connection).await?;
         self.require_open(connection).await?;
-        self.policy.require(&caller, Level::See, connection).await?;
+        let level = if !handle.is_empty() || self.policy.held(&caller) == Some(Level::Private) {
+            Level::Private
+        } else {
+            Level::See
+        };
+        self.policy.require(&caller, level, connection).await?;
         self.require_open(connection).await?;
         self.windows.measure().await;
         let windows = match handle.as_str() {
             "" => self.windows.listed(),
             handle => self.policy.windows_of(handle, &caller, &self.windows)?,
         };
+        let desktop = self.policy.held(&caller) >= Some(Level::See);
         Ok(windows
             .iter()
+            .filter(|w| desktop || self.policy.scoped(&caller, w))
             .map(|window| self.describe(window, &caller))
             .collect())
     }
@@ -282,10 +148,17 @@ impl Service {
     ) -> Result<Described, TandemError> {
         let (caller, _) = self.caller(&header, connection).await?;
         self.require_open(connection).await?;
-        self.policy.require(&caller, Level::See, connection).await?;
+        self.policy
+            .require(&caller, Level::Private, connection)
+            .await?;
         self.require_open(connection).await?;
         self.windows.measure().await;
         let windows = self.policy.windows_of(&handle, &caller, &self.windows)?;
+        let desktop = self.policy.held(&caller) >= Some(Level::See);
+        let windows: Vec<_> = windows
+            .into_iter()
+            .filter(|w| desktop || self.policy.scoped(&caller, w))
+            .collect();
         let window = windows
             .iter()
             .find(|window| window.activated)
@@ -326,9 +199,26 @@ impl Service {
     ) -> Result<(), TandemError> {
         let (caller, _) = self.caller(&header, connection).await?;
         let access = self.desktop()?;
-        self.permitted(&caller, window, Level::Use, connection)
-            .await?;
-        access.handoff(&caller, window, away).await
+        self.require_open(connection).await?;
+        access.require(&caller, Level::Private, connection).await?;
+        self.require_open(connection).await?;
+        access
+            .handoff(&caller, &self.windows.by_id(window)?, away, connection)
+            .await
+    }
+
+    async fn caption(
+        &self,
+        text: String,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] connection: &Connection,
+    ) -> Result<(), TandemError> {
+        if text.len() > 240 || text.chars().any(char::is_control) {
+            return Err(TandemError::InvalidArgs(t!(L10N, "tandem-error-drawing")));
+        }
+        self.request_private(header, connection).await?;
+        self.windows.caption(text);
+        Ok(())
     }
 
     async fn draw(
@@ -472,7 +362,17 @@ impl Service {
         let program: OwnedFd = process.into();
         let (caller, own) = self.caller(&header, connection).await?;
         self.require_open(connection).await?;
-        self.policy.require(&caller, Level::Use, connection).await?;
+        self.policy
+            .require(
+                &caller,
+                if workspace {
+                    Level::Private
+                } else {
+                    Level::Use
+                },
+                connection,
+            )
+            .await?;
         self.require_open(connection).await?;
         let handle = self.policy.launch(&caller, &own, &program).await?;
         if workspace {
@@ -497,10 +397,10 @@ impl Service {
             .policy
             .wait_for_window(&handle, &caller, timeout, &self.windows)
             .await?;
-        self.policy.require(&caller, Level::See, connection).await?;
-        self.require_open(connection).await?;
         self.windows.measure().await;
-        let window = self.windows.by_id(window.id)?;
+        let window = self
+            .permitted(&caller, window.id, Level::See, connection)
+            .await?;
         Ok(self.describe(&window, &caller))
     }
 

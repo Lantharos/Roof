@@ -6,6 +6,7 @@ import { Dialog } from "../dialog.tsx";
 import type { TandemPrompt } from "../feeds.ts";
 
 const COPY = {
+  window: { title: "tandem-window-request", description: "tandem-window-description", icon: "focus-windows" },
   private: { title: "tandem-private-request", description: "tandem-private-description", icon: "focus-windows" },
   see: { title: "tandem-see-request", description: "tandem-see-description", icon: "focus-windows" },
   use: { title: "tandem-use-request", description: "tandem-use-description", icon: "input-mouse" },
@@ -19,7 +20,7 @@ export function Tandem(props: { prompt: TandemPrompt }) {
   const choices = [
     { label: t("tandem-deny"), pick: () => answer("deny") },
     { label: t("tandem-until-quit"), pick: () => answer("until-quit"), suggested: true },
-    ...(app ? [{ label: t("tandem-always"), pick: () => answer("always") }] : []),
+    ...(app && !props.prompt.window ? [{ label: t("tandem-always"), pick: () => answer("always") }] : []),
   ];
   const back = [{ label: t("context-menu-back"), pick: () => showDetails(false) }];
   return (
@@ -37,7 +38,7 @@ export function Tandem(props: { prompt: TandemPrompt }) {
         </view>
       }
       title={app ? t("tandem-request", { app: app.split("/").at(-1)! }) : t(copy.title)}
-      options={<view class="text-sm text-muted">{() => details() ? app : t(copy.description)}</view>}
+      options={<view class="text-sm text-muted">{() => details() ? app : props.prompt.window ? t("tandem-window-description", { window: props.prompt.window }) : t(copy.description)}</view>}
       size="report"
       preferred={1}
       takesKey={(key) => {

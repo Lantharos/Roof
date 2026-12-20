@@ -147,7 +147,8 @@ export interface WindowCapturePrompt {
 export interface TandemPrompt {
   kind: "tandem";
   app: string;
-  level: "private" | "see" | "use";
+  level: "private" | "see" | "use" | "window";
+  window?: string;
 }
 
 export interface DrivePrompt {

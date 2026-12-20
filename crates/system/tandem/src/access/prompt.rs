@@ -24,6 +24,7 @@ pub(crate) async fn ask(
     level: Level,
     app: &str,
     revision: &str,
+    window: &str,
 ) -> Answer<Reply> {
     let request = format!("tandem-{}", ASKED.fetch_add(1, Ordering::Relaxed));
     let (answer, grant): (String, String) = connection
@@ -32,7 +33,7 @@ pub(crate) async fn ask(
             PATH,
             Some(DIALOGS),
             "AllowTandem",
-            &(request, level.name(), app, revision),
+            &(request, level.name(), (app, revision), window),
         )
         .await?
         .body()

@@ -199,11 +199,12 @@ impl Dialogs {
         &self,
         request: String,
         level: String,
-        app: String,
-        revision: String,
+        identity: (String, String),
+        window: String,
         #[zbus(header)] header: Header<'_>,
         #[zbus(connection)] connection: &zbus::Connection,
     ) -> fdo::Result<(String, String)> {
+        let (app, revision) = identity;
         let sender = header.sender().ok_or(zbus::Error::MissingField)?;
         if !status::peer::runs(
             connection,
@@ -216,6 +217,11 @@ impl Dialogs {
                 crate::L10N,
                 "guard-tandem-required"
             )));
+        }
+        if !window.is_empty() {
+            let asked = json!({"kind":"tandem","level":"window","app":app,"window":window});
+            let said = self.show(&request, asked, &header, connection).await?;
+            return Ok((text(&said, "answer"), String::new()));
         }
         let kind = match level.as_str() {
             "private" => "windows-private",

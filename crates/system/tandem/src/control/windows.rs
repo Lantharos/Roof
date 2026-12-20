@@ -58,6 +58,10 @@ impl Windows {
         .await
     }
 
+    pub(crate) fn caption(&self, text: String) {
+        self.desk.order(super::desk::Order::Caption(text));
+    }
+
     pub(crate) async fn draw(
         &self,
         id: u64,

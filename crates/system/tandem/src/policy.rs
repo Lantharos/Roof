@@ -46,9 +46,7 @@ impl Policy {
     pub(crate) fn held(&self, caller: &Caller) -> Option<Level> {
         match self {
             Self::Hidden { .. } => Some(Level::Use),
-            Self::Desktop { access } => {
-                access.held(caller).filter(|level| *level != Level::Private)
-            }
+            Self::Desktop { access } => access.held(caller),
         }
     }
 
@@ -69,6 +67,14 @@ impl Policy {
             Self::Hidden { .. } => None,
             Self::Desktop { access } => access.launches.launch_of(window.pid),
         }
+    }
+
+    pub(crate) fn scoped(&self, caller: &Caller, window: &Window) -> bool {
+        window.away
+            && (matches!(self,Self::Desktop{access} if access.shared_window(caller,window.id))
+                || self
+                    .launch_of(window)
+                    .is_some_and(|launch| launch.owner == *caller))
     }
 
     pub(crate) fn handle_of(&self, caller: &Caller, window: &Window) -> String {

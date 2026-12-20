@@ -44,17 +44,53 @@ fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 impl WindowAccess {
-    pub(crate) async fn handoff(&self, caller: &Caller, id: u64, away: bool) -> Answer<()> {
+    pub(crate) fn shared_window(&self, caller: &Caller, id: u64) -> bool {
+        locked(&self.grants)
+            .get(caller)
+            .is_some_and(|g| g.windows.contains(&id))
+    }
+
+    pub(crate) async fn handoff(
+        &self,
+        caller: &Caller,
+        window: &crate::control::Window,
+        away: bool,
+        connection: &Connection,
+    ) -> Answer<()> {
+        let id = window.id;
+        let _turn = self.prompting.lock().await;
+        let generation = self.switch.generation()?;
+        if away && self.held(caller) != Some(Level::Use) {
+            let label = format!("{} — {}", window.app_id, window.title)
+                .chars()
+                .filter(|c| {
+                    !c.is_control() && !matches!(*c,'\u{202a}'..='\u{202e}'|'\u{2066}'..='\u{2069}')
+                })
+                .take(80)
+                .collect::<String>();
+            let reply = prompt::ask(
+                connection,
+                Level::Private,
+                caller.app.as_deref().unwrap_or_default(),
+                &caller.revision,
+                &label,
+            )
+            .await?;
+            if reply != Reply::UntilQuit || self.switch.generation()? != generation {
+                return Err(TandemError::Denied(t!(L10N, "tandem-error-not-allowed")));
+            }
+        }
+        let busy = || TandemError::Busy(t!(L10N, "tandem-error-handoff"));
         {
             let mut grants = locked(&self.grants);
-            let grant = grants
-                .get_mut(caller)
-                .filter(|g| g.level == Level::Use)
-                .ok_or_else(|| TandemError::Denied(t!(L10N, "tandem-error-not-allowed")))?;
+            if away && (window.away || grants.values().any(|g| g.windows.contains(&id))) {
+                return Err(busy());
+            }
+            let grant = grants.get_mut(caller).ok_or_else(busy)?;
             if away {
                 grant.windows.insert(id);
-            } else {
-                grant.windows.remove(&id);
+            } else if !grant.windows.remove(&id) && grant.level != Level::Use {
+                return Err(busy());
             }
             self.desk.handoff(id, away);
         }
@@ -66,17 +102,18 @@ impl WindowAccess {
             .iter()
             .any(|w| w.id == id && w.away == away)
         {
-            Ok(())
-        } else {
-            Err(TandemError::Busy(t!(L10N, "tandem-error-handoff")))
+            return Ok(());
         }
+        if let Some(grant) = locked(&self.grants).get_mut(caller) {
+            grant.windows.remove(&id);
+        }
+        Err(busy())
     }
     pub(crate) async fn scope(&self, caller: &Caller, launch: Arc<super::Launch>) -> Answer<()> {
         {
             let mut grants = locked(&self.grants);
             let grant = grants
                 .get_mut(caller)
-                .filter(|g| g.level == Level::Use)
                 .ok_or_else(|| TandemError::Denied(t!(L10N, "tandem-error-not-allowed")))?;
             grant.scopes.push(launch.unit.clone());
             self.desk.scope(launch.unit.clone(), true);
@@ -101,7 +138,6 @@ impl WindowAccess {
     pub(crate) fn input(&self, caller: &Caller) -> Answer<Arc<crate::control::Input>> {
         locked(&self.grants)
             .get(caller)
-            .filter(|g| g.level == Level::Use)
             .map(|g| g.input.clone())
             .ok_or_else(|| TandemError::Denied(t!(L10N, "tandem-error-not-allowed")))
     }
@@ -179,6 +215,7 @@ impl WindowAccess {
             level,
             caller.app.as_deref().unwrap_or_default(),
             &caller.revision,
+            "",
         )
         .await?;
         match reply {
@@ -256,6 +293,15 @@ impl WindowAccess {
             _watch: watch,
         };
         let mut grants = locked(&self.grants);
+        let mut grant = grant;
+        if let Some(old) = grants.remove(caller) {
+            grant.windows = old.windows;
+            grant.scopes = old.scopes;
+            grant.input = old.input;
+            grant.revoked = old.revoked;
+            grant._lifetime = old._lifetime;
+            sharing::end(connection, old.shared);
+        }
         grants.insert(caller.clone(), grant);
         self.presence(&grants);
         Ok(())
@@ -272,6 +318,8 @@ impl WindowAccess {
         self.desk
             .observe(if grants.values().any(|g| g.level >= Level::See) {
                 2
+            } else if !grants.is_empty() {
+                1
             } else {
                 0
             });
