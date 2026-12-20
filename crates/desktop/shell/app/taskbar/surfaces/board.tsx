@@ -20,10 +20,7 @@ function cycle(windows: Toplevel[]) {
 export function BoardDock() {
   const apps = createMemo(applications);
   return (
-    <view class="h-9 px-1 gap-1 items-center rounded-full glass bg-glass">
-      <view style={button} onClick={() => enterWindow("")}>
-        <image class="size-4 tint-ink" src={symbol("view-grid")} />
-      </view>
+    <view class="h-9 gap-1 items-center">
       <For each={apps} by={group => group[0]!.identifier}>
         {group => {
           const first = () => group()[0]!;
@@ -35,6 +32,9 @@ export function BoardDock() {
           );
         }}
       </For>
+      <view style={button} onClick={() => enterWindow("")}>
+        <image class="size-4 tint-ink" src={symbol("zoom-fit-best")} />
+      </view>
     </view>
   );
 }

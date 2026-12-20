@@ -25,6 +25,8 @@ const PILL = 36;
 
 const pill = tw("h-9 px-3.5 flex items-center rounded-full glass bg-glass hover:bg-fill-12 active:bg-fill-18");
 const pillOpen = tw("h-9 px-3.5 flex items-center rounded-full glass bg-fill-18");
+const boardStatus = tw("h-9 px-3 gap-3 items-center rounded-full hover:bg-fill-12 active:bg-fill-18");
+const boardStatusOpen = tw("h-9 px-3 gap-3 items-center rounded-full bg-fill-18");
 const round = tw("rounded-full glass bg-glass");
 
 const CORNERS: Record<Edge, Edge[]> = { bottom: ["bottom", "right"], top: ["top", "right"], left: ["left", "bottom"], right: ["right", "bottom"] };
@@ -32,7 +34,10 @@ const CORNERS: Record<Edge, Edge[]> = { bottom: ["bottom", "right"], top: ["top"
 function Pill(props: { panel: Panel; output: number; children: Child }) {
   return (
     <view
-      style={() => (opened(props.panel) ? pillOpen : pill)}
+      style={() => {
+        if (boardShown()) return opened(props.panel) ? boardStatusOpen : boardStatus;
+        return opened(props.panel) ? pillOpen : pill;
+      }}
       onClick={() => {
         usePanelsOn(props.output);
         props.panel.toggle();
@@ -72,25 +77,36 @@ export function StatusCorner(props: { output: number; current: TaskbarLayout; fa
         }}
         onScroll={scrollWorkspaces}
       >
-        <Anchored slot={slot} element="gust">
-          {current.startButton && (
-            <view style={round}>
-              <StartButton slot={slot} />
-            </view>
-          )}
-        </Anchored>
-        {() => boardShown() && <BoardDock />}
-        <Anchored slot={slot} element="status">
-          <Pill panel={quick} output={output}>
-            <StatusIcons vertical={false} gap={10} size={16} battery />
-          </Pill>
-        </Anchored>
-        <Anchored slot={slot} element="clock">
-          <Pill panel={boardShown() ? quick : center} output={output}>
-            <TimeText size={13} />
-          </Pill>
-          {() => panelOutput() === output && withScheme(null, () => <Banners />)}
-        </Anchored>
+        {() => boardShown() ? (
+          <view class="p-1 gap-1 items-center rounded-full glass bg-glass-deep">
+            <StartButton slot={slot} />
+            <BoardDock />
+            <view class="w-px h-4 bg-fill-18" />
+            <Pill panel={quick} output={output}>
+              <StatusIcons vertical={false} gap={10} size={16} battery />
+              <TimeText size={13} />
+            </Pill>
+          </view>
+        ) : (
+          <view style={{ direction: across ? "column" : "row", gap: 8, align: across ? (current.edge === "left" ? "start" : "end") : "center" }}>
+            {current.startButton && <Anchored slot={slot} element="gust">
+              <view style={round}>
+                <StartButton slot={slot} />
+              </view>
+            </Anchored>}
+            <Anchored slot={slot} element="status">
+              <Pill panel={quick} output={output}>
+                <StatusIcons vertical={false} gap={10} size={16} battery />
+              </Pill>
+            </Anchored>
+            <Anchored slot={slot} element="clock">
+              <Pill panel={center} output={output}>
+                <TimeText size={13} />
+              </Pill>
+            </Anchored>
+          </view>
+        )}
+        {() => panelOutput() === output && withScheme(null, () => <Banners />)}
         {!across && <PanelPopups output={output} elements={PANEL_ELEMENTS} place={panelPlace} />}
       </view>
     </layer>
