@@ -31,7 +31,7 @@ use super::desk::{Desk, Order, Output, Window};
 type Error = Box<dyn std::error::Error + Send + Sync>;
 
 const OUTPUT: &str = "wl_output";
-const CONTROL_VERSION: u32 = 14;
+const CONTROL_VERSION: u32 = 15;
 
 static NEXT: AtomicU64 = AtomicU64::new(1);
 
@@ -128,6 +128,7 @@ impl Tracker {
         for order in self.heard.desk.take_orders() {
             match order {
                 Order::Observe(mode) => self.heard.controls.observe(mode),
+                Order::Color(rgb) => self.heard.controls.agent_color(rgb),
                 Order::Caption(text, at) => {
                     let [x, y] = at.unwrap_or_default();
                     self.heard

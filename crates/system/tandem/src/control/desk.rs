@@ -49,6 +49,7 @@ pub(crate) struct Model {
 pub(crate) enum Order {
     Activate(u64),
     Observe(u32),
+    Color(u32),
     Caption(String, Option<[i32; 2]>),
     Handoff(u64, bool),
     Scope(String, bool),
@@ -61,6 +62,7 @@ pub(crate) enum Order {
 /// The windows Kestrel lists and the displays they show on, kept up to
 /// date by a thread of their own.
 pub(crate) struct Desk {
+    accent: Mutex<u32>,
     model: Mutex<Model>,
     pub(crate) changed: Event,
     orders: Mutex<Vec<Order>>,
@@ -71,6 +73,7 @@ impl Desk {
     pub(crate) fn start() -> io::Result<Arc<Self>> {
         let (woken, wake) = pipe_with(PipeFlags::CLOEXEC | PipeFlags::NONBLOCK)?;
         let desk = Arc::new(Self {
+            accent: Mutex::new(u32::MAX),
             model: Mutex::default(),
             changed: Event::new(),
             orders: Mutex::default(),
@@ -107,7 +110,18 @@ impl Desk {
     pub(crate) fn handoff(&self, id: u64, away: bool) {
         self.order(Order::Handoff(id, away))
     }
+    pub(crate) fn color(&self, rgb: u32) {
+        let mut active = self.accent.lock().expect("never poisoned");
+        if *active != rgb {
+            *active = rgb;
+            self.order(Order::Color(rgb));
+        }
+    }
+
     pub(crate) fn observe(&self, mode: u32) {
+        if mode == 0 {
+            self.color(u32::MAX);
+        }
         self.order(Order::Observe(mode));
     }
 

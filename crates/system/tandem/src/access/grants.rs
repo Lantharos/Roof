@@ -15,6 +15,7 @@ use crate::errors::{Answer, TandemError};
 use crate::tasks;
 
 struct Grant {
+    color: u32,
     revoked: std::os::fd::OwnedFd,
     _lifetime: std::os::fd::OwnedFd,
     windows: std::collections::HashSet<u64>,
@@ -133,6 +134,18 @@ impl WindowAccess {
             .get(caller)
             .ok_or_else(|| TandemError::Denied(t!(L10N, "tandem-error-not-allowed")))?;
         Ok(grant.revoked.try_clone()?.into())
+    }
+
+    pub(crate) fn apply_color(&self, caller: &Caller, choice: Option<u32>) -> Answer<()> {
+        let mut grants = locked(&self.grants);
+        let grant = grants
+            .get_mut(caller)
+            .ok_or_else(|| TandemError::Denied(t!(L10N, "tandem-error-not-allowed")))?;
+        if let Some(rgb) = choice {
+            grant.color = rgb;
+        }
+        self.desk.color(grant.color);
+        Ok(())
     }
 
     pub(crate) fn input(&self, caller: &Caller) -> Answer<Arc<crate::control::Input>> {
@@ -282,6 +295,7 @@ impl WindowAccess {
             connection.clone(),
         ));
         let grant = Grant {
+            color: u32::MAX,
             revoked,
             _lifetime: lifetime,
             windows: Default::default(),
@@ -294,6 +308,7 @@ impl WindowAccess {
         let mut grants = locked(&self.grants);
         let mut grant = grant;
         if let Some(old) = grants.remove(caller) {
+            grant.color = old.color;
             grant.windows = old.windows;
             grant.scopes = old.scopes;
             grant.input = old.input;

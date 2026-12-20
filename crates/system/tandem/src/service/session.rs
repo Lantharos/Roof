@@ -19,6 +19,27 @@ impl Service {
         }
     }
 
+    pub(super) async fn private_color(
+        &self,
+        header: &Header<'_>,
+        connection: &Connection,
+        color: Option<u32>,
+    ) -> Answer<()> {
+        let (caller, _) = self.identify(header, connection).await?;
+        self.require_open(connection).await?;
+        let access = self.desktop()?;
+        access.require(&caller, Level::Private, connection).await?;
+        self.require_open(connection).await?;
+        access.apply_color(&caller, color)
+    }
+
+    pub(super) fn agent_color(&self, caller: &Caller) -> Answer<()> {
+        if let Policy::Desktop { access } = &self.policy {
+            access.apply_color(caller, None)?;
+        }
+        Ok(())
+    }
+
     pub(super) async fn identify(
         &self,
         header: &Header<'_>,
@@ -164,6 +185,7 @@ impl Service {
         {
             return Err(TandemError::Denied(t!(L10N, "tandem-error-not-allowed")));
         }
+        self.agent_color(&caller)?;
         let sent = input.send(window.identifier, missing, action).await;
         if sent.is_err() && input.revoked() {
             return Err(TandemError::Denied(t!(L10N, "tandem-error-not-allowed")));

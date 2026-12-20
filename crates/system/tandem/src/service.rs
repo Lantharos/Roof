@@ -207,6 +207,18 @@ impl Service {
             .await
     }
 
+    async fn color(
+        &self,
+        rgb: u32,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] connection: &Connection,
+    ) -> Result<(), TandemError> {
+        if rgb > 0xffffff && rgb != u32::MAX {
+            return Err(TandemError::InvalidArgs(t!(L10N, "tandem-error-drawing")));
+        }
+        self.private_color(&header, connection, Some(rgb)).await
+    }
+
     async fn caption(
         &self,
         text: String,
@@ -217,7 +229,7 @@ impl Service {
         if !matches!(at.len(), 0 | 2) || text.len() > 240 || text.chars().any(char::is_control) {
             return Err(TandemError::InvalidArgs(t!(L10N, "tandem-error-drawing")));
         }
-        self.request_private(header, connection).await?;
+        self.private_color(&header, connection, None).await?;
         self.windows.caption(text, at.as_slice().try_into().ok());
         Ok(())
     }
@@ -239,6 +251,7 @@ impl Service {
         {
             return Err(TandemError::Busy(t!(L10N, "tandem-error-paused")));
         }
+        self.agent_color(&caller)?;
         self.windows.draw(window, kind, points, text).await
     }
 
@@ -275,6 +288,7 @@ impl Service {
             .await?;
         let scale = self.windows.picture(window).await?.scale;
         let (x, y, w, h) = area;
+        self.agent_color(&caller)?;
         self.windows.mark(
             window,
             [x, y, w, h].map(|p| (f64::from(p) / scale).round() as i32),
