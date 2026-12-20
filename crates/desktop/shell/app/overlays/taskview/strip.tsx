@@ -3,10 +3,11 @@ import { activateWorkspace, createMemo, feed, For, toplevels, workspaces, type A
 import { t } from "../../../../../../app/i18n/index.ts";
 import { palette } from "../../../../../../app/palette.ts";
 import { desktop } from "../../feeds.ts";
+import { desktopNumber, fullscreenWindows } from "../../windows/workspaces.ts";
 import { dragging, dropTarget } from "./drag.ts";
-import { ITEM_PADDING, LABEL_HEIGHT, screenOutput, THUMBNAIL_HEIGHT } from "./screen.ts";
+import { ITEM_PADDING, LABEL_HEIGHT, screenOutput } from "./screen.ts";
 import { progress } from "./state.ts";
-import { thumbnailRects, thumbnailWidth, type ThumbnailRect } from "./strip-layout.ts";
+import { thumbnailHeight, thumbnailRects, thumbnailWidth, type ThumbnailRect } from "./strip-layout.ts";
 
 const TAP_MS = 83;
 const picture = feed<{ source: string | null; preview: string | null }>("workspace-picture");
@@ -34,6 +35,8 @@ function Windows(props: { index: Accessor<number> }) {
 
 function Thumbnail(props: { rect: Accessor<ThumbnailRect> }) {
   const index = () => props.rect().index;
+  const owner = () => fullscreenWindows().get(index());
+  const icon = () => owner()?.icon || owner()?.windowIcon;
   const background = () => {
     const drag = dragging();
     if (drag && dropTarget(drag) === index()) return palette["fill-28"];
@@ -62,11 +65,16 @@ function Thumbnail(props: { rect: Accessor<ThumbnailRect> }) {
       }}
       onClick={() => activateWorkspace(index())}
     >
-      <view style={() => ({ width: thumbnailWidth(), height: THUMBNAIL_HEIGHT, radius: 8, clip: true })}>
+      <view style={() => ({ width: thumbnailWidth(), height: thumbnailHeight(), radius: 8, clip: true })}>
         {() => wallpaper() && <image class="w-full h-full" src={wallpaper()!} fit="cover" />}
         <Windows index={index} />
       </view>
-      <view style={{ height: LABEL_HEIGHT, fontSize: 12, color: palette.ink, textAlign: "center", justify: "center" }}>{() => t("task-view-desktop", { number: index() + 1 })}</view>
+      <view style={{ height: LABEL_HEIGHT, direction: "row", align: "center", justify: "center", gap: 5 }}>
+        {() => icon() && <image style={{ width: 14, height: 14 }} src={icon()!} fit="contain" />}
+        <view class="truncate" style={{ fontSize: 12, color: palette.ink }}>
+          {() => owner()?.name || owner()?.title || t("task-view-desktop", { number: desktopNumber(index()) })}
+        </view>
+      </view>
     </view>
   );
 }

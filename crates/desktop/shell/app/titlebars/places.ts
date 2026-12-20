@@ -1,7 +1,8 @@
-import { controlToplevel, workspaces, type Direction, type Toplevel } from "@lantharos/adler";
+import { controlToplevel, type Direction, type Toplevel } from "@lantharos/adler";
 
 import { t } from "../../../../../app/i18n/index.ts";
 import type { MenuEntry } from "../../../../../app/menu/entries.ts";
+import { adjacentDesktop } from "../windows/workspaces.ts";
 
 const DISPLAY_MOVES: [Direction, string][] = [
   ["up", "title-bar-menu-monitor-up"],
@@ -11,7 +12,7 @@ const DISPLAY_MOVES: [Direction, string][] = [
 ];
 
 function workspaceEntries(window: Toplevel): MenuEntry[] {
-  if (!window.sticky && window.workspace === null) return [];
+  if (window.fullscreen || (!window.sticky && window.workspace === null)) return [];
   const sticky = {
     label: t("title-bar-menu-always-on-visible-workspace"),
     checked: window.sticky,
@@ -19,14 +20,14 @@ function workspaceEntries(window: Toplevel): MenuEntry[] {
   };
   if (window.sticky || window.workspace === null) return [sticky];
   const index = window.workspace;
-  const moves: [number, string][] = [
-    [index - 1, "title-bar-menu-workspace-left"],
-    [index + 1, "title-bar-menu-workspace-right"],
+  const moves: [number | null, string][] = [
+    [adjacentDesktop(index, -1), "title-bar-menu-workspace-left"],
+    [adjacentDesktop(index, 1), "title-bar-menu-workspace-right"],
   ];
   return [
     sticky,
     ...moves
-      .filter(([target]) => target >= 0 && target < workspaces().count)
+      .filter((move): move is [number, string] => move[0] !== null)
       .map(([target, label]) => ({ label: t(label), run: () => controlToplevel(window.id, `workspace:${target}`) })),
   ];
 }

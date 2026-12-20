@@ -4,12 +4,13 @@ import { controlToplevel, createEffect, createMemo, onCleanup, outputs, shortcut
 import { desktop, locked, type Desktop } from "../feeds.ts";
 import { writeSetting } from "../panels/quick/state.ts";
 import { DIRECTIONS, neighbor, type Box, type Direction } from "./layouts/geometry.ts";
+import { desktopNumber } from "./workspaces.ts";
 import { Space } from "./space.ts";
 import { closePicker, followPicker, toggleOverview, toggleSnap } from "./picker.tsx";
 
 type Preferences = Desktop["tiling"];
 const spaces = new Map<string, Space>();
-const spaceKey = (window: Toplevel) => `${window.workspace}:${window.output}`;
+const spaceKey = (window: Toplevel) => `${window.workspace === null ? null : desktopNumber(window.workspace)}:${window.output}`;
 const active = () => toplevels().find(window => window.activated);
 const floating = new Map<number, boolean>();
 let managed = new Set<number>();
@@ -32,7 +33,7 @@ function sync() {
   if (settings.mode !== "off") {
     for (const window of windows) {
       if (boardShown() && window.workspace === workspaces().active) continue;
-      if (!window.tileable || !window.workArea || window.minimized || window.fullscreen || window.maximized || window.sticky) continue;
+      if (!window.tileable || !window.workArea || window.minimized || (window.fullscreen && !managed.has(window.id)) || window.maximized || window.sticky) continue;
       if (!floating.has(window.id)) floating.set(window.id, settings.floating.includes(window.appId));
       if (floating.get(window.id)) continue;
       const key = spaceKey(window);
@@ -92,7 +93,7 @@ function run(key: string) {
   const settings = desktop()?.tiling;
   if (!settings || locked()) return;
   if (key === "snap-layouts") return toggleSnap(window);
-  if (!window) return;
+  if (!window || window.fullscreen) return;
   const action = key.slice("tiling-".length);
   if (action === "toggle-floating") return toggleFloating(window, settings);
   const space = spaces.get(spaceKey(window));
@@ -132,7 +133,7 @@ let swipe: { space: Space; start: number; scale: number } | null = null;
 export function panStrip(phase: string, distance: number, velocity: number) {
   if (phase === "begin") {
     const window = active();
-    const space = window && spaces.get(spaceKey(window));
+    const space = window && !window.fullscreen ? spaces.get(spaceKey(window)) : null;
     swipe = space?.strip && !locked() && space.strip.columns.length > 0
       ? { space, start: space.strip.offset, scale: space.strip.viewWidth * (desktop()?.naturalScroll === false ? -1 : 1) }
       : null;

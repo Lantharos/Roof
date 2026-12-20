@@ -5,7 +5,14 @@ import { ITEM_GAP, ITEM_HEIGHT, ITEM_PADDING, screenOutput, stripTop, THUMBNAIL_
 
 export const thumbnailWidth = createMemo(() => {
   const screen = screenOutput();
-  return screen ? Math.round((THUMBNAIL_HEIGHT * screen.width) / screen.height) : 0;
+  if (!screen) return 0;
+  const available = Math.floor((screen.width - ITEM_GAP) / workspaces().count) - ITEM_GAP - 2 * ITEM_PADDING;
+  return Math.max(1, Math.min(available, Math.round((THUMBNAIL_HEIGHT * screen.width) / screen.height)));
+});
+
+export const thumbnailHeight = createMemo(() => {
+  const screen = screenOutput();
+  return screen ? Math.round(thumbnailWidth() * screen.height / screen.width) : 0;
 });
 
 export type ThumbnailRect = Rect & { index: number };

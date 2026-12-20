@@ -1,4 +1,4 @@
-import { after, createEffect, createMemo, createSignal, onCleanup, outputs, untrack, windowsOver, type Area } from "@lantharos/adler";
+import { after, createEffect, createMemo, createSignal, onCleanup, outputs, toplevels, untrack, windowsOver, type Area } from "@lantharos/adler";
 
 import { center } from "../../panels/center.tsx";
 import { quick } from "../../panels/quick/quick.tsx";
@@ -45,6 +45,7 @@ export function createAutoHide(output: number, edge: Edge): AutoHide {
   const windows = windowsOver(() => output, watched);
   const overlapping = createMemo(() => windows().length > 0);
   const active = () => panelOutput() === output && layout(output)?.edge === edge && (startShown() || center.shown() || quick.shown());
+  const fullscreen = createMemo(() => toplevels().some(window => window.output === output && window.fullscreen && window.activated && !window.minimized));
   const wanted = () => mode() === "never" || hovered() > 0 || active() || focusedOutput() === output || (mode() === "windows" && !overlapping());
   const [revealed, setRevealed] = createSignal(true);
   let waiting = () => {};
@@ -56,7 +57,7 @@ export function createAutoHide(output: number, edge: Edge): AutoHide {
     else if (untrack(revealed)) waiting = after(HIDE_DELAY, () => setRevealed(false));
   });
   return {
-    revealed,
+    revealed: () => revealed() && (!fullscreen() || active() || focusedOutput() === output),
     overlapping,
     active,
     hiding: () => mode() !== "never",

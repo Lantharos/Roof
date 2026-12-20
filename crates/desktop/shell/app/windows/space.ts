@@ -20,6 +20,7 @@ export class Space {
   private grabs = new Map<number, number>();
   private gap = 0;
   private panning = false;
+  private fullscreen = new Set<number>();
 
   constructor(preferences: Preferences, public area: Box) {
     this.strip = preferences.mode === "scrolling" ? new Strip() : null;
@@ -36,6 +37,13 @@ export class Space {
     const layout = this.strip ?? this.tiles!;
     const ids = new Set(windows.map(window => window.id));
     let reflow = changed;
+    const fullscreen = new Set(windows.filter(window => window.fullscreen).map(window => window.id));
+    for (const id of this.fullscreen) {
+      if (fullscreen.has(id)) continue;
+      this.applied.delete(id);
+      reflow = true;
+    }
+    this.fullscreen = fullscreen;
     for (const id of [...layout.windows]) {
       if (ids.has(id)) continue;
       layout.remove(id);
@@ -92,7 +100,7 @@ export class Space {
     const area = this.area;
     this.boxes = this.strip?.layout() ?? this.tiles!.arrange(inset(area, this.gap), this.gap);
     for (const [id, box] of this.boxes) {
-      if (this.grabs.has(id)) continue;
+      if (this.grabs.has(id) || this.fullscreen.has(id)) continue;
       const previous = this.applied.get(id);
       const { x, y, width, height } = box;
       if (x + width <= area.x || x >= area.x + area.width) {
