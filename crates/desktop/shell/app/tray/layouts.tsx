@@ -10,14 +10,14 @@ import { openSettings } from "../panels/quick/state.ts";
 import { modeSymbol, propertyEntries } from "./properties.ts";
 import { desktop } from "../feeds.ts";
 
-const KEYS_APP = "com.lantharos.keys";
+const KEYBOARDS_APP = "com.lantharos.keyboards";
 const button = tw("group h-10 flex items-center px-2 rounded-xl hover:bg-hover active:bg-pressed");
 const openButton = tw("group h-10 flex items-center px-2 rounded-xl bg-pressed");
 
 function extras(layout: string | undefined): MenuEntry[] {
-  const keys = layout && app(KEYS_APP).launchable;
+  const canShowLayout = layout && app(KEYBOARDS_APP).launchable;
   return [
-    ...(keys ? [{ label: t("taskbar-show-keyboard-layout"), run: () => launch(KEYS_APP, [`luft-keys:view/${encodeURIComponent(layout)}`]) }] : []),
+    ...(canShowLayout ? [{ label: t("taskbar-show-keyboard-layout"), run: () => launch(KEYBOARDS_APP, [`luft-keyboards:view/${encodeURIComponent(layout)}`]) }] : []),
     { label: t("taskbar-keyboard-settings"), run: () => openSettings("input") },
   ];
 }
