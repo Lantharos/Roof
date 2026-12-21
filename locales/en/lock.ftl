@@ -27,3 +27,24 @@ greeter-another-account = Another account
 greeter-user-name = Account name
 # Reason given to the system for keeping the power button, shown by tools that list what holds it
 greeter-power-button-reason = The login screen asks what the power button should do
+
+migration-protect-title = Protect your files
+migration-protect-detail = After this upgrade, signing in unlocks your files automatically.
+migration-key-title = Enter your recovery key
+migration-key-detail = Use the 12 words you saved when you encrypted this computer.
+migration-wrong-key-title = That key didn’t match
+migration-wrong-key-detail = Check the words and their order, then try again.
+migration-power-title = Connect your charger
+migration-power-detail = Keep this computer plugged in until the upgrade finishes.
+migration-admin-title = An administrator needs to sign in
+migration-admin-detail = They can start the upgrade for everyone on this computer.
+migration-failed-title = Couldn’t prepare the upgrade
+migration-failed-detail = Check your connection and available disk space.
+migration-restart-title = Ready to upgrade
+migration-restart-detail = Keep your computer plugged in while Luft moves your files.
+migration-continue = Continue
+migration-restart = Restart
+migration-retry = Try again
+migration-back = Back to sign-in
+migration-preparing = Preparing the upgrade…
+migration-restarting = Restarting…

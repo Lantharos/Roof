@@ -59,7 +59,29 @@ export interface PromptProps {
 const MODIFIERS = ["Shift_L", "Shift_R", "Control_L", "Control_R", "Alt_L", "Alt_R", "Super_L", "Super_R", "Caps_Lock", "Num_Lock", "ISO_Level3_Shift"];
 const printable = (text: string | null) => !!text && /^\P{C}$/u.test(text) && text.trim() !== "";
 
+type RecoveryProps = Pick<PromptProps, "panel" | "conversation" | "sleep">;
+
+export function RecoveryPrompt(props: RecoveryProps) {
+  onCleanup(() => edit("clear"));
+  return <RecoveryBox talk={props.conversation} entry={input(props)} />;
+}
+
 export function Prompt(props: PromptProps) {
+  const entry = input(props);
+  fingerprint(props.confirmed, entry.shake);
+  const style = (): Style => ({ direction: "column", align: props.align() });
+  return (
+    <view style={style}>
+      <Avatar person={props.person} />
+      <view class="mt-5 mb-4 text-[26px] font-semibold text-ink">{() => props.person()?.name ?? ""}</view>
+      {props.entry ? props.entry(entry) : () => props.conversation.recovery()
+        ? <RecoveryBox talk={props.conversation} entry={entry} />
+        : <FieldEntry conversation={props.conversation} entry={entry} />}
+    </view>
+  );
+}
+
+function input(props: RecoveryProps & Partial<Pick<PromptProps, "typing" | "awake" | "wake">>) {
   const { conversation } = props;
   const [text, setText] = createSignal("");
   const [revealed, setRevealed] = createSignal(false);
@@ -76,8 +98,7 @@ export function Prompt(props: PromptProps) {
     setRevealed(false);
     if (!active) edit("clear");
   });
-  conversation.failures(shake);
-  fingerprint(props.confirmed, shake);
+  onCleanup(conversation.failures(shake));
 
   const submit = () => {
     if (conversation.busy()) return;
@@ -108,9 +129,9 @@ export function Prompt(props: PromptProps) {
 
   onKey((key) => {
     if (MODIFIERS.includes(key.key)) return;
-    if (!props.awake()) {
+    if (props.awake && !props.awake()) {
       if (key.key === "Escape") return;
-      props.wake();
+      props.wake!();
       if (printable(key.text) && !key.ctrl && !key.alt && !key.logo) type(key.text!);
       return;
     }
@@ -132,17 +153,7 @@ export function Prompt(props: PromptProps) {
     pauseRecovery(false);
     props.panel.show();
   };
-  const entry: Entry = { focus, text, revealed, recoveryPaused, offset, reveal: () => setRevealed(!revealed()), submit };
-  const style = (): Style => ({ direction: "column", align: props.align() });
-  return (
-    <view style={style}>
-      <Avatar person={props.person} />
-      <view class="mt-5 mb-4 text-[26px] font-semibold text-ink">{() => props.person()?.name ?? ""}</view>
-      {props.entry ? props.entry(entry) : () => conversation.recovery()
-        ? <RecoveryBox talk={conversation} entry={entry} />
-        : <FieldEntry conversation={conversation} entry={entry} />}
-    </view>
-  );
+  return { shake, focus, text, revealed, recoveryPaused, offset, reveal: () => setRevealed(!revealed()), submit };
 }
 
 function FieldEntry(props: { conversation: Talk; entry: Entry }) {

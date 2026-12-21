@@ -15,6 +15,7 @@ import { Controls } from "./controls/controls.tsx";
 import { backdrop, desktop } from "./feeds.ts";
 import { followScreenReader, powerEntries, preferredSession, sessionControl } from "./greeter/choices.tsx";
 import { greeter, remembered, signIn, typed as lookedUp, wake, type Person, type Session } from "./greeter/feeds.ts";
+import { Migration, migration } from "./greeter/migration.tsx";
 import { People } from "./greeter/people.tsx";
 import { signing } from "./greeter/signing.ts";
 import { signInPanel, SignInKeyboard } from "./panel.tsx";
@@ -57,7 +58,8 @@ const { progress, awake, wake: wakeUp, sleep: rest, drag } = createWake({
   },
   asleep: () => sign.stop(),
 });
-const sign = signing(talk, person, () => awake() && !asksName());
+const upgrade = migration(talk);
+const sign = signing(talk, person, () => awake() && !asksName() && !upgrade.screen());
 
 const prompt: Talk = {
   busy: () => !asksName() && talk.busy(),
@@ -89,6 +91,10 @@ const choose = (picked: Person | null) => {
 };
 
 const sleep = () => {
+  if (upgrade.screen()) {
+    if (talk.busy()) return;
+    upgrade.clear();
+  }
   if (typed() !== null && chosen() === null) {
     setTyped(null);
     setTypedPerson(null);
@@ -137,7 +143,7 @@ createEffect(() => {
 });
 
 shade(sleep);
-const panel = signInPanel(() => awake() && !signedIn() && (asksName() || (sign.way() !== "fingerprint" && !talk.waiting())));
+const panel = signInPanel(() => awake() && !signedIn() && (upgrade.screen() ? talk.recovery() && !talk.busy() : asksName() || (sign.way() !== "fingerprint" && !talk.waiting())));
 onKey((key) => {
   if (key.key === "XF86PowerOff") setPowerAsked(powerAsked() + 1);
 });
@@ -178,6 +184,45 @@ const interfaceStyle = (): Style => ({
   settleDuration: LEAVE_MS,
 });
 
+function Login() {
+  return (
+    <view class="w-full h-full" onClick={wakeUp} onDrag={drag} onScroll={(delta) => (delta > 0 ? wakeUp() : sleep())}>
+      {() =>
+        ready() && (
+          <Monument
+            look={look}
+            ink={() => backdrop()!.clock}
+            format={() => ({ twelveHour: desktop()!.twelveHour, seconds: desktop()!.showSeconds })}
+            progress={progress}
+            reserved={panel.reserved}
+            signIn={
+              <Prompt
+                panel={panel}
+                person={shownPerson}
+                conversation={prompt}
+                awake={awake}
+                align={() => alignment(look().places.signIn)}
+                wake={wakeUp}
+                sleep={sleep}
+                confirmed={finish}
+                entry={SignInEntry}
+                typing={() => asksName() || sign.typing()}
+              />
+            }
+          />
+        )
+      }
+      <People
+        people={() => greeter()?.people ?? []}
+        others={() => greeter()?.others ?? true}
+        chosen={chosen}
+        choose={choose}
+        bottom={PEOPLE_BOTTOM}
+      />
+    </view>
+  );
+}
+
 render(() => (
   <view class="w-full h-full relative">
     <Backdrop />
@@ -186,42 +231,12 @@ render(() => (
       <view
         class="starting:opacity-0 starting:scale-[1.03] delay-[196ms] ease-smooth"
         style={panel.space}
-        onClick={wakeUp}
-        onDrag={drag}
-        onScroll={(delta) => (delta > 0 ? wakeUp() : sleep())}
       >
-        {() =>
-          ready() && (
-            <Monument
-              look={look}
-              ink={() => backdrop()!.clock}
-              format={() => ({ twelveHour: desktop()!.twelveHour, seconds: desktop()!.showSeconds })}
-              progress={progress}
-              reserved={panel.reserved}
-              signIn={
-                <Prompt
-                  panel={panel}
-                  person={shownPerson}
-                  conversation={prompt}
-                  awake={awake}
-                  align={() => alignment(look().places.signIn)}
-                  wake={wakeUp}
-                  sleep={sleep}
-                  confirmed={finish}
-                  entry={SignInEntry}
-                  typing={() => asksName() || sign.typing()}
-                />
-              }
-            />
-          )
-        }
-        <People
-          people={() => greeter()?.people ?? []}
-          others={() => greeter()?.others ?? true}
-          chosen={chosen}
-          choose={choose}
-          bottom={PEOPLE_BOTTOM}
-        />
+        {() => upgrade.screen() ? (
+          <Migration screen={upgrade.screen} talk={talk} panel={panel} back={sleep} />
+        ) : (
+          <Login />
+        )}
         <Controls before={[sessionControl(greeter, session, setSession)]} power={powerEntries} powerAsked={powerAsked} />
       </view>
       <SignInKeyboard panel={panel} />

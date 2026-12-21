@@ -154,6 +154,7 @@ export function conversation(topic: string, confirmed: () => void, starting: () 
     },
     failures(listener: () => void) {
       failures.add(listener);
+      return () => failures.delete(listener);
     },
     heard(listener: (said: Reply) => void) {
       listeners.add(listener);
