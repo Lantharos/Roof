@@ -77,7 +77,13 @@ fn foreground(app: Part, mut parts: Vec<Part>) -> io::Result<()> {
         parts.swap_remove(index);
         if index == 0 {
             parts.iter_mut().for_each(Part::stop);
-            return Ok(());
+            return if finished {
+                Ok(())
+            } else {
+                Err(io::Error::other(
+                    "The foreground application stopped unexpectedly",
+                ))
+            };
         }
     }
 }
