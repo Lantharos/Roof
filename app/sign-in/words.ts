@@ -9,6 +9,8 @@ const QUESTIONS: Record<string, string> = {
   "Recovery key: ": "auth-prompt-recovery-key",
 };
 const MESSAGES: Record<string, string> = {
+  "Finish setting up your encrypted home": "auth-prompt-activate-home",
+  "That isn't your personal recovery key": "auth-prompt-wrong-personal-key",
   "Startup could not be verified": "auth-prompt-startup-recovery",
   "Enter your account password": "auth-prompt-startup-password",
   "Plug in your security key": "auth-prompt-plug-in-key",
@@ -49,7 +51,8 @@ export const waitingIcon = (text: string): string | undefined => WAITING[text];
 export const fieldHint = (way: Way) => t(FIELD_HINTS[way] ?? "auth-prompt-password");
 export const switchIcon = (way: Way) => SWITCH_ICONS[way];
 export const isWrongAnswer = (text: string) => WRONG_ANSWERS.includes(text);
-export const needsStartupRecovery = (text: string) => MESSAGES[text] === "auth-prompt-startup-recovery";
+export const needsStartupRecovery = (text: string) =>
+  MESSAGES[text] === "auth-prompt-startup-recovery" || MESSAGES[text] === "auth-prompt-activate-home";
 export const bringsPasswordBack = (text: string) =>
   MESSAGES[text] === "auth-prompt-password-back" || MESSAGES[text] === "auth-prompt-startup-password";
 
