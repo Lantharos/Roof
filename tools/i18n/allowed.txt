@@ -1,8 +1,10 @@
+app/sign-in/words.ts	Enter your account password
 app/sign-in/words.ts	Insert your smart card
 app/sign-in/words.ts	Password sign-in is back on
 app/sign-in/words.ts	Password sign-in is turned off
 app/sign-in/words.ts	Plug in your security key
 app/sign-in/words.ts	Security keys and smart cards only work at the computer itself
+app/sign-in/words.ts	Startup could not be verified
 app/sign-in/words.ts	That isn't this computer's recovery key
 app/sign-in/words.ts	The PIN is blocked
 app/sign-in/words.ts	This isn't set up for this account
@@ -25,6 +27,7 @@ crates/desktop/shell/src/overlays/session/dialog.rs	Unknown dialog type requeste
 crates/desktop/wallpaper/src/appearance/glyphs/theme/index.rs	Icon Theme
 crates/desktop/wallpaper/src/appearance/service.rs	Sandboxed apps can't import a theme
 crates/desktop/wallpaper/src/appearance/service.rs	The caller is unknown
+crates/roof/src/main.rs	The foreground application stopped unexpectedly
 crates/security/auth/src/polkit.rs	Confirm with (
 crates/security/guard/src/permissions/drives.rs	Another drive is being asked about
 crates/security/guard/src/permissions/drives.rs	Only Schelf from the system image can ask whether an app may use a drive

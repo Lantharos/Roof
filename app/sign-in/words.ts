@@ -9,6 +9,8 @@ const QUESTIONS: Record<string, string> = {
   "Recovery key: ": "auth-prompt-recovery-key",
 };
 const MESSAGES: Record<string, string> = {
+  "Startup could not be verified": "auth-prompt-startup-recovery",
+  "Enter your account password": "auth-prompt-startup-password",
   "Plug in your security key": "auth-prompt-plug-in-key",
   "Touch your security key": "auth-prompt-touch-key",
   "Insert your smart card": "auth-prompt-insert-card",
@@ -47,7 +49,9 @@ export const waitingIcon = (text: string): string | undefined => WAITING[text];
 export const fieldHint = (way: Way) => t(FIELD_HINTS[way] ?? "auth-prompt-password");
 export const switchIcon = (way: Way) => SWITCH_ICONS[way];
 export const isWrongAnswer = (text: string) => WRONG_ANSWERS.includes(text);
-export const bringsPasswordBack = (text: string) => MESSAGES[text] === "auth-prompt-password-back";
+export const needsStartupRecovery = (text: string) => MESSAGES[text] === "auth-prompt-startup-recovery";
+export const bringsPasswordBack = (text: string) =>
+  MESSAGES[text] === "auth-prompt-password-back" || MESSAGES[text] === "auth-prompt-startup-password";
 
 export function questionHint(question: string): string {
   if (isPasswordQuestion(question)) return t("auth-prompt-password");

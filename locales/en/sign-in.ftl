@@ -8,6 +8,8 @@ auth-prompt-key-pin = Security key PIN
 auth-prompt-card-pin = Smart card PIN
 # Placeholder of the field for the disk's recovery key, 12 words
 auth-prompt-recovery-key = Recovery key
+auth-prompt-startup-recovery = Luft couldn’t verify startup. Enter your recovery key.
+auth-prompt-startup-password = Enter your account password.
 auth-prompt-plug-in-key = Plug in your security key
 auth-prompt-touch-key = Touch your security key
 auth-prompt-insert-card = Insert your smart card

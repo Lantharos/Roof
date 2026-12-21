@@ -36,7 +36,7 @@ export function conversation(topic: string, confirmed: () => void, starting: () 
   const [told, setTold] = createSignal<Told | null>(null);
   const [waiting, setWaiting] = createSignal<Waiting | null>(null);
   let question: string | null = null;
-  let early: string | null = null;
+  let early: { text: string; hint: string } | null = null;
   let explained: string | null = null;
   let answered = false;
   let running = false;
@@ -69,9 +69,10 @@ export function conversation(topic: string, confirmed: () => void, starting: () 
         setWaiting(null);
         setHint(questionHint(said.text));
         setSecret(said.secret);
-        if (early !== null && said.secret) {
-          post(topic, { do: "answer", answer: early });
-          early = null;
+        const pending = early;
+        early = null;
+        if (pending && said.secret && pending.hint === hint()) {
+          post(topic, { do: "answer", answer: pending.text });
           return;
         }
         setBusy(false);
@@ -136,7 +137,7 @@ export function conversation(topic: string, confirmed: () => void, starting: () 
       setTold(null);
       if (question !== null) post(topic, { do: "answer", answer: text });
       else {
-        early = text;
+        early = { text, hint: hint() };
         if (!running) begin();
       }
     },

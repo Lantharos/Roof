@@ -1,9 +1,10 @@
-import { createSignal, onCleanup, onKey, symbol, type Accessor, type Child, type Style } from "@lantharos/adler";
+import { createEffect, createSignal, onCleanup, onKey, symbol, type Accessor, type Child, type Style } from "@lantharos/adler";
 
 import { palette } from "../../../../app/palette.ts";
 import type { Conversation } from "../../../../app/sign-in/conversation.ts";
 import { Field } from "../../../../app/sign-in/field.tsx";
 import { fingerprint, fingerprintTold } from "../../../../app/sign-in/fingerprint.ts";
+import { fieldHint } from "../../../../app/sign-in/words.ts";
 import type { SignInPanel } from "./panel.tsx";
 import { shaker } from "../../../../app/sign-in/shake.ts";
 
@@ -62,6 +63,15 @@ export function Prompt(props: PromptProps) {
   const [text, setText] = createSignal("");
   const [revealed, setRevealed] = createSignal(false);
   const { offset, shake } = shaker();
+  let recovery = false;
+  createEffect(() => {
+    const next = conversation.hint() === fieldHint("recovery-key");
+    if (next !== recovery) {
+      setText("");
+      setRevealed(false);
+      recovery = next;
+    }
+  });
   conversation.failures(shake);
   fingerprint(props.confirmed, shake);
 

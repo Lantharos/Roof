@@ -3,7 +3,7 @@ import { createEffect, createMemo, createSignal, post, untrack, type Accessor } 
 import type { Conversation, Reply } from "../../../../../app/sign-in/conversation.ts";
 import type { Reading } from "../../../../../app/sign-in/fingerprint.ts";
 import { knownWays, pickWay, usableWays } from "../../../../../app/sign-in/ways.ts";
-import { bringsPasswordBack, fieldHint, isWay, type Way } from "../../../../../app/sign-in/words.ts";
+import { bringsPasswordBack, fieldHint, isWay, needsStartupRecovery, type Way } from "../../../../../app/sign-in/words.ts";
 import { scans, ways as freshWays, type Person } from "./feeds.ts";
 
 const REMEMBERED: Way[] = ["security-key", "smart-card", "fingerprint", "password"];
@@ -18,6 +18,7 @@ const WAITING = ["idle", "preparing"];
 export function signing(talk: Conversation, person: Accessor<Person | null>, wanted: Accessor<boolean>) {
   const [way, setWay] = createSignal<Way>("password");
   const [finger, setFinger] = createSignal("idle");
+  const [recovering, setRecovering] = createSignal(false);
   const [restored, setRestored] = createSignal(false);
   const [fresh, setFresh] = createSignal(new Map<number, string[]>());
   let running: Way | null = null;
@@ -34,7 +35,7 @@ export function signing(talk: Conversation, person: Accessor<Person | null>, wan
     const listed = known();
     return listed.includes("password") ? listed : [...listed, "recovery-key"];
   };
-  const usable = () => usableWays(ways(), lidClosed());
+  const usable = (): Way[] => (recovering() ? [way()] : usableWays(ways(), lidClosed()));
   const allowsPassword = () => known().includes("password");
 
   const converse = (chosen: Way) => {
@@ -57,6 +58,7 @@ export function signing(talk: Conversation, person: Accessor<Person | null>, wan
   };
   const begin = () => {
     running = null;
+    setRecovering(false);
     setRestored(false);
     const last = person()?.method;
     use(pickWay(usable(), lidClosed(), last && isWay(last) ? last : null));
@@ -84,6 +86,13 @@ export function signing(talk: Conversation, person: Accessor<Person | null>, wan
         if (way() === "fingerprint") readerGaveUp();
         return;
       case "message":
+        if (needsStartupRecovery(said.text)) {
+          running = "recovery-key";
+          setFinger("idle");
+          setWay(running);
+          setRecovering(true);
+          return;
+        }
         if (!bringsPasswordBack(said.text)) return;
         setRestored(true);
         setWay("password");
