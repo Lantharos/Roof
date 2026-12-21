@@ -1,4 +1,3 @@
-app/sign-in/words.ts	Enter your account password
 app/sign-in/words.ts	Finish setting up your encrypted home
 app/sign-in/words.ts	Insert your smart card
 app/sign-in/words.ts	Password sign-in is back on

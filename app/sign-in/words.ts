@@ -14,7 +14,6 @@ const MESSAGES: Record<string, string> = {
   "Finish setting up your encrypted home": "auth-prompt-activate-home",
   "That isn't your personal recovery key": "auth-prompt-wrong-personal-key",
   "Startup could not be verified": "auth-prompt-startup-recovery",
-  "Enter your account password": "auth-prompt-startup-password",
   "Plug in your security key": "auth-prompt-plug-in-key",
   "Touch your security key": "auth-prompt-touch-key",
   "Insert your smart card": "auth-prompt-insert-card",
@@ -46,7 +45,7 @@ const SWITCH_ICONS: Record<Way, string> = {
 
 export const WAYS: Way[] = ["password", "fingerprint", "security-key", "smart-card", "recovery-key"];
 export const isWay = (way: string): way is Way => (WAYS as string[]).includes(way);
-const isPasswordQuestion = (question: string) => PASSWORD_QUESTIONS.includes(question);
+export const isPasswordQuestion = (question: string) => PASSWORD_QUESTIONS.includes(question);
 export const isKnownMessage = (text: string) => text in MESSAGES;
 export const messageText = (text: string) => (text in MESSAGES ? t(MESSAGES[text]!) : text);
 export const waitingIcon = (text: string): string | undefined => WAITING[text];
@@ -56,7 +55,7 @@ export const isWrongAnswer = (text: string) => WRONG_ANSWERS.includes(text);
 export const needsStartupRecovery = (text: string) =>
   MESSAGES[text] === "auth-prompt-startup-recovery" || MESSAGES[text] === "auth-prompt-activate-home";
 export const bringsPasswordBack = (text: string) =>
-  MESSAGES[text] === "auth-prompt-password-back" || MESSAGES[text] === "auth-prompt-startup-password";
+  MESSAGES[text] === "auth-prompt-password-back";
 
 export function questionHint(question: string): string {
   if (isPasswordQuestion(question)) return t("auth-prompt-password");

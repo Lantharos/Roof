@@ -3,7 +3,7 @@ import { createEffect, createMemo, createSignal, post, untrack, type Accessor } 
 import type { Conversation, Reply } from "../../../../../app/sign-in/conversation.ts";
 import type { Reading } from "../../../../../app/sign-in/fingerprint.ts";
 import { knownWays, pickWay, usableWays } from "../../../../../app/sign-in/ways.ts";
-import { bringsPasswordBack, fieldHint, isWay, needsStartupRecovery, type Way } from "../../../../../app/sign-in/words.ts";
+import { bringsPasswordBack, fieldHint, isPasswordQuestion, isWay, needsStartupRecovery, type Way } from "../../../../../app/sign-in/words.ts";
 import { scans, ways as freshWays, type Person } from "./feeds.ts";
 
 const REMEMBERED: Way[] = ["security-key", "smart-card", "fingerprint", "password"];
@@ -81,6 +81,11 @@ export function signing(talk: Conversation, person: Accessor<Person | null>, wan
         if (way() === "fingerprint" && finger() === "preparing") setFinger("scanning");
         return;
       case "question":
+        if (recovering() && running === "recovery-key" && isPasswordQuestion(said.text)) {
+          running = "password";
+          setWay(running);
+          return;
+        }
         if (running !== "fingerprint") return;
         running = "password";
         if (way() === "fingerprint") readerGaveUp();

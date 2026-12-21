@@ -11,7 +11,6 @@ auth-prompt-recovery-key = Recovery key
 auth-prompt-activate-home = Enter your personal recovery key to finish setting up your account.
 auth-prompt-wrong-personal-key = That isn’t your personal recovery key.
 auth-prompt-startup-recovery = Luft couldn’t verify startup. Enter your recovery key.
-auth-prompt-startup-password = Enter your account password.
 auth-prompt-plug-in-key = Plug in your security key
 auth-prompt-touch-key = Touch your security key
 auth-prompt-insert-card = Insert your smart card
