@@ -19,6 +19,7 @@ import { People } from "./greeter/people.tsx";
 import { signing } from "./greeter/signing.ts";
 import { signInPanel, SignInKeyboard } from "./panel.tsx";
 import { Prompt, type Entry, type Talk } from "./prompt.tsx";
+import { RecoveryBox } from "./recovery.tsx";
 import { Shade, shade } from "./shade.tsx";
 
 const PEOPLE_BOTTOM = 24 + 40 + 28;
@@ -61,6 +62,7 @@ const sign = signing(talk, person, () => awake() && !asksName());
 const prompt: Talk = {
   busy: () => !asksName() && talk.busy(),
   hint: () => (asksName() ? t("greeter-user-name") : talk.hint()),
+  recovery: () => !asksName() && talk.recovery(),
   secret: () => !asksName() && talk.secret(),
   told: () => (asksName() ? null : talk.told()),
   quiet: () => talk.quiet(),
@@ -150,6 +152,7 @@ function SignInEntry(entry: Entry) {
       <view class="w-[360px]">
         <Method
           conversation={talk}
+          custom={() => prompt.recovery() && <RecoveryBox talk={prompt} entry={entry} />}
           ways={sign.usable}
           way={sign.way}
           reading={sign.reading}

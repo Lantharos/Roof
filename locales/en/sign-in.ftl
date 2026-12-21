@@ -39,3 +39,11 @@ fingerprint-not-recognized = Fingerprint not recognized
 fingerprint-unavailable = Fingerprint isn’t available, enter your password
 # Shown when the fingerprint stops working and the password is turned off
 fingerprint-unavailable-no-password = Fingerprint isn’t available
+
+## Recovery words
+auth-recovery-start = Press Enter to type your recovery key.
+auth-recovery-hint = Type four letters, then press Space.
+auth-recovery-unknown = Check the spelling of word { $number }.
+auth-recovery-check = Check the spelling and order of the words.
+auth-recovery-ready = Press Enter to continue.
+auth-recovery-count = { $count } of { $total } words. Enter the remaining words.

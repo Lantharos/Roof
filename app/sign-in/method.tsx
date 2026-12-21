@@ -19,6 +19,7 @@ export interface MethodProps {
   offset: Accessor<number>;
   warning: Color;
   waitingIcon: number;
+  custom?: () => Child;
   use: (way: Way) => void;
   focus?: () => void;
   reveal: () => void;
@@ -59,6 +60,15 @@ export function Method(props: MethodProps) {
 
   return () => {
     const waiting = conversation.waiting();
+    const custom = props.custom?.();
+    if (custom) {
+      return (
+        <view class="flex-col items-center w-full">
+          {custom}
+          <Switches shown={props.way()} />
+        </view>
+      );
+    }
     if (props.way() === "fingerprint") {
       return (
         <Beside

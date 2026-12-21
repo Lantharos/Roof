@@ -5,6 +5,7 @@ mod notices;
 mod osd;
 mod photos;
 mod power;
+mod recovery;
 mod session;
 
 use std::env;

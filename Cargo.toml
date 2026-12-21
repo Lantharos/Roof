@@ -31,6 +31,7 @@ fluent-bundle = "0.16"
 futures-lite = "2"
 gstreamer = "0.25"
 luft-identity = { git = "https://github.com/Lantharos/Luft" }
+luft-recovery-key = { git = "https://github.com/Lantharos/Luft" }
 luft-shelter = { git = "https://github.com/Lantharos/Luft" }
 pipewire = "0.10.1"
 kestrel-protocols = { path = "../kestrel/crates/kestrel-protocols", features = ["client"] }

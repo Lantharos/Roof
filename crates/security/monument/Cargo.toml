@@ -16,6 +16,7 @@ png.workspace = true
 auth.workspace = true
 i18n.workspace = true
 keyboard.workspace = true
+luft-recovery-key.workspace = true
 settings.workspace = true
 status.workspace = true
 tones.workspace = true

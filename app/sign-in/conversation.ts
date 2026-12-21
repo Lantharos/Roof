@@ -1,6 +1,6 @@
 import { after, createEffect, createSignal, feed, post, untrack } from "@lantharos/adler";
 
-import { isKnownMessage, isWrongAnswer, messageText, questionHint, waitingIcon } from "./words.ts";
+import { isRecoveryQuestion, isKnownMessage, isWrongAnswer, messageText, questionHint, waitingIcon } from "./words.ts";
 
 const SUCCESS_HOLD = 320;
 
@@ -32,6 +32,7 @@ export function conversation(topic: string, confirmed: () => void, starting: () 
   const listeners = new Set<(said: Reply) => void>();
   const [busy, setBusy] = createSignal(false);
   const [hint, setHint] = createSignal("Password");
+  const [recovery, setRecovery] = createSignal(false);
   const [secret, setSecret] = createSignal(true);
   const [told, setTold] = createSignal<Told | null>(null);
   const [waiting, setWaiting] = createSignal<Waiting | null>(null);
@@ -67,11 +68,12 @@ export function conversation(topic: string, confirmed: () => void, starting: () 
         retrying = false;
         explained = null;
         setWaiting(null);
+        setRecovery(isRecoveryQuestion(said.text));
         setHint(questionHint(said.text));
         setSecret(said.secret);
         const pending = early;
         early = null;
-        if (pending && said.secret && pending.hint === hint()) {
+        if (pending && said.secret && !recovery() && pending.hint === hint()) {
           post(topic, { do: "answer", answer: pending.text });
           return;
         }
@@ -108,6 +110,7 @@ export function conversation(topic: string, confirmed: () => void, starting: () 
 
   return {
     busy,
+    recovery,
     hint,
     secret,
     told,
@@ -116,6 +119,7 @@ export function conversation(topic: string, confirmed: () => void, starting: () 
       if (!running) begin();
     },
     restart() {
+      setRecovery(false);
       if (running) post(topic, { do: "cancel" });
       early = null;
       setBusy(false);
@@ -123,6 +127,7 @@ export function conversation(topic: string, confirmed: () => void, starting: () 
       begin();
     },
     stop() {
+      setRecovery(false);
       if (!running) return;
       running = false;
       early = null;

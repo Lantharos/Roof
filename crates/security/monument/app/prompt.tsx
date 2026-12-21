@@ -1,10 +1,10 @@
-import { createEffect, createSignal, onCleanup, onKey, symbol, type Accessor, type Child, type Style } from "@lantharos/adler";
+import { createEffect, createSignal, onCleanup, onKey, symbol, untrack, type Accessor, type Child, type Style } from "@lantharos/adler";
 
 import { palette } from "../../../../app/palette.ts";
 import type { Conversation } from "../../../../app/sign-in/conversation.ts";
 import { Field } from "../../../../app/sign-in/field.tsx";
 import { fingerprint, fingerprintTold } from "../../../../app/sign-in/fingerprint.ts";
-import { fieldHint } from "../../../../app/sign-in/words.ts";
+import { edit, followRecovery, RecoveryBox } from "./recovery.tsx";
 import type { SignInPanel } from "./panel.tsx";
 import { shaker } from "../../../../app/sign-in/shake.ts";
 
@@ -13,7 +13,7 @@ export interface Shown {
   icon: string | null;
 }
 
-export type Talk = Pick<Conversation, "busy" | "hint" | "secret" | "told" | "submit" | "quiet" | "failures">;
+export type Talk = Pick<Conversation, "busy" | "recovery" | "hint" | "secret" | "told" | "submit" | "quiet" | "failures">;
 
 function Avatar(props: { person: Accessor<Shown | null | undefined> }) {
   return (
@@ -36,6 +36,7 @@ function Avatar(props: { person: Accessor<Shown | null | undefined> }) {
 export interface Entry {
   text: Accessor<string>;
   revealed: Accessor<boolean>;
+  recoveryPaused: Accessor<boolean>;
   offset: Accessor<number>;
   focus: () => void;
   reveal: () => void;
@@ -63,30 +64,46 @@ export function Prompt(props: PromptProps) {
   const [text, setText] = createSignal("");
   const [revealed, setRevealed] = createSignal(false);
   const { offset, shake } = shaker();
-  let recovery = false;
+  followRecovery(conversation, shake);
+  const [recoveryPaused, pauseRecovery] = createSignal(false);
+  let recovering = false;
   createEffect(() => {
-    const next = conversation.hint() === fieldHint("recovery-key");
-    if (next !== recovery) {
-      setText("");
-      setRevealed(false);
-      recovery = next;
-    }
+    const active = conversation.recovery();
+    if (active === recovering) return;
+    recovering = active;
+    pauseRecovery(active && !!untrack(text));
+    setText("");
+    setRevealed(false);
+    if (!active) edit("clear");
   });
   conversation.failures(shake);
   fingerprint(props.confirmed, shake);
 
   const submit = () => {
+    if (conversation.busy()) return;
+    if (recoveryPaused()) return pauseRecovery(false);
+    if (conversation.recovery()) return edit("submit");
     conversation.submit(text());
     setText("");
     setRevealed(false);
   };
   const type = (typed: string) => {
-    if (conversation.busy() || props.typing?.() === false) return;
-    setText(text() + typed);
+    if (conversation.busy() || recoveryPaused() || props.typing?.() === false) return;
     conversation.quiet();
+    if (conversation.recovery()) edit({ insert: typed });
+    else setText(text() + typed);
   };
 
-  const erase = () => setText([...text()].slice(0, -1).join(""));
+  const erase = () => {
+    if (conversation.busy()) return;
+    if (conversation.recovery()) edit("erase");
+    else setText([...text()].slice(0, -1).join(""));
+  };
+  const clear = () => {
+    pauseRecovery(false);
+    if (conversation.recovery()) edit("clear");
+    else setText("");
+  };
   onCleanup(props.panel.bind({ insert: type, erase, submit }));
 
   onKey((key) => {
@@ -98,22 +115,32 @@ export function Prompt(props: PromptProps) {
       return;
     }
     if (key.key === "Escape") {
-      setText("");
+      clear();
       return props.sleep();
     }
     if (key.key === "Return" || key.key === "KP_Enter") return submit();
-    if (key.key === "BackSpace") return key.ctrl ? setText("") : erase();
-    if (key.ctrl && key.key === "u") return setText("");
+    if (key.key === "BackSpace") return key.ctrl ? clear() : erase();
+    if (key.ctrl && key.key === "u") return clear();
+    if (conversation.recovery() && !conversation.busy()) {
+      if (key.key === "Tab" || key.key === "Right") return edit(key.shift ? "previous" : "next");
+      if (key.key === "ISO_Left_Tab" || key.key === "Left") return edit("previous");
+    }
     if (key.text && !key.ctrl && !key.alt && !key.logo && /^\P{C}+$/u.test(key.text)) type(key.text);
   });
 
-  const entry: Entry = { focus: props.panel.show, text, revealed, offset, reveal: () => setRevealed(!revealed()), submit };
+  const focus = () => {
+    pauseRecovery(false);
+    props.panel.show();
+  };
+  const entry: Entry = { focus, text, revealed, recoveryPaused, offset, reveal: () => setRevealed(!revealed()), submit };
   const style = (): Style => ({ direction: "column", align: props.align() });
   return (
     <view style={style}>
       <Avatar person={props.person} />
       <view class="mt-5 mb-4 text-[26px] font-semibold text-ink">{() => props.person()?.name ?? ""}</view>
-      {props.entry ? props.entry(entry) : <FieldEntry conversation={conversation} entry={entry} />}
+      {props.entry ? props.entry(entry) : () => conversation.recovery()
+        ? <RecoveryBox talk={conversation} entry={entry} />
+        : <FieldEntry conversation={conversation} entry={entry} />}
     </view>
   );
 }
