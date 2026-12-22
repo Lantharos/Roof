@@ -55,7 +55,7 @@ fn desktop(here: &Path) -> io::Result<()> {
         .chain([Part::start("ibus".into(), &["start", "--type", "wayland"])])
         .collect::<io::Result<_>>()?;
     while !parts.is_empty() {
-        let Some((index, finished)) = next_stopped(&parts)? else {
+        let Some((index, finished)) = next_stopped(&mut parts)? else {
             continue;
         };
         if finished || !parts[index].restart()? {
@@ -68,7 +68,7 @@ fn desktop(here: &Path) -> io::Result<()> {
 fn foreground(app: Part, mut parts: Vec<Part>) -> io::Result<()> {
     parts.insert(0, app);
     loop {
-        let Some((index, finished)) = next_stopped(&parts)? else {
+        let Some((index, finished)) = next_stopped(&mut parts)? else {
             continue;
         };
         if !finished && parts[index].restart()? {
@@ -88,7 +88,7 @@ fn foreground(app: Part, mut parts: Vec<Part>) -> io::Result<()> {
     }
 }
 
-fn next_stopped(parts: &[Part]) -> io::Result<Option<(usize, bool)>> {
+fn next_stopped(parts: &mut [Part]) -> io::Result<Option<(usize, bool)>> {
     let waited = loop {
         match wait(WaitOptions::empty()) {
             Err(rustix::io::Errno::INTR) => continue,
@@ -100,6 +100,9 @@ fn next_stopped(parts: &[Part]) -> io::Result<Option<(usize, bool)>> {
     };
     Ok(parts
         .iter()
-        .position(|part| part.pid() == pid)
-        .map(|index| (index, status.exit_status() == Some(0))))
+        .position(|part| part.pid() == Some(pid))
+        .map(|index| {
+            parts[index].exited();
+            (index, status.exit_status() == Some(0))
+        }))
 }

@@ -11,7 +11,7 @@ const CRASH_WINDOW: Duration = Duration::from_secs(60);
 pub(crate) struct Part {
     program: PathBuf,
     args: &'static [&'static str],
-    child: Child,
+    child: Option<Child>,
     crashes: Vec<Instant>,
 }
 
@@ -41,18 +41,24 @@ impl Part {
         Ok(Self {
             program,
             args,
-            child,
+            child: Some(child),
             crashes: Vec::new(),
         })
     }
 
-    pub(crate) fn pid(&self) -> Pid {
-        Pid::from_child(&self.child)
+    pub(crate) fn pid(&self) -> Option<Pid> {
+        self.child.as_ref().map(Pid::from_child)
+    }
+
+    pub(crate) fn exited(&mut self) {
+        self.child = None;
     }
 
     pub(crate) fn stop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
+        if let Some(mut child) = self.child.take() {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
     }
 
     pub(crate) fn restart(&mut self) -> io::Result<bool> {
@@ -76,7 +82,7 @@ impl Part {
         if self.program.ends_with("roof-extensions") {
             command.env("ROOF_EXTENSIONS_RESTARTED", "1");
         }
-        self.child = command.args(self.args).spawn()?;
+        self.child = Some(command.args(self.args).spawn()?);
         Ok(true)
     }
 }

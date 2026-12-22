@@ -90,9 +90,13 @@ impl Feed for Recovery {
     }
 
     fn read(&mut self) -> Vec<Update> {
+        let report = self.report();
+        if report["answer"].is_string() {
+            *self = Self::default();
+        }
         vec![Update {
             topic: "recovery",
-            json: self.report().to_string(),
+            json: report.to_string(),
         }]
     }
 

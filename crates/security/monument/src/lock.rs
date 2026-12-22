@@ -32,7 +32,6 @@ pub(crate) fn run() -> Result<(), adler::Error> {
         include_str!(concat!(env!("OUT_DIR"), "/main.js")),
         vec![
             Box::new(LocaleFeed::new(&L10N)?),
-            Box::new(crate::recovery::Recovery::default()),
             Box::new(DesktopFeed::new()?),
             Box::new(::keyboard::Layouts::default()),
             Box::new(AppearanceFeed::start()?),

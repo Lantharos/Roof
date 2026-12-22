@@ -21,16 +21,16 @@ interface Key {
   answer: string | null;
 }
 
-const key = feed<Key>("recovery") as () => Key;
+const key = feed<Key>("recovery") as () => Key | undefined;
 
 export function edit(action: "clear" | "next" | "previous" | "erase" | "submit" | { insert: string } | { select: number }) {
-  post("recovery", action);
+  if (untrack(key)) post("recovery", action);
 }
 
 export function followRecovery(talk: Talk, shake: () => void) {
   createEffect(() => {
     const state = key();
-    if (!state.submitted) return;
+    if (!state?.submitted) return;
     untrack(() => {
       if (!talk.recovery() || talk.busy()) return;
       if (!state.answer) return shake();
@@ -43,7 +43,9 @@ export function followRecovery(talk: Talk, shake: () => void) {
 function note(talk: Talk, entry: Entry) {
   if (talk.busy()) return "";
   if (entry.recoveryPaused()) return t("auth-recovery-start");
-  const { unknown, valid, count, submitted, slots } = key();
+  const state = key();
+  if (!state) return "";
+  const { unknown, valid, count, submitted, slots } = state;
   if (unknown !== null) return t("auth-recovery-unknown", { number: unknown });
   if (valid === false) return t("auth-recovery-check");
   if (valid) return t("auth-recovery-ready");
@@ -67,8 +69,8 @@ export function RecoveryBox(props: { talk: Talk; entry: Entry }) {
     settle: "snappy",
   });
   const cell = (index: number) => {
-    const slot = () => key().slots[index];
-    const active = () => key().current === index;
+    const slot = () => key()!.slots[index];
+    const active = () => key()!.current === index;
     const select = () => {
       if (talk.busy()) return;
       edit({ select: index });
@@ -90,13 +92,13 @@ export function RecoveryBox(props: { talk: Talk; entry: Entry }) {
   return (
     <view class="flex-col w-[360px] gap-2">
       <view style={style}>
-        {Array.from({ length: untrack(key).slots.length / 3 }, (_, row) => (
+        {Array.from({ length: (untrack(key)?.slots.length ?? 0) / 3 }, (_, row) => (
           <view class="flex items-center">{[0, 1, 2].map((column) => cell(row * 3 + column))}</view>
         ))}
       </view>
       <view class="flex items-center min-h-8 gap-2">
         <view class="grow text-[13px] font-medium text-ink-80">{() => note(talk, entry)}</view>
-        {() => key().valid && !talk.busy() && (
+        {() => key()?.valid && !talk.busy() && (
           <view class="size-8 rounded-full shrink-0 items-center justify-center bg-fill-16 hover:bg-fill-24" onClick={entry.submit}>
             <image class="size-4" src={symbol("go-next")} fit="contain" tint={palette.ink} />
           </view>

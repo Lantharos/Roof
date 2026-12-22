@@ -46,11 +46,14 @@ interface Props {
 }
 
 export function Migration({ screen, talk, panel, back }: Props) {
-  const step = () => screens[screen()!];
+  const step = () => {
+    const key = screen();
+    return key ? screens[key] : null;
+  };
   const [restarting, restart] = createSignal(false);
   const working = () => restarting() || talk.busy();
   const advance = () => {
-    const action = step()[2];
+    const action = step()?.[2];
     if (working() || !action) return;
     if (action === "back") return back();
     if (action === "restart") {
@@ -68,24 +71,39 @@ export function Migration({ screen, talk, panel, back }: Props) {
     <view class="w-full h-full flex-col items-center justify-center px-6">
       <view class="flex-col items-center starting:opacity-0 ease-smooth">
         <image class="size-14 mb-5" src={() => symbol(talk.recovery() ? "key-round" : "system-lock-screen")} fit="contain" tint={palette.ink} />
-        <view class="text-[28px] font-semibold text-ink">{() => t(step()[0])}</view>
-        <view class="mt-2 mb-6 text-[15px] font-medium text-ink-80">{() => t(step()[1])}</view>
-        {() => working() ? (
-          <view class="h-11 items-center justify-center text-[15px] font-medium text-ink">
-            {() => t(restarting() ? "migration-restarting" : "migration-preparing")}
-          </view>
-        ) : talk.recovery() ? (
-          <RecoveryPrompt panel={panel} conversation={talk} sleep={back} />
-        ) : (
-          <view style={button} onClick={advance}>
-            <view style={{ ...tw("text-[15px] font-semibold"), color: accent.onButton }}>{() => t(labels[step()[2]!])}</view>
-          </view>
-        )}
-        {() => !working() && step()[2] !== "back" && (
-          <view class="mt-3 h-9 px-4 items-center justify-center rounded-full hover:bg-fill-12 active:bg-fill-16" onClick={back}>
-            <view class="text-sm font-medium text-ink">{t("migration-back")}</view>
-          </view>
-        )}
+        <view class="text-[28px] font-semibold text-ink">{() => {
+          const current = step();
+          return current ? t(current[0]) : "";
+        }}</view>
+        <view class="mt-2 mb-6 text-[15px] font-medium text-ink-80">{() => {
+          const current = step();
+          return current ? t(current[1]) : "";
+        }}</view>
+        {() => {
+          if (working()) {
+            return (
+              <view class="h-11 items-center justify-center text-[15px] font-medium text-ink">
+                {() => t(restarting() ? "migration-restarting" : "migration-preparing")}
+              </view>
+            );
+          }
+          if (talk.recovery()) return <RecoveryPrompt panel={panel} conversation={talk} sleep={back} />;
+          const action = step()?.[2];
+          if (!action) return null;
+          return (
+            <view style={button} onClick={advance}>
+              <view style={{ ...tw("text-[15px] font-semibold"), color: accent.onButton }}>{t(labels[action])}</view>
+            </view>
+          );
+        }}
+        {() => {
+          const current = step();
+          return !working() && current && current[2] !== "back" && (
+            <view class="mt-3 h-9 px-4 items-center justify-center rounded-full hover:bg-fill-12 active:bg-fill-16" onClick={back}>
+              <view class="text-sm font-medium text-ink">{t("migration-back")}</view>
+            </view>
+          );
+        }}
       </view>
     </view>
   );
