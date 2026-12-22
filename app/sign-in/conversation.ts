@@ -84,7 +84,7 @@ export function conversation(topic: string, confirmed: () => void, starting: () 
         if (!said.error && icon) return setWaiting({ icon, text: messageText(said.text) });
         if (said.error && isWrongAnswer(said.text)) return;
         if (said.error && isKnownMessage(said.text)) explained = messageText(said.text);
-        if (!retrying || said.error || needsStartupRecovery(said.text)) setTold({ text: messageText(said.text), warning: said.error });
+        if (!retrying || said.error || (needsStartupRecovery(said.text) && !told())) setTold({ text: messageText(said.text), warning: said.error });
         return;
       }
       case "failed": {
