@@ -1,7 +1,7 @@
 import { createSignal, symbol } from "@lantharos/adler";
 
 import { palette } from "../../../../../../app/palette.ts";
-import { contextMenu } from "../../panels/quick/anchor.tsx";
+import { buttonMenu } from "../menu.ts";
 import { appEntries } from "../../start/pins/menu.tsx";
 import { focusable } from "../keyboard/focus.ts";
 import { closePreviews } from "../previews/state.ts";
@@ -29,7 +29,7 @@ export function split(all: Group[], slot: Slot) {
 
 export function MoreApps({ slot, items }: { slot: Slot; items: Group[] }) {
   const { button: size, buttonRadius } = slot.metrics;
-  const menu = contextMenu(() => items.map(group => ({
+  const menu = buttonMenu(slot, () => items.map(group => ({
     label: group.app.name || group.windows[0]!.title,
     icon: group.app.icon ? { src: group.app.icon, symbolic: false } : null,
     children: () => appEntries(group.app, false, group.windows),

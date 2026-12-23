@@ -1,7 +1,7 @@
 import { createMemo, createSignal, For, untrack, type Style } from "@lantharos/adler";
 
 import type { MenuEntry } from "../../../../../../app/menu/entries.ts";
-import { MenuAnchor, type MenuAt } from "./anchor.tsx";
+import { MenuAnchor, type MenuAt } from "../../../../../../app/menu/anchor.tsx";
 import { Tile } from "./tile.tsx";
 import type { TileSpec } from "./tiles.tsx";
 
@@ -14,10 +14,8 @@ interface Slot {
   width: number;
 }
 
-interface Held {
+interface Held extends Slot {
   id: string;
-  x: number;
-  y: number;
 }
 
 interface Arrangement {
@@ -107,7 +105,7 @@ export function Grid(props: GridProps) {
         if (!origin) lift();
         const x = origin!.x + dx;
         const y = origin!.y + dy;
-        setHeld({ id, x, y });
+        setHeld({ id, x, y, width: origin!.width });
         const target = nearest(x + origin!.width / 2, y + rowHeight() / 2);
         const ids = order();
         if (target === id || !target) return;
@@ -129,10 +127,12 @@ export function Grid(props: GridProps) {
   const placed = (id: string): Style => {
     const slot = arrangement().slots.get(id) ?? { x: 0, y: 0, width: 0 };
     const lifted = held();
-    if (lifted?.id === id) {
-      return { position: "absolute", inset: [lifted.y, null, null, lifted.x], width: slot.width, settle: "follow", scale: 1.02 };
-    }
-    return { position: "absolute", inset: [slot.y, null, null, slot.x], width: slot.width, layoutId: `quick-tile-${id}` };
+    const dragging = lifted?.id === id;
+    const { x, y, width } = dragging ? lifted : slot;
+    return {
+      position: "absolute", inset: [y, null, null, x], width, layoutId: `quick-tile-${id}`,
+      ...(dragging && { settle: "follow", scale: 1.02 }),
+    };
   };
 
   return (

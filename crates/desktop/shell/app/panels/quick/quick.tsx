@@ -8,7 +8,7 @@ import { desktop } from "../../feeds.ts";
 import { PanelFrame } from "../frame/frame.tsx";
 import { createPanel } from "../frame/panel.ts";
 import type { PanelPlace } from "../frame/placement.ts";
-import { MenuAnchor, type MenuAt } from "./anchor.tsx";
+import { MenuAnchor, type MenuAt } from "../../../../../../app/menu/anchor.tsx";
 import { Grid } from "./grid.tsx";
 import { ordered, removed, removeTile, resetTiles, restoreTile, saveOrder } from "./layout.ts";
 import { open as openScreenshot } from "../../overlays/screenshot/state.ts";

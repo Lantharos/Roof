@@ -3,7 +3,7 @@ import { withScheme, type Child } from "@lantharos/adler";
 
 import { Apps, StartButton, type Slot } from "./dock/dock.tsx";
 import { Banners } from "../banners/banners.tsx";
-import { onButton } from "../panels/frame/placement.ts";
+import { onButton, panelSide } from "../panels/frame/placement.ts";
 import { PanelPopups } from "../panels/frame/popups.tsx";
 import { Layouts } from "../tray/layouts.tsx";
 import { PrintIndicator } from "../panels/printing/indicator.tsx";
@@ -28,14 +28,15 @@ export function Anchored(props: { slot: Slot; element: string; children: Child }
 }
 
 function TrayElement(props: { vertical: boolean; slot: Slot }) {
+  const side = panelSide(props.slot.edge);
   return (
     <view style={() => ({ direction: props.vertical ? "column" : "row", align: "center", ...statusHalo() })}>
       <Elements slot={props.slot} vertical={props.vertical} />
       <Privacy />
-      <PrintIndicator />
-      <Recording />
-      <Layouts />
-      <Tray />
+      <PrintIndicator side={side} />
+      <Recording side={side} />
+      <Layouts side={side} />
+      <Tray side={side} />
     </view>
   );
 }

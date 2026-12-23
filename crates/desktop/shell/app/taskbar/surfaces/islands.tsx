@@ -3,8 +3,8 @@ import { startupLayout } from "../../../../../../app/startup.ts";
 import { trackBar } from "../../extensions/surfaces.ts";
 import { createMemo, createSignal, For, outputs, type LayerPlace, type Style } from "@lantharos/adler";
 
-import { MenuAnchor, type MenuAt } from "../../panels/quick/anchor.tsx";
-import { alongBar } from "../../panels/frame/placement.ts";
+import { contextMenu } from "../../../../../../app/menu/anchor.tsx";
+import { alongBar, panelSide } from "../../panels/frame/placement.ts";
 import { PanelPopups } from "../../panels/frame/popups.tsx";
 import { alongOf, edgeOf, SPOTS, type Edge, type Island, layIslands, type IslandBox } from "../frame/model.ts";
 import type { AutoHide } from "../hiding/autohide.ts";
@@ -50,7 +50,7 @@ function IslandLayer(props: { dock: ReturnType<typeof dockSize>; output: number;
   const { metrics } = current;
   trackBar(output, island.spot, edge, metrics.radius, () => hide.revealed() ? props.box() : undefined);
   const padding = (metrics.thickness - metrics.button) / 2;
-  const [menuAt, setMenuAt] = createSignal<MenuAt | null>(null);
+  const menu = contextMenu(() => taskbarMenu(output), { side: panelSide(edge) });
   const fallback: IslandBox = { spot: island.spot, edge, x: 0, y: 0, width: metrics.thickness, height: metrics.thickness };
   const place = (): LayerPlace => ({ ...placed(output, props.box() ?? fallback, metrics.margin), input: !!props.box() && hide.revealed(), keyboard: focusedOutput() === output ? "exclusive" : "none" });
   const frame = (): Style => ({
@@ -76,7 +76,7 @@ function IslandLayer(props: { dock: ReturnType<typeof dockSize>; output: number;
       <view style={frame} onHover={hide.hover} onScroll={scrollWorkspaces}>
         {withSurface(() => <view style={surface} />)}
         {withInk(() => (
-          <view style={look} onMenu={(x, y) => setMenuAt({ x, y, entries: () => taskbarMenu(output) })}>
+          <view style={look} onMenu={menu.show}>
             <TaskbarDrop radius={metrics.radius} />
             <view
               style={{ position: "absolute", inset: across ? [padding, 0, null, 0] : [0, null, 0, padding], align: "center", justify: "center" }}
@@ -87,10 +87,7 @@ function IslandLayer(props: { dock: ReturnType<typeof dockSize>; output: number;
             >
               <Group elements={island.elements} slot={{ output, edge, metrics, dock: props.dock, order: [props.index], island: true }} touch={false} />
             </view>
-            {() => {
-              const at = menuAt();
-              return at && <MenuAnchor at={at} close={() => setMenuAt(null)} />;
-            }}
+            {menu.view}
             <PanelPopups output={output} elements={island.elements} place={() => alongBar(edge, alongOf(island.spot), touching())} />
           </view>
         ))}

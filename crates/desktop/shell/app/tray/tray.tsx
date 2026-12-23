@@ -2,7 +2,7 @@ import { createSignal, post, tw } from "@lantharos/adler";
 
 import { t } from "../../../../../app/i18n/index.ts";
 import type { MenuEntry } from "../../../../../app/menu/entries.ts";
-import { Menu } from "../../../../../app/menu/menu.tsx";
+import { Menu, type MenuProps } from "../../../../../app/menu/menu.tsx";
 import { tray, trayMenu, type TrayEntry, type TrayItem } from "../feeds.ts";
 import { Preview } from "./preview.tsx";
 
@@ -61,7 +61,7 @@ function itemEntry(item: TrayItem): MenuEntry {
   };
 }
 
-export function Tray() {
+export function Tray({ side }: Pick<MenuProps, "side">) {
   const [open, setOpen] = createSignal(false);
   const items = () => tray() ?? [];
   const close = () => {
@@ -74,7 +74,7 @@ export function Tray() {
         <view class="group-active:squeeze">
           <Preview icons={items().map((item) => item.icon)} />
         </view>
-        {() => open() && <Menu entries={() => items().map(itemEntry)} onClose={close} />}
+        {() => open() && <Menu side={side} entries={() => items().map(itemEntry)} onClose={close} />}
       </view>
     );
 }

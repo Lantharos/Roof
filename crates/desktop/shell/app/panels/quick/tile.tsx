@@ -11,8 +11,8 @@ const shapes = {
     hover: { background: accent.tileHover },
     pressed: { background: accent.tilePressed },
   },
-  lifted: tw("w-full flex-col gap-[3px] p-3.5 rounded-xl lens bg-lifted"),
-  liftedChecked: tw("w-full flex-col gap-[3px] p-3.5 rounded-xl lens bg-fill-34"),
+  lifted: tw("w-full flex-col gap-[3px] p-3.5 rounded-xl lens bg-bubble"),
+  liftedChecked: { ...tw("w-full flex-col gap-[3px] p-3.5 rounded-xl lens"), background: accent.liftedTile },
 };
 const more = tw("size-8 flex items-center justify-center rounded-lg hover:bg-fill-15");
 const chevron = tw("size-3.5 flex rotate-0");

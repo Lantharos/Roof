@@ -1,7 +1,7 @@
 import { createEffect, For, tw } from "@lantharos/adler";
 
 import { writeSetting } from "./quick/state.ts";
-import { contextMenu } from "./quick/anchor.tsx";
+import { contextMenu } from "../../../../../app/menu/anchor.tsx";
 import { desktop, locked } from "../feeds.ts";
 import { t } from "../../../../../app/i18n/index.ts";
 import { PanelFrame } from "./frame/frame.tsx";

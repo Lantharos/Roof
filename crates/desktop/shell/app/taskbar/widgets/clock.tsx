@@ -10,7 +10,7 @@ import { usePanelsOn } from "../frame/anchors.ts";
 import { statusHalo } from "../ink/scope.ts";
 import { t } from "../../../../../../app/i18n/index.ts";
 import { shownPage } from "../../start/search/access.ts";
-import { contextMenu } from "../../panels/quick/anchor.tsx";
+import { buttonMenu } from "../menu.ts";
 import { openSettings } from "../../panels/quick/state.ts";
 import { focusable } from "../keyboard/focus.ts";
 import { dateText, narrowDate, narrowText, timeText } from "./clockText.ts";
@@ -76,7 +76,7 @@ function NarrowText(props: { now: () => Date; size: number }) {
 export function Clock(props: { slot: Slot; vertical: boolean }) {
   const now = clockNow();
   const { metrics } = props.slot;
-  const menu = contextMenu(() => !shownPage("language") ? [] : [
+  const menu = buttonMenu(props.slot, () => !shownPage("language") ? [] : [
     { label: t("taskbar-date-time-settings"), run: () => openSettings("language") },
   ]);
   const toggle = () => {

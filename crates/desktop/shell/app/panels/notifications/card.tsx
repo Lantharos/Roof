@@ -2,7 +2,7 @@ import { app, createMemo, createSignal, For, spawn, tw, untrack } from "@lanthar
 
 import { t } from "../../../../../../app/i18n/index.ts";
 import { Glyph } from "../../glyph.tsx";
-import { MenuAnchor, type MenuAt } from "../quick/anchor.tsx";
+import { MenuAnchor, type MenuAt } from "../../../../../../app/menu/anchor.tsx";
 import { Field } from "./field.tsx";
 import { activate, invoke, reply, type Notice } from "./store.ts";
 import { whenActive, type Swipe } from "./swipe.ts";

@@ -1,6 +1,6 @@
-import { controlToplevel, createMemo, createSignal, For, symbol, toplevels, tw, type Style, type Toplevel, type ToplevelAction } from "@lantharos/adler";
+import { controlToplevel, createMemo, For, symbol, toplevels, tw, type Toplevel, type ToplevelAction } from "@lantharos/adler";
 
-import { Menu } from "../../../../../app/menu/menu.tsx";
+import { contextMenu } from "../../../../../app/menu/anchor.tsx";
 import { windowMenu } from "./menu.ts";
 
 const BUTTONS = ["minimize", "maximize", "close"] as const satisfies readonly ToplevelAction[];
@@ -30,16 +30,6 @@ function Button(props: { window: () => Toplevel; action: (typeof BUTTONS)[number
   );
 }
 
-function MenuAnchor(props: { window: () => Toplevel; at: [number, number]; onClose: () => void }) {
-  const [x, y] = props.at;
-  const style: Style = { position: "absolute", inset: [y, null, null, x], width: 1, height: 1 };
-  return (
-    <view style={style}>
-      <Menu atPointer entries={() => windowMenu(props.window())} onClose={props.onClose} />
-    </view>
-  );
-}
-
 function Bar(props: { window: () => Toplevel }) {
   return (
     <>
@@ -52,16 +42,13 @@ function Bar(props: { window: () => Toplevel }) {
 }
 
 function Titlebar(props: { window: () => Toplevel }) {
-  const [menuAt, setMenuAt] = createSignal<[number, number] | null>(null);
+  const menu = contextMenu(() => windowMenu(props.window()));
   const decorated = createMemo(() => props.window().decorated);
   return (
-    <decoration class="w-full h-full" toplevel={props.window().id} onMenu={(x, y) => setMenuAt([x, y])}>
+    <decoration class="w-full h-full" toplevel={props.window().id} onMenu={menu.show}>
       <view style={() => (props.window().activated ? bar.activated : bar.backdrop)}>
         {() => decorated() && <Bar window={props.window} />}
-        {() => {
-          const at = menuAt();
-          return at && <MenuAnchor window={props.window} at={at} onClose={() => setMenuAt(null)} />;
-        }}
+        {menu.view}
       </view>
     </decoration>
   );

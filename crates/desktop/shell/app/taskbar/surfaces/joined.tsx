@@ -4,8 +4,8 @@ import { trackBar } from "../../extensions/surfaces.ts";
 import { outputs, createMemo, createSignal, type Accessor, type LayerPlace, type Style } from "@lantharos/adler";
 
 import { palette } from "../../../../../../app/palette.ts";
-import { MenuAnchor, type MenuAt } from "../../panels/quick/anchor.tsx";
-import { alongBar } from "../../panels/frame/placement.ts";
+import { contextMenu } from "../../../../../../app/menu/anchor.tsx";
+import { alongBar, panelSide } from "../../panels/frame/placement.ts";
 import { PanelPopups } from "../../panels/frame/popups.tsx";
 import { ALONGS, joinedGroups, type Along, type Edge, placeAlong } from "../frame/model.ts";
 import type { AutoHide } from "../hiding/autohide.ts";
@@ -53,7 +53,7 @@ export function BarContent(props: { output: number; current: TaskbarLayout; styl
   const peek = current.touch ? 0 : PEEK;
   const [length, setLength] = createSignal(0);
   const [lengths, setLengths] = createSignal<Record<Along, number>>({ start: 0, center: 0, end: 0 });
-  const [menuAt, setMenuAt] = createSignal<MenuAt | null>(null);
+  const menu = contextMenu(() => taskbarMenu(output), { side: panelSide(edge) });
   const present = ALONGS.filter((along) => groups[along].length > 0);
   const measure = (along: Along) => (width: number, height: number) => setLengths({ ...lengths(), [along]: across ? height : width });
   const starts = createMemo(() => {
@@ -89,7 +89,7 @@ export function BarContent(props: { output: number; current: TaskbarLayout; styl
         startupLayout(width, height);
         setLength(across ? height : width);
       }}
-      onMenu={(x, y) => setMenuAt({ x, y, entries: () => taskbarMenu(output) })}
+      onMenu={menu.show}
     >
       <TaskbarDrop radius={metrics.radius} />
       <view style={() => ({ width: "100%", height: "100%", ...props.style?.() })}>
@@ -103,10 +103,7 @@ export function BarContent(props: { output: number; current: TaskbarLayout; styl
       {peek > 0 && <view style={peekStyle} onHover={hoverPeek} onClick={clickPeek} />}
       {panels("start")}
       {panels("end")}
-      {() => {
-        const at = menuAt();
-        return at && <MenuAnchor at={at} close={() => setMenuAt(null)} />;
-      }}
+      {menu.view}
     </view>
   );
 }

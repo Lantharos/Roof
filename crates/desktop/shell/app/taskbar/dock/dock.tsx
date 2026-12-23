@@ -13,7 +13,7 @@ import { alertingApps, focusAlerting } from "../../overlays/alerts/alerting.ts";
 import { bare, groups, type Group } from "./groups.ts";
 import { appEntries } from "../../start/pins/menu.tsx";
 import { entryFile } from "../../start/launch.ts";
-import { contextMenu } from "../../panels/quick/anchor.tsx";
+import { buttonMenu } from "../menu.ts";
 import { closePreviews } from "../previews/state.ts";
 import { type dockSize, MoreApps, split } from "./overflow.tsx";
 import { pinDrop } from "./pins.ts";
@@ -140,7 +140,7 @@ function AppButton(props: { group: () => Group; slot: Slot; index: number }) {
   const lift = toward(LIFT);
   const icon: Style = { ...squeeze, groupHover: toward(HOVER_LIFT), width: iconSize, height: iconSize };
   const previews = previewsFor(group, slot);
-  const menu = contextMenu(() => appEntries(group().app, false, group().windows), closePreviews);
+  const menu = buttonMenu(slot, () => appEntries(group().app, false, group().windows), closePreviews);
   const click = () => activate(group(), previews.openNow);
   const keyed = focusable({ id: `${slot.output}:app:${initial.key}`, output: slot.output, order: [...slot.order, props.index], activate: click, open: previews.openNow });
   return (

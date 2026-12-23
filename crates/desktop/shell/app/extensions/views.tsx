@@ -5,6 +5,7 @@ import { t } from "../../../../../app/i18n/index.ts";
 import { palette } from "../../../../../app/palette.ts";
 import type { Slot } from "../taskbar/dock/dock.tsx";
 import { Glyph } from "../glyph.tsx";
+import { panelSide } from "../panels/frame/placement.ts";
 import { usePanelsOn } from "../taskbar/frame/anchors.ts";
 import { act, controls, type Control } from "./state.ts";
 import { Tree } from "./views/tree.tsx";
@@ -57,7 +58,7 @@ export function Elements({ slot, vertical, id }: { slot: Slot; vertical: boolean
         style={() => ({ ...frame, radius: buttonRadius, background: over() ? palette.plate : undefined })}
         onHover={hover} onClick={click} onMenu={open} onFiles={current().drops ? { hover: setOver, drop } : undefined}>
         {id ? <Tree current={current} /> : () => <Glyph name={current().icon} />}
-        {() => menu() ? <Menu entries={() => actions(current())} onClose={() => showMenu(false)} /> :
+        {() => menu() ? <Menu side={panelSide(slot.edge)} entries={() => actions(current())} onClose={() => showMenu(false)} /> :
           tip() && <popup side="top" grab={false} gap={8} class="rounded-xl px-3 py-2 glass bg-glass text-ink text-sm">{() => current().label}</popup>}
       </view>;
     }}

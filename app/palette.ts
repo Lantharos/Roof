@@ -70,7 +70,6 @@ export const palette = {
   "ink-85": ink(0.85),
   "ink-94": ink(0.94),
   bubble: { light: "#fafafcf0", dark: "#1c1c20eb" },
-  lifted: { light: "#ffffffb8", dark: "#ffffff33" },
   danger: "#e5484d",
   "danger-wash": "#e5484d21",
   "danger-wash-hover": "#e5484d33",

@@ -13,7 +13,7 @@ import { usePanelsOn } from "../frame/anchors.ts";
 import { statusHalo } from "../ink/scope.ts";
 import { t } from "../../../../../../app/i18n/index.ts";
 import { shownPage } from "../../start/search/access.ts";
-import { contextMenu } from "../../panels/quick/anchor.tsx";
+import { buttonMenu } from "../menu.ts";
 import { openSettings } from "../../panels/quick/state.ts";
 import { focusable } from "../keyboard/focus.ts";
 
@@ -70,7 +70,7 @@ export function StatusIcons(props: { vertical: boolean; gap: number; size: numbe
 
 export function Status(props: { slot: Slot; vertical: boolean }) {
   const { metrics } = props.slot;
-  const menu = contextMenu(() => [
+  const menu = buttonMenu(props.slot, () => [
     { page: "network", label: t("taskbar-network-settings"), run: () => openSettings("network") },
     { page: "sound", label: t("volume-sound-settings"), run: () => openSettings("sound") },
   ].filter(item => shownPage(item.page)));

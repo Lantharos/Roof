@@ -2,7 +2,7 @@ import { app as lookup, controlToplevel, createSignal, launch, onCleanup, post, 
 import { t } from "../../../../../../app/i18n/index.ts";
 import type { MenuEntry } from "../../../../../../app/menu/entries.ts";
 import { desktop } from "../../feeds.ts";
-import { MenuAnchor, type MenuAt } from "../../panels/quick/anchor.tsx";
+import { MenuAnchor, type MenuAt } from "../../../../../../app/menu/anchor.tsx";
 import { bare } from "../../taskbar/dock/groups.ts";
 import { allowed } from "../search/access.ts";
 import { pinnedIds, type Cell } from "../apps.ts";
