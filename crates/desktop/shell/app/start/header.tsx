@@ -1,4 +1,5 @@
 import { symbol, tw } from "@lantharos/adler";
+import { Caret, textCursor } from "../../../../../app/text-input.tsx";
 
 import { t } from "../../../../../app/i18n/index.ts";
 import { palette } from "../../../../../app/palette.ts";
@@ -20,22 +21,14 @@ export function toggleView() {
 export function Field() {
   const menu = context(-2, editEntries);
   return (
-    <view class="h-10 grow min-w-0 flex items-center gap-3 px-4 rounded-full bg-field lens" onClick={() => editName(null)} onMenu={(x, y) => { if (renaming() !== null) editName(null); menu.show(x, y); }}>
+    <view class="h-10 grow min-w-0 flex items-center gap-3 px-4 rounded-full bg-field lens" onHover={textCursor()} onClick={() => editName(null)} onMenu={(x, y) => { if (renaming() !== null) editName(null); menu.show(x, y); }}>
       {menu.view}
       <image class="size-4" src={symbol("system-search")} fit="contain" tint={palette.quiet} />
-      {() =>
-        query() ? (
-          <view class="flex items-center">
-            <view class="text-sm text-ink truncate" style={{ background: selecting() ? palette.plate : undefined }}>{query()}</view>
-            <view class="w-[1px] h-4 bg-ink" />
-          </view>
-        ) : (
-          <view class="flex items-center">
-            <view class="w-[1px] h-4 bg-ink" />
-            <view class="text-sm text-quiet">{() => t("gust-search-placeholder")}</view>
-          </view>
-        )
-      }
+      <view class="grow min-w-0 items-center overflow-hidden">
+        {() => query() && <view class="text-sm text-ink truncate" style={() => ({ background: selecting() && renaming() === null ? palette.plate : undefined })}>{query}</view>}
+        {() => renaming() === null && !selecting() && <Caret watch={query} />}
+        {() => !query() && <view class="text-sm text-quiet pl-px">{() => t("gust-search-placeholder")}</view>}
+      </view>
     </view>
   );
 }

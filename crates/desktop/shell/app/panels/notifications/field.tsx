@@ -1,7 +1,7 @@
 import { createSignal, onKey, tw, type Key } from "@lantharos/adler";
+import { Caret, textCursor } from "../../../../../../app/text-input.tsx";
 
 const shell = tw("grow flex items-center px-4 py-3 rounded-full bg-fill-13");
-const caret = tw("w-px h-4 bg-ink");
 
 export interface FieldProps {
   placeholder: string;
@@ -31,9 +31,9 @@ export function Field(props: FieldProps) {
   return {
     text,
     node: (
-      <view style={shell}>
+      <view style={shell} onHover={textCursor()}>
         {() => (text() ? <view class="text-sm text-ink">{shown()}</view> : null)}
-        <view style={caret} />
+        <Caret watch={text} />
         {() => (text() ? null : <view class="text-sm text-ink-65 pl-px">{props.placeholder}</view>)}
       </view>
     ),

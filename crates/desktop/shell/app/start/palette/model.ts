@@ -54,7 +54,7 @@ const screen = () => outputs().find(display => display.id === panelOutput());
 export const width = () => Math.min(820, (screen()?.width ?? 844) - 24);
 export const columns = () => Math.max(1, Math.floor((width() - 40) / 96));
 export const pageRows = () => Math.max(1, Math.min(4, Math.floor(((screen()?.height ?? 720) - 172) / 116)));
-export const room = () => paletteMode() ? pageRows() * 116 : 436;
+export const room = () => pageRows() * 116;
 
 export function choose(name: string) {
   setCategory(name);

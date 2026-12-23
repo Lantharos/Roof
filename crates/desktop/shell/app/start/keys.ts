@@ -3,8 +3,8 @@ import { cells } from "./apps.ts";
 import { setPower } from "./footer.tsx";
 import { activateCell } from "./grid.tsx";
 import { open } from "./launch.ts";
-import { appRows, lastRow, visibleRows } from "./list.tsx";
-import { choices, choose, columns, listing, pageRows, paletteGrid, paletteMode, room, sheet } from "./palette/model.ts";
+import { appRows, revealRow, scrollList } from "./list.tsx";
+import { choices, choose, columns, listing, pageRows, paletteGrid, paletteMode, sheet } from "./palette/model.ts";
 import { COLUMNS, maxScroll } from "./pins/drag.ts";
 import { enter, rename } from "./pins/layout.ts";
 import { editName, editText } from "./search/edit.ts";
@@ -56,11 +56,7 @@ function move(step: number) {
     const page = pinned() ? 4 : pageRows();
     setScrolled(Math.max(row - page + 1, Math.min(row, scrolled())));
   } else {
-    const rows = listing();
-    const at = rows.indexOf(appRows(rows)[index]!);
-    let from = Math.min(scrolled(), at);
-    while (from < at && from + visibleRows(rows, room(), from).length <= at) from++;
-    setScrolled(Math.min(from, lastRow(rows, room())));
+    revealRow(index);
   }
 }
 
@@ -77,11 +73,12 @@ export function listenToStartKeys() {
   let travelled = 0;
   onScroll(delta => {
     if (menuOpen()) return;
+    if (!grid()) return scrollList(delta);
     travelled += delta;
     const rows = Math.trunc(travelled / 10);
     if (!rows) return;
     travelled -= rows * 10;
-    const max = paletteGrid() ? Math.ceil(sheet().length / columns()) - pageRows() : pinned() ? maxScroll() : lastRow(listing(), room());
+    const max = paletteGrid() ? Math.ceil(sheet().length / columns()) - pageRows() : maxScroll();
     setScrolled(Math.max(0, Math.min(max, scrolled() + rows)));
   });
   onKey(key => {

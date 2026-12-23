@@ -1,4 +1,5 @@
 import { createEffect, feed, post, symbol, untrack, type Style } from "@lantharos/adler";
+import { Caret, textCursor } from "../../../../app/text-input.tsx";
 
 import { accent } from "../../../../app/accent.ts";
 import { t } from "../../../../app/i18n/index.ts";
@@ -79,12 +80,12 @@ export function RecoveryBox(props: { talk: Talk; entry: Entry }) {
     return (
       <view class="w-[114px] h-8 flex items-center rounded-[10px] overflow-hidden" style={() => ({
         background: slot().invalid ? palette["danger-wash"] : active() ? palette["fill-16"] : "#00000000",
-      })} onClick={select}>
+      })} onHover={textCursor()} onClick={select}>
         <view class="w-7 pl-1.5 text-[13px] font-medium" style={() => ({
           color: slot().invalid ? palette.danger : active() ? accent.focus : palette["ink-55"],
         })}>{`${index + 1}.`}</view>
         <view class="text-[14px] font-medium text-ink">{() => slot().shown}</view>
-        {() => active() && !talk.busy() && !entry.recoveryPaused() && <view class="w-px h-4 bg-ink" />}
+        {() => active() && !talk.busy() && !entry.recoveryPaused() && <Caret watch={() => slot().shown} />}
         <view class="text-[14px] font-medium text-ink-55">{() => slot().rest}</view>
       </view>
     );

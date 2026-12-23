@@ -1,4 +1,5 @@
 import { after, createEffect, createMemo, createSignal, measureText, onCleanup, type Key, type Style } from "@lantharos/adler";
+import { Caret, textCursor } from "../../../../../../app/text-input.tsx";
 import { palette } from "../../../../../../app/palette.ts";
 import { clipboardText, copyText } from "../../pickers/index.ts";
 import { act, type Node } from "../state.ts";
@@ -166,7 +167,7 @@ export function Entry(props: { node: () => Node; selectOnOpen?: boolean; fontSiz
     return low;
   }
   let start = 0;
-  return <view class="px-3 py-2 rounded-xl bg-field" onClick={field.focus} onDrag={{
+  return <view class="px-3 py-2 rounded-xl bg-field" onHover={textCursor()} onClick={field.focus} onDrag={{
     start: x => {
       field.focus();
       start = x - 12 + offset();
@@ -186,7 +187,7 @@ export function Entry(props: { node: () => Node; selectOnOpen?: boolean; fontSiz
       <view style={() => ({ fontSize, shrink: 0, color: text() ? palette.ink : palette.quiet, x: -offset() })}>
         {() => text() || node().placeholder || node().label}
       </view>
-      {() => edit.focused() === field && <view class="absolute w-px bg-ink" style={() => ({ height: height - 4, inset: [2, null, null, x() - offset()] })} />}
+      {() => edit.focused() === field && anchor() === caret() && <Caret watch={caret} height={height - 4} left={() => Math.min(x() - offset(), width() - 2)} />}
     </view>
   </view>;
 }

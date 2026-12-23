@@ -1,6 +1,8 @@
 import { symbol, tw, type AppInfo } from "@lantharos/adler";
+import { Caret, textCursor } from "../../../../../app/text-input.tsx";
 
 import { t } from "../../../../../app/i18n/index.ts";
+import { scrollFade } from "../../../../../app/scroller.tsx";
 import { palette } from "../../../../../app/palette.ts";
 import { cells, type Cell } from "./apps.ts";
 import { desktop } from "../feeds.ts";
@@ -78,9 +80,9 @@ function FolderHeader() {
         <view class="text-[13px] font-semibold text-quiet">{() => t("gust-pinned")}</view>
       </view>
       <image class="size-3" src={symbol("go-next")} fit="contain" tint={palette.quiet} />
-      <view class="h-7 items-center gap-0.5 rounded-lg px-2 hover:bg-hover" onClick={() => editName(name())}>
+      <view class="h-7 items-center gap-0.5 rounded-lg px-2 hover:bg-hover" onHover={textCursor()} onClick={() => editName(name())}>
         <view class="text-[13px] font-semibold text-ink truncate" style={() => ({ background: selecting() ? palette.plate : undefined })}>{() => renaming() ?? name()}</view>
-        {() => renaming() !== null && <view class="w-[1px] h-4 bg-ink" />}
+        {() => renaming() !== null && !selecting() && <Caret watch={renaming} />}
       </view>
     </view>
   );
@@ -90,7 +92,9 @@ export function Grid() {
   return (
     <view class="grow flex-col gap-1">
       {() => folder() !== null && <FolderHeader />}
-      <view class="grow relative overflow-hidden">
+      <view class="grow relative overflow-hidden" style={() => ({
+        scrollFade: scrollFade(scrolled() * PITCH, (maxScroll() - scrolled()) * PITCH, 28),
+      })}>
         {() =>
           cells().length === 0 ? (
             <view class="grow items-center justify-center text-[13px] text-quiet">{() => t("gust-no-pins")}</view>

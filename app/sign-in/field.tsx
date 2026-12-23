@@ -1,4 +1,5 @@
 import { createMemo, symbol, tw, type Accessor, type Style } from "@lantharos/adler";
+import { Caret, textCursor } from "../text-input.tsx";
 
 import { accent } from "../accent.ts";
 import { palette } from "../palette.ts";
@@ -39,9 +40,9 @@ export function Field(props: FieldProps) {
   });
   return (
     <view style={style} onClick={props.focus}>
-      <view class="grow h-full flex items-center pl-[18px] pr-2 overflow-hidden">
+      <view class="grow h-full flex items-center pl-[18px] pr-2 overflow-hidden" onHover={textCursor()} onClick={props.focus}>
         {() => typed() && <view class="text-[15px] font-medium text-ink truncate">{shown}</view>}
-        {() => focused() && <view class="w-px h-[18px] bg-ink" />}
+        {() => focused() && !props.waiting() && <Caret watch={props.text} height={18} />}
         {() => !typed() && <view class="pl-px text-[15px] font-medium text-ink-55 truncate">{props.hint}</view>}
       </view>
       {() =>

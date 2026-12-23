@@ -136,7 +136,7 @@ export function Grid(props: GridProps) {
     const { x, y, width } = dragging ? lifted : slot;
     return {
       position: "absolute", inset: [y, null, null, x], width, layoutId: `quick-tile-${id}`,
-      ...(dragging && { settle: "follow", scale: 1.02 }),
+      ...(dragging && { settle: "follow" }),
     };
   };
 

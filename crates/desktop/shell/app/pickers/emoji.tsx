@@ -1,6 +1,8 @@
 import { createEffect, createMemo, createSignal, For, tw, untrack } from "@lantharos/adler";
+import { Caret, textCursor } from "../../../../../app/text-input.tsx";
 
 import { t } from "../../../../../app/i18n/index.ts";
+import { revealOffset, scrollFade } from "../../../../../app/scroller.tsx";
 import { palette } from "../../../../../app/palette.ts";
 import { Glyph } from "../glyph.tsx";
 import { writeSetting } from "../panels/quick/state.ts";
@@ -114,7 +116,7 @@ export function Emoji(): Panel {
     }
     choose(next.index);
     const y = grid.rows[next.row]!.y;
-    scroll(clamp(Math.max(y + CELL - room(), Math.min(offset(), y))));
+    scroll(clamp(revealOffset(offset(), room(), y, y + CELL)));
   }
   function setZone(to: Zone) {
     if (to === "tabs") highlightTab(atTab());
@@ -171,11 +173,11 @@ export function Emoji(): Panel {
     },
     node: <view class="flex-col grow min-h-0">
       <view class="items-center gap-2 shrink-0 h-[38px]">
-        <view class="grow h-full rounded-full bg-fill-13 items-center gap-2.5 px-3" onClick={() => focus("grid")}>
+        <view class="grow h-full rounded-full bg-fill-13 items-center gap-2.5 px-3" onHover={textCursor()} onClick={() => focus("grid")}>
           <Glyph name="system-search" tint={palette.quiet} />
           <view class="grow items-center overflow-hidden">
             {() => query() && <view class="text-sm text-ink truncate">{query()}</view>}
-            <view class="w-px h-4 bg-ink" />
+            <Caret watch={query} />
             {() => !query() && <view class="text-sm text-quiet pl-px">{t("emoji-search")}</view>}
           </view>
         </view>
@@ -196,6 +198,7 @@ export function Emoji(): Panel {
           })}
       </view>
       <view class="relative grow min-h-0 overflow-hidden" onLayout={(_, height) => measure(height)}
+        style={() => ({ scrollFade: scrollFade(offset(), length() - room() - offset()) })}
         onScroll={(delta) => scroll(clamp(offset() + delta))}>
         {() => query() && !length() && <view class="text-sm text-quiet p-3">{t("emoji-no-results")}</view>}
         <For each={visible} by={(row) => row.y}>

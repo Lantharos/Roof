@@ -104,10 +104,6 @@ export const accent = {
     const resolved = tile(look, scheme);
     return withAlpha(resolved.fill, resolved.alphas[2]);
   }, palette["fill-38"]),
-  liftedTile: accented((look, scheme) => {
-    const { fill, alphas } = tile(look, scheme);
-    return toHex(over(fromHex(fill), alphas[1]!, fromHex(look[scheme].surface)));
-  }, palette.bubble),
   onTile: accented((look, scheme) => tile(look, scheme).ink, palette.ink),
   onTileQuiet: accented((look, scheme) => withAlpha(tile(look, scheme).ink, 0.72), palette["ink-85"]),
   taskbar: accented(

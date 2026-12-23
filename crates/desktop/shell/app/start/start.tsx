@@ -8,7 +8,7 @@ import { panelOutput } from "../taskbar/frame/anchors.ts";
 import { createMemo, tw, untrack } from "@lantharos/adler";
 
 import type { PanelPlace } from "../panels/frame/placement.ts";
-import { allRows, pinnedIds, refreshApps, results } from "./apps.ts";
+import { pinnedIds, refreshApps } from "./apps.ts";
 import { Footer } from "./footer.tsx";
 import { Grid } from "./grid.tsx";
 import { Header } from "./header.tsx";
@@ -23,11 +23,9 @@ import {
   startShown,
 } from "./state.ts";
 
-const LIST_ROOM = 436;
-
 const shown = tw("w-[660px] h-[600px] flex-col gap-3.5 p-5 rounded-3xl glass bg-glass border border-ink/10");
-const settledView = tw("grow flex-col");
-const arrivingView = tw("grow flex-col starting:opacity-0 starting:translate-y-2");
+const settledView = tw("grow min-h-0 flex-col");
+const arrivingView = tw("grow min-h-0 flex-col starting:opacity-0 starting:translate-y-2");
 
 function prepareStart() {
   if (!startShown()) {
@@ -62,7 +60,7 @@ function Body() {
             {current.startsWith("pinned:") ? (
               <Grid />
             ) : (
-              <List rows={current === "search" ? results : allRows} room={LIST_ROOM} pinned={(id) => pinnedIds().has(id)} />
+              <List pinned={(id) => pinnedIds().has(id)} />
             )}
           </view>
         ));

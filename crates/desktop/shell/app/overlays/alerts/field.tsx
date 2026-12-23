@@ -1,7 +1,7 @@
 import { createSignal, tw, type Accessor, type Child, type Key } from "@lantharos/adler";
+import { Caret, textCursor } from "../../../../../../app/text-input.tsx";
 
 const box = tw("h-[39px] flex items-center px-4 rounded-full bg-field hover:bg-field-hover");
-const caret = tw("w-px h-4 bg-ink");
 const selection = tw("rounded-sm bg-focus");
 
 function typed(key: Key): string | null {
@@ -34,9 +34,9 @@ export function alertField(initial: string, placeholder: string): AlertField {
       return true;
     },
     node: () => (
-      <view style={box}>
+      <view style={box} onHover={textCursor()} onClick={() => setSelected(false)}>
         {() => (text() ? <view style={selected() ? selection : {}}><view class="text-sm text-ink">{text()}</view></view> : null)}
-        {() => (selected() ? null : <view style={caret} />)}
+        {() => (selected() ? null : <Caret watch={text} />)}
         {() => (text() ? null : <view class="text-sm text-ink-65 pl-px">{placeholder}</view>)}
       </view>
     ),

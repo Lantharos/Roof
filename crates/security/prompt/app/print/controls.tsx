@@ -1,4 +1,5 @@
 import { symbol, tw, type Accessor, type Child } from "@lantharos/adler";
+import { Caret, textCursor } from "../../../../../app/text-input.tsx";
 
 import { palette } from "../../../../../app/palette.ts";
 
@@ -57,9 +58,9 @@ export function Stepper(props: { value: Accessor<number>; most: number; set: (va
 
 export function Entry(props: { text: Accessor<string>; hint?: string; typing: Accessor<boolean>; focus: () => void }) {
   return (
-    <view style={() => (props.typing() ? typingEntry : entry)} onClick={props.focus}>
+    <view style={() => (props.typing() ? typingEntry : entry)} onHover={textCursor()} onClick={props.focus}>
       {() => props.text() !== "" && <view class="text-[13px] font-medium text-ink truncate">{props.text}</view>}
-      {() => props.typing() && <view class="w-px h-4 bg-ink" />}
+      {() => props.typing() && <Caret watch={props.text} />}
       {() => props.text() === "" && props.hint && <view class="text-[13px] text-ink-55 truncate">{props.hint}</view>}
     </view>
   );

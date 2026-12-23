@@ -69,6 +69,7 @@ export const palette = {
   "ink-82": ink(0.82),
   "ink-85": ink(0.85),
   "ink-94": ink(0.94),
+  lifted: { light: "#ffffffb8", dark: "#ffffff33" },
   bubble: { light: "#fafafcf0", dark: "#1c1c20eb" },
   danger: "#e5484d",
   "danger-wash": "#e5484d21",

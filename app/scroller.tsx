@@ -3,6 +3,19 @@ import { createEffect, createSignal, tw, untrack, type Child } from "@lantharos/
 const viewport = tw("flex-col min-h-0 overflow-hidden");
 const content = tw("flex-col shrink-0");
 
+const EDGE = 26;
+
+export function scrollFade(before: number, after: number, depth = EDGE): [number, number] {
+  return [Math.max(0, Math.min(before, depth)), Math.max(0, Math.min(after, depth))];
+}
+
+export function revealOffset(offset: number, room: number, top: number, bottom: number, depth = EDGE) {
+  const margin = Math.min(depth, Math.max(0, (room - (bottom - top)) / 2));
+  if (top < offset + margin) return top - margin;
+  if (bottom > offset + room - margin) return bottom + margin - room;
+  return offset;
+}
+
 export interface Scroll {
   reveal(top: number, bottom: number): void;
 }
@@ -18,12 +31,11 @@ export function Scroller(props: { children: Child; scroll?: (scroll: Scroll) => 
   });
   props.scroll?.({
     reveal(top, bottom) {
-      if (top < offset()) setOffset(clamp(top));
-      else if (bottom > offset() + room()) setOffset(clamp(bottom - room()));
+      setOffset(clamp(revealOffset(offset(), room(), top, bottom)));
     },
   });
   return (
-    <view style={viewport} onLayout={(_, height) => setRoom(height)} onScroll={(delta) => setOffset(clamp(offset() + delta))}>
+    <view style={() => ({ ...viewport, scrollFade: scrollFade(offset(), length() - room() - offset()) })} onLayout={(_, height) => setRoom(height)} onScroll={(delta) => setOffset(clamp(offset() + delta))}>
       <view style={() => ({ ...content, y: -offset() })} onLayout={(_, height) => setLength(height)}>
         {props.children}
       </view>

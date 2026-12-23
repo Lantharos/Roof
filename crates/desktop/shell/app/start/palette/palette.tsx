@@ -1,5 +1,6 @@
 import { createMemo, symbol, untrack } from "@lantharos/adler";
 import { t } from "../../../../../../app/i18n/index.ts";
+import { scrollFade } from "../../../../../../app/scroller.tsx";
 import { palette } from "../../../../../../app/palette.ts";
 import { panelOutput } from "../../taskbar/frame/anchors.ts";
 import { Field } from "../header.tsx";
@@ -35,15 +36,19 @@ function Chips() {
 }
 
 function Sheet() {
-  return <view class="flex-col" style={() => ({ height: room() })}>
-    <view class="flex-wrap">
+  const pitch = () => sheet().length > pageRows() * columns() ? Math.max(96, (room() - 32) / pageRows()) : 116;
+  const more = () => sheet().length > (scrolled() + pageRows()) * columns();
+  return <view class="flex-col overflow-hidden" style={() => ({
+    height: room(), scrollFade: scrollFade(scrolled() * pitch(), more() ? 32 : 0, 32),
+  })}>
+    <view class="flex-wrap shrink-0">
     {() => {
       const start = scrolled() * columns();
-      return sheet().slice(start, start + pageRows() * columns()).map((app, offset) => {
+      return sheet().slice(start, start + (pageRows() + 1) * columns()).map((app, offset) => {
         const index = start + offset;
         const menu = context(index, () => appEntries(app));
-        return <view class="h-[116px] flex-col items-center justify-center gap-2 rounded-xl hover:bg-tile active:bg-tile-pressed"
-          style={() => ({ width: Math.floor((width() - 42) / columns()), background: index === highlighted() ? palette.row : undefined })}
+        return <view class="flex-col items-center justify-center gap-2 rounded-xl hover:bg-tile active:bg-tile-pressed"
+          style={() => ({ height: pitch(), width: Math.floor((width() - 42) / columns()), background: index === highlighted() ? palette.row : undefined })}
           onClick={() => open(app)} onMenu={menu.show} givesFiles={entryFile(app)}>
           <image class="size-12" src={app.icon || symbol("application-x-executable")} tint={app.icon ? undefined : palette.ink} fit="contain" />
           <view class="w-[92px] h-[34px] text-[13px] text-ink text-center">{app.name}</view>
@@ -91,7 +96,7 @@ export function Palette(props: { measure: (width: number, height: number) => voi
       {() => showCategories() && <Chips />}
       {() => paletteGrid() ? untrack(Sheet) :
         <view class="gap-2 overflow-hidden" style={{ height: room() }}>
-          <List rows={listing} room={room()} pinned={() => false} />
+          <List pinned={() => false} />
           <Preview />
         </view>}
     </view>
