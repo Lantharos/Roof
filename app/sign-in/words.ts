@@ -4,7 +4,15 @@ export type Way = "password" | "fingerprint" | "security-key" | "smart-card" | "
 
 const PASSWORD_QUESTIONS = ["Password:", "Password: "];
 const RECOVERY_QUESTION = "Recovery key: ";
-export const isRecoveryQuestion = (text: string) => text === RECOVERY_QUESTION || text === "Disk recovery key: " || text === "Check the disk recovery key: " || text === "Confirm personal recovery key: " || text === "Check personal recovery key: ";
+const RECOVERY_QUESTIONS = new Set([
+  RECOVERY_QUESTION,
+  "Your personal recovery key: ",
+  "Confirm personal recovery key: ",
+  "Check personal recovery key: ",
+  "Disk recovery key: ",
+  "Check the disk recovery key: ",
+]);
+export const isRecoveryQuestion = (text: string) => RECOVERY_QUESTIONS.has(text);
 const QUESTIONS: Record<string, string> = {
   "Security key PIN: ": "auth-prompt-key-pin",
   "Smart card PIN: ": "auth-prompt-card-pin",

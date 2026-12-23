@@ -14,6 +14,8 @@ const screens = {
   "Confirm personal recovery key: ": ["migration-confirm-title", "migration-confirm-detail", null],
   "Check personal recovery key: ": ["migration-wrong-key-title", "migration-wrong-key-detail", null],
   "luft-migration:waiting": ["migration-waiting-title", "migration-waiting-detail", "back"],
+  "luft-migration:encrypt": ["migration-encrypt-title", "migration-encrypt-detail", "continue"],
+  "Your personal recovery key: ": ["migration-personal-key-title", "migration-confirm-detail", null],
   "luft-migration:prepare": ["migration-protect-title", "migration-protect-detail", "continue"],
   "Disk recovery key: ": ["migration-key-title", "migration-key-detail", null],
   "Check the disk recovery key: ": ["migration-wrong-key-title", "migration-wrong-key-detail", null],
