@@ -78,7 +78,8 @@ function crates(folder: string): string[] {
 
 const parts = crates(join(ROOT, "crates")).map((crate) => {
   const sources = walk(crate);
-  const declared = sources.map((file) => readFileSync(file, "utf8").match(LOCALIZER)?.[1]).find(Boolean);
+  const main = join(crate, "src/main.rs");
+  const declared = existsSync(main) && readFileSync(main, "utf8").match(LOCALIZER)?.[1];
   const files = declared ? [...declared.matchAll(/"([^"]+)"/g)].map((match) => match[1]!) : [];
   return { sources, files };
 });
