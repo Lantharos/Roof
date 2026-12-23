@@ -8,28 +8,43 @@ import type { SignInPanel } from "../panel.tsx";
 import { blackout } from "../shade.tsx";
 import { RecoveryPrompt } from "../prompt.tsx";
 
+const save = "luft-migration:save:";
 const screens = {
+  personal: ["migration-personal-title", "migration-personal-detail", "continue"],
+  "Confirm personal recovery key: ": ["migration-confirm-title", "migration-confirm-detail", null],
+  "Check personal recovery key: ": ["migration-wrong-key-title", "migration-wrong-key-detail", null],
+  "luft-migration:waiting": ["migration-waiting-title", "migration-waiting-detail", "back"],
   "luft-migration:prepare": ["migration-protect-title", "migration-protect-detail", "continue"],
   "Disk recovery key: ": ["migration-key-title", "migration-key-detail", null],
   "Check the disk recovery key: ": ["migration-wrong-key-title", "migration-wrong-key-detail", null],
   "luft-migration:power": ["migration-power-title", "migration-power-detail", "retry"],
   "luft-migration:admin": ["migration-admin-title", "migration-admin-detail", "back"],
   "luft-migration:failed": ["migration-failed-title", "migration-failed-detail", "retry"],
-  "luft-migration:restart": ["migration-restart-title", "migration-restart-detail", "restart"],
+  "luft-migration:restart": ["migration-restart-title", "migration-restart-detail", null],
 } as const;
 
 type Screen = keyof typeof screens;
 
 export function migration(talk: Conversation) {
   const [screen, show] = createSignal<Screen | null>(null);
+  const [words, setWords] = createSignal<string[]>([]);
+  const clear = () => {
+    setWords([]);
+    show(null);
+  };
   talk.heard((reply) => {
-    if (reply.kind === "question") show(Object.hasOwn(screens, reply.text) ? reply.text as Screen : null);
-    if (reply.kind === "failed" || reply.kind === "success") show(null);
+    if (reply.kind === "question") {
+      const personal = reply.text.startsWith(save);
+      setWords(personal ? reply.text.slice(save.length).split(" ") : []);
+      show(personal ? "personal" : Object.hasOwn(screens, reply.text) ? reply.text as Screen : null);
+      if (reply.text === "luft-migration:restart") blackout(() => post("power", "restart"));
+    }
+    if (reply.kind === "failed" || reply.kind === "success") clear();
   });
-  return { screen, clear: () => show(null) };
+  return { screen, words, clear };
 }
 
-const labels = { back: "migration-back", continue: "migration-continue", retry: "migration-retry", restart: "migration-restart" };
+const labels = { back: "migration-back", continue: "migration-continue", retry: "migration-retry" };
 
 const button = {
   ...tw("h-11 min-w-[168px] px-7 items-center justify-center rounded-full"),
@@ -40,26 +55,23 @@ const button = {
 
 interface Props {
   screen: Accessor<Screen | null>;
+  words: Accessor<string[]>;
   talk: Conversation;
   panel: SignInPanel;
   back: () => void;
 }
 
-export function Migration({ screen, talk, panel, back }: Props) {
+export function Migration({ screen, words, talk, panel, back }: Props) {
   const step = () => {
     const key = screen();
     return key ? screens[key] : null;
   };
-  const [restarting, restart] = createSignal(false);
+  const restarting = () => screen() === "luft-migration:restart";
   const working = () => restarting() || talk.busy();
   const advance = () => {
     const action = step()?.[2];
     if (working() || !action) return;
     if (action === "back") return back();
-    if (action === "restart") {
-      restart(true);
-      return blackout(() => post("power", "restart"));
-    }
     talk.submit(action);
   };
   onKey(({ key }) => {
@@ -79,6 +91,20 @@ export function Migration({ screen, talk, panel, back }: Props) {
           const current = step();
           return current ? t(current[1]) : "";
         }}</view>
+        {() => !working() && words().length === 12 && (
+          <view class="flex-row mb-7">
+            {[0, 1, 2].map((column) => (
+              <view class="flex-col mx-4">
+                {[0, 3, 6, 9].map((start) => (
+                  <view class="flex-row h-9 items-center">
+                    <view class="w-8 text-[15px] text-ink-60">{start + column + 1}.</view>
+                    <view class="text-[19px] font-semibold text-ink">{words()[start + column]}</view>
+                  </view>
+                ))}
+              </view>
+            ))}
+          </view>
+        )}
         {() => {
           if (working()) {
             return (

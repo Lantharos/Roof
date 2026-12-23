@@ -233,7 +233,7 @@ render(() => (
         style={panel.space}
       >
         {() => upgrade.screen() ? (
-          <Migration screen={upgrade.screen} talk={talk} panel={panel} back={sleep} />
+          <Migration screen={upgrade.screen} words={upgrade.words} talk={talk} panel={panel} back={sleep} />
         ) : (
           <Login />
         )}
