@@ -1,7 +1,6 @@
 import { controlToplevel, createSignal, motion, symbol, type Accessor, type Style } from "@lantharos/adler";
 
 import { palette } from "../../../../../../app/palette.ts";
-import { glyphs } from "../../../../../../app/window-glyphs.ts";
 import { dragging, dropWindow, endDrag, moveDrag, startDrag } from "./drag.ts";
 import { CARD_HEADER, closeTaskView, focused, following, progress, type Placed } from "./state.ts";
 
@@ -76,7 +75,7 @@ export function Card(props: { placed: Accessor<Placed>; index: Accessor<number> 
           style={() => ({ width: 24, height: 24, radius: 12, align: "center", justify: "center", background: palette.hover, hover: { background: CLOSE_HOVER }, group: true, opacity: revealed() ? 1 : 0, settle: "smooth", settleDuration: TAP_MS })}
           onClick={() => closeWindow(props.placed())}
         >
-          <image style={{ width: 14, height: 14, tint: palette.ink, groupHover: { tint: WHITE } }} src={glyphs.close} fit="contain" />
+          <image style={{ width: 14, height: 14, tint: palette.ink, groupHover: { tint: WHITE } }} src={symbol("window-close")} fit="contain" />
         </view>
       </view>
       <preview toplevel={props.placed().window.id} style={() => ({ width: props.placed().slot.width, height: props.placed().slot.height - CARD_HEADER })} />

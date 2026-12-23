@@ -1,29 +1,31 @@
-import { controlToplevel, createMemo, createSignal, For, toplevels, tw, type Style, type Toplevel, type ToplevelAction } from "@lantharos/adler";
+import { controlToplevel, createMemo, createSignal, For, symbol, toplevels, tw, type Style, type Toplevel, type ToplevelAction } from "@lantharos/adler";
 
 import { Menu } from "../../../../../app/menu/menu.tsx";
-import { glyphs } from "../../../../../app/window-glyphs.ts";
 import { windowMenu } from "./menu.ts";
 
 const BUTTONS = ["minimize", "maximize", "close"] as const satisfies readonly ToplevelAction[];
 
 const bar = {
-  activated: tw("w-full h-full flex items-center gap-1 px-1.5 bg-bar text-bar-ink"),
-  backdrop: tw("w-full h-full flex items-center gap-1 px-1.5 bg-bar text-bar-quiet"),
+  activated: tw("w-full h-full flex items-center px-1.5 text-bar-ink"),
+  backdrop: tw("w-full h-full flex items-center px-1.5 text-bar-faint"),
 };
-const button = tw("group size-7 items-center justify-center rounded-full hover:bg-bar-hover active:scale-96");
-const glyph = {
-  activated: tw("size-4 tint-bar-quiet group-hover:tint-bar-ink"),
-  backdrop: tw("size-4 tint-bar-faint group-hover:tint-bar-ink"),
-};
+const glyph = tw("size-4 tint-bar-quiet group-hover:tint-bar-ink");
+const closeGlyph = tw("size-4 tint-bar-quiet group-hover:tint-bar-close-ink");
+const circle = tw("size-5 items-center justify-center rounded-full bg-bar-button group-hover:bg-bar-hover");
+const close = tw("size-5 items-center justify-center rounded-full bg-bar-button group-hover:bg-bar-close");
 
 function Button(props: { window: () => Toplevel; action: (typeof BUTTONS)[number] }) {
+  const closing = props.action === "close";
+  const icon = () => props.action === "maximize" && props.window().maximized ? "restore" : props.action;
   return (
-    <view style={button} onClick={() => controlToplevel(props.window().id, props.action)}>
-      <image
-        style={() => (props.window().activated ? glyph.activated : glyph.backdrop)}
-        src={glyphs[props.action]}
-        fit="contain"
-      />
+    <view class="group w-7 h-full items-center justify-center" onClick={() => controlToplevel(props.window().id, props.action)}>
+      <view style={closing ? close : circle}>
+        <image
+          style={closing ? closeGlyph : glyph}
+          src={() => symbol(`window-${icon()}`)}
+          fit="contain"
+        />
+      </view>
     </view>
   );
 }
@@ -41,7 +43,7 @@ function MenuAnchor(props: { window: () => Toplevel; at: [number, number]; onClo
 function Bar(props: { window: () => Toplevel }) {
   return (
     <>
-      <view class="w-0 grow mx-2.5 text-[13px] font-semibold truncate">{() => props.window().title}</view>
+      <view class="w-0 grow mx-2.5 text-[13px] font-medium truncate">{() => props.window().title}</view>
       {BUTTONS.map((action) => (
         <Button window={props.window} action={action} />
       ))}

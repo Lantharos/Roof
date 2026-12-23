@@ -1,7 +1,5 @@
 import { controlToplevel, symbol, tw, type Accessor, type Toplevel } from "@lantharos/adler";
 
-import { glyphs } from "../../../../../../../app/window-glyphs.ts";
-
 export interface Size {
   width: number;
   height: number;
@@ -35,7 +33,7 @@ export function Card(props: {
         {() =>
           props.selected() ? (
             <view style={close} onClick={() => controlToplevel(props.window().id, "close")}>
-              <image class="size-4 tint-ink" src={glyphs.close} fit="contain" />
+              <image class="size-4 tint-ink" src={symbol("window-close")} fit="contain" />
             </view>
           ) : (
             <view style={hiddenClose} />
