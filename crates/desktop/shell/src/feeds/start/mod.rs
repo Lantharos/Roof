@@ -122,10 +122,7 @@ impl Request {
             );
         }
         if let Some(ids) = self.favorites {
-            changes.insert(
-                "/com/lantharos/luft/favorite-apps".into(),
-                Some(ids.into()),
-            );
+            changes.insert("/com/lantharos/luft/favorite-apps".into(), Some(ids.into()));
         }
         if !changes.is_empty() {
             change(connection, &changes).await?;

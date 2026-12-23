@@ -53,11 +53,7 @@ pub(super) fn watch(desk: &Desktop) -> Option<gio::SignalSubscription> {
                 .unwrap_or_default();
             let uri = value("ConnectivityCheckUri");
             let encode = |s: &str| glib::Uri::escape_string(s, None, false);
-            let link = format!(
-                "luft-signin:?network={}&url={}",
-                encode(name),
-                encode(uri)
-            );
+            let link = format!("luft-signin:?network={}&url={}", encode(name), encode(uri));
             let title = t!(L10N, "network-menu-sign-in");
             let id = desk
                 .notify(
