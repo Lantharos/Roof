@@ -22,6 +22,7 @@ export function pullPanel(slot: Slot, panel: Panel, prepare?: () => boolean): Dr
   onCleanup(cancel);
 
   return {
+    cancel,
     start() {
       cancel();
       if (!opened(panel) && motion() === "full") state = "waiting";

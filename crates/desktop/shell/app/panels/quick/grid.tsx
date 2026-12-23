@@ -94,6 +94,12 @@ export function Grid(props: GridProps) {
 
   const dragFor = (id: string) => {
     let origin: Slot | null = null;
+    const cancel = () => {
+      if (!origin) return;
+      origin = null;
+      setHeld(null);
+      setPreview(null);
+    };
     const lift = () => {
       props.setExpanded(null);
       origin = untrack(() => arrangement().slots.get(id)!);
@@ -115,12 +121,11 @@ export function Grid(props: GridProps) {
       },
       end: () => {
         if (!origin) return;
-        origin = null;
         const ids = preview();
-        setHeld(null);
         if (ids) props.reorder(ids);
-        setPreview(null);
+        cancel();
       },
+      cancel,
     };
   };
 
