@@ -25,9 +25,9 @@ export function Field() {
       {menu.view}
       <image class="size-4" src={symbol("system-search")} fit="contain" tint={palette.quiet} />
       <view class="grow min-w-0 items-center overflow-hidden">
-        {() => query() && <view class="pb-1 text-sm text-ink truncate" style={() => ({ background: selecting() && renaming() === null ? palette.plate : undefined })}>{query}</view>}
+        {() => query() && <view class="pb-0.5 text-sm text-ink truncate" style={() => ({ background: selecting() && renaming() === null ? palette.plate : undefined })}>{query}</view>}
         {() => renaming() === null && !selecting() && <Caret watch={query} />}
-        {() => !query() && <view class="pb-1 text-sm text-quiet pl-px">{() => t("gust-search-placeholder")}</view>}
+        {() => !query() && <view class="pb-0.5 text-sm text-quiet pl-px">{() => t("gust-search-placeholder")}</view>}
       </view>
     </view>
   );

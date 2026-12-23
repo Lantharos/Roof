@@ -337,7 +337,12 @@ impl Seat {
 }
 
 fn catalog(language: &str) -> Result<String, Error> {
-    let characters = fs::read_to_string("/usr/share/luft/characters.json")?;
+    let data = glib::system_data_dirs()
+        .into_iter()
+        .map(|dir| dir.join("luft"))
+        .find(|dir| dir.join("characters.json").is_file())
+        .ok_or("missing character catalog")?;
+    let characters = fs::read_to_string(data.join("characters.json"))?;
     let font = fs::read("/usr/share/fonts/twemoji/Twemoji.ttf")?;
     let face = swash::FontRef::from_index(&font, 0).ok_or("invalid emoji font")?;
     let glyphs = face.charmap();
@@ -372,7 +377,7 @@ fn catalog(language: &str) -> Result<String, Error> {
     let annotations = languages
         .iter()
         .filter_map(|name| {
-            fs::read_to_string(format!("/usr/share/luft/emoji-annotations/{name}.json")).ok()
+            fs::read_to_string(data.join(format!("emoji-annotations/{name}.json"))).ok()
         })
         .collect::<Vec<_>>()
         .join(",");

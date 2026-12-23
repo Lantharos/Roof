@@ -12,7 +12,7 @@ export interface RowProps {
   detail?: string;
   enabled: boolean;
   lit: () => boolean;
-  leading: (MenuIcon | null)[];
+  leading?: MenuIcon | null;
   trailing?: string;
   onClick: () => void;
 }
@@ -31,9 +31,7 @@ export function Row(props: RowProps) {
   const style = () => (!props.enabled ? disabled : props.lit() ? lit : idle);
   return (
     <view style={style} onClick={() => props.enabled && props.onClick()}>
-      {props.leading.map((icon) => (
-        <Slot icon={icon} />
-      ))}
+      {props.leading !== undefined && <Slot icon={props.leading} />}
       <view class="grow text-[13px] font-medium text-menu-ink">{props.label}</view>
       {props.detail && <view class="text-xs font-medium text-menu-ink/55">{props.detail}</view>}
       {props.trailing && <Slot icon={{ src: symbol(props.trailing), symbolic: true }} />}
