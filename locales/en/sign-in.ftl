@@ -2,6 +2,11 @@
 
 # Placeholder of the password field
 auth-prompt-password = Password
+auth-prompt-password-delay =
+    { $seconds ->
+        [one] Try again in one second.
+       *[other] Try again in { $seconds } seconds.
+    }
 # Placeholder of the field for a security key's PIN
 auth-prompt-key-pin = Security key PIN
 # Placeholder of the field for a smart card's PIN

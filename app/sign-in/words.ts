@@ -54,8 +54,13 @@ const SWITCH_ICONS: Record<Way, string> = {
 export const WAYS: Way[] = ["password", "fingerprint", "security-key", "smart-card", "recovery-key"];
 export const isWay = (way: string): way is Way => (WAYS as string[]).includes(way);
 export const isPasswordQuestion = (question: string) => PASSWORD_QUESTIONS.includes(question);
-export const isKnownMessage = (text: string) => text in MESSAGES;
-export const messageText = (text: string) => (text in MESSAGES ? t(MESSAGES[text]!) : text);
+const PASSWORD_DELAY = /^Try again in (\d+) seconds?$/;
+export const isKnownMessage = (text: string) => text in MESSAGES || PASSWORD_DELAY.test(text);
+export function messageText(text: string) {
+  const delay = PASSWORD_DELAY.exec(text);
+  if (delay) return t("auth-prompt-password-delay", { seconds: Number(delay[1]) });
+  return text in MESSAGES ? t(MESSAGES[text]!) : text;
+}
 export const waitingIcon = (text: string): string | undefined => WAITING[text];
 export const fieldHint = (way: Way) => t(FIELD_HINTS[way] ?? "auth-prompt-password");
 export const switchIcon = (way: Way) => SWITCH_ICONS[way];
