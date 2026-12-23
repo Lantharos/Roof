@@ -176,9 +176,9 @@ export function Emoji(): Panel {
         <view class="grow h-full rounded-full bg-fill-13 items-center gap-2.5 px-3" onHover={textCursor()} onClick={() => focus("grid")}>
           <Glyph name="system-search" tint={palette.quiet} />
           <view class="grow items-center overflow-hidden">
-            {() => query() && <view class="text-sm text-ink truncate">{query()}</view>}
+            {() => query() && <view class="pb-1 text-sm text-ink truncate">{query()}</view>}
             <Caret watch={query} />
-            {() => !query() && <view class="text-sm text-quiet pl-px">{t("emoji-search")}</view>}
+            {() => !query() && <view class="pb-1 text-sm text-quiet pl-px">{t("emoji-search")}</view>}
           </view>
         </view>
         <view class="size-9 items-center justify-center rounded-full hover:bg-fill-10 font-emoji text-xl text-ink" style={() => ({ background: zone() === "tone" ? palette.plate : undefined })} onClick={() => setZone(toneOpen() ? "grid" : "tones")}>
