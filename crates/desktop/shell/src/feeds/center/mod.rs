@@ -23,7 +23,7 @@ use zbus::{Connection, Proxy};
 
 pub(crate) use sharing::Sharing;
 
-use daemon::{Closed, Notifications, PATH, signal};
+use daemon::{Closed, Notifications, PATH, destination};
 use feeds::Notifier;
 use feeds::bus::{Bus, watch_on};
 use lock::{LOCK_INTERFACE, LOCK_PATH, LockScreen};
@@ -209,7 +209,7 @@ async fn serve(
 }
 
 async fn run(connection: &Connection, notifications: &Notifications, command: Command) {
-    let (id, name, value, token) = match command {
+    let (id, reply, value, token) = match command {
         Command::Register(app) => {
             let changes = settings::Snapshot::current().remember_notifier(&app);
             if !changes.is_empty()
@@ -244,8 +244,8 @@ async fn run(connection: &Connection, notifications: &Notifications, command: Co
         }
         Command::Expire(id) => return notifications.close(connection, id, Closed::Expired).await,
         Command::Media(bus, method) => return media::control(connection, &bus, method).await,
-        Command::Invoke(id, key, token) => (id, "ActionInvoked", key, token),
-        Command::Reply(id, text) => (id, "NotificationReplied", text, None),
+        Command::Invoke(id, key, token) => (id, false, key, token),
+        Command::Reply(id, text) => (id, true, text, None),
     };
     let found = notifications
         .store
@@ -262,10 +262,16 @@ async fn run(connection: &Connection, notifications: &Notifications, command: Co
         notifications.close(connection, id, Closed::Dismissed).await;
         return;
     }
-    if let Some(token) = token {
-        signal(connection, &sender, "ActivationToken", &(id, token)).await;
+    if let Some(emitter) = destination(connection, &sender) {
+        if let Some(token) = token {
+            let _ = Notifications::activation_token(&emitter, id, &token).await;
+        }
+        if reply {
+            let _ = Notifications::notification_replied(&emitter, id, &value).await;
+        } else {
+            let _ = Notifications::action_invoked(&emitter, id, &value).await;
+        }
     }
-    signal(connection, &sender, name, &(id, value)).await;
     if !resident {
         notifications.close(connection, id, Closed::Dismissed).await;
     }

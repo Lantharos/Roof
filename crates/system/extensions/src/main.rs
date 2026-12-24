@@ -55,10 +55,6 @@ fn main() -> Result<(), Error> {
     } else {
         i18n::translate(&L10N);
         let executor = Arc::new(Executor::new());
-        let running = executor.clone();
-        thread::Builder::new()
-            .name("roof-extensions-bus".into())
-            .spawn(move || zbus::block_on(running.run(futures_lite::future::pending::<()>())))?;
         let answers = Arc::new(Answers::default());
         let extensions = Extensions::new(
             outbox.clone(),
@@ -75,6 +71,15 @@ fn main() -> Result<(), Error> {
                 .serve_at(service::PATH, extensions)
                 .build(),
         )?;
+        let running = executor.clone();
+        let connection = session.clone();
+        let events = outbox.clone();
+        thread::Builder::new()
+            .name("roof-extensions-bus".into())
+            .spawn(move || {
+                zbus::block_on(running.run(connection.closed()));
+                events.close();
+            })?;
         let buses = Buses::new(executor, session.clone());
         let ops = Ops::new(outbox, Some(buses), answers);
         let engine = Engine::new(RUNTIME, ops)?;
@@ -131,7 +136,10 @@ fn main() -> Result<(), Error> {
             }
         }
         if woken {
-            messages.extend(inbox.drain());
+            let Some(incoming) = inbox.drain() else {
+                return Ok(());
+            };
+            messages.extend(incoming);
         }
         for message in messages {
             report(engine.receive(message));

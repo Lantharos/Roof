@@ -16,6 +16,7 @@ struct Queue {
     messages: Vec<Message>,
     bytes: usize,
     lines: usize,
+    closed: bool,
 }
 
 #[derive(Clone)]
@@ -60,6 +61,11 @@ impl Outbox {
         let _ = rustix::io::write(&*self.wake, &[1]);
     }
 
+    pub fn close(&self) {
+        self.messages.lock().expect("never poisoned").closed = true;
+        let _ = rustix::io::write(&*self.wake, &[1]);
+    }
+
     pub fn answer(&self, id: u64, answered: Result<String, String>) {
         self.send(match answered {
             Ok(json) => Message::Reply(id, json),
@@ -73,9 +79,10 @@ impl Inbox {
         self.woken.as_fd()
     }
 
-    pub fn drain(&self) -> Vec<Message> {
+    pub fn drain(&self) -> Option<Vec<Message>> {
         let mut buffer = [0u8; 256];
         while rustix::io::read(&self.woken, &mut buffer).is_ok_and(|read| read > 0) {}
-        std::mem::take(&mut *self.outbox.messages.lock().expect("never poisoned")).messages
+        let queue = std::mem::take(&mut *self.outbox.messages.lock().expect("never poisoned"));
+        (!queue.closed).then_some(queue.messages)
     }
 }

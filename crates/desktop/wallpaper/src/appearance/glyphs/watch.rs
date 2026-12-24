@@ -84,7 +84,7 @@ fn watch_folders() -> Option<OwnedFd> {
         | WatchFlags::MOVED_TO
         | WatchFlags::MOVED_FROM
         | WatchFlags::CLOSE_WRITE;
-    for folder in adler::data_folders() {
+    for folder in adler_apps::data_folders() {
         let _ = inotify::add_watch(&inotify, folder.join("applications"), changes);
     }
     if let Some(home) = data_home() {

@@ -1,9 +1,10 @@
 use std::io;
+use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
 use std::time::{Duration, Instant};
 
-use rustix::process::Pid;
+use rustix::process::{Pid, Signal, getpid, getppid, set_parent_process_death_signal};
 
 const CRASHES_ALLOWED: usize = 3;
 const CRASH_WINDOW: Duration = Duration::from_secs(60);
@@ -17,6 +18,16 @@ pub(crate) struct Part {
 
 fn command(program: &Path) -> Command {
     let mut command = Command::new(program);
+    let supervisor = getpid();
+    unsafe {
+        command.pre_exec(move || {
+            set_parent_process_death_signal(Some(Signal::TERM))?;
+            if getppid() != Some(supervisor) {
+                return Err(io::ErrorKind::Interrupted.into());
+            }
+            Ok(())
+        });
+    }
     if matches!(
         program.file_name().and_then(|name| name.to_str()),
         Some("shell" | "keyboard" | "wallpaper" | "monument" | "ibus")

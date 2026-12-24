@@ -1,0 +1,22 @@
+<node>
+  <interface name="org.gnome.SessionManager.EndSessionDialog">
+    <method name="Open">
+      <arg name="kind" type="u" direction="in"/>
+      <arg name="_timestamp" type="u" direction="in"/>
+      <arg name="seconds_to_stay_open" type="u" direction="in"/>
+      <arg name="inhibitors" type="ao" direction="in"/>
+    </method>
+    <method name="Close">
+    </method>
+    <signal name="ConfirmedLogout">
+    </signal>
+    <signal name="ConfirmedReboot">
+    </signal>
+    <signal name="ConfirmedShutdown">
+    </signal>
+    <signal name="Canceled">
+    </signal>
+    <signal name="Closed">
+    </signal>
+  </interface>
+</node>

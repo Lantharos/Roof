@@ -97,7 +97,7 @@ export function event({ state, control, action, value }: Event) {
     }
     while (artwork.size > 64) artwork.delete(artwork.values().next().value!);
     ready.resolve();
-    for (const listener of [...listeners]) listener();
+    for (const listener of [...listeners]) if (listeners.has(listener)) listener();
   }
   if (control && action && current.active) entries.get(control)?.act(action, value);
   return [...entries.values()].map(entry => entry.render()).concat(actions.splice(0));

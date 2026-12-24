@@ -70,6 +70,7 @@ async fn emit(connection: &Connection, answer: &str) {
     }
 }
 
+#[cfg_attr(test, luft_dbus_macros::introspect)]
 #[interface(name = "org.gnome.SessionManager.EndSessionDialog")]
 impl EndSessionDialog {
     async fn open(

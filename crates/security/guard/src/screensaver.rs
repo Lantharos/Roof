@@ -52,6 +52,7 @@ struct ScreenSaver {
     shield: Arc<Shield>,
 }
 
+#[cfg_attr(test, luft_dbus_macros::introspect)]
 #[interface(name = "org.gnome.ScreenSaver")]
 impl ScreenSaver {
     fn lock(&self) {

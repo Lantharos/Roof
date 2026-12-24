@@ -15,7 +15,10 @@ use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::UNIX_EPOCH;
 
-use adler::{Image, InstalledApp, installed_apps};
+use adler_apps::{InstalledApp, installed_apps};
+use adler_scene::Image;
+
+use crate::wallpaper::Error;
 use raster::Raster;
 use theme::{Found, IconTheme};
 use watch::Changes;
@@ -163,8 +166,8 @@ impl Source {
         ))
     }
 
-    fn render(&self) -> Result<Vec<u8>, adler::Error> {
-        let symbolic = |svg: &[u8]| -> Result<Vec<u8>, adler::Error> {
+    fn render(&self) -> Result<Vec<u8>, Error> {
+        let symbolic = |svg: &[u8]| -> Result<Vec<u8>, Error> {
             let image = Image::styled_svg(svg, GLYPH_SIZE as u32, LAYERS)?;
             Ok(place::place(
                 &mask::symbolic(&Raster::of(&image)),
@@ -189,7 +192,7 @@ impl Source {
     }
 }
 
-fn derived_source(path: &Path) -> Result<Raster, adler::Error> {
+fn derived_source(path: &Path) -> Result<Raster, Error> {
     let pixels = GLYPH_SIZE * DERIVED_OVERSAMPLE;
     if path.extension().is_some_and(|extension| extension == "svg") {
         return Ok(Raster::of(&Image::open(path, pixels as u32)?));
@@ -201,7 +204,7 @@ fn is_png(path: &Path) -> bool {
     path.extension().is_some_and(|extension| extension == "png")
 }
 
-fn sync(directory: &Path, icon_theme: &str) -> Result<(), adler::Error> {
+fn sync(directory: &Path, icon_theme: &str) -> Result<(), Error> {
     fs::create_dir_all(directory)?;
     let sources_file = directory.join(SOURCES);
     let saved: HashMap<String, String> = fs::read(&sources_file)
@@ -247,7 +250,7 @@ fn sync(directory: &Path, icon_theme: &str) -> Result<(), adler::Error> {
     Ok(())
 }
 
-fn save(path: &Path, rgba: &[u8]) -> Result<(), adler::Error> {
+fn save(path: &Path, rgba: &[u8]) -> Result<(), Error> {
     let partial = path.with_extension("png.partial");
     let mut encoder = png::Encoder::new(
         BufWriter::new(fs::File::create(&partial)?),

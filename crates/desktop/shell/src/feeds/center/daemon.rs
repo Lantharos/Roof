@@ -4,6 +4,7 @@ use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
 
 use zbus::message::Header;
+use zbus::object_server::SignalEmitter;
 use zbus::{Connection, interface};
 use zbus::{OwnedVariant, Variant};
 
@@ -14,7 +15,6 @@ use super::store::{Entry, Reply, Store};
 use feeds::Notifier;
 
 pub(super) const PATH: &str = "/org/freedesktop/Notifications";
-pub(super) const INTERFACE: &str = "org.freedesktop.Notifications";
 pub(super) const LOW: u8 = 0;
 const NORMAL: u8 = 1;
 pub(super) const CRITICAL: u8 = 2;
@@ -49,27 +49,25 @@ impl Notifications {
         };
         if let Some(entry) = removed
             && entry.gtk.is_none()
+            && let Some(emitter) = destination(connection, &entry.sender)
         {
-            signal(
-                connection,
-                &entry.sender,
-                "NotificationClosed",
-                &(id, reason as u32),
-            )
-            .await;
+            let _ = Self::notification_closed(&emitter, id, reason as u32).await;
         }
     }
 }
 
-pub(super) async fn signal<B>(connection: &Connection, sender: &str, name: &str, body: &B)
-where
-    B: serde::Serialize + zbus::zvariant::DynamicType,
-{
-    let _ = connection
-        .emit_signal(Some(sender), PATH, INTERFACE, name, body)
-        .await;
+pub(super) fn destination<'a>(
+    connection: &Connection,
+    sender: &'a str,
+) -> Option<SignalEmitter<'a>> {
+    Some(
+        SignalEmitter::new(connection, PATH)
+            .expect("valid notification path")
+            .set_destination(sender.try_into().ok()?),
+    )
 }
 
+#[cfg_attr(test, luft_dbus_macros::introspect)]
 #[interface(name = "org.freedesktop.Notifications")]
 impl Notifications {
     #[allow(clippy::too_many_arguments)]
@@ -155,6 +153,34 @@ impl Notifications {
             self.close(connection, id, Closed::ByApp).await;
         }
     }
+
+    #[zbus(signal)]
+    pub(super) async fn action_invoked(
+        emitter: &SignalEmitter<'_>,
+        id: u32,
+        action_key: &str,
+    ) -> zbus::Result<()>;
+
+    #[zbus(signal)]
+    async fn notification_closed(
+        emitter: &SignalEmitter<'_>,
+        id: u32,
+        reason: u32,
+    ) -> zbus::Result<()>;
+
+    #[zbus(signal)]
+    pub(super) async fn activation_token(
+        emitter: &SignalEmitter<'_>,
+        id: u32,
+        token: &str,
+    ) -> zbus::Result<()>;
+
+    #[zbus(signal)]
+    pub(super) async fn notification_replied(
+        emitter: &SignalEmitter<'_>,
+        id: u32,
+        text: &str,
+    ) -> zbus::Result<()>;
 
     fn get_capabilities(&self) -> Vec<&'static str> {
         vec![

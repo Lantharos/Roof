@@ -57,7 +57,7 @@ pub(super) async fn watch(updates: &Outbox, queries: &Sender<String>) {
     loop {
         let next = policy();
         if next["apps"].is_array() {
-            let _ = queries.try_send(String::new());
+            let _ = queries.force_send(String::new());
         }
         updates.send("search-access", next.to_string());
         let Some(watcher) = &watcher else {

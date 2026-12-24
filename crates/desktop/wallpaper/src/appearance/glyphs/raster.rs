@@ -2,8 +2,10 @@ use std::fs::File;
 use std::io::BufReader;
 use std::path::Path;
 
-use adler::Image;
+use adler_scene::Image;
 use png::{ColorType, Transformations};
+
+use crate::wallpaper::Error;
 
 const SUBSAMPLE_BITS: u32 = 4;
 const SUBSAMPLE: usize = 1 << SUBSAMPLE_BITS;
@@ -44,7 +46,7 @@ impl Raster {
         }
     }
 
-    pub(super) fn open(path: &Path) -> Result<Self, adler::Error> {
+    pub(super) fn open(path: &Path) -> Result<Self, Error> {
         if path.extension().is_some_and(|extension| extension == "png") {
             return Self::open_png(path);
         }
@@ -61,7 +63,7 @@ impl Raster {
         })
     }
 
-    fn open_png(path: &Path) -> Result<Self, adler::Error> {
+    fn open_png(path: &Path) -> Result<Self, Error> {
         let mut decoder = png::Decoder::new(BufReader::new(File::open(path)?));
         decoder.set_transformations(Transformations::EXPAND | Transformations::STRIP_16);
         let mut reader = decoder.read_info()?;

@@ -71,13 +71,13 @@ async fn run(updates: Outbox, events: Receiver<Request>) -> zbus::Result<()> {
         .unwrap_or(json!({}));
     updates.send("launch-history", saved.to_string());
     let connection = Connection::session().await?;
-    let (queries, searches) = async_channel::unbounded();
+    let (queries, searches) = async_channel::bounded(1);
     let (want_rates, currencies) = async_channel::bounded(1);
     let (prepare, recent) = async_channel::bounded(1);
     let worker = async {
         while let Ok(mut event) = events.recv().await {
             if let Some(query) = event.query.take() {
-                let _ = queries.try_send(query);
+                let _ = queries.force_send(query);
             }
             if event.prepare {
                 let _ = prepare.try_send(());

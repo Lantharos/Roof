@@ -17,11 +17,12 @@ fn main() -> Result<(), Box<dyn Error>> {
         .expect("an executable lives in a folder")
         .join("shell");
     zbus::block_on(async {
-        let _connection = zbus::connection::Builder::session()
+        let connection = zbus::connection::Builder::session()
             .serve_at(PATH, Service::new(shell, supported))
             .name(NAME)
             .build()
             .await?;
-        std::future::pending::<Result<(), Box<dyn Error>>>().await
+        connection.closed().await;
+        Ok(())
     })
 }

@@ -8,7 +8,6 @@ mod tasks;
 
 use std::error::Error;
 
-use futures_lite::future;
 use i18n::{Localizer, localizer};
 
 use access::WindowAccess;
@@ -55,6 +54,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             access::follow_revoked(connection.clone(), access).await?;
             return Err(i18n::t!(L10N, "tandem-disconnected").into());
         }
-        future::pending::<Result<(), Box<dyn Error>>>().await
+        connection.closed().await;
+        Ok(())
     }))
 }

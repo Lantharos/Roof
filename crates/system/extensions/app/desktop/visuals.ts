@@ -106,15 +106,15 @@ function update({ resting: idle, slow, popup, program, error, connected, screens
     for (const id of placed.keys()) schedule(id);
     if (frames.size) schedule();
   }
-  if (subscribers && layout?.length) {
+  if (subscribers && layout) {
     screens = layout;
     taskbars();
-    ready.resolve();
+    if (screens.length) ready.resolve();
     for (const change of [...changes]) change();
   }
   if (time !== undefined) {
     pending = false;
-    for (const step of [...frames]) step(time);
+    for (const step of [...frames]) if (frames.has(step)) step(time);
     if (frames.size) schedule();
   }
   if (pointer) {
@@ -364,8 +364,9 @@ function addLayer(context: ApiContext, options: LayerOptions): Layer {
     syncLayer();
   });
   const visible = observe(context, s => [s.active, s.saving, above || s.wallpaperVisible])(() => syncLayer());
+  const drawingChanged = options.drawingChanged && context.scope.guard(options.drawingChanged);
   function syncLayer() {
-    frames.delete(draw);
+    const wasDrawing = frames.delete(draw);
     if (!active || !displays.length || !animation || state().saving || !state().active || (!above && !state().wallpaperVisible)) {
       previous = undefined;
       send({ layers: [[id, []]] });
@@ -376,6 +377,8 @@ function addLayer(context: ApiContext, options: LayerOptions): Layer {
       requested = true;
       send({ program: [id, program.source] });
     }
+    const drawing = frames.has(draw);
+    if (wasDrawing !== drawing) drawingChanged?.(drawing);
   }
   const resize = context.scope.guard(() => {
     if (active) { displays = reshape(); syncLayer(); }
@@ -392,7 +395,7 @@ function addLayer(context: ApiContext, options: LayerOptions): Layer {
   const layer: Layer = {
     ...context.scope.disposable(() => {
       active = false;
-      frames.delete(draw);
+      if (frames.delete(draw)) drawingChanged?.(false);
       changes.delete(resize);
       programs.delete(id);
       visible.dispose();

@@ -4,7 +4,7 @@ pub(crate) mod windows;
 
 use std::fs;
 use std::os::fd::AsFd;
-use std::path::PathBuf;
+use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 use i18n::t;
@@ -18,7 +18,6 @@ use units::Holder;
 use windows::{Listed, Windows};
 
 pub(crate) const PATH: &str = "/com/lantharos/Roof/Memory";
-const WATCHER: &str = "luft-settings";
 const MEGABYTE: f64 = 1e6;
 const GIGABYTE: f64 = 1e9;
 
@@ -34,13 +33,14 @@ pub(crate) struct Memory {
     warning: Arc<Mutex<Option<Warning>>>,
 }
 
-fn watchers() -> Vec<PathBuf> {
-    let mut programs = vec![PathBuf::from("/usr/libexec").join(WATCHER)];
+fn is_watcher(program: &Path) -> bool {
     #[cfg(debug_assertions)]
-    if let Some(built) = std::env::var_os("KESTREL_LUFT_APPS") {
-        programs.push(PathBuf::from(built).join(WATCHER));
+    if let Some(built) = std::env::var_os("KESTREL_LUFT_APPS")
+        && program == Path::new(&built).join("luft-settings")
+    {
+        return true;
     }
-    programs
+    program == Path::new("/usr/libexec/luft-settings")
 }
 
 async fn admit(header: &Header<'_>, connection: &Connection) -> fdo::Result<()> {
@@ -57,7 +57,7 @@ async fn admit(header: &Header<'_>, connection: &Connection) -> fdo::Result<()> 
     }
     let pid = caller::pid_of(pidfd).ok_or_else(denied)?;
     let program = fs::read_link(format!("/proc/{pid}/exe")).map_err(|_| denied())?;
-    if watchers().contains(&program) && caller::pid_of(pidfd) == Some(pid) {
+    if is_watcher(&program) && caller::pid_of(pidfd) == Some(pid) {
         Ok(())
     } else {
         Err(denied())

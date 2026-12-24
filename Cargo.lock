@@ -895,7 +895,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
 dependencies = [
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -1286,7 +1286,7 @@ dependencies = [
  "gobject-sys",
  "libc",
  "system-deps 9.0.1",
- "windows-sys 0.52.0",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -1511,6 +1511,7 @@ dependencies = [
  "gio",
  "i18n",
  "kestrel-protocols 0.1.0",
+ "luft-dbus-macros",
  "luft-identity",
  "luft-shelter",
  "nix",
@@ -2327,7 +2328,7 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 [[package]]
 name = "luft-daylight"
 version = "0.1.0"
-source = "git+https://github.com/Lantharos/Luft#f57157b514841fedc4f93db2735d850b0861d425"
+source = "git+https://github.com/Lantharos/Luft#8b2f5c6873b6ca3be044e00a6b4909da7d376525"
 dependencies = [
  "glib",
 ]
@@ -2335,7 +2336,7 @@ dependencies = [
 [[package]]
 name = "luft-dbus"
 version = "0.1.0"
-source = "git+https://github.com/Lantharos/Luft#f57157b514841fedc4f93db2735d850b0861d425"
+source = "git+https://github.com/Lantharos/Luft#8b2f5c6873b6ca3be044e00a6b4909da7d376525"
 dependencies = [
  "anyhow",
  "futures-util",
@@ -2349,7 +2350,7 @@ dependencies = [
 [[package]]
 name = "luft-dbus-macros"
 version = "0.1.0"
-source = "git+https://github.com/Lantharos/Luft#f57157b514841fedc4f93db2735d850b0861d425"
+source = "git+https://github.com/Lantharos/Luft#8b2f5c6873b6ca3be044e00a6b4909da7d376525"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -2360,7 +2361,7 @@ dependencies = [
 [[package]]
 name = "luft-i18n"
 version = "0.1.0"
-source = "git+https://github.com/Lantharos/Luft#f57157b514841fedc4f93db2735d850b0861d425"
+source = "git+https://github.com/Lantharos/Luft#8b2f5c6873b6ca3be044e00a6b4909da7d376525"
 dependencies = [
  "fluent-bundle",
  "unic-langid",
@@ -2369,19 +2370,20 @@ dependencies = [
 [[package]]
 name = "luft-identity"
 version = "0.1.0"
-source = "git+https://github.com/Lantharos/Luft#f57157b514841fedc4f93db2735d850b0861d425"
+source = "git+https://github.com/Lantharos/Luft#8b2f5c6873b6ca3be044e00a6b4909da7d376525"
 dependencies = [
  "futures-util",
  "libc",
  "luft-dbus",
  "luft-dbus-macros",
  "zbus 6.6.0",
+ "zeroize",
 ]
 
 [[package]]
 name = "luft-recovery-key"
 version = "0.1.0"
-source = "git+https://github.com/Lantharos/Luft#f57157b514841fedc4f93db2735d850b0861d425"
+source = "git+https://github.com/Lantharos/Luft#8b2f5c6873b6ca3be044e00a6b4909da7d376525"
 dependencies = [
  "getrandom 0.4.4",
  "sha2",
@@ -2390,7 +2392,7 @@ dependencies = [
 [[package]]
 name = "luft-shelter"
 version = "0.1.0"
-source = "git+https://github.com/Lantharos/Luft#f57157b514841fedc4f93db2735d850b0861d425"
+source = "git+https://github.com/Lantharos/Luft#8b2f5c6873b6ca3be044e00a6b4909da7d376525"
 dependencies = [
  "libc",
  "seccompiler",
@@ -3344,7 +3346,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys 0.12.1",
- "windows-sys 0.52.0",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -3575,6 +3577,7 @@ dependencies = [
  "kestrel-protocols 0.1.0",
  "libpulse-binding",
  "libpulse-sys",
+ "luft-dbus-macros",
  "luft-identity",
  "pipewire",
  "png",
@@ -3890,7 +3893,7 @@ dependencies = [
  "getrandom 0.4.4",
  "once_cell",
  "rustix 1.1.6",
- "windows-sys 0.52.0",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -4360,7 +4363,8 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 name = "wallpaper"
 version = "0.1.0"
 dependencies = [
- "adler",
+ "adler-apps",
+ "adler-scene",
  "fast_image_resize",
  "futures-lite",
  "gstreamer",
