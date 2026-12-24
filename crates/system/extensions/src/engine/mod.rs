@@ -22,7 +22,7 @@ pub struct Engine {
 }
 
 impl Engine {
-    pub fn new(runtime: &str, ops: Ops) -> Result<Self, Error> {
+    pub fn new(runtime: &'static str, ops: Ops) -> Result<Self, Error> {
         static PLATFORM: Once = Once::new();
         PLATFORM.call_once(|| {
             v8::V8::initialize_platform(v8::new_default_platform(0, false).make_shared());
@@ -93,7 +93,7 @@ impl Engine {
                     .iter()
                     .map(|&id| v8::Number::new(scope, id as f64).into())
                     .collect();
-                Ok(vec![v8::Array::new_with_elements(scope, &ids).into()])
+                Ok([v8::Array::new_with_elements(scope, &ids).into()])
             },
         )
     }
@@ -115,17 +115,22 @@ impl Engine {
                 let kind = v8::String::new(scope, kind).ok_or("kind is too large")?;
                 let id = v8::Number::new(scope, id as f64);
                 let json = v8::String::new(scope, &json).ok_or("message is too large")?;
-                Ok(vec![kind.into(), id.into(), json.into()])
+                Ok([kind.into(), id.into(), json.into()])
             },
         )
     }
 
-    fn evaluate(&mut self, source: &str) -> Result<(), Error> {
+    fn evaluate(&mut self, source: &'static str) -> Result<(), Error> {
         v8::scope!(let scope, &mut self.isolate);
         let context = v8::Local::new(scope, &self.context);
         let scope = &mut v8::ContextScope::new(scope, context);
         v8::tc_scope!(let scope, scope);
-        let code = v8::String::new(scope, source).ok_or("the runtime is too large")?;
+        let code = if source.is_ascii() {
+            v8::String::new_external_onebyte_static(scope, source.as_bytes())
+        } else {
+            v8::String::new(scope, source)
+        }
+        .ok_or("the runtime is too large")?;
         let ran = v8::Script::compile(scope, code, None).and_then(|script| script.run(scope));
         if ran.is_none() {
             return Err(exception(scope).into());
@@ -134,12 +139,12 @@ impl Engine {
         Ok(())
     }
 
-    fn call(
+    fn call<const N: usize>(
         &mut self,
         pick: impl FnOnce(&Callbacks) -> Option<v8::Global<v8::Function>>,
         arguments: impl for<'s> FnOnce(
             &mut v8::PinScope<'s, '_>,
-        ) -> Result<Vec<v8::Local<'s, v8::Value>>, Error>,
+        ) -> Result<[v8::Local<'s, v8::Value>; N], Error>,
     ) -> Result<(), Error> {
         let callback = pick(
             self.isolate

@@ -15,6 +15,7 @@ i18n.workspace = true
 rustix.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+settings.workspace = true
 wayland-client.workspace = true
 wayland-protocols-misc = { version = "0.3", features = ["client"] }
 

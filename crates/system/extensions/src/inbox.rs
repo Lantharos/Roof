@@ -2,6 +2,9 @@ use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
 use std::sync::{Arc, Mutex};
 
 use rustix::pipe::{PipeFlags, pipe_with};
+use smallvec::SmallVec;
+
+pub type Messages = SmallVec<[Message; 4]>;
 
 pub enum Message {
     Graphics(std::os::unix::net::UnixDatagram),
@@ -13,7 +16,7 @@ pub enum Message {
 
 #[derive(Default)]
 struct Queue {
-    messages: Vec<Message>,
+    messages: Messages,
     bytes: usize,
     lines: usize,
     closed: bool,
@@ -47,18 +50,19 @@ impl Outbox {
         }
         queue.bytes += line.len();
         queue.lines += 1;
-        queue.messages.push(Message::Event(id, line));
-        let _ = rustix::io::write(&*self.wake, &[1]);
+        self.push(&mut queue, Message::Event(id, line));
         true
     }
 
     pub fn send(&self, message: Message) {
-        self.messages
-            .lock()
-            .expect("never poisoned")
-            .messages
-            .push(message);
-        let _ = rustix::io::write(&*self.wake, &[1]);
+        self.push(&mut self.messages.lock().expect("never poisoned"), message);
+    }
+
+    fn push(&self, queue: &mut Queue, message: Message) {
+        queue.messages.push(message);
+        if queue.messages.len() == 1 {
+            let _ = rustix::io::retry_on_intr(|| rustix::io::write(&*self.wake, &[1]));
+        }
     }
 
     pub fn close(&self) {
@@ -79,7 +83,7 @@ impl Inbox {
         self.woken.as_fd()
     }
 
-    pub fn drain(&self) -> Option<Vec<Message>> {
+    pub fn drain(&self) -> Option<Messages> {
         let mut buffer = [0u8; 256];
         while rustix::io::read(&self.woken, &mut buffer).is_ok_and(|read| read > 0) {}
         let queue = std::mem::take(&mut *self.outbox.messages.lock().expect("never poisoned"));

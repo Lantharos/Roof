@@ -40,6 +40,7 @@ i18n.workspace = true
 rustix = { workspace = true, features = ["time", "fs"] }
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
+smallvec = "1.16"
 settings.workspace = true
 toml.workspace = true
 v8.workspace = true

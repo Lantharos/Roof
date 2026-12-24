@@ -5,7 +5,11 @@ use kestrel_protocols::input_mode::client::{
     kestrel_input_mode_v1::{self, KestrelInputModeV1},
 };
 use wayland_client::globals::GlobalListContents;
-use wayland_client::protocol::{wl_keyboard::KeyState, wl_registry::WlRegistry, wl_seat::WlSeat};
+use wayland_client::protocol::{
+    wl_keyboard::KeyState,
+    wl_registry::WlRegistry,
+    wl_seat::{self, Capability, WlSeat},
+};
 use wayland_client::{Connection, Dispatch, QueueHandle, WEnum, delegate_noop};
 use wayland_protocols_misc::zwp_input_method_v2::client::{
     zwp_input_method_manager_v2::ZwpInputMethodManagerV2,
@@ -55,6 +59,7 @@ pub(super) struct Method {
     pending: Field,
     field: Field,
     shown_field: Option<Field>,
+    touchscreen: bool,
     touch: bool,
     shown_touch: Option<bool>,
 }
@@ -74,6 +79,7 @@ impl Method {
             pending: Field::default(),
             field: Field::default(),
             shown_field: None,
+            touchscreen: false,
             touch: false,
             shown_touch: None,
         }
@@ -84,6 +90,10 @@ impl Method {
             self.shown_field = Some(self.field.clone());
             self.field.clone()
         })
+    }
+
+    pub(super) fn touch_input(&self) -> bool {
+        self.touchscreen || self.touch
     }
 
     pub(super) fn take_touch(&mut self) -> Option<bool> {
@@ -201,7 +211,22 @@ impl Dispatch<WlRegistry, GlobalListContents> for Method {
     }
 }
 
-delegate_noop!(Method: ignore WlSeat);
+impl Dispatch<WlSeat, ()> for Method {
+    fn event(
+        method: &mut Self,
+        _: &WlSeat,
+        event: wl_seat::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        if let wl_seat::Event::Capabilities { capabilities } = event {
+            method.touchscreen =
+                raw(capabilities, |flags| flags.bits()) & Capability::Touch.bits() != 0;
+        }
+    }
+}
+
 delegate_noop!(Method: ZwpInputMethodManagerV2);
 delegate_noop!(Method: ZwpVirtualKeyboardManagerV1);
 delegate_noop!(Method: ZwpVirtualKeyboardV1);

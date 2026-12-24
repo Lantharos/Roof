@@ -24,11 +24,10 @@ fn main() {
         "pub(super) fn shipped_glyph(name: &str) -> Option<&'static [u8]> {\n    match name {\n",
     );
     for name in names {
-        let path = folder.join(format!("{name}.svg"));
+        let path = format!("/glyphs/{name}.svg");
         writeln!(
             code,
-            "        {name:?} => Some(include_bytes!({:?})),",
-            path.display()
+            r#"        {name:?} => Some(include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), {path:?}))),"#
         )
         .expect("writing to a string");
     }

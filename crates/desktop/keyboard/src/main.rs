@@ -11,6 +11,8 @@ static L10N: Localizer = localizer!("../../../locales", ["keyboard", "shell"]);
 const STARTING_HEIGHT: u32 = 1;
 
 fn main() -> Result<(), adler::Error> {
+    let mut input = KeyboardFeed::connect()?;
+    input.wait_until_needed()?;
     run_script(
         AppOptions {
             role: Role::Layer(LayerOptions {
@@ -36,7 +38,7 @@ fn main() -> Result<(), adler::Error> {
             Box::new(LocaleFeed::new(&L10N)?),
             Box::new(DesktopFeed::new()?),
             Box::new(keyboard::Layouts::default()),
-            Box::new(KeyboardFeed::connect()?),
+            Box::new(input),
         ],
     )
 }

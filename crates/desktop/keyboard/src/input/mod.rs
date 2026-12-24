@@ -5,8 +5,10 @@ use std::os::fd::{AsFd, BorrowedFd};
 
 use adler::{Feed, Update};
 use kestrel_protocols::input_mode::client::kestrel_input_mode_manager_v1::KestrelInputModeManagerV1;
+use rustix::event::{PollFd, PollFlags, poll};
 use serde::Deserialize;
 use serde_json::json;
+use settings::Watcher;
 use wayland_client::globals::registry_queue_init;
 use wayland_client::protocol::wl_seat::WlSeat;
 use wayland_client::{Connection, EventQueue};
@@ -39,9 +41,8 @@ impl KeyboardFeed {
         let methods: ZwpInputMethodManagerV2 = globals.bind(&handle, 1..=1, ())?;
         let keyboards: ZwpVirtualKeyboardManagerV1 = globals.bind(&handle, 1..=1, ())?;
         let modes: KestrelInputModeManagerV1 = globals.bind(&handle, 4..=4, ())?;
-        let keys = Keys::new()?;
         let keyboard = keyboards.create_virtual_keyboard(&seat, &handle, ());
-        keys.upload(&keyboard)?;
+        let keys = Keys::upload(&keyboard)?;
         let mut method = Method::new(methods.get_input_method(&seat, &handle, ()), keyboard, keys);
         modes.get_input_mode(&handle, ());
         queue.roundtrip(&mut method)?;
@@ -50,6 +51,26 @@ impl KeyboardFeed {
             queue,
             method,
         })
+    }
+
+    pub fn wait_until_needed(&mut self) -> Result<(), adler::Error> {
+        let watcher = Watcher::new()?;
+        let mut enabled = watcher.accessibility().keyboard;
+        while !enabled && !self.method.touch_input() {
+            let mut fds = [
+                PollFd::new(&self.connection, PollFlags::IN),
+                PollFd::from_borrowed_fd(watcher.fd(), PollFlags::IN),
+            ];
+            poll(&mut fds, None)?;
+            if !fds[1].revents().is_empty() {
+                watcher.drain();
+                enabled = watcher.accessibility().keyboard;
+            }
+            if !fds[0].revents().is_empty() {
+                self.queue.blocking_dispatch(&mut self.method)?;
+            }
+        }
+        Ok(())
     }
 
     fn dispatch(&mut self) {

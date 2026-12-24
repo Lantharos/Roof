@@ -28,6 +28,8 @@ kestrel sh -c "target/debug/roof & gtk3-widget-factory"
 
 `roof` starts the parts it finds beside it, so a system install puts them all in `/usr/libexec/roof` and links `/usr/bin/roof` to the one there.
 
+The on-screen keyboard registers for input at sign-in. It loads the interface and starts its GPU renderer when a touchscreen is available, touch input arrives or the on-screen keyboard is enabled in Settings.
+
 ## License
 
 Roof is licensed under the GNU General Public License, version 3 or later ([`LICENSE`](LICENSE)).

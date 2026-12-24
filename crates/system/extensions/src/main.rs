@@ -12,6 +12,7 @@ use std::time::Instant;
 use async_executor::Executor;
 use i18n::{Localizer, localizer};
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
+use smallvec::{SmallVec, smallvec};
 use zbus::connection;
 
 use engine::Engine;
@@ -93,7 +94,7 @@ fn main() -> Result<(), Error> {
             .and_then(|left| Timespec::try_from(left).ok());
         let (woken, changed, jumped, visual) = {
             let ops = engine.ops();
-            let mut fds = vec![
+            let mut fds: SmallVec<[PollFd; 4]> = smallvec![
                 PollFd::from_borrowed_fd(inbox.fd(), PollFlags::IN),
                 PollFd::from_borrowed_fd(ops.files.fd(), PollFlags::IN),
             ];
@@ -112,7 +113,7 @@ fn main() -> Result<(), Error> {
                 ops.graphics.is_some() && ready(fds.len() - 1),
             )
         };
-        let mut messages = Vec::new();
+        let mut messages = inbox::Messages::new();
         if jumped && let Some(clock) = &engine.ops().clock {
             clock.jumped();
             messages.push(Message::Event(clock.id, "null".into()));

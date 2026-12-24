@@ -1,5 +1,5 @@
 use std::collections::HashMap;
-use std::ffi::CStr;
+use std::io::Write;
 use std::os::fd::AsFd;
 
 use kbvm::xkb::Context;
@@ -19,12 +19,11 @@ const ALT: u32 = 8;
 const LOGO: u32 = 64;
 
 pub(super) struct Keys {
-    text: String,
     codes: HashMap<u32, u32>,
 }
 
 impl Keys {
-    pub(super) fn new() -> Result<Self, adler::Error> {
+    pub(super) fn upload(keyboard: &ZwpVirtualKeyboardV1) -> Result<Self, adler::Error> {
         let keymap = Context::default().keymap_from_names(
             Vec::<Diagnostic>::new(),
             None,
@@ -43,24 +42,19 @@ impl Keys {
                 }
             }
         }
-        Ok(Self {
-            text: keymap.format().to_string(),
-            codes,
-        })
-    }
-
-    pub(super) fn upload(&self, keyboard: &ZwpVirtualKeyboardV1) -> Result<(), adler::Error> {
-        let name: &CStr = c"keyboard-keymap";
-        let file = rustix::fs::memfd_create(name, MemfdFlags::CLOEXEC | MemfdFlags::ALLOW_SEALING)?;
-        let mut bytes = self.text.clone().into_bytes();
+        let mut file = std::fs::File::from(rustix::fs::memfd_create(
+            c"keyboard-keymap",
+            MemfdFlags::CLOEXEC | MemfdFlags::ALLOW_SEALING,
+        )?);
+        let mut bytes = keymap.format().to_string().into_bytes();
         bytes.push(0);
-        rustix::io::write(&file, &bytes)?;
+        file.write_all(&bytes)?;
         rustix::fs::fcntl_add_seals(
             &file,
             SealFlags::SHRINK | SealFlags::GROW | SealFlags::WRITE,
         )?;
         keyboard.keymap(KeymapFormat::XkbV1.into(), file.as_fd(), bytes.len() as u32);
-        Ok(())
+        Ok(Self { codes })
     }
 
     pub(super) fn code(&self, keyval: u32) -> Option<u32> {

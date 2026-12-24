@@ -41,11 +41,10 @@ fn write_layouts(folder: impl AsRef<Path>, target: impl AsRef<Path>) {
         "pub(crate) fn named(name: &str) -> Option<&'static str> {\n    match name {\n",
     );
     for name in names {
-        let path = folder.as_ref().join(format!("{name}.json"));
+        let path = format!("/layouts/{name}.json");
         writeln!(
             code,
-            "        {name:?} => Some(include_str!({:?})),",
-            path.display()
+            r#"        {name:?} => Some(include_str!(concat!(env!("CARGO_MANIFEST_DIR"), {path:?}))),"#
         )
         .expect("writing to a string");
     }
