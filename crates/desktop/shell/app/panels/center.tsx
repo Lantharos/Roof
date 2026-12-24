@@ -1,12 +1,11 @@
-import { createEffect, For, tw } from "@lantharos/adler";
+import { createEffect, For, tw, type Style } from "@lantharos/adler";
 
 import { writeSetting } from "./quick/state.ts";
 import { contextMenu } from "../../../../../app/menu/anchor.tsx";
 import { desktop, locked } from "../feeds.ts";
 import { t } from "../../../../../app/i18n/index.ts";
 import { PanelFrame } from "./frame/frame.tsx";
-import { createPanel } from "./frame/panel.ts";
-import type { PanelPlace } from "./frame/placement.ts";
+import { center } from "./frame/status.ts";
 import { Scroller } from "../../../../../app/scroller.tsx";
 import { Group } from "./notifications/group.tsx";
 import { blockBanners } from "./notifications/queue.ts";
@@ -14,13 +13,11 @@ import { dismiss, groups, notices, see, shownNotices } from "./notifications/sto
 import { Calendar } from "./calendar/calendar.tsx";
 import { Media } from "./media.tsx";
 
-const frame = tw("w-[380px] flex-col gap-3.5 p-4 rounded-3xl glass bg-glass border border-ink/10");
+const frame = tw("w-[380px] flex-col p-4 rounded-3xl glass bg-glass border border-ink/10");
 const header = tw("flex items-center justify-between px-1 pt-1 h-[21px]");
 const clearAll = tw("px-2.5 py-2 rounded-full hover:bg-fill-10 active:bg-focus");
 const list = tw("flex-col min-h-0");
 const calendar = tw("flex-col shrink-0");
-
-export const center = createPanel();
 
 createEffect(() => blockBanners((center.shown() && !center.leaving()) || locked() === true));
 createEffect(() => {
@@ -48,7 +45,7 @@ function Notifications() {
     ];
 }
 
-export function NotificationCenter(props: { place: PanelPlace }) {
+export function NotificationCenter(props: { entry?: Style }) {
   const menu = contextMenu(() => [
     { label: t("notifications-clear-all"), enabled: shownNotices().length > 0,
       run: () => dismiss(shownNotices().map(notice => notice.id)) },
@@ -56,12 +53,14 @@ export function NotificationCenter(props: { place: PanelPlace }) {
       run: () => writeSetting("/com/lantharos/luft/lock-screen-content", String(!desktop()?.lockContent)) },
   ]);
   return (
-    <PanelFrame onMenu={menu.show} surface="notifications" panel={center} place={props.place} style={frame}>
+    <PanelFrame onMenu={menu.show} surface="notifications" style={frame}>
       {menu.view}
-      <Media />
-      <Notifications />
-      <view style={calendar}>
-        <Calendar close={center.close} />
+      <view class="flex-col min-h-0 gap-3.5" style={props.entry}>
+        <Media />
+        <Notifications />
+        <view style={calendar}>
+          <Calendar close={center.close} />
+        </view>
       </view>
     </PanelFrame>
   );

@@ -5,9 +5,8 @@ import { createEffect, createMemo, feed, launch, onCleanup, shortcut, untrack, t
 
 import { open as openScreenshot, snapScreen, snapWindow, toggleRecording } from "./overlays/screenshot/state.ts";
 import { focusBanner } from "./panels/notifications/queue.ts";
-import { center } from "./panels/center.tsx";
+import { center, quick } from "./panels/frame/status.ts";
 import { desktop, locked, type Keys } from "./feeds.ts";
-import { quick } from "./panels/quick/quick.tsx";
 import { toggleStart } from "./start/start.tsx";
 
 function bind(accelerators: string[], handlers: ShortcutHandlers, options?: ShortcutOptions) {

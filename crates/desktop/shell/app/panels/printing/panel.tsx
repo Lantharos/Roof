@@ -5,8 +5,7 @@ import { palette } from "../../../../../../app/palette.ts";
 import { suppliedPanel } from "../frame/panel.ts";
 import type { PanelPlace } from "../frame/placement.ts";
 import { privacy } from "../privacy/privacy.tsx";
-import { center } from "../center.tsx";
-import { quick } from "../quick/quick.tsx";
+import { statusPanel } from "../frame/status.ts";
 import { Glyph } from "../../glyph.tsx";
 import { startShown } from "../../start/state.ts";
 import { InkBar, ProgressBar } from "./bars.tsx";
@@ -134,7 +133,7 @@ function Card(props: { view: () => View }) {
 }
 
 export function PrintPanel(props: { place: () => PanelPlace }) {
-  const allowed = () => !quick.shown() && !center.shown() && !privacy.shown() && !startShown();
+  const allowed = () => !statusPanel.shown() && !privacy.shown() && !startShown();
   const panel = suppliedPanel(() => allowed() ? view() : null);
   return (
     <For each={panel.items} by={() => "printing"}>

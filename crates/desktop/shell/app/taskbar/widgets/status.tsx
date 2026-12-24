@@ -6,7 +6,7 @@ import { TRAY_ICON_SIZE } from "../frame/size.ts";
 import type { Slot } from "../dock/dock.tsx";
 import { airplane, battery, desktop, bluetooth, network, sound, type Network, type Sound } from "../../feeds.ts";
 import { vpn } from "../../panels/quick/state.ts";
-import { quick } from "../../panels/quick/quick.tsx";
+import { quick } from "../../panels/frame/status.ts";
 import { pullPanel } from "../../panels/frame/pull.ts";
 import { opened } from "../../panels/frame/panel.ts";
 import { usePanelsOn } from "../frame/anchors.ts";
@@ -88,7 +88,7 @@ export function Status(props: { slot: Slot; vertical: boolean }) {
     ...(props.vertical ? { width: metrics.button, padding: [8, 0, 8, 0] } : { height: metrics.button, padding: [0, metrics.padding, 0, metrics.padding] }),
   });
   return (
-    <view style={frame} onMenu={menu.show} onClick={toggle} onDrag={pullPanel(props.slot, quick)}>
+    <view popupTarget="status" style={frame} onMenu={menu.show} onClick={toggle} onDrag={pullPanel(props.slot, quick)}>
       {menu.view}
       <StatusIcons vertical={props.vertical} gap={props.vertical ? 10 : 12} size={TRAY_ICON_SIZE} battery />
     </view>

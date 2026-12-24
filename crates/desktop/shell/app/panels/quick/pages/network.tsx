@@ -1,7 +1,7 @@
 import { For, onCleanup } from "@lantharos/adler";
 
 import { t } from "../../../../../../../app/i18n/index.ts";
-import { quick } from "../quick.tsx";
+import { quick } from "../../frame/status.ts";
 import { MenuItem, MenuNote, MenuSeparator, ToggleMenu } from "../menu.tsx";
 import { act, openSettings, wifi, wired, type Ethernet, type Network } from "../state.ts";
 

@@ -4,10 +4,9 @@ import { startupLayout } from "../../../../../../app/startup.ts";
 import { createSignal, outputs, tw, withScheme, type Child, type Style } from "@lantharos/adler";
 
 import { type Fade } from "./fade.ts";
-import { center } from "../../panels/center.tsx";
+import { center, quick } from "../../panels/frame/status.ts";
 import { StartButton } from "../dock/dock.tsx";
 import { Banners } from "../../banners/banners.tsx";
-import { quick } from "../../panels/quick/quick.tsx";
 import { opened, type Panel } from "../../panels/frame/panel.ts";
 import { alongBar, centredOnScreen } from "../../panels/frame/placement.ts";
 import { PANEL_ELEMENTS, PanelPopups } from "../../panels/frame/popups.tsx";
@@ -38,6 +37,7 @@ function Pill(props: { panel: Panel; output: number; children: Child }) {
         if (boardShown()) return opened(props.panel) ? boardStatusOpen : boardStatus;
         return opened(props.panel) ? pillOpen : pill;
       }}
+      popupTarget={props.panel === quick ? "status" : "clock"}
       onClick={() => {
         usePanelsOn(props.output);
         props.panel.toggle();

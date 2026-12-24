@@ -1,13 +1,12 @@
 import { extensionTiles } from "../../extensions/tiles.tsx";
-import { createEffect, createMemo, createSignal, tw } from "@lantharos/adler";
+import { createEffect, createMemo, createSignal, tw, type Style } from "@lantharos/adler";
 
 import { t } from "../../../../../../app/i18n/index.ts";
 import type { MenuEntry } from "../../../../../../app/menu/entries.ts";
 import { Scroller } from "../../../../../../app/scroller.tsx";
 import { desktop } from "../../feeds.ts";
 import { PanelFrame } from "../frame/frame.tsx";
-import { createPanel } from "../frame/panel.ts";
-import type { PanelPlace } from "../frame/placement.ts";
+import { quick } from "../frame/status.ts";
 import { MenuAnchor, type MenuAt } from "../../../../../../app/menu/anchor.tsx";
 import { Grid } from "./grid.tsx";
 import { ordered, removed, removeTile, resetTiles, restoreTile, saveOrder } from "./layout.ts";
@@ -18,8 +17,6 @@ import { tileSpecs, type TileSpec } from "./tiles.tsx";
 
 const frame = tw("w-[420px] flex-col pl-3.5 pr-1 py-3.5 rounded-3xl glass bg-glass border border-ink/10");
 const content = tw("flex-col gap-3.5 pr-2.5");
-
-export const quick = createPanel();
 
 const [expanded, setExpanded] = createSignal<string | null>(null);
 createEffect(() => quick.shown() || setExpanded(null));
@@ -54,7 +51,7 @@ function surfaceEntries(): MenuEntry[] {
   return entries;
 }
 
-export function QuickSettings(props: { place: PanelPlace }) {
+export function QuickSettings(props: { entry?: Style }) {
   const [menuAt, setMenuAt] = createSignal<MenuAt | null>(null);
   const visible = createMemo(() => {
     const hidden = removed();
@@ -72,9 +69,10 @@ export function QuickSettings(props: { place: PanelPlace }) {
   const hasOutputs = createMemo(() => audio()?.outputs.length !== 0);
   const hasInputs = createMemo(() => (audio()?.inputs.length ?? 0) > 0);
   return (
-    <PanelFrame surface="quick-settings" panel={quick} place={props.place} style={frame}>
+    <PanelFrame surface="quick-settings" style={frame}>
       <view
         class="relative flex-col min-h-0"
+        style={props.entry}
         onMenu={(x, y) => {
           if (surfaceEntries().length > 0) setMenuAt({ x, y, entries: surfaceEntries });
         }}

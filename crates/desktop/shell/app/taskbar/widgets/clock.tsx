@@ -1,7 +1,7 @@
 import { after, createEffect, createMemo, createSignal, every, onCleanup, tw, type Style } from "@lantharos/adler";
 
 import { palette } from "../../../../../../app/palette.ts";
-import { center } from "../../panels/center.tsx";
+import { center } from "../../panels/frame/status.ts";
 import type { Slot } from "../dock/dock.tsx";
 import { desktop } from "../../feeds.ts";
 import { pullPanel } from "../../panels/frame/pull.ts";
@@ -94,7 +94,7 @@ export function Clock(props: { slot: Slot; vertical: boolean }) {
     ...(props.vertical ? { width: metrics.button, padding: [8, 0, 8, 0] } : { height: metrics.button, padding: [0, metrics.padding, 0, metrics.padding] }),
   });
   return (
-    <view style={frame} onMenu={menu.show} onClick={toggle} onDrag={pullPanel(props.slot, center)}>
+    <view popupTarget="clock" style={frame} onMenu={menu.show} onClick={toggle} onDrag={pullPanel(props.slot, center)}>
       {menu.view}
       {props.vertical ? (
         <NarrowText now={now} size={metrics.verticalClock} />

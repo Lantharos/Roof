@@ -6,7 +6,7 @@ import { palette } from "../../../../../../app/palette.ts";
 import { privacy as services, type PrivacyEntry, type PrivacyUse } from "../../feeds.ts";
 import { Glyph } from "../../glyph.tsx";
 import { stopListening } from "../../overlays/osd/dictation/session.ts";
-import { PanelFrame } from "../frame/frame.tsx";
+import { PanelFrame, PanelPopup } from "../frame/frame.tsx";
 import type { PanelPlace } from "../frame/placement.ts";
 import { createPanel } from "../frame/panel.ts";
 
@@ -108,10 +108,12 @@ function Row(props: { entry: () => PrivacyEntry }) {
 
 export function PrivacyPanel(props: { place: PanelPlace }) {
   return (
-    <PanelFrame panel={privacy} place={props.place} style={frame}>
-      <For each={() => entries() ?? []} by={keyOf}>
-        {(entry) => <Row entry={entry} />}
-      </For>
-    </PanelFrame>
+    <PanelPopup panel={privacy} place={props.place}>
+      <PanelFrame style={frame}>
+        <For each={() => entries() ?? []} by={keyOf}>
+          {(entry) => <Row entry={entry} />}
+        </For>
+      </PanelFrame>
+    </PanelPopup>
   );
 }
