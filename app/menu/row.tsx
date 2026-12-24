@@ -1,4 +1,4 @@
-import { symbol, tw } from "@lantharos/adler";
+import { symbol, tw, type Child } from "@lantharos/adler";
 
 import { palette } from "../palette.ts";
 import type { MenuIcon } from "./entries.ts";
@@ -15,6 +15,7 @@ export interface RowProps {
   leading?: MenuIcon | null;
   trailing?: string;
   onClick: () => void;
+  submenu?: () => Child;
 }
 
 function Slot(props: { icon: MenuIcon | null }) {
@@ -35,6 +36,7 @@ export function Row(props: RowProps) {
       <view class="grow text-[13px] font-medium text-menu-ink">{props.label}</view>
       {props.detail && <view class="text-xs font-medium text-menu-ink/55">{props.detail}</view>}
       {props.trailing && <Slot icon={{ src: symbol(props.trailing), symbolic: true }} />}
+      {props.submenu}
     </view>
   );
 }

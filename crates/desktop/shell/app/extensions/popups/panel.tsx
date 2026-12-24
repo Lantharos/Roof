@@ -32,7 +32,7 @@ function Panel({ current, place, open }: { current: () => Control; place: PanelP
   const edit = editor();
   const close = () => dismiss(current());
   onKey(key => key.key === "Escape" ? close() : edit.key(key));
-  return <popup {...place} fluid={open} onClose={close}>
+  return <popup {...place} fluidShape="sheet" fluid={open} onClose={close}>
     <view class="flex-col p-4 rounded-3xl glass bg-glass border border-ink/10"
       style={() => ({ width: current().width, maxHeight: panelRoom() })}>
       {body(current, edit)}

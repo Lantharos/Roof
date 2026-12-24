@@ -11,7 +11,7 @@ export function PanelFrame(props: { surface?: PanelKind; panel: Panel; place: Pa
     if (key.key === "Escape") props.panel.close();
   });
   return (
-    <popup {...props.place} fluid={props.panel.fluid} onClose={props.panel.dismissed}>
+    <popup {...props.place} fluidShape="sheet" fluid={props.panel.fluid} onClose={props.panel.dismissed}>
       <view onMenu={props.onMenu} onLayout={measure} style={() => ({ ...props.style, maxHeight: panelRoom() })}>{props.children}</view>
     </popup>
   );

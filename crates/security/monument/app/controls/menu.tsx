@@ -6,7 +6,6 @@ import { Page } from "../../../../../app/menu/page.tsx";
 const CLOSE_MS = 120;
 const shown = tw("absolute min-w-[176px] flex-col p-1.5 rounded-[18px] bg-bubble border border-ink/10 starting:opacity-0 starting:translate-y-1.5");
 const closing = tw("absolute min-w-[176px] flex-col p-1.5 rounded-[18px] bg-bubble border border-ink/10 opacity-0 translate-y-1.5");
-const page = tw("flex-col gap-0.5");
 
 export function LockMenu(props: { entries: () => MenuEntry[]; onClose: () => void; right: number; bottom: number }) {
   const [leaving, setLeaving] = createSignal(false);
@@ -36,7 +35,7 @@ export function LockMenu(props: { entries: () => MenuEntry[]; onClose: () => voi
 
   return (
     <view style={() => ({ ...(leaving() ? closing : shown), inset: [null, props.right, props.bottom, null] })}>
-      {() => <Page style={page} entries={props.entries()} nested={false} lit={lit} onChoose={(entry) => choose(entry as MenuAction)} onBack={close} />}
+      {() => <Page entries={props.entries()} nested={false} lit={lit} onChoose={(entry) => choose(entry as MenuAction)} onBack={close} />}
     </view>
   );
 }

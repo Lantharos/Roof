@@ -1,22 +1,10 @@
-import { after, createEffect, createSignal, onCleanup, onKey, tw, untrack } from "@lantharos/adler";
+import { createMemo, createSignal, onCleanup, tw, untrack, type Child, type Key } from "@lantharos/adler";
 
 import { afterFluid } from "../motion.ts";
 import { choices, isGroup, type MenuAction, type MenuEntry, type MenuGroup } from "./entries.ts";
 import { Page } from "./page.tsx";
 
-const PAGE_MS = 260;
 const shown = tw("min-w-[176px] max-w-[420px] flex-col p-1.5 rounded-[18px] glass bg-glass border border-ink/10");
-const still = tw("flex-col gap-0.5");
-const arriving = tw("flex-col gap-0.5 starting:opacity-0 starting:translate-x-10");
-const returning = tw("flex-col gap-0.5 starting:opacity-0 starting:-translate-x-10");
-const leavingBack = tw("absolute top-1.5 left-1.5 flex-col gap-0.5 opacity-0 -translate-x-10 starting:opacity-100 starting:translate-x-0");
-const leavingForward = tw("absolute top-1.5 left-1.5 flex-col gap-0.5 opacity-0 translate-x-10 starting:opacity-100 starting:translate-x-0");
-
-interface Outgoing {
-  entries: MenuEntry[];
-  nested: boolean;
-  back: boolean;
-}
 
 export interface MenuProps {
   entries: () => MenuEntry[];
@@ -25,109 +13,98 @@ export interface MenuProps {
   side?: "top" | "right" | "bottom" | "left";
 }
 
-export function Menu(props: MenuProps) {
-  const [pages, setPages] = createSignal<MenuGroup[]>([]);
-  const [outgoing, setOutgoing] = createSignal<Outgoing | null>(null);
+interface Branch {
+  index: number;
+  group: MenuGroup;
+}
+
+interface LevelProps extends MenuProps {
+  parent?: { visible: () => boolean; finish: () => void };
+}
+
+function Level(props: LevelProps): Child {
   const [lit, setLit] = createSignal(-1);
   const [leaving, setLeaving] = createSignal(false);
-  const [waiting, setWaiting] = createSignal<MenuGroup | null>(null);
-  let clearOutgoing = () => {};
-  let clearClose = () => {};
-  let arrival = still;
+  const [branch, setBranch] = createSignal<Branch | null>(null);
+  const nested = !!props.parent;
+  const visible = () => !leaving() && (!props.parent || props.parent.visible());
+  const opened = createMemo(() => {
+    const next = branch();
+    return next && next.group.children() !== undefined ? next : null;
+  });
+  let cancelClose = () => {};
+  const collapse = () => {
+    const current = branch();
+    setBranch(null);
+    current?.group.close?.();
+  };
   onCleanup(() => {
-    clearOutgoing();
-    clearClose();
+    cancelClose();
+    untrack(() => branch()?.group.close?.());
   });
-
-  const entriesOf = (stack: MenuGroup[]) => (stack.length > 0 ? (stack[stack.length - 1]!.children() ?? []) : props.entries());
-  const current = () => entriesOf(pages());
-  const nested = () => pages().length > 0;
-  const rows = () => (nested() ? 1 : 0) + choices(current()).length;
-
-  const turn = (stack: MenuGroup[], backwards: boolean) => {
-    clearOutgoing();
-    setOutgoing({ entries: current(), nested: nested(), back: backwards });
-    clearOutgoing = after(PAGE_MS, () => setOutgoing(null));
-    arrival = backwards ? returning : arriving;
-    setLit(-1);
-    setPages(stack);
-  };
   const close = () => {
-    if (leaving()) return;
+    if (!visible()) return;
     setLeaving(true);
-    pages().toReversed().forEach((group) => group.close?.());
-    clearClose = afterFluid(props.onClose);
+    cancelClose = afterFluid(props.onClose);
   };
-  const open = (group: MenuGroup) => {
-    group.open?.();
-    setWaiting(group);
-  };
-  createEffect(() => {
-    const group = waiting();
-    if (!group || group.children() === undefined) return;
-    setWaiting(null);
-    untrack(() => turn([...pages(), group], false));
-  });
-  const goBack = () => {
-    pages().at(-1)?.close?.();
-    turn(pages().slice(0, -1), true);
-  };
-  const choose = (entry: MenuAction | MenuGroup) => {
-    if (isGroup(entry)) return open(entry);
-    entry.run();
-    close();
-  };
-  const activate = (index: number) => {
-    if (nested() && index === 0) return goBack();
-    const entry = choices(current())[nested() ? index - 1 : index];
-    if (entry && entry.enabled !== false) choose(entry);
-  };
-  const move = (step: number) => {
-    const count = rows();
-    if (count > 0) setLit(lit() < 0 ? (step > 0 ? 0 : count - 1) : (lit() + step + count) % count);
+  const finish = props.parent?.finish ?? close;
+  const choose = (entry: MenuAction | MenuGroup, index: number) => {
+    if (!visible() || entry.enabled === false) return;
+    if (isGroup(entry)) {
+      const previous = branch();
+      if (previous) collapse();
+      if (previous?.index === index) return;
+      setLit(index);
+      entry.open?.();
+      setBranch({ index, group: entry });
+    } else {
+      entry.run();
+      finish();
+    }
   };
 
-  onKey((key) => {
-    if (key.key === "Escape") return nested() ? goBack() : close();
-    if (key.key === "Up" || key.key === "ISO_Left_Tab" || (key.key === "Tab" && key.shift)) return move(-1);
-    if (key.key === "Down" || key.key === "Tab") return move(1);
-    if (key.key === "Left" && nested()) return goBack();
-    if ((key.key === "Return" || key.key === "KP_Enter" || key.key === "space") && lit() >= 0) activate(lit());
-  });
+  const submenu = (index: number) => {
+    const current = opened();
+    if (current?.index !== index) return;
+    return <Level side="right" entries={() => current.group.children() ?? []} parent={{ visible, finish }} onClose={collapse} />;
+  };
 
-  const idle = () => {};
-  const children = <>
-      {() => {
-        const style = arrival;
-        arrival = still;
-        return <Page style={style} entries={current()} nested={nested()} lit={lit} onChoose={choose} onBack={goBack} />;
-      }}
-      {() => {
-        const old = outgoing();
-        return (
-          old && (
-            <Page
-              style={old.back ? leavingForward : leavingBack}
-              entries={old.entries}
-              nested={old.nested}
-              lit={() => -1}
-              onChoose={idle}
-              onBack={idle}
-            />
-          )
-        );
-      }}
-  </>;
+  const keyDown = (key: Key) => {
+    if (!visible()) return;
+    if (key.key === "Escape" || (nested && key.key === "Left")) return close();
+    const items = choices(props.entries());
+    const count = items.length + Number(nested);
+    if (!count) return;
+    const at = lit();
+    if (key.key === "Up" || key.key === "ISO_Left_Tab" || (key.key === "Tab" && key.shift)) {
+      return setLit(at < 0 ? count - 1 : (at + count - 1) % count);
+    }
+    if (key.key === "Down" || key.key === "Tab") return setLit((at + 1) % count);
+    const entry = items[at - Number(nested)];
+    if (key.key === "Right" && entry && isGroup(entry)) return choose(entry, at);
+    if (key.key === "Return" || key.key === "KP_Enter" || key.key === "space") {
+      if (nested && at === 0) return close();
+      if (entry) choose(entry, at);
+    }
+  };
+
   return (
     <popup
       side={props.side ?? (props.atPointer ? "bottom" : "top")}
       align={props.side ? "center" : "start"}
-      gap={props.atPointer ? 8 : 10}
+      gap={nested ? 12 : props.atPointer ? 8 : 10}
       fromCenter={!props.atPointer}
-      fluid={() => !leaving()}
+      fluid={visible}
+      onKey={keyDown}
       onClose={close}
     >
-      <view style={shown}>{children}</view>
+      <view style={shown}>
+        {() => <Page entries={props.entries()} nested={nested} lit={lit} onChoose={choose} onBack={close} submenu={submenu} />}
+      </view>
     </popup>
   );
+}
+
+export function Menu(props: MenuProps) {
+  return <Level {...props} />;
 }

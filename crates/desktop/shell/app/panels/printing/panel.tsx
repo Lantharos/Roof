@@ -139,7 +139,7 @@ export function PrintPanel(props: { place: () => PanelPlace }) {
   return (
     <For each={panel.items} by={() => "printing"}>
       {(card) => (
-        <popup {...props.place()} grab={false} fluid={panel.open}>
+        <popup {...props.place()} grab={false} fluidShape="sheet" fluid={panel.open}>
           <Card view={card} />
         </popup>
       )}
