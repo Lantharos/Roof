@@ -74,7 +74,7 @@ export function Start(props: { place: PanelPlace }) {
   listenToStartKeys();
   if (paletteMode()) return <Palette measure={measure} />;
   return (
-    <popup {...props.place} fluid={start.fluid} onClose={start.dismissed}>
+    <popup {...props.place} fluid={start.fluid} fluidShape="sheet" onClose={start.dismissed}>
       <view onLayout={measure} style={shown}>
         <view class="flex-col">
           <Header />

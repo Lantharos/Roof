@@ -316,8 +316,11 @@ function addLayer(context: ApiContext, options: LayerOptions): Layer {
   const texture = names.length ? 'layout(set=0,binding=1) uniform sampler roof_sampler;\n' : '';
   const fields = names.map(name => `uniform vec2 ${name}_grid; uniform float ${name}_count; uniform vec4 ${name}_pictures[8];`).join('\n');
   const declarations = samplers(names) + (options.declarations ?? '');
-  const program = shader('uniform vec2 layer_size;\nuniform vec4 layer_area;\n' + texture + fields + '\n' + declarations,
-    'vec2 layer_position = layer_area.xy + roof_uv * layer_area.zw;\nvec4 layer_color = vec4(0.0);\n{\n' + options.shader + '\n}\nroof_out = layer_color;');
+  const throughBar = !above && options.throughTaskbar;
+  const mask = throughBar ? 'uniform vec4 roof_bar; uniform float roof_radius;\n' : '';
+  const clip = throughBar ? 'if (roof_bar.z > 0.0) layer_color *= 1.0 - smoothstep(-0.5, 0.5, outline_distance(gl_FragCoord.xy, roof_bar, vec4(roof_radius)));\n' : '';
+  const program = shader(mask + 'uniform vec2 layer_size;\nuniform vec4 layer_area;\n' + texture + fields + '\n' + declarations,
+    'vec2 layer_position = layer_area.xy + roof_uv * layer_area.zw;\nvec4 layer_color = vec4(0.0);\n{\n' + options.shader + '\n}\n' + clip + 'roof_out = layer_color;');
   function reshape() {
     return screens.filter(s => !s.fullscreen).flatMap(screen => {
       const { index, primary, width, height, windows } = screen;
@@ -334,7 +337,10 @@ function addLayer(context: ApiContext, options: LayerOptions): Layer {
           buffer.uniformArray(atlas.name + '_pictures', 4, atlas.pictures);
         }
         const taskbarOutlines = state().taskbar.filter(part => part.output === screen.id);
-        return { index, primary, width, height, windows, taskbar: taskbarOutlines[0] ?? null, taskbarOutlines, part, rect, ...buffer };
+        const bars = throughBar ? taskbarOutlines
+          .filter(bar => x < bar.x + bar.width && x + w > bar.x && y < bar.y + bar.height && y + h > bar.y)
+          .map(bar => [bar.x, bar.y, bar.width, bar.height]) : undefined;
+        return { index, primary, width, height, windows, bars, taskbar: taskbarOutlines[0] ?? null, taskbarOutlines, part, rect, ...buffer };
       });
     });
   }
@@ -344,7 +350,11 @@ function addLayer(context: ApiContext, options: LayerOptions): Layer {
     previous = time;
     started ??= time;
     options.frame({ time: (time - started) % 3600, elapsed, displays });
-    if (active) send({ layers: [[id, displays.map(({ index, rect, data }) => ({ display: index, atlases: names.map(name => atlases.get(name)?.id), above, rect, data }))]] });
+    if (!active) return;
+    const pictures = names.map(name => atlases.get(name)?.id);
+    const crop = throughBar ? program.offset('roof_bar') : undefined;
+    const parts = displays.map(({ index, rect, data, bars }) => ({ display: index, atlases: pictures, above, rect, data, bars, crop }));
+    send({ layers: [[id, parts]] });
   });
   let animation = motionEnabled();
   const movement = watchDconf(() => {
