@@ -1,7 +1,10 @@
 use std::collections::HashMap;
+use std::os::fd::AsFd;
 
+use luft_identity::caller::{self, Caller};
 use serde_json::{Value, json};
-use zbus::{Connection, OwnedObjectPath, OwnedVariant};
+use zbus::names::UniqueName;
+use zbus::{Connection, OwnedObjectPath, OwnedVariant, fdo};
 
 use super::icon::{self, Pixmap};
 
@@ -15,6 +18,7 @@ type ToolTip = (String, Vec<Pixmap>, String, String);
 pub(super) struct Item {
     pub(super) bus: String,
     pub(super) path: String,
+    pub(super) owner: Option<Caller>,
     pub(super) shown: Option<Value>,
     pub(super) menu: Option<String>,
     pub(super) only_menu: bool,
@@ -26,7 +30,22 @@ impl Item {
     }
 }
 
-pub(super) async fn fetch(connection: &Connection, bus: &str, path: &str) -> Option<Item> {
+async fn identify(connection: &Connection, sender: &UniqueName<'_>) -> Option<Caller> {
+    let credentials = fdo::DBusProxy::new(connection)
+        .await
+        .ok()?
+        .get_connection_credentials(sender.to_owned().into())
+        .await
+        .ok()?;
+    Some(caller::sandboxed(credentials.process_fd()?.as_fd()))
+}
+
+pub(super) async fn fetch(
+    connection: &Connection,
+    bus: &str,
+    path: &str,
+    known_owner: impl FnOnce() -> Option<Caller>,
+) -> Option<Item> {
     let reply = connection
         .call_method(Some(bus), path, Some(PROPERTIES), "GetAll", &(ITEM,))
         .await
@@ -54,7 +73,7 @@ pub(super) async fn fetch(connection: &Connection, bus: &str, path: &str) -> Opt
             )
         })
         .filter(|found| !found.is_null());
-    let glyph = attention.unwrap_or_else(|| {
+    let mut glyph = attention.unwrap_or_else(|| {
         icon::resolve(
             &text(take("IconName")),
             &theme,
@@ -78,7 +97,20 @@ pub(super) async fn fetch(connection: &Connection, bus: &str, path: &str) -> Opt
         .and_then(|value| bool::try_from(value).ok())
         .unwrap_or(false);
     let id = format!("{bus}{path}");
-    let shown = (!glyph.is_null() && status != "Passive" && identity != IBUS_PANEL).then(|| {
+    let visible = status != "Passive" && identity != IBUS_PANEL;
+    let mut owner = None;
+    if visible && glyph.is_null() {
+        owner = known_owner();
+        if owner.is_none()
+            && let Some(sender) = reply.header().sender()
+        {
+            owner = identify(connection, sender).await;
+        }
+        if let Some(Caller::App(app)) = &owner {
+            glyph = json!({ "app": app });
+        }
+    }
+    let shown = (visible && !glyph.is_null()).then(|| {
         json!({
             "id": id,
             "title": title,
@@ -90,6 +122,7 @@ pub(super) async fn fetch(connection: &Connection, bus: &str, path: &str) -> Opt
     Some(Item {
         bus: bus.to_owned(),
         path: path.to_owned(),
+        owner,
         shown,
         menu,
         only_menu,

@@ -142,7 +142,8 @@ export interface TrayMenu {
   entries: TrayEntry[];
 }
 
-export const tray = feed<TrayItem[]>("tray");
+export type TraySource = TrayItem | (Omit<TrayItem, "icon"> & { icon: { app: string } });
+export const tray = feed<TraySource[]>("tray");
 export const trayMenu = feed<TrayMenu | null>("trayMenu");
 
 export type PrivacyUse = "camera" | "microphone" | "screen" | "control" | "windows" | "tandem" | "typing";

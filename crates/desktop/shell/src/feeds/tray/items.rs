@@ -38,7 +38,13 @@ impl Items {
     }
 
     pub(super) async fn refresh(&self, connection: &Connection, bus: &str, path: &str) {
-        let Some(fresh) = item::fetch(connection, bus, path).await else {
+        let owner = || {
+            self.lock()
+                .iter()
+                .filter(|item| item.bus == bus)
+                .find_map(|item| item.owner.clone())
+        };
+        let Some(fresh) = item::fetch(connection, bus, path, owner).await else {
             return;
         };
         let added = {

@@ -1,6 +1,5 @@
 import { createMemo, type AppInfo } from "@lantharos/adler";
 import { installed } from "./installed.ts";
-export { refreshApps } from "./installed.ts";
 
 import type { SearchItem } from "./search/item.ts";
 import { searchResults } from "./search/results.ts";

@@ -1,9 +1,8 @@
-use std::os::fd::OwnedFd;
 use std::thread;
 use std::time::Duration;
 
-use rustix::event::{PollFd, PollFlags, Timespec, poll};
-use rustix::fs::inotify::{self, CreateFlags, WatchFlags};
+use adler_apps::{AppChanges, AppWatch};
+use rustix::event::{PollFd, PollFlags, poll};
 use settings::{Snapshot, Watcher};
 
 use super::{CUSTOM_ICONS, data_home};
@@ -13,7 +12,7 @@ const ICON_THEME: &str = "/org/gnome/desktop/interface/icon-theme";
 const DEFAULT_ICON_THEME: &str = "Mochi";
 
 pub(super) struct Changes {
-    folders: Option<OwnedFd>,
+    folders: Option<AppWatch>,
     settings: Option<Watcher>,
     icon_theme: String,
 }
@@ -21,7 +20,7 @@ pub(super) struct Changes {
 impl Changes {
     pub(super) fn new() -> Self {
         Self {
-            folders: watch_folders(),
+            folders: AppWatch::new(data_home().map(|home| home.join(CUSTOM_ICONS))).ok(),
             settings: Watcher::new().ok(),
             icon_theme: icon_theme(&Snapshot::current()),
         }
@@ -51,11 +50,17 @@ impl Changes {
                 .map(|fd| !fd.revents().is_empty())
                 .collect::<Vec<_>>()
                 .into_iter();
-            if let Some(folders) = &self.folders
+            if let Some(folders) = &mut self.folders
                 && ready.next() == Some(true)
             {
-                settle(folders);
-                return true;
+                let mut changes = AppChanges::default();
+                if folders.drain(&mut changes).is_err() {
+                    return false;
+                }
+                if !changes.is_empty() {
+                    thread::sleep(SETTLE);
+                    return folders.drain(&mut changes).is_ok();
+                }
             }
             if let Some(settings) = &self.settings
                 && ready.next() == Some(true)
@@ -75,32 +80,4 @@ fn icon_theme(snapshot: &Snapshot) -> String {
     snapshot
         .text(ICON_THEME)
         .unwrap_or_else(|| DEFAULT_ICON_THEME.to_owned())
-}
-
-fn watch_folders() -> Option<OwnedFd> {
-    let inotify = inotify::init(CreateFlags::CLOEXEC).ok()?;
-    let changes = WatchFlags::CREATE
-        | WatchFlags::DELETE
-        | WatchFlags::MOVED_TO
-        | WatchFlags::MOVED_FROM
-        | WatchFlags::CLOSE_WRITE;
-    for folder in adler_apps::data_folders() {
-        let _ = inotify::add_watch(&inotify, folder.join("applications"), changes);
-    }
-    if let Some(home) = data_home() {
-        let _ = inotify::add_watch(&inotify, home.join(CUSTOM_ICONS), changes);
-    }
-    Some(inotify)
-}
-
-fn settle(inotify: &OwnedFd) {
-    let mut buffer = [0u8; 4096];
-    let _ = rustix::io::read(inotify, &mut buffer);
-    thread::sleep(SETTLE);
-    while pending(inotify) && rustix::io::read(inotify, &mut buffer).is_ok() {}
-}
-
-fn pending(inotify: &OwnedFd) -> bool {
-    let mut fds = [PollFd::new(inotify, PollFlags::IN)];
-    poll(&mut fds, Some(&Timespec::default())).is_ok_and(|ready| ready > 0)
 }

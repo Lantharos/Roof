@@ -8,7 +8,7 @@ import { panelOutput } from "../taskbar/frame/anchors.ts";
 import { createMemo, tw, untrack } from "@lantharos/adler";
 
 import type { PanelPlace } from "../panels/frame/placement.ts";
-import { pinnedIds, refreshApps } from "./apps.ts";
+import { pinnedIds } from "./apps.ts";
 import { Footer } from "./footer.tsx";
 import { Grid } from "./grid.tsx";
 import { Header } from "./header.tsx";
@@ -30,7 +30,6 @@ const arrivingView = tw("grow min-h-0 flex-col starting:opacity-0 starting:trans
 function prepareStart() {
   if (!startShown()) {
     resetStart();
-    refreshApps();
     if (unrestricted()) adopt(installed());
   }
 }

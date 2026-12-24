@@ -1,9 +1,9 @@
-import { createSignal, post, tw } from "@lantharos/adler";
+import { app, createMemo, createSignal, post, tw } from "@lantharos/adler";
 
 import { t } from "../../../../../app/i18n/index.ts";
 import type { MenuEntry } from "../../../../../app/menu/entries.ts";
 import { Menu, type MenuProps } from "../../../../../app/menu/menu.tsx";
-import { tray, trayMenu, type TrayEntry, type TrayItem } from "../feeds.ts";
+import { tray, trayMenu, type TrayEntry, type TrayItem, type TraySource } from "../feeds.ts";
 import { Preview } from "./preview.tsx";
 
 const button = tw("group h-10 flex items-center px-[7px] rounded-xl hover:bg-hover active:bg-pressed");
@@ -43,6 +43,27 @@ function entries(item: string, list: TrayEntry[]): MenuEntry[] {
   });
 }
 
+function supplied(item: TraySource): item is TrayItem {
+  return "src" in item.icon;
+}
+
+function visibleItems(): TrayItem[] {
+  const sources = tray() ?? [];
+  if (sources.every(supplied)) return sources;
+  const items: TrayItem[] = [];
+  for (const item of sources) {
+    if (supplied(item)) {
+      items.push(item);
+      continue;
+    }
+    const installed = app(item.icon.app);
+    if (installed.file && installed.icon) {
+      items.push({ ...item, icon: { src: installed.icon, symbolic: installed.icon.endsWith("-symbolic.svg") } });
+    }
+  }
+  return items;
+}
+
 function itemEntry(item: TrayItem): MenuEntry {
   const activate = () => send({ action: "activate", id: item.id });
   if (!item.menu) return { label: item.title, icon: item.icon, run: activate };
@@ -63,7 +84,7 @@ function itemEntry(item: TrayItem): MenuEntry {
 
 export function Tray({ side }: Pick<MenuProps, "side">) {
   const [open, setOpen] = createSignal(false);
-  const items = () => tray() ?? [];
+  const items = createMemo(visibleItems);
   const close = () => {
     send({ action: "closeMenu" });
     setOpen(false);
