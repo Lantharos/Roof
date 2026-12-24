@@ -1,3 +1,5 @@
+app/sign-in/words.ts	An administrator must sign in to enable trusted startup.
+app/sign-in/words.ts	Everyone must save a recovery key before trusted startup can be enabled.
 app/sign-in/words.ts	Finish setting up your encrypted home
 app/sign-in/words.ts	Insert your smart card
 app/sign-in/words.ts	Password sign-in is back on
@@ -10,6 +12,7 @@ app/sign-in/words.ts	That isn't your personal recovery key
 app/sign-in/words.ts	The PIN is blocked
 app/sign-in/words.ts	This isn't set up for this account
 app/sign-in/words.ts	Touch your security key
+app/sign-in/words.ts	Trusted startup is unavailable. Check Secure Boot and the TPM.
 app/sign-in/words.ts	Wrong PIN
 crates/desktop/shell/app/overlays/session/dialog.tsx	Canceled
 crates/desktop/shell/src/feeds/quick/audio.rs	Roof controls

@@ -36,6 +36,7 @@ migration-waiting-title = Your key is ready
 migration-waiting-detail = Everyone needs to sign in and save their own key before the upgrade.
 migration-encrypt-title = Encrypt this computer
 migration-encrypt-detail = After restart, everyone will need to enter their new recovery key.
+trusted-startup-confirm-detail = Confirm your key to enable trusted startup for everyone.
 migration-personal-key-title = Enter your personal recovery key
 migration-protect-title = Protect your files
 migration-protect-detail = You’ll need the original disk key and each person’s new key after restart.
