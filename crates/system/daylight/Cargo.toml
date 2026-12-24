@@ -12,7 +12,7 @@ futures-lite.workspace = true
 glib.workspace = true
 kestrel-protocols.workspace = true
 luft-daylight.workspace = true
-rustix.workspace = true
+rustix = { workspace = true, features = ["time"] }
 settings.workspace = true
 wayland-client.workspace = true
 zbus.workspace = true

@@ -3,6 +3,7 @@ use std::time::Duration;
 
 use futures_lite::{FutureExt, StreamExt};
 use luft_daylight::Coordinates;
+use zbus::fdo::PropertiesChanged;
 use zbus::message::Type;
 use zbus::{Connection, MatchRule, MessageStream, OwnedObjectPath};
 
@@ -19,17 +20,34 @@ const LOCATE_TIMEOUT: Duration = Duration::from_secs(60);
 const LOGIN: &str = "org.freedesktop.login1";
 const LOGIN_MANAGER: &str = "org.freedesktop.login1.Manager";
 
-pub(crate) fn follow_resumes(system: Connection, messages: Messages) {
-    on_thread("resumes", async move {
+pub(crate) fn follow_clock(system: Connection, messages: Messages) {
+    on_thread("clock", async move {
         let rule = MatchRule::builder()
             .msg_type(Type::Signal)
             .sender(LOGIN)
             .interface(LOGIN_MANAGER)
             .member("PrepareForSleep")
             .build()?;
-        let mut signals = MessageStream::for_match_rule(rule, &system, None).await?;
+        let resumes = MessageStream::for_match_rule(rule, &system, None).await?;
+        let timezone = MatchRule::builder()
+            .msg_type(Type::Signal)
+            .sender("org.freedesktop.timedate1")
+            .interface(PROPERTIES)
+            .path("/org/freedesktop/timedate1")
+            .member("PropertiesChanged")
+            .build()?;
+        let changes = MessageStream::for_match_rule(timezone, &system, None).await?;
+        let mut signals = futures_lite::stream::or(resumes, changes);
         while let Some(signal) = signals.next().await {
-            if signal?.body().deserialize::<bool>() == Ok(false) {
+            let signal = signal?;
+            if let Some(signal) = PropertiesChanged::from_message(signal.clone()) {
+                let args = signal.args()?;
+                if args.changed_properties.contains_key("Timezone")
+                    || args.invalidated_properties.contains(&"Timezone")
+                {
+                    messages.send(Message::TimeZoneChanged);
+                }
+            } else if signal.body().deserialize::<bool>() == Ok(false) {
                 messages.send(Message::Resumed);
             }
         }

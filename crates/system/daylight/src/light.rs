@@ -88,10 +88,10 @@ impl NightLight {
         };
         let elapsed = now.difference(paused_at).as_microseconds();
         let (paused_hour, hour) = (luft_daylight::hours(paused_at), luft_daylight::hours(now));
-        if elapsed > DAY_MICROSECONDS
+        if elapsed >= DAY_MICROSECONDS
             || (elapsed > 0
                 && paused_hour != hour
-                && luft_daylight::is_between(window.to, paused_hour, hour))
+                && (hour == window.to || luft_daylight::is_between(window.to, paused_hour, hour)))
         {
             self.paused_at = None;
         }

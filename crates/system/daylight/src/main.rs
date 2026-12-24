@@ -1,3 +1,4 @@
+mod clock;
 mod config;
 mod dark;
 mod display;
@@ -9,14 +10,14 @@ mod system;
 
 use std::collections::HashMap;
 use std::io::ErrorKind;
-use std::time::Duration;
 
-use rustix::event::{PollFd, PollFlags, Timespec, poll};
+use rustix::event::{PollFd, PollFlags, poll};
 use settings::Watcher;
 use wayland_client::backend::WaylandError;
 use zbus::Connection;
 use zgvariant::Variant;
 
+use clock::Clock;
 use config::Config;
 use dark::DarkStyle;
 use display::Warmth;
@@ -26,9 +27,8 @@ use service::{Service, Shown};
 
 type Error = Box<dyn std::error::Error + Send + Sync>;
 
-const MAX_WAIT: Duration = Duration::from_secs(3600);
-
 struct Daylight {
+    clock: Clock,
     settings: Watcher,
     config: Config,
     light: NightLight,
@@ -55,8 +55,9 @@ fn main() -> Result<(), Error> {
         sunset: -1.0,
     };
     let service = zbus::block_on(Service::serve(&session, shown, messages.clone()))?;
-    system::follow_resumes(system.clone(), messages.clone());
+    system::follow_clock(system.clone(), messages.clone());
     let mut daylight = Daylight {
+        clock: Clock::new()?,
         settings,
         config,
         light: NightLight::default(),
@@ -69,7 +70,7 @@ fn main() -> Result<(), Error> {
         inbox,
     };
     daylight.locate();
-    daylight.update(false);
+    daylight.update(false)?;
     loop {
         daylight.wait()?;
     }
@@ -82,12 +83,10 @@ impl Daylight {
             PollFd::from_borrowed_fd(wayland.connection_fd(), PollFlags::IN),
             PollFd::from_borrowed_fd(self.settings.fd(), PollFlags::IN),
             PollFd::from_borrowed_fd(self.inbox.fd(), PollFlags::IN),
+            PollFd::from_borrowed_fd(self.clock.fd(), PollFlags::IN),
         ];
-        let timeout = self
-            .next_wake()
-            .and_then(|delay| Timespec::try_from(delay.min(MAX_WAIT)).ok());
-        poll(&mut fds, timeout.as_ref())?;
-        let [wayland_woke, settings, inbox] = fds.map(|fd| !fd.revents().is_empty());
+        poll(&mut fds, None)?;
+        let [wayland_woke, settings, inbox, clock] = fds.map(|fd| !fd.revents().is_empty());
         if wayland_woke {
             match wayland.read() {
                 Err(WaylandError::Io(error)) if error.kind() == ErrorKind::WouldBlock => {}
@@ -100,9 +99,12 @@ impl Daylight {
             drop(wayland);
         }
         let mut smooth = true;
-        if settings {
-            self.settings.drain();
-            self.reread_settings();
+        if clock {
+            self.clock.elapsed()?;
+        }
+        let changed = settings && self.reread_settings();
+        if !clock && !inbox && !changed {
+            return Ok(());
         }
         if inbox {
             for message in self.inbox.drain() {
@@ -112,28 +114,20 @@ impl Daylight {
                         smooth = false;
                         self.locate();
                     }
+                    Message::TimeZoneChanged => self.dark.restart(),
                     Message::Pause(paused) => self.light.pause(paused),
                 }
             }
         }
-        self.update(smooth);
-        Ok(())
+        self.update(smooth)
     }
 
-    fn next_wake(&self) -> Option<Duration> {
-        let now = luft_daylight::now();
-        let light = self.light.next_wake(&self.config, &now);
-        let dark = self
-            .dark
-            .next_wake(&self.config, &now, self.light.daylight.as_ref());
-        match (light, dark) {
-            (Some(a), Some(b)) => Some(a.min(b)),
-            (a, b) => a.or(b),
-        }
-    }
-
-    fn reread_settings(&mut self) {
+    fn reread_settings(&mut self) -> bool {
+        self.settings.drain();
         let next = Config::read(&self.settings.snapshot());
+        if next == self.config {
+            return false;
+        }
         if next.dark_changed(&self.config) {
             self.dark.restart();
         }
@@ -145,6 +139,7 @@ impl Daylight {
         if asked_again {
             self.locate();
         }
+        true
     }
 
     fn locate(&self) {
@@ -167,13 +162,15 @@ impl Daylight {
         }
     }
 
-    fn update(&mut self, smooth: bool) {
+    fn update(&mut self, smooth: bool) -> Result<(), Error> {
         let now = luft_daylight::now();
         let temperature = self.light.update(&self.config, &now);
-        if let Some(scheme) = self
+        let (scheme, dark) = self
             .dark
-            .wanted(&self.config, &now, self.light.daylight.as_ref())
-        {
+            .update(&self.config, &now, self.light.daylight.as_ref());
+        let light = self.light.next_wake(&self.config, &now);
+        self.clock.arm(&now, light.into_iter().chain(dark))?;
+        if let Some(scheme) = scheme {
             self.write(config::COLOR_SCHEME, Variant::from(scheme));
         }
         self.warmth.set(temperature, smooth);
@@ -187,5 +184,6 @@ impl Daylight {
         if let Err(error) = zbus::block_on(self.service.show(shown)) {
             eprintln!("daylight: the night light state wasn't announced: {error}");
         }
+        Ok(())
     }
 }

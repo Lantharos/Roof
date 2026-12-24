@@ -8,6 +8,7 @@ use rustix::pipe::{PipeFlags, pipe_with};
 pub(crate) enum Message {
     Located(Coordinates),
     Resumed,
+    TimeZoneChanged,
     Pause(bool),
 }
 
