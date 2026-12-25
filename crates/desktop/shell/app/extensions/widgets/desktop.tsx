@@ -30,7 +30,7 @@ function Widget({ current }: { current: () => Control }) {
   const entries = (): MenuEntry[] => [
     { label: t("home-appearance"), run: () => openSettings("appearance") },
     ...(canEdit ? [{ label: t("widget-options"), run: configure }] : []),
-    { label: t("widgets-add"), run: () => openWidgets(output) },
+    { label: t("widgets-add-menu"), run: () => openWidgets(output) },
     { label: t("widgets-size"), children: () => current().sizes!.map(size => ({
       label: sizeName(size), checked: size === current().size, run: () => act(control, "resize", size),
     })) },

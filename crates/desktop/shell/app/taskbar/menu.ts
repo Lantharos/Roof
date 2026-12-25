@@ -26,7 +26,7 @@ export function taskbarMenu(output: number): MenuEntry[] {
   const monitor = systemMonitor();
   return [
     { label: t("taskbar-show-desktop"), run: toggleDesktop },
-    ...(unrestricted() && available() ? [{ label: t("widgets-add"), run: () => openWidgets(output) }] : []),
+    ...(unrestricted() && available() ? [{ label: t("widgets-add-menu"), run: () => openWidgets(output) }] : []),
     ...(monitor && allowed(monitor) ? [{ label: t("taskbar-system-monitor"), run: () => launch(monitor) }] : []),
     ...(unrestricted() ? [{ label: t("taskbar-settings"), run: () => openSettings("appearance/taskbar") }] : []),
   ];

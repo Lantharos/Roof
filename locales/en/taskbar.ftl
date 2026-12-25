@@ -1,7 +1,7 @@
 ## Window menu
 
 # Minimizes the window
-title-bar-menu-hide = Hide
+title-bar-menu-hide = Minimize
 title-bar-menu-move = Move
 title-bar-menu-resize = Resize
 # Returns a maximized window to its previous size
@@ -96,6 +96,7 @@ privacy-typing-settings = Settings
 
 widgets-title = Widgets
 widgets-add = Add widget
+widgets-add-menu = Add widget…
 widgets-remove = Remove widget
 widgets-glass = Glass background
 widgets-size = Size
