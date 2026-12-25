@@ -185,7 +185,7 @@ export function Emoji(): Panel {
           {() => "✋" + SKIN_TONES[tone()]}
         </view>
       </view>
-      <view class="shrink-0 h-[50px] items-center" onScroll={(delta) => start(Math.max(0, Math.min(tabs().length - TABS, firstTab() + Math.sign(delta))))}>
+      <view class="shrink-0 h-[50px] items-center" onScroll={(delta, sideways) => start(Math.max(0, Math.min(tabs().length - TABS, firstTab() + Math.sign(delta || sideways))))}>
         {() => toneOpen() ? tones.map((_, index) => <view style={() => ({ ...(index === focusedTone() ? chosen : cell), width: 60, height: CELL })} onHover={(over) => { if (over) highlightTone(index); }} onClick={() => setTone(index)}>
             <view class="font-emoji text-xl text-ink">{"✋" + SKIN_TONES[index]}</view>
           </view>) :

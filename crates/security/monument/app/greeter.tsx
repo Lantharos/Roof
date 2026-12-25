@@ -186,7 +186,7 @@ const interfaceStyle = (): Style => ({
 
 function Login() {
   return (
-    <view class="w-full h-full" onClick={wakeUp} onDrag={drag} onScroll={(delta) => (delta > 0 ? wakeUp() : sleep())}>
+    <view class="w-full h-full" onClick={wakeUp} onDrag={drag} onScroll={(delta) => delta && (delta > 0 ? wakeUp() : sleep())}>
       {() =>
         ready() && (
           <Monument
