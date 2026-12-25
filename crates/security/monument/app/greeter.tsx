@@ -13,9 +13,10 @@ import { Controls } from "./controls/controls.tsx";
 import { desktop } from "./feeds.ts";
 import { followScreenReader, powerEntries, preferredSession, sessionControl } from "./greeter/choices.tsx";
 import { greeter, remembered, typed as lookedUp, wake, type Person, type Session } from "./greeter/feeds.ts";
-import { Migration, migration } from "./greeter/migration.tsx";
 import { People } from "./greeter/people.tsx";
 import { signing } from "./greeter/signing.ts";
+import { Steps, steps } from "./greeter/steps.tsx";
+import { upgrade } from "./greeter/upgrade.ts";
 import { MethodEntry } from "./prompt/entry.tsx";
 import { signInPanel, SignInKeyboard } from "./prompt/panel.tsx";
 import { Prompt, type Entry, type Talk } from "./prompt/prompt.tsx";
@@ -85,8 +86,8 @@ const { progress, awake, wake: wakeUp, sleep: rest, drag } = createWake({
     if (!talk.done()) sign.stop();
   },
 });
-const upgrade = migration(talk);
-const sign = signing(talk, person, () => awake() && !asksName() && !upgrade.screen() && !talk.done());
+const way = steps(talk, upgrade);
+const sign = signing(talk, person, () => awake() && !asksName() && !way.step() && !talk.done());
 
 const prompt: Talk = {
   busy: () => held() !== null || (!asksName() && talk.busy()),
@@ -132,9 +133,9 @@ const choose = (picked: Person | null) => {
 
 const sleep = () => {
   if (talk.done()) return;
-  if (upgrade.screen()) {
+  if (way.step()) {
     if (talk.busy()) return;
-    upgrade.clear();
+    way.clear();
   }
   if (typed() !== null && chosen() === null) {
     setTyped(null);
@@ -175,12 +176,9 @@ talk.heard(({ kind }) => {
   if (kind === "failed") setLeaving(false);
 });
 
-shade(() => {
-  upgrade.unattend();
-  if (!upgrade.keyed()) sleep();
-});
-idle(KEY_KEPT_MS, { idled: () => upgrade.keyed() && sleep() });
-const panel = signInPanel(() => awake() && !talk.done() && (upgrade.screen() ? upgrade.typing() && !talk.busy() : asksName() || (sign.way() !== "fingerprint" && !talk.waiting())));
+shade(() => !way.keyed() && sleep());
+idle(KEY_KEPT_MS, { idled: () => way.keyed() && sleep() });
+const panel = signInPanel(() => awake() && !talk.done() && (way.step() ? way.typing() && !talk.busy() : asksName() || (sign.way() !== "fingerprint" && !talk.waiting())));
 onKey((key) => {
   if (key.key === "XF86PowerOff") setPowerAsked(powerAsked() + 1);
 });
@@ -265,8 +263,8 @@ render(() => (
         class="starting:opacity-0 starting:scale-[1.03] delay-[196ms] ease-smooth"
         style={panel.space}
       >
-        {() => upgrade.screen() ? (
-          <Migration upgrade={upgrade} talk={talk} panel={panel} back={sleep} />
+        {() => way.step() ? (
+          <Steps steps={way} talk={talk} panel={panel} back={sleep} />
         ) : (
           <Login />
         )}

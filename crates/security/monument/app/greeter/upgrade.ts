@@ -1,0 +1,86 @@
+import { createEffect, createSignal, idle, post, untrack, type Accessor } from "@lantharos/adler";
+
+import type { Conversation } from "../../../../../app/sign-in/conversation.ts";
+import { powerRefused } from "../feeds.ts";
+import { blackout } from "../shade.tsx";
+import type { Action, Step } from "./steps.tsx";
+
+const SPACE = "luft-migration:space:";
+const RESTART = "luft-migration:restart";
+const UNATTENDED_MS = 120_000;
+
+/** The steps to the upgrade, which someone puts off only where it can't go on. */
+export function upgrade(talk: Conversation, asked: Accessor<string | null>): () => Step | null {
+  const [unattended, setUnattended] = createSignal(false);
+  const [refused, setRefused] = createSignal(false);
+  const [postponed, setPostponed] = createSignal(false);
+  const on: Action = { label: "step-continue", run: () => talk.submit("continue") };
+  const retry: Action = { label: "migration-retry", run: () => talk.submit("retry") };
+  const later: Action = {
+    label: "migration-later",
+    run() {
+      setPostponed(true);
+      talk.submit("later");
+    },
+  };
+  const restart: Action = {
+    label: "greeter-restart",
+    run() {
+      setRefused(false);
+      blackout(() => post("power", "restart"));
+    },
+  };
+  idle(UNATTENDED_MS, { idled: () => setUnattended(asked() !== null) });
+  createEffect(() => {
+    const question = asked();
+    untrack(() => {
+      if (question === null) {
+        setUnattended(false);
+        setPostponed(false);
+      }
+      if (question === RESTART) restart.run();
+    });
+  });
+  createEffect(() => powerRefused() && untrack(() => setRefused(asked() === RESTART)));
+
+  return () => {
+    const question = asked();
+    if (question === null || postponed()) return null;
+    const postpone = unattended() ? undefined : later;
+    const busy = "migration-preparing";
+    if (question.startsWith(SPACE)) {
+      return { title: "migration-space-title", detail: "migration-space-detail", amount: Number(question.slice(SPACE.length)), main: postpone };
+    }
+    switch (question) {
+      case "luft-migration:waiting":
+        return { title: "migration-waiting-title", detail: "migration-waiting-detail", main: postpone };
+      case "luft-migration:admin":
+        return { title: "migration-admin-title", detail: "migration-admin-detail", main: postpone };
+      case "luft-migration:encrypt":
+        return { title: "migration-encrypt-title", detail: "migration-encrypt-detail", main: on, busy };
+      case "Your personal recovery key: ":
+        return { title: "recovery-enter-title", detail: "migration-personal-key-detail", other: postpone, busy };
+      case "luft-migration:prepare":
+        return { title: "migration-protect-title", detail: "migration-protect-detail", main: on };
+      case "Disk recovery key: ":
+        return { title: "migration-key-title", detail: "migration-key-detail", other: postpone, busy };
+      case "Check the disk recovery key: ":
+      case "Check personal recovery key: ":
+        return { title: "recovery-wrong-title", detail: "recovery-wrong-detail", other: postpone, busy };
+      case "luft-migration:power":
+        return { title: "migration-power-title", detail: "migration-power-detail", main: retry, other: postpone, busy };
+      case "luft-migration:offline":
+        return { title: "migration-offline-title", detail: "migration-offline-detail", main: retry, other: postpone, busy };
+      case "luft-migration:update":
+        return { title: "migration-update-title", detail: "migration-update-detail", main: restart, other: postpone };
+      case "luft-migration:failed":
+        return { title: "migration-failed-title", detail: "migration-failed-detail", main: retry, other: postpone, busy };
+      case RESTART:
+        return refused()
+          ? { title: "migration-finish-title", detail: "migration-restart-detail", main: restart }
+          : { title: "migration-restart-title", detail: "migration-restart-detail", busy: "migration-restarting", waiting: true };
+      default:
+        return null;
+    }
+  };
+}

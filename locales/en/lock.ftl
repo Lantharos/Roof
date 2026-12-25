@@ -28,22 +28,33 @@ greeter-user-name = Account name
 # Reason given to the system for keeping the power button, shown by tools that list what holds it
 greeter-power-button-reason = The login screen asks what the power button should do
 
-migration-personal-title = Save your recovery key
-migration-personal-detail = Write down these words in order. Keep them private.
-migration-confirm-title = Check your copy
-migration-confirm-detail = Enter the 12 words you just saved.
+## Saving and checking a recovery key while signing in
+
+recovery-save-title = Save your recovery key
+recovery-save-detail = Write down these words in order. Keep them private.
+recovery-copy-title = Check your copy
+recovery-copy-detail = Enter the 12 words you just saved.
+recovery-enter-title = Enter your personal recovery key
+recovery-startup-detail = Confirm your key to enable trusted startup for everyone.
+recovery-wrong-title = That key didn’t match
+recovery-wrong-detail = Check the words and their order, then try again.
+recovery-checking = Checking your recovery key…
+# Goes back to the recovery key while the copy of it is checked
+recovery-words = Show the words again
+step-continue = Continue
+step-back = Back to sign-in
+
+## Upgrading to encrypted homes
+
 migration-waiting-title = Your key is ready
 migration-waiting-detail = Everyone needs to sign in and save their own key before the upgrade.
 migration-encrypt-title = Encrypt this computer
 migration-encrypt-detail = The upgrade can take several hours and can’t be undone. After the restart, everyone needs their new recovery key.
-trusted-startup-confirm-detail = Confirm your key to enable trusted startup for everyone.
-migration-personal-key-title = Enter your personal recovery key
+migration-personal-key-detail = Use the 12 words you saved earlier.
 migration-protect-title = Protect your files
 migration-protect-detail = The upgrade can take several hours and can’t be undone. After the restart, you need the original disk key and everyone’s new key.
 migration-key-title = Enter the original disk recovery key
 migration-key-detail = Use the 12 words you saved when you encrypted this computer. If you don’t have them, upgrade later and look in Settings, under Privacy and security.
-migration-wrong-key-title = That key didn’t match
-migration-wrong-key-detail = Check the words and their order, then try again.
 migration-power-title = Connect your charger
 migration-power-detail = Keep this computer plugged in until the upgrade finishes.
 migration-admin-title = An administrator needs to sign in
@@ -61,11 +72,7 @@ migration-restart-title = Restarting for the upgrade
 migration-restart-detail = Have your recovery key ready.
 # Shown when the computer refused to restart by itself for the upgrade
 migration-finish-title = Restart to finish
-migration-continue = Continue
 migration-retry = Try again
 migration-later = Upgrade later
-# Goes back to the recovery key while the copy of it is checked
-migration-words = Show the words again
-migration-back = Back to sign-in
 migration-preparing = Preparing the upgrade…
 migration-restarting = Restarting…

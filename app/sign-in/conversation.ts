@@ -1,7 +1,7 @@
 import { createEffect, createSignal, feed, post, untrack } from "@lantharos/adler";
 
 import { t } from "../i18n/index.ts";
-import { fieldFor, fieldHint, isKnownMessage, isRecoveryQuestion, isUpgradeQuestion, isWrongAnswer, messageText, needsStartupRecovery, questionField, waitingIcon } from "./words.ts";
+import { fieldFor, fieldHint, isKnownMessage, isRecoveryQuestion, isStep, isWrongAnswer, messageText, needsStartupRecovery, questionField, waitingIcon } from "./words.ts";
 
 const PATIENT = 10_000;
 
@@ -87,7 +87,7 @@ export function conversation(topic: string, confirmed: () => void, starting: () 
         explained = null;
         setWaiting(null);
         setRecovery(isRecoveryQuestion(said.text));
-        if (!isUpgradeQuestion(said.text)) {
+        if (!isStep(said.text)) {
           setField(questionField(said.text));
           setSecret(said.secret);
         }
