@@ -101,7 +101,8 @@ export function effects(context: ApiContext): ScreenEffects {
   const notices = notifications(context);
   const turnBackOn = () => void writeKey(offKey, false);
   let lines: AppLines = 'none';
-  const keys = (readKeys([shortcutKey])[shortcutKey] ?? ['<Control><Alt>Escape']) as string[];
+  const readShortcut = () => (readKeys([shortcutKey])[shortcutKey] ?? ['<Control><Alt>Escape']) as string[];
+  let keys = readShortcut();
   const listeners = new Set<() => void>();
   const writeLines = () => void writeKey(linesKey, off ? 'none' : lines);
   function tellOff() {
@@ -113,8 +114,15 @@ export function effects(context: ApiContext): ScreenEffects {
     tellOff();
     void stayOff();
   }
-  register(context, 'shortcut', () => ({ keys }), () => void writeKey(offKey, true));
+  const holdShortcut = () => register(context, 'shortcut', () => ({ keys }), () => void writeKey(offKey, true));
+  let shortcut = holdShortcut();
   scope.disposable(watchDconf(() => {
+    const bound = readShortcut();
+    if (bound.join() !== keys.join()) {
+      keys = bound;
+      shortcut.dispose();
+      shortcut = holdShortcut();
+    }
     const value = readOff();
     const enabled = motionEnabled();
     if (value === off && enabled === motion) return;
@@ -147,6 +155,7 @@ export function effects(context: ApiContext): ScreenEffects {
     function stop(reason: ScreenEffectProblem, detail: string) {
       if (problem) return;
       problem = reason;
+      unstack();
       updates.pause();
       current?.dispose();
       pending?.dispose();
@@ -154,6 +163,12 @@ export function effects(context: ApiContext): ScreenEffects {
       const [title, body] = sync<[string, string]>('effectOff', [options.label, context.name, reason === 'slow']);
       notices.send({ title, body });
       options.onProblem?.(reason, detail);
+    }
+    function unstack() {
+      const at = filters.indexOf(updates.repaintOnce);
+      if (at < 0) return;
+      filters.splice(at, 1);
+      filters.at(-1)?.();
     }
     function compile(source: ShaderSource, passes?: readonly FilterPass[]) {
       if (passes && (!passes.length || passes.length > 9)) throw new Error('Invalid number of filter passes');
@@ -285,10 +300,7 @@ export function effects(context: ApiContext): ScreenEffects {
       ...scope.disposable(() => {
         listeners.delete(updates.repaintOnce);
         view.dispose();
-        if ('passes' in options) {
-          filters.splice(filters.indexOf(updates.repaintOnce), 1);
-          filters.at(-1)?.();
-        }
+        unstack();
         updates.dispose();
         current?.dispose();
         pending?.dispose();
@@ -315,7 +327,7 @@ export function effects(context: ApiContext): ScreenEffects {
 
   return {
     get off() { return off; },
-    shortcut: keys[0] ? label(keys[0]) : null,
+    get shortcut() { return keys[0] ? label(keys[0]) : null; },
     onOffChanged(callback) {
       const change = scope.guard(callback);
       listeners.add(change);
