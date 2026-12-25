@@ -21,6 +21,7 @@ auth-prompt-startup-unavailable = Trusted startup is unavailable. Check Secure B
 auth-prompt-startup-recovery = Luft couldn’t verify startup. Enter your recovery key.
 auth-prompt-wrong-password = That isn’t your password
 auth-prompt-failed = Something went wrong. Try again.
+auth-prompt-home-failed = Your files couldn’t be opened: { $reason }
 auth-prompt-plug-in-key = Plug in your security key
 auth-prompt-touch-key = Touch your security key
 auth-prompt-insert-card = Insert your smart card
