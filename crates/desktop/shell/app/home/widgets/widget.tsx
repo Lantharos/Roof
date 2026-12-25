@@ -4,20 +4,17 @@ import { act } from "../../extensions/state.ts";
 import { Calendar } from "./calendar.tsx";
 import { Clock, Moon } from "./clocks.tsx";
 import { Data } from "./data.tsx";
-import { papers, widgetsActive, type Widget } from "./model.ts";
+import { papers, type Widget } from "./model.ts";
 
 function Photo({ current }: Widget) {
   const { control, options, builtin, kind } = current();
   const [index, set] = createSignal(0);
   if (builtin === "stack" && kind === "widget") {
     const minutes = Math.max(1, Number(options?.interval) || 5);
-    createEffect(() => {
-      if (!widgetsActive()) return;
-      onCleanup(every(minutes * 60_000, () => {
-        act(control, "sample");
-        set(i => i + 1);
-      }));
-    });
+    onCleanup(every(minutes * 60_000, () => {
+      act(control, "sample");
+      set(i => i + 1);
+    }));
   }
   const pictures = () => (current().data as string[] | undefined) ?? [];
   const src = createMemo(() => {

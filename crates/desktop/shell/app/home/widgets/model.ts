@@ -1,8 +1,7 @@
-import { after, createEffect, createSignal, displaysOn, every, onCleanup } from "@lantharos/adler";
+import { after, createEffect, createSignal, every, onCleanup } from "@lantharos/adler";
 import { formats, t } from "../../../../../../app/i18n/index.ts";
-import { watchWallpaper } from "../../extensions/coverage.ts";
 import type { Control } from "../../extensions/state.ts";
-import { desktop, locked } from "../../feeds.ts";
+import { desktop } from "../../feeds.ts";
 
 export type Widget = { current: () => Control };
 const labels: Record<string, string> = {
@@ -16,15 +15,9 @@ export const time = (value: Date, timeZone?: string) => value.toLocaleTimeString
   hour: "numeric", minute: "2-digit", hour12: desktop()?.twelveHour, timeZone,
 });
 export const date = (value: Date) => value.toLocaleDateString(formats(), { weekday: "short", day: "numeric", month: "short" });
-let wallpaperSeen: (() => boolean) | undefined;
-export function widgetsActive() {
-  wallpaperSeen ??= watchWallpaper();
-  return wallpaperSeen() && !locked() && displaysOn();
-}
 export function clock(seconds: () => boolean = () => false, fallbackPeriod = 60_000) {
   const [now, set] = createSignal(new Date());
   createEffect(() => {
-    if (!widgetsActive()) return;
     const period = seconds() ? 1000 : fallbackPeriod;
     let stop = () => {};
     const start = after(period - (Date.now() % period), () => {
