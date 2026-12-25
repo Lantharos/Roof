@@ -46,6 +46,7 @@ wayland-protocols.workspace = true
 wayland-protocols-wlr = { version = "0.3", features = ["client"] }
 wayland-protocols-misc = { version = "0.3", features = ["client"] }
 zbus.workspace = true
+zgvariant.workspace = true
 
 [dev-dependencies]
 luft-dbus-macros = { git = "https://github.com/Lantharos/Luft" }

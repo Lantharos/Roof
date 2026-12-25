@@ -7,7 +7,8 @@ use serde_json::Value;
 
 use crate::feeds::Players;
 use crate::osd::brightness::{self, Brightness, Light, Shown, Step};
-use crate::osd::desktop::{accessibility, devices, launch::Launcher};
+use crate::osd::desktop::accessibility::{self, Adjust};
+use crate::osd::desktop::launch::Launcher;
 use crate::osd::idle;
 use crate::osd::keys::Shared;
 use crate::osd::notice::{Notice, Osd};
@@ -93,17 +94,17 @@ impl Actions {
             "screen-brightness-up-monitor" => return self.brightness(Step::Up, output),
             "screen-brightness-down-monitor" => return self.brightness(Step::Down, output),
             "screen-brightness-cycle-monitor" => return self.brightness(Step::Cycle, output),
-            "touchpad-toggle" => return devices::touchpad(&self.osd, None),
-            "touchpad-on" => return devices::touchpad(&self.osd, Some(true)),
-            "touchpad-off" => return devices::touchpad(&self.osd, Some(false)),
-            "magnifier" => return accessibility::toggle(accessibility::MAGNIFIER),
-            "screenreader" => return accessibility::toggle(accessibility::SCREEN_READER),
-            "on-screen-keyboard" => return accessibility::toggle(accessibility::SCREEN_KEYBOARD),
-            "increase-text-size" => return accessibility::text_size(true),
-            "decrease-text-size" => return accessibility::text_size(false),
-            "toggle-contrast" => return accessibility::toggle(accessibility::HIGH_CONTRAST),
-            "magnifier-zoom-in" => return accessibility::zoom(true),
-            "magnifier-zoom-out" => return accessibility::zoom(false),
+            "touchpad-toggle" => Job::Touchpad(None),
+            "touchpad-on" => Job::Touchpad(Some(true)),
+            "touchpad-off" => Job::Touchpad(Some(false)),
+            "magnifier" => Job::Adjust(Adjust::Toggle(accessibility::MAGNIFIER)),
+            "screenreader" => Job::Adjust(Adjust::Toggle(accessibility::SCREEN_READER)),
+            "on-screen-keyboard" => Job::Adjust(Adjust::Toggle(accessibility::SCREEN_KEYBOARD)),
+            "increase-text-size" => Job::Adjust(Adjust::TextSize { larger: true }),
+            "decrease-text-size" => Job::Adjust(Adjust::TextSize { larger: false }),
+            "toggle-contrast" => Job::Adjust(Adjust::Toggle(accessibility::HIGH_CONTRAST)),
+            "magnifier-zoom-in" => Job::Adjust(Adjust::Zoom { closer: true }),
+            "magnifier-zoom-out" => Job::Adjust(Adjust::Zoom { closer: false }),
             "logout" => Job::End(Ending::Logout),
             "reboot" => Job::End(Ending::Restart),
             "shutdown" => Job::End(Ending::PowerOff),

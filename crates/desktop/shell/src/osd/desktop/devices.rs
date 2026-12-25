@@ -1,11 +1,12 @@
 use settings::Snapshot;
+use zbus::Connection;
 
-use super::dconf;
 use crate::osd::notice::{Notice, Osd};
+use crate::osd::system::store;
 
 const SEND_EVENTS: &str = "/org/gnome/desktop/peripherals/touchpad/send-events";
 
-pub(crate) fn touchpad(osd: &Osd, enabled: Option<bool>) {
+pub(crate) async fn touchpad(session: &Connection, osd: &Osd, enabled: Option<bool>) {
     let enabled = enabled.unwrap_or_else(|| {
         Snapshot::current()
             .text(SEND_EVENTS)
@@ -16,6 +17,6 @@ pub(crate) fn touchpad(osd: &Osd, enabled: Option<bool>) {
     } else {
         "touchpad-disabled"
     }));
-    let value = if enabled { "'enabled'" } else { "'disabled'" };
-    dconf::write(SEND_EVENTS, value);
+    let value = if enabled { "enabled" } else { "disabled" };
+    store(session, SEND_EVENTS, Some(value.into())).await;
 }

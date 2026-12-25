@@ -2,8 +2,7 @@ use settings::Snapshot;
 use std::collections::HashMap;
 use zbus::{Connection, OwnedObjectPath, OwnedVariant};
 
-use super::uncached;
-use crate::osd::desktop::dconf;
+use super::{store, uncached};
 use crate::osd::notice::{Notice, Osd};
 
 const SENSORS: &str = "net.hadess.SensorProxy";
@@ -21,7 +20,7 @@ const FILESYSTEM: &str = "org.freedesktop.UDisks2.Filesystem";
 
 type Interfaces = HashMap<String, HashMap<String, OwnedVariant>>;
 
-pub(super) async fn rotation_lock(system: &Connection, osd: &Osd) {
+pub(super) async fn rotation_lock(session: &Connection, system: &Connection, osd: &Osd) {
     let present = match uncached(system, SENSORS, SENSORS_PATH, SENSORS).await {
         Ok(sensors) => sensors
             .get_property::<bool>("HasAccelerometer")
@@ -33,7 +32,7 @@ pub(super) async fn rotation_lock(system: &Connection, osd: &Osd) {
         return;
     }
     let locked = !Snapshot::current().flag(ORIENTATION_LOCK, false);
-    dconf::write(ORIENTATION_LOCK, &locked.to_string());
+    store(session, ORIENTATION_LOCK, Some(locked.into())).await;
     osd.show(Notice::icon(if locked {
         "rotation-locked"
     } else {

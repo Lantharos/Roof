@@ -12,9 +12,12 @@ use async_channel::Sender;
 use status::{bus, screensaver};
 use zbus::proxy::{Builder, CacheProperties};
 use zbus::{Connection, Proxy};
+use zgvariant::Variant;
 
 use crate::feeds::Players;
 use crate::lanes;
+use crate::osd::desktop::accessibility::Adjust;
+use crate::osd::desktop::devices::touchpad;
 use crate::osd::desktop::launch::Launcher;
 use crate::osd::notice::{Notice, Osd};
 pub(crate) use ending::Ending;
@@ -31,6 +34,8 @@ pub(crate) enum Job {
     Dimmed(bool),
     RotationLock,
     NumLock(bool),
+    Adjust(Adjust),
+    Touchpad(Option<bool>),
     Battery,
     Radios(Radio),
     Eject,
@@ -115,17 +120,13 @@ impl lanes::Worker for Worker {
                 }
             }
             Job::Dimmed(dimmed) => self.keyboard.dim(&self.session, dimmed).await,
-            Job::RotationLock => devices::rotation_lock(&self.system, &self.osd).await,
+            Job::RotationLock => {
+                devices::rotation_lock(&self.session, &self.system, &self.osd).await
+            }
             Job::NumLock(on) => {
                 let key = "/org/gnome/desktop/peripherals/keyboard/numlock-state";
-                if settings::Snapshot::current().flag(key, !on) != on
-                    && let Err(error) = settings::change(
-                        &self.session,
-                        &settings::Changes::from([(key.into(), Some(on.into()))]),
-                    )
-                    .await
-                {
-                    eprintln!("shell: couldn't remember Num Lock: {error}");
+                if settings::Snapshot::current().flag(key, !on) != on {
+                    store(&self.session, key, Some(on.into())).await;
                 }
                 if let Err(error) = self
                     .system
@@ -141,6 +142,11 @@ impl lanes::Worker for Worker {
                     eprintln!("shell: couldn't share Num Lock with the login screen: {error}");
                 }
             }
+            Job::Adjust(adjust) => {
+                let (key, value) = adjust.change();
+                store(&self.session, key, value).await;
+            }
+            Job::Touchpad(enabled) => touchpad(&self.session, &self.osd, enabled).await,
             Job::Battery => devices::battery(&self.system, &self.osd).await,
             Job::Radios(radio) => self.radios.toggle(&self.session, &self.osd, radio).await,
             Job::Eject => devices::eject(&self.osd).await,
@@ -162,6 +168,13 @@ impl lanes::Worker for Worker {
             }
             Job::End(ending) => ending::ask(&self.session, ending).await,
         }
+    }
+}
+
+pub(crate) async fn store(session: &Connection, key: &str, value: Option<Variant<'static>>) {
+    let changes = settings::Changes::from([(key.to_owned(), value)]);
+    if let Err(error) = settings::change(session, &changes).await {
+        eprintln!("shell: the setting didn't change: {error}");
     }
 }
 

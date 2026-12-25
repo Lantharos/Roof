@@ -3643,6 +3643,7 @@ dependencies = [
  "wayland-protocols-misc",
  "wayland-protocols-wlr",
  "zbus 6.6.0",
+ "zgvariant",
 ]
 
 [[package]]
