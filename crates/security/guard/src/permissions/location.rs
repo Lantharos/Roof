@@ -1,20 +1,19 @@
 use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::pin::pin;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use futures_lite::StreamExt;
 use luft_identity::permissions;
 use serde_json::json;
 use settings::Snapshot;
-use zbus::fdo::{self, DBusProxy};
+use zbus::fdo;
 use zbus::message::Header;
 use zbus::{Connection, interface, proxy};
 
 use super::asking::Asking;
 use super::sharing::now;
+use crate::service::Owners;
 
 pub(crate) const PATH: &str = "/org/freedesktop/GeoClue2/Agent";
 const GEOCLUE: &str = "org.freedesktop.GeoClue2";
@@ -218,24 +217,13 @@ impl Agent {
 /// Tells Geoclue the guard is its agent, again whenever Geoclue restarts.
 pub(crate) async fn register(system: Connection) {
     let registered = async {
-        let mut owners = pin!(
-            DBusProxy::new(&system)
-                .await?
-                .receive_name_owner_changed_with_args(&[(0, GEOCLUE)])
-                .await?
-        );
+        let mut owners = Owners::follow(&system, GEOCLUE).await?;
         loop {
             if let Err(error) = ManagerProxy::new(&system).await?.add_agent(AGENT_ID).await {
                 eprintln!("guard: Geoclue doesn't take the guard as its agent: {error}");
             }
-            loop {
-                match owners.next().await {
-                    None => return zbus::Result::Ok(()),
-                    Some(change) if change.args().is_ok_and(|args| args.new_owner.is_some()) => {
-                        break;
-                    }
-                    Some(_) => {}
-                }
+            if owners.next().await.is_none() {
+                return zbus::Result::Ok(());
             }
         }
     };

@@ -11,8 +11,9 @@ mod network;
 mod polkit;
 mod shortcuts;
 mod showing;
+use futures_lite::{StreamExt, future};
 use zbus::Connection;
-use zbus::fdo::DBusProxy;
+use zbus::fdo::{DBusProxy, NameOwnerChangedStream};
 use zbus::message::Header;
 use zbus::names::BusName;
 
@@ -48,13 +49,16 @@ pub(crate) async fn serve(
     let keyring = keyring::serve(bus, prompt, shield.clone(), shared.on_screen.clone()).await?;
     if kiosk::kiosk() {
         bus.request_name(NAME).await?;
-        let system = polkit::register(showing.clone()).await?;
+        let system = polkit::serve(showing.clone()).await?;
+        let agent = polkit::follow(system.clone());
         let (visitor, following) = kiosk::start(bus.clone(), system.clone(), showing, shield)?;
         return Ok(Served {
             system: Some(system),
             visitor: Some(visitor),
             keyring,
-            following,
+            following: Box::pin(async move {
+                future::zip(following, agent).await;
+            }),
         });
     }
     let server = bus.object_server();
@@ -94,11 +98,11 @@ pub(crate) async fn serve(
     server.at(idle::PATH, idle::Idle).await?;
 
     bus.request_name(NAME).await?;
-    let system = match polkit::register(showing.clone()).await {
-        Ok(system) => Some(system),
+    let (system, agent) = match polkit::serve(showing.clone()).await {
+        Ok(system) => (Some(system.clone()), Some(polkit::follow(system))),
         Err(error) => {
             eprintln!("guard: polkit's agent isn't running: {error}");
-            zbus::Connection::system().await.ok()
+            (zbus::Connection::system().await.ok(), None)
         }
     };
     let mut following = permissions::serve(bus, system.as_ref(), showing.clone(), shared).await?;
@@ -109,7 +113,7 @@ pub(crate) async fn serve(
                 kiosk::start(bus.clone(), system.clone(), showing.clone(), shield)?;
             visitor = Some(session);
             following = Box::pin(async move {
-                futures_lite::future::zip(following, escape).await;
+                future::zip(following, escape).await;
             });
         }
         system
@@ -117,7 +121,12 @@ pub(crate) async fn serve(
             .at(network::PATH, network::Agent::new(showing, bus.clone()))
             .await?;
         following = Box::pin(async move {
-            futures_lite::future::zip(following, network::follow(system)).await;
+            future::zip(following, network::follow(system)).await;
+        });
+    }
+    if let Some(agent) = agent {
+        following = Box::pin(async move {
+            future::zip(following, agent).await;
         });
     }
     Ok(Served {
@@ -126,6 +135,29 @@ pub(crate) async fn serve(
         keyring,
         following,
     })
+}
+
+/// Follows who owns a name on the bus.
+pub(crate) struct Owners(NameOwnerChangedStream);
+
+impl Owners {
+    pub(crate) async fn follow(bus: &Connection, name: &str) -> zbus::Result<Self> {
+        DBusProxy::new(bus)
+            .await?
+            .receive_name_owner_changed_with_args(&[(0, name)])
+            .await
+            .map(Self)
+    }
+
+    /// Waits until a program takes the name, unless the bus goes first.
+    pub(crate) async fn next(&mut self) -> Option<()> {
+        loop {
+            let change = self.0.next().await?;
+            if change.args().is_ok_and(|args| args.new_owner.is_some()) {
+                return Some(());
+            }
+        }
+    }
 }
 
 pub(crate) async fn require_owner(
