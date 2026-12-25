@@ -1,4 +1,4 @@
-import { createSignal, For, symbol } from "@lantharos/adler";
+import { createMemo, createSignal, For, symbol, untrack } from "@lantharos/adler";
 
 import { palette } from "../../../../../../app/palette.ts";
 import { buttonMenu } from "../menu.ts";
@@ -29,7 +29,12 @@ export function split(all: Group[], slot: Slot) {
 
 export function MoreApps({ slot, items }: { slot: Slot; items: () => Group[] }) {
   const { button: size, buttonRadius } = slot.metrics;
-  const menu = buttonMenu(slot, () => items().map(group => ({
+  const members = createMemo(() => items().map(group => `${group.key}:${group.windows.map(window => window.id)}`).join());
+  const listed = createMemo(() => {
+    members();
+    return untrack(items);
+  });
+  const menu = buttonMenu(slot, () => listed().map(group => ({
     label: group.app.name || group.windows[0]!.title,
     icon: group.app.icon ? { src: group.app.icon, symbolic: false } : null,
     children: () => appEntries(group.app, false, group.windows),
@@ -39,7 +44,7 @@ export function MoreApps({ slot, items }: { slot: Slot; items: () => Group[] }) 
   return <view class="items-center justify-center hover:bg-hover active:bg-pressed"
     style={() => ({ width: size, height: size, radius: buttonRadius, background: focused() ? palette.focus : undefined })}
     onClick={open} onMenu={menu.show}>
-    <For each={() => items().flatMap(group => group.windows.map(window => window.id))} by={id => id}>
+    <For each={() => listed().flatMap(group => group.windows.map(window => window.id))} by={id => id}>
       {id => <view class="absolute inset-0" represents={[id()]} />}
     </For>
     <image class="size-5" src={symbol("view-more-horizontal")} tint={palette.ink} fit="contain" />
