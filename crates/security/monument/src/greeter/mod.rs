@@ -33,6 +33,7 @@ const GREETD_SOCKET: &str = "GREETD_SOCK";
 const GREETER: &str = "com.lantharos.Greeter1";
 const GREETER_PATH: &str = "/com/lantharos/Greeter1";
 const ASLEEP_AFTER_MS: u64 = 120_000;
+const ANSWERED_WITHIN: Duration = Duration::from_secs(25);
 
 /// The login screen: the lock screen's look and sign-in, for whoever picks
 /// their account, starting their session through greetd.
@@ -97,7 +98,7 @@ impl Greeter {
         thread::Builder::new()
             .name("monument-greeter".into())
             .spawn(move || {
-                let system = zbus::block_on(Connection::system()).unwrap_or_else(|error| {
+                let system = zbus::block_on(reach_system()).unwrap_or_else(|error| {
                     eprintln!("monument: the login screen can't reach the system: {error}");
                     std::process::exit(1)
                 });
@@ -156,6 +157,14 @@ impl Feed for Greeter {
         let _ = self.requests.try_send(request);
         false
     }
+}
+
+/// The system bus, where a service that never answers can't hold up the login screen.
+async fn reach_system() -> zbus::Result<Connection> {
+    zbus::connection::Builder::system()
+        .method_timeout(ANSWERED_WITHIN)
+        .build()
+        .await
 }
 
 async fn announce(system: &Connection, state: &State, outbox: &Outbox) {

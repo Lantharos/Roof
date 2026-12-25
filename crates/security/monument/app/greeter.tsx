@@ -25,6 +25,7 @@ import { Shade, shade } from "./shade.tsx";
 const PEOPLE_BOTTOM = 24 + 40 + 28;
 const LEAVE_MS = 300;
 const TICK_MS = 320;
+const REMEMBER_MS = 2000;
 const KEY_KEPT_MS = 900_000;
 
 followScheme(desktop);
@@ -36,6 +37,8 @@ const [typedPerson, setTypedPerson] = createSignal<Person | null>(null);
 const [session, setSession] = createSignal<Session | null>(null);
 const [leaving, setLeaving] = createSignal(false);
 const [powerAsked, setPowerAsked] = createSignal(0);
+const [held, setHeld] = createSignal<string | null>(null);
+const [switched, setSwitched] = createSignal(false);
 const ready = createMemo(() => !!desktop());
 const look = () => desktop()!.lockLook;
 
@@ -44,6 +47,13 @@ confirmStartup(() => ready() && !!greeter()?.sessions.length && !leaving());
 const user = () => chosen()?.user ?? typed();
 const asksName = () => chosen() === null && typed() === null;
 const person = () => chosen() ?? typedPerson();
+/** Whether who is on this computer isn't known yet. What is typed meanwhile is for the first one chosen. */
+const undecided = () => chosen() === undefined;
+let early = false;
+const ask = () => {
+  sign.begin(early);
+  early = false;
+};
 
 let gone = new Set<string>();
 const leave = (step: "faded" | "remembered" | "started") => {
@@ -58,6 +68,7 @@ const finish = () => {
   const { id, command, environment } = session()!;
   const language = greeter()!.language || person()?.language;
   gone = new Set();
+  after(REMEMBER_MS, () => leave("remembered"));
   if (sign.running() === "fingerprint") after(TICK_MS, () => talk.done() && fade());
   else fade();
   post("sign-in", { do: "start", command, environment: [...environment, ...(language ? [`LANG=${language}`] : [])] });
@@ -66,15 +77,19 @@ const finish = () => {
 const talk = conversation("sign-in", finish, () => ({ user: user() ?? undefined, way: sign.running() ?? "password" }));
 const { progress, awake, wake: wakeUp, sleep: rest, drag } = createWake({
   woken: () => {
-    if (!asksName() && !sign.running()) sign.begin();
+    if (user()) sign.resume();
   },
-  asleep: () => talk.done() || sign.stop(),
+  asleep: () => {
+    early = false;
+    setHeld(null);
+    if (!talk.done()) sign.stop();
+  },
 });
 const upgrade = migration(talk);
 const sign = signing(talk, person, () => awake() && !asksName() && !upgrade.screen() && !talk.done());
 
 const prompt: Talk = {
-  busy: () => !asksName() && talk.busy(),
+  busy: () => held() !== null || (!asksName() && talk.busy()),
   hint: () => (asksName() ? t("greeter-user-name") : talk.hint()),
   recovery: () => !asksName() && talk.recovery(),
   secret: () => !asksName() && talk.secret(),
@@ -82,9 +97,15 @@ const prompt: Talk = {
   quiet: () => talk.quiet(),
   failures: (failed) => talk.failures(failed),
   submit(text) {
-    if (!asksName()) return talk.submit(text);
+    if (undecided()) return setHeld(text || null);
+    if (!asksName()) {
+      if (!text) return sign.resume();
+      if (!sign.running()) sign.begin(true);
+      return talk.submit(text);
+    }
     const name = text.trim();
     if (!name) return;
+    early = false;
     setTyped(name);
     post("greeter", { do: "typed", user: name });
   },
@@ -92,14 +113,21 @@ const prompt: Talk = {
 
 const choose = (picked: Person | null) => {
   if (talk.busy() || picked === chosen()) return;
+  const waiting = held();
+  if (!undecided()) {
+    setSwitched(true);
+    early = false;
+  }
+  setHeld(null);
   setChosen(picked);
   setTyped(null);
   setTypedPerson(null);
   setSession(preferredSession(greeter()!, picked));
   post("greeter", { do: "show", uid: picked?.uid });
   if (!awake()) return;
-  if (picked) sign.begin();
-  else sign.stop();
+  if (!picked) return sign.stop();
+  ask();
+  if (waiting && sign.way() === "password") talk.submit(waiting);
 };
 
 const sleep = () => {
@@ -134,7 +162,7 @@ createEffect(() => {
   untrack(() => {
     setTypedPerson(found.person);
     setSession(preferredSession(greeter()!, found.person));
-    sign.begin();
+    if (!talk.busy()) ask();
   });
 });
 createEffect(() => wake() && untrack(() => post("greeter", { do: "show", uid: person()?.uid })));
@@ -157,6 +185,11 @@ onKey((key) => {
   if (key.key === "XF86PowerOff") setPowerAsked(powerAsked() + 1);
 });
 
+const subject = () => (asksName() ? "name" : `${switched() ? user() : ""} ${sign.way()}`);
+const typing = () => {
+  if (!person() && !asksName()) early = true;
+  return undecided() || asksName() || sign.typing();
+};
 const shownPerson = () => person() ?? (asksName() ? { name: "", icon: null } : { name: typed() ?? "", icon: null });
 
 function SignInEntry(entry: Entry) {
@@ -166,7 +199,7 @@ function SignInEntry(entry: Entry) {
     ) : (
       <MethodEntry
         entry={entry}
-        conversation={talk}
+        conversation={{ ...talk, busy: prompt.busy }}
         custom={() => prompt.recovery() && <RecoveryBox talk={prompt} entry={entry} />}
         ways={sign.usable}
         way={sign.way}
@@ -205,8 +238,8 @@ function Login() {
                 wake={wakeUp}
                 sleep={sleep}
                 entry={SignInEntry}
-                subject={() => `${user()} ${sign.way()}`}
-                typing={() => asksName() || sign.typing()}
+                subject={subject}
+                typing={typing}
               />
             }
           />
