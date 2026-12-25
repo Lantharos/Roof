@@ -1,10 +1,11 @@
 import { createMemo, open } from "@lantharos/adler";
 import { accent } from "../../../../../../app/accent.ts";
 import { formats, t } from "../../../../../../app/i18n/index.ts";
+import { MINUTE, wallClock } from "../../../../../../app/time.ts";
 import { desktop } from "../../feeds.ts";
 import { dateOf, dayNumber, localWeekStart } from "../../panels/calendar/days.ts";
 import { events, marks, type CalendarEvent } from "../../panels/calendar/events.ts";
-import { clock, date, time, type Widget } from "./model.ts";
+import { date, time, type Widget } from "./model.ts";
 
 type Include = (event: CalendarEvent) => boolean;
 
@@ -57,7 +58,7 @@ function Month({ now, wide, include }: { now: () => Date; wide: boolean; include
 }
 
 export function Calendar({ current }: Widget) {
-  const now = clock();
+  const now = wallClock(() => MINUTE);
   const { builtin, options, size } = current();
   const selected = new Set<string>(JSON.parse(options?.calendars ?? "[]"));
   const include = (event: CalendarEvent) => !selected.size || selected.has(event.calendarId);

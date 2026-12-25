@@ -17,7 +17,7 @@ use auth::{Authenticator, Conversation, Picked, Scans, Ways};
 use feeds::LocaleFeed;
 use feeds::battery::BatteryFeed;
 use feeds::outbox::{self, Inbox, Outbox};
-use feeds::{AccessibilityFeed, DesktopFeed};
+use feeds::{AccessibilityFeed, Clock, DesktopFeed};
 use futures_lite::{StreamExt, future};
 use serde_json::{Value, json};
 use zbus::Connection;
@@ -53,6 +53,7 @@ pub(crate) fn run() -> Result<(), adler::Error> {
             Box::new(crate::recovery::Recovery::default()),
             Box::new(::feeds::Startup::default()),
             Box::new(DesktopFeed::new()?),
+            Box::new(Clock::new()?),
             Box::new(::keyboard::Layouts::default()),
             Box::new(AccessibilityFeed::new()?),
             Box::new(Backdrop::tinting()?),

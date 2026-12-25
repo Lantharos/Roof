@@ -1,10 +1,7 @@
-import { after, createEffect, createMemo, createSignal, onCleanup, type Accessor } from "@lantharos/adler";
 import { formats } from "../../../../../app/i18n/index.ts";
 
 import type { Face } from "./faces.ts";
 
-const SECOND = 1000;
-const MINUTE = 60_000;
 const WIDEST_HOURS = [10, 22];
 
 export interface ClockFormat {
@@ -33,22 +30,3 @@ export const formatLongDate = (time: Date): string =>
 
 export const widestTimes = (format: ClockFormat, face: Face): string[] =>
   WIDEST_HOURS.map((hour) => formatTime(new Date(2000, 0, 1, hour, 58, 58), format, face.stacked));
-
-export function wallClock(seconds: Accessor<boolean>): Accessor<Date> {
-  const [now, setNow] = createSignal(new Date());
-  const period = createMemo(() => (seconds() ? SECOND : MINUTE));
-  createEffect(() => {
-    const step = period();
-    let cancel = () => {};
-    const tick = () => {
-      cancel = after(step - (Date.now() % step), () => {
-        setNow(new Date());
-        tick();
-      });
-    };
-    setNow(new Date());
-    tick();
-    onCleanup(() => cancel());
-  });
-  return now;
-}

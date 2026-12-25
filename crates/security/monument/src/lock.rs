@@ -3,7 +3,7 @@ use auth::{Authenticator, Conversation, Fingerprint};
 use feeds::LocaleFeed;
 use feeds::appearance::AppearanceFeed;
 use feeds::battery::BatteryFeed;
-use feeds::{AccessibilityFeed, Account, DesktopFeed};
+use feeds::{AccessibilityFeed, Account, Clock, DesktopFeed};
 use settings::Person;
 use std::sync::{
     Arc,
@@ -33,6 +33,7 @@ pub(crate) fn run() -> Result<(), adler::Error> {
         vec![
             Box::new(LocaleFeed::new(&L10N)?),
             Box::new(DesktopFeed::new()?),
+            Box::new(Clock::new()?),
             Box::new(::keyboard::Layouts::default()),
             Box::new(AppearanceFeed::start()?),
             Box::new(Account),

@@ -1,6 +1,7 @@
 import { createMemo, createSignal, measureText, screen, type Accessor, type Child, type Style } from "@lantharos/adler";
 
-import { formatLongDate, formatTime, wallClock, widestTimes, type ClockFormat } from "./clock.ts";
+import { MINUTE, SECOND, wallClock } from "../../../../../app/time.ts";
+import { formatLongDate, formatTime, widestTimes, type ClockFormat } from "./clock.ts";
 import { FACES, faceStyle } from "./faces.ts";
 import { arrange, AWAKE_SCALE, type Size } from "./layout.ts";
 import type { LockLook } from "./look.ts";
@@ -32,7 +33,7 @@ function measured(): [Accessor<Size>, (width: number, height: number) => void] {
 }
 
 export function Monument(props: MonumentProps) {
-  const now = wallClock(() => props.format().seconds);
+  const now = wallClock(() => (props.format().seconds ? SECOND : MINUTE));
   const face = createMemo(() => FACES[props.look().clock]);
   const time = () => formatTime(now(), props.format(), face().stacked);
   const date = () => formatLongDate(now());
