@@ -43,13 +43,30 @@ const screens = {
 
 type Screen = keyof typeof screens;
 
+/** Where the upgrade can't go on, so signing in without it is allowed. */
+const STUCK = new Set<Screen>([
+  "luft-migration:waiting",
+  "luft-migration:admin",
+  "Your personal recovery key: ",
+  "Disk recovery key: ",
+  "Check the disk recovery key: ",
+  "luft-migration:power",
+  "luft-migration:offline",
+  SPACE,
+  "luft-migration:update",
+  "luft-migration:failed",
+]);
+
 export function migration(talk: Conversation) {
   const [screen, show] = createSignal<Screen | null>(null);
   const [words, setWords] = createSignal<string[]>([]);
   const [missing, setMissing] = createSignal(0);
-  const [managed, setManaged] = createSignal(false);
   const [unattended, setUnattended] = createSignal(false);
   let opened = 0;
+  const stuck = () => {
+    const shown = screen();
+    return shown !== null && (STUCK.has(shown) || (shown === CHECK && words().length === 0));
+  };
   const open = (next: Screen | null) => {
     opened = Date.now();
     show(next);
@@ -60,7 +77,6 @@ export function migration(talk: Conversation) {
   };
   const clear = () => {
     setWords([]);
-    setManaged(false);
     setUnattended(false);
     show(null);
   };
@@ -72,7 +88,6 @@ export function migration(talk: Conversation) {
       if (prefix && prefix !== SPACE) setWords(rest.split(" "));
       else if (text !== CONFIRM && text !== CHECK) setWords([]);
       if (prefix === SPACE) setMissing(Number(rest));
-      if (prefix === MANAGED_SAVE || text === TRUSTED_STARTUP) setManaged(true);
       open(prefix === SPACE ? SPACE : prefix ? "personal" : Object.hasOwn(screens, text) ? (text as Screen) : null);
       if (text === RESTART) restart();
     }
@@ -96,7 +111,7 @@ export function migration(talk: Conversation) {
     keyed: () => screen() !== null && (words().length > 0 || talk.recovery()),
     /** Nobody is at the computer, so signing in takes the password again. */
     unattend: () => setUnattended(screen() !== null),
-    postponable: () => !managed() && !unattended() && screen() !== RESTART_REFUSED,
+    postponable: () => !unattended() && stuck(),
     postpone() {
       clear();
       talk.submit(LATER);
