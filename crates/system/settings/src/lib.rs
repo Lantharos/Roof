@@ -52,6 +52,7 @@ const TILES_REMOVED: &str = "/com/lantharos/luft/quick-tiles-removed";
 const INPUT_SOURCES: &str = "/org/gnome/desktop/input-sources/sources";
 const RECENT_SOURCES: &str = "/org/gnome/desktop/input-sources/mru-sources";
 const SCREEN_KEYBOARD: &str = "/org/gnome/desktop/a11y/applications/screen-keyboard-enabled";
+const KEY_SOUNDS: &str = "/com/lantharos/luft/sounds/keyboard";
 const DEFAULT_REMOVED: [&str; 3] = ["screenshot", "settings", "lock"];
 const ENLARGED_APPS: &str = "/com/lantharos/luft/x11-upscaled-apps";
 const DEFAULT_ENLARGED: [&str; 4] = ["XCalc", "XClock", "XEyes", "Xmessage"];
@@ -91,6 +92,7 @@ pub struct Settings {
     pub layout_names: Vec<LayoutName>,
     pub recent_sources: Vec<(String, String)>,
     pub screen_keyboard: bool,
+    pub key_sounds: bool,
     pub enlarged_apps: Vec<String>,
     pub tiling_mode: String,
     pub tiling_layout: String,
@@ -220,6 +222,7 @@ impl Watcher {
                 .get::<Vec<(String, String)>>(RECENT_SOURCES)
                 .unwrap_or_default(),
             screen_keyboard: table.get::<bool>(SCREEN_KEYBOARD).unwrap_or(false),
+            key_sounds: table.get::<bool>(KEY_SOUNDS).unwrap_or(false),
             enlarged_apps: table
                 .get::<Vec<String>>(ENLARGED_APPS)
                 .unwrap_or_else(|_| default_enlarged()),

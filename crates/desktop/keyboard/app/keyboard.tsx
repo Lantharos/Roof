@@ -1,6 +1,6 @@
-import { createEffect, createMemo, createSignal, untrack } from "@lantharos/adler";
+import { createEffect, createMemo, createSignal, post, untrack } from "@lantharos/adler";
 
-import { field, levels, type ModelKey, type ModelLevel } from "./feeds.ts";
+import { desktop, field, levels, type ModelKey, type ModelLevel } from "./feeds.ts";
 import { columns, unitFor } from "./geometry.ts";
 import { levelFromHints, offersEmoji } from "./hints.ts";
 import { Key, keyLook, type KeyHandlers } from "./key.tsx";
@@ -64,6 +64,18 @@ export function Keyboard(props: KeyboardProps) {
 
   const typed = () => {
     if (!latched() && level() === "shift" && !(field()?.hints ?? 0)) switchLevel("default");
+  };
+
+  const heard = (key: ModelKey, handlers: KeyHandlers): KeyHandlers => {
+    if (local) return handlers;
+    const sound = key.action === "delete" ? "keyboard-tap-delete" : key.strings?.[0] === " " ? "keyboard-tap-space" : "keyboard-tap";
+    return {
+      ...handlers,
+      up: () => {
+        handlers.up?.();
+        if (desktop()?.keySounds) post("sound", sound);
+      },
+    };
   };
 
   const handlersFor = (key: ModelKey): KeyHandlers => {
@@ -131,7 +143,7 @@ export function Keyboard(props: KeyboardProps) {
               insert(text);
               typed();
             }}
-            handlers={handlersFor(key)}
+            handlers={heard(key, handlersFor(key))}
           />
         ))}
       </view>

@@ -6,6 +6,7 @@ export interface Desktop {
   dark: boolean;
   layoutNames: LayoutName[];
   screenKeyboard: boolean;
+  keySounds: boolean;
 }
 
 export interface Field {
