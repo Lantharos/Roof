@@ -4,14 +4,13 @@ use std::thread;
 
 use adler::{Feed, Update};
 use feeds::Notifier;
-use futures_lite::{StreamExt, stream};
 use serde_json::{Map, Value, json};
-use zbus::OwnedVariant;
+use status::bus;
+use status::signals::Signals;
 use zbus::message::Type;
-use zbus::{Connection, MatchRule, Message, MessageStream};
+use zbus::{MatchRule, Message, OwnedVariant};
 
 const ENTRY: &str = "com.canonical.Unity.LauncherEntry";
-const BUS: &str = "org.freedesktop.DBus";
 const MOST_APPS_PER_SENDER: usize = 16;
 const LONGEST_APP_ID: usize = 255;
 
@@ -128,29 +127,20 @@ impl Feed for Launchers {
 }
 
 async fn follow(notifier: Notifier) -> zbus::Result<()> {
-    let connection = Connection::session().await?;
+    let connection = bus::session().await?;
     let updates = MatchRule::builder()
         .msg_type(Type::Signal)
         .interface(ENTRY)
         .member("Update")
         .build()?;
-    let owners = MatchRule::builder()
-        .msg_type(Type::Signal)
-        .sender(BUS)
-        .member("NameOwnerChanged")
-        .build()?;
-    let mut messages = stream::or(
-        MessageStream::for_match_rule(updates, &connection, None).await?,
-        MessageStream::for_match_rule(owners, &connection, None).await?,
-    );
+    let mut signals = Signals::follow(&connection, [updates, bus::departures()?]).await?;
     let mut entries = Entries::default();
     notifier.publish("launchers", entries.json());
-    while let Some(message) = messages.next().await {
-        if changed(&mut entries, &message?) {
+    loop {
+        if changed(&mut entries, &signals.next().await?) {
             notifier.publish("launchers", entries.json());
         }
     }
-    Ok(())
 }
 
 fn changed(entries: &mut Entries, message: &Message) -> bool {
@@ -162,7 +152,7 @@ fn changed(entries: &mut Entries, message: &Message) -> bool {
         return message
             .body()
             .deserialize::<(String, String, String)>()
-            .is_ok_and(|(name, _, owner)| owner.is_empty() && entries.forget(&name));
+            .is_ok_and(|(name, _, _)| entries.forget(&name));
     }
     let Some(sender) = header.sender().map(|sender| sender.to_string()) else {
         return false;

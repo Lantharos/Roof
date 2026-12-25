@@ -1,12 +1,12 @@
 use async_io::Async;
-use futures_lite::{StreamExt, future, stream};
+use futures_lite::future;
 use serde_json::json;
 use settings::{Snapshot, Watcher};
-use zbus::message::Type;
-use zbus::{Connection, MatchRule, MessageStream};
+use zbus::Connection;
 
 use feeds::Notifier;
-use status::bus::{changes, property};
+use status::bus::{changes, owner, property};
+use status::signals::Signals;
 
 const NIGHT_LIGHT: &str = "com.lantharos.Settings.NightLight";
 const NIGHT_LIGHT_PATH: &str = "/com/lantharos/Settings/NightLight";
@@ -17,25 +17,18 @@ const TO: &str = "/com/lantharos/luft/night-light/schedule-to";
 
 pub(super) async fn follow(connection: Connection, notifier: Notifier) -> zbus::Result<()> {
     let settings = Async::new(Watcher::new()?)?;
-    let owner = MatchRule::builder()
-        .msg_type(Type::Signal)
-        .member("NameOwnerChanged")
-        .arg(0, NIGHT_LIGHT)
-        .build()?;
-    let mut messages = stream::or(
-        changes(&connection, NIGHT_LIGHT).await?,
-        MessageStream::for_match_rule(owner, &connection, None).await?,
-    );
+    let rules = [changes(NIGHT_LIGHT)?, owner(NIGHT_LIGHT)?];
+    let mut signals = Signals::follow(&connection, rules).await?;
     loop {
-        notifier.publish("nightLight", state(&connection).await.to_string());
-        let changed = async {
-            messages.next().await;
-        };
+        let state = signals.during(state(&connection)).await;
+        notifier.publish("nightLight", state.to_string());
+        let changed = async { signals.changed().await.map(drop) };
         let configured = async {
-            let _ = settings.readable().await;
+            settings.readable().await?;
             settings.get_ref().drain();
+            Ok(())
         };
-        future::or(changed, configured).await;
+        future::or(changed, configured).await?;
     }
 }
 

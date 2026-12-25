@@ -1,9 +1,10 @@
 use std::collections::HashMap;
 
-use futures_lite::{StreamExt, stream};
+use status::bus::owner;
+use status::signals::Signals;
 use zbus::message::Type;
 use zbus::proxy::{Builder, CacheProperties};
-use zbus::{Connection, MatchRule, MessageStream, OwnedVariant, Proxy};
+use zbus::{Connection, MatchRule, OwnedVariant, Proxy};
 
 pub(crate) const BACKLIGHT: Device = Device {
     name: "com.lantharos.Settings.KeyboardLight",
@@ -57,22 +58,11 @@ impl Device {
             .member("PropertiesChanged")
             .arg(0, self.name)
             .build()?;
-        let owner = MatchRule::builder()
-            .msg_type(Type::Signal)
-            .sender("org.freedesktop.DBus")
-            .interface("org.freedesktop.DBus")
-            .member("NameOwnerChanged")
-            .arg(0, self.name)
-            .build()?;
-        let mut events = stream::or(
-            MessageStream::for_match_rule(properties, bus, None).await?,
-            MessageStream::for_match_rule(owner, bus, None).await?,
-        );
+        let mut signals = Signals::follow(bus, [properties, owner(self.name)?]).await?;
         loop {
-            publish(self.state(bus).await.unwrap_or_default());
-            if events.next().await.is_none() {
-                return Ok(());
-            }
+            let state = signals.during(self.state(bus)).await;
+            publish(state.unwrap_or_default());
+            signals.changed().await?;
         }
     }
 }

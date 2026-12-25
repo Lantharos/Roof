@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 
-use futures_lite::StreamExt;
+use status::signals::Signals;
 use zbus::message::Type;
-use zbus::{Connection, MatchRule, Message, MessageStream, OwnedObjectPath, OwnedVariant};
+use zbus::{Connection, MatchRule, Message, OwnedObjectPath, OwnedVariant};
 
 use super::Notifier;
 
@@ -16,14 +16,11 @@ pub(crate) async fn watch(connection: Connection, notifier: Notifier) -> zbus::R
         .msg_type(Type::Signal)
         .sender(BLUEZ)
         .build()?;
-    let mut stream = MessageStream::for_match_rule(rule, &connection, None).await?;
+    let mut signals = Signals::follow(&connection, [rule]).await?;
     loop {
-        notifier.publish("bluetooth", connected(&connection).await.to_string());
-        while let Some(message) = stream.next().await {
-            if relevant(&message?) {
-                break;
-            }
-        }
+        let connected = signals.during(connected(&connection)).await;
+        notifier.publish("bluetooth", connected.to_string());
+        while !signals.changed().await?.iter().any(relevant) {}
     }
 }
 

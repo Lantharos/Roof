@@ -1,10 +1,10 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-use futures_lite::StreamExt;
 use i18n::t;
+use status::signals::Signals;
 use zbus::message::Type;
-use zbus::{Connection, MatchRule, MessageStream, OwnedVariant};
+use zbus::{Connection, MatchRule, OwnedVariant};
 
 const NAME: &str = "org.freedesktop.Notifications";
 const PATH: &str = "/org/freedesktop/Notifications";
@@ -67,14 +67,14 @@ impl Notices {
             .interface(NAME)
             .path(PATH)
             .build()?;
-        let mut signals = MessageStream::for_match_rule(rule, &notices.bus, None).await?;
+        let mut signals = Signals::follow(&notices.bus, [rule]).await?;
         let following = notices.clone();
         std::thread::Builder::new()
             .name("notices-notices".into())
             .spawn(move || {
                 zbus::block_on(async {
-                    while let Some(Ok(signal)) = signals.next().await {
-                        following.heard(&signal).await;
+                    while let Ok(signal) = signals.next().await {
+                        signals.during(following.heard(&signal)).await;
                     }
                 });
             })?;

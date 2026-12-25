@@ -1,12 +1,13 @@
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use futures_lite::StreamExt;
 use serde_json::{Value, json};
 use zbus::message::Type;
-use zbus::{Connection, MatchRule, MessageStream};
+use zbus::{Connection, MatchRule};
 
 use feeds::Notifier;
 use feeds::bus::{Bus, watch_on};
+use status::bus::owner;
+use status::signals::Signals;
 
 const NAME: &str = "com.lantharos.Calendar1";
 const PATH: &str = "/com/lantharos/Calendar1";
@@ -24,23 +25,12 @@ async fn follow(connection: Connection, notifier: Notifier) -> zbus::Result<()> 
         .interface(NAME)
         .member("Changed")
         .build()?;
-    let owner = MatchRule::builder()
-        .msg_type(Type::Signal)
-        .interface("org.freedesktop.DBus")
-        .member("NameOwnerChanged")
-        .arg(0, NAME)
-        .build()?;
-    let mut stream = futures_lite::stream::or(
-        MessageStream::for_match_rule(changed, &connection, None).await?,
-        MessageStream::for_match_rule(owner, &connection, None).await?,
-    );
+    let mut signals = Signals::follow(&connection, [changed, owner(NAME)?]).await?;
     loop {
-        if let Some(json) = load(&connection).await {
+        if let Some(json) = signals.during(load(&connection)).await {
             notifier.publish("calendar", json);
         }
-        if stream.next().await.is_none() {
-            return Ok(());
-        }
+        signals.changed().await?;
     }
 }
 

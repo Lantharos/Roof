@@ -1,15 +1,18 @@
 use std::collections::HashMap;
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
-use futures_lite::{StreamExt, stream};
+use async_io::Timer;
+use futures_lite::future;
 use serde_json::{Value, json};
 use zbus::OwnedVariant;
 use zbus::message::Type;
-use zbus::{Connection, MatchRule, MessageStream};
+use zbus::{Connection, MatchRule};
 
 use super::Command;
 use feeds::Notifier;
+use status::signals::Signals;
 
 const PREFIX: &str = "org.mpris.MediaPlayer2.";
 const PATH: &str = "/org/mpris/MediaPlayer2";
@@ -17,6 +20,7 @@ const ROOT: &str = "org.mpris.MediaPlayer2";
 const PLAYER: &str = "org.mpris.MediaPlayer2.Player";
 const PROPERTIES: &str = "org.freedesktop.DBus.Properties";
 const BUS: &str = "org.freedesktop.DBus";
+const REPLY_TIMEOUT: Duration = Duration::from_secs(2);
 
 type Properties = HashMap<String, OwnedVariant>;
 
@@ -41,14 +45,11 @@ pub(super) async fn follow(
         .path(PATH)
         .member("PropertiesChanged")
         .build()?;
-    let mut messages = stream::or(
-        MessageStream::for_match_rule(owners, &connection, None).await?,
-        MessageStream::for_match_rule(changes, &connection, None).await?,
-    );
+    let mut signals = Signals::follow(&connection, [owners, changes]).await?;
     let mut last_players = String::new();
     let mut last_media = String::new();
     loop {
-        let players = available(&connection).await;
+        let players = signals.during(available(&connection)).await;
         let player = players
             .iter()
             .find(|player| player["playing"] == true)
@@ -73,9 +74,7 @@ pub(super) async fn follow(
             last_media.clone_from(&player);
             notifier.publish("media", player);
         }
-        if messages.next().await.is_none() {
-            return Ok(());
-        }
+        signals.changed().await?;
     }
 }
 
@@ -102,7 +101,11 @@ async fn available(connection: &Connection) -> Vec<Value> {
     let names: Vec<String> = reply.body().deserialize().unwrap_or_default();
     let mut players = Vec::new();
     for name in names.iter().filter(|name| name.starts_with(PREFIX)) {
-        if let Some(player) = player(connection, name).await {
+        let hung = async {
+            Timer::after(REPLY_TIMEOUT).await;
+            None
+        };
+        if let Some(player) = future::or(player(connection, name), hung).await {
             players.push(player);
         }
     }

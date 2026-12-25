@@ -3,10 +3,11 @@ use std::os::fd::BorrowedFd;
 use std::thread;
 
 use adler::{Feed, Update};
-use futures_lite::StreamExt;
 use serde_json::json;
+use status::bus::{self, owner};
+use status::signals::Signals;
 use zbus::message::Type;
-use zbus::{Connection, MatchRule, MessageStream};
+use zbus::{Connection, MatchRule};
 
 use crate::outbox::{self, Inbox, Outbox};
 
@@ -21,11 +22,11 @@ pub struct AppearanceFeed {
 impl AppearanceFeed {
     pub fn start() -> Result<Self, adler::Error> {
         let (outbox, inbox) = outbox::channel()?;
-        let (connection, changes) = zbus::block_on(subscribe())?;
+        let (connection, signals) = zbus::block_on(subscribe())?;
         zbus::block_on(publish(&connection, &outbox));
         thread::Builder::new()
             .name("roof-appearance".into())
-            .spawn(move || zbus::block_on(follow(connection, changes, outbox)))?;
+            .spawn(move || zbus::block_on(follow(connection, signals, outbox)))?;
         Ok(Self { inbox })
     }
 }
@@ -40,10 +41,8 @@ impl Feed for AppearanceFeed {
     }
 }
 
-type Changes = futures_lite::stream::Or<MessageStream, MessageStream>;
-
-async fn subscribe() -> zbus::Result<(Connection, Changes)> {
-    let connection = Connection::session().await?;
+async fn subscribe() -> zbus::Result<(Connection, Signals)> {
+    let connection = bus::session().await?;
     let changed = MatchRule::builder()
         .msg_type(Type::Signal)
         .sender(NAME)
@@ -52,21 +51,13 @@ async fn subscribe() -> zbus::Result<(Connection, Changes)> {
         .member("PropertiesChanged")
         .arg(0, NAME)
         .build()?;
-    let owner = MatchRule::builder()
-        .msg_type(Type::Signal)
-        .sender("org.freedesktop.DBus")
-        .member("NameOwnerChanged")
-        .arg(0, NAME)
-        .build()?;
-    let changes = MessageStream::for_match_rule(changed, &connection, None)
-        .await?
-        .or(MessageStream::for_match_rule(owner, &connection, None).await?);
-    Ok((connection, changes))
+    let signals = Signals::follow(&connection, [changed, owner(NAME)?]).await?;
+    Ok((connection, signals))
 }
 
-async fn follow(connection: Connection, mut changes: Changes, outbox: Outbox) {
-    while changes.next().await.is_some() {
-        publish(&connection, &outbox).await;
+async fn follow(connection: Connection, mut signals: Signals, outbox: Outbox) {
+    while signals.changed().await.is_ok() {
+        signals.during(publish(&connection, &outbox)).await;
     }
 }
 

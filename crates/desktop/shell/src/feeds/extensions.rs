@@ -4,21 +4,15 @@ use std::thread;
 use adler::{Feed, Update};
 use async_channel::{Receiver, Sender};
 use feeds::outbox;
-use futures_lite::{StreamExt, future};
-use zbus::{Connection, proxy};
+use futures_lite::future;
+use status::bus;
+use status::signals::Signals;
+use zbus::message::Type;
+use zbus::{MatchRule, Message};
 
 const TOPIC: &str = "extensions";
-
-#[proxy(
-    interface = "com.lantharos.Roof.Extensions",
-    default_service = "com.lantharos.Roof.Extensions",
-    default_path = "/com/lantharos/Roof/Extensions"
-)]
-trait Host {
-    fn desktop(&self, event: &str) -> zbus::Result<String>;
-    #[zbus(signal)]
-    fn views_changed(&self) -> zbus::Result<()>;
-}
+const HOST: &str = "com.lantharos.Roof.Extensions";
+const PATH: &str = "/com/lantharos/Roof/Extensions";
 
 pub(crate) struct Extensions {
     inbox: outbox::Inbox,
@@ -62,33 +56,32 @@ enum Event {
     Closed,
 }
 
+fn heard(signal: &Message) -> Event {
+    match signal.body().deserialize::<(String, String, String)>() {
+        Ok((_, _, owner)) => Event::Owner(!owner.is_empty()),
+        Err(_) => Event::Refresh,
+    }
+}
+
 async fn serve(updates: outbox::Outbox, events: Receiver<String>) -> zbus::Result<()> {
-    let bus = Connection::session().await?;
-    bus.request_name("com.lantharos.Roof.Shell").await?;
-    let host = HostProxy::new(&bus).await?;
-    let mut owners = host.inner().receive_owner_changed().await?;
-    let mut changed = host.receive_views_changed().await?;
+    let session = bus::session().await?;
+    session.request_name("com.lantharos.Roof.Shell").await?;
+    let changed = MatchRule::builder()
+        .msg_type(Type::Signal)
+        .sender(HOST)
+        .path(PATH)
+        .interface(HOST)
+        .member("ViewsChanged")
+        .build()?;
+    let mut signals = Signals::follow(&session, [bus::owner(HOST)?, changed]).await?;
     let mut state = None;
     let mut previous = String::new();
     loop {
         let event = future::or(
-            async { events.recv().await.map_or(Event::Closed, Event::FromShell) },
-            future::or(
-                async {
-                    owners
-                        .next()
-                        .await
-                        .map_or(Event::Closed, |owner| Event::Owner(owner.is_some()))
-                },
-                async {
-                    changed
-                        .next()
-                        .await
-                        .map_or(Event::Closed, |_| Event::Refresh)
-                },
-            ),
+            async { Ok(events.recv().await.map_or(Event::Closed, Event::FromShell)) },
+            async { signals.next().await.map(|signal| heard(&signal)) },
         )
-        .await;
+        .await?;
         let request = match event {
             Event::Closed => break,
             Event::Owner(false) => {
@@ -108,7 +101,11 @@ async fn serve(updates: outbox::Outbox, events: Receiver<String>) -> zbus::Resul
                 message
             }
         };
-        match host.desktop(&request).await {
+        let answer = signals
+            .during(session.call_method(Some(HOST), PATH, Some(HOST), "Desktop", &(request,)))
+            .await
+            .and_then(|reply| reply.body().deserialize::<String>());
+        match answer {
             Ok(views) if views != previous => {
                 updates.send(TOPIC, views.clone());
                 previous = views;

@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use futures_lite::{StreamExt, stream};
 use serde_json::{Value, json};
-use zbus::{Connection, OwnedObjectPath, OwnedVariant};
+use zbus::{Connection, MessageStream, OwnedObjectPath, OwnedVariant};
 
 use feeds::Notifier;
 use status::bus::{changes, property};
@@ -28,7 +28,7 @@ pub(super) async fn follow(
     browsing: Arc<AtomicBool>,
     requests: async_channel::Receiver<(String, String)>,
 ) -> zbus::Result<()> {
-    let signals = changes(&connection, MANAGER).await?;
+    let signals = MessageStream::for_match_rule(changes(MANAGER)?, &connection, None).await?;
     let mut events = std::pin::pin!(stream::or(signals.map(|_| None), requests.map(Some)));
     let mut pending: Vec<Attempt> = Vec::new();
     loop {

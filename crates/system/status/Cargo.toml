@@ -14,5 +14,8 @@ luft-identity.workspace = true
 serde_json.workspace = true
 zbus.workspace = true
 
+[dev-dependencies]
+zbus = { workspace = true, features = ["p2p"] }
+
 [lints]
 workspace = true

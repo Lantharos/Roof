@@ -974,6 +974,7 @@ dependencies = [
  "rustix 1.1.6",
  "serde_json",
  "settings",
+ "status",
  "zbus 6.6.0",
 ]
 
@@ -2602,6 +2603,7 @@ dependencies = [
  "luft-identity",
  "serde_json",
  "settings",
+ "status",
  "wayland-client",
  "wayland-protocols",
  "zbus 6.6.0",

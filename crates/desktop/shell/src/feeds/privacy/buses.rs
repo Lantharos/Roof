@@ -1,11 +1,13 @@
 use std::collections::HashMap;
-use std::pin::pin;
 use std::thread;
 
-use futures_lite::{StreamExt, future};
+use futures_lite::future;
+use status::bus::owner;
+use status::signals::Signals;
 use zbus::fdo::DBusProxy;
+use zbus::message::Type;
 use zbus::names::BusName;
-use zbus::{Connection, OwnedVariant, Proxy};
+use zbus::{Connection, MatchRule, OwnedVariant, Proxy};
 
 use super::board::{Board, Share};
 
@@ -69,16 +71,17 @@ async fn shares(sharing: &Proxy<'_>) -> Vec<Share> {
 
 async fn follow_sharing(bus: &Connection, board: &Board) -> zbus::Result<()> {
     let sharing = Proxy::new(bus, GUARD, SHARING_PATH, SHARING).await?;
-    let mut changes = pin!(sharing.receive_signal("Changed").await?);
-    let mut owners = pin!(sharing.receive_owner_changed().await?);
+    let changed = MatchRule::builder()
+        .msg_type(Type::Signal)
+        .sender(GUARD)
+        .path(SHARING_PATH)
+        .interface(SHARING)
+        .member("Changed")
+        .build()?;
+    let mut signals = Signals::follow(bus, [changed, owner(GUARD)?]).await?;
     loop {
-        board.set_shares(shares(&sharing).await);
-        let next = future::or(async { changes.next().await.map(|_| ()) }, async {
-            owners.next().await.map(|_| ())
-        });
-        if next.await.is_none() {
-            return Ok(());
-        }
+        board.set_shares(signals.during(shares(&sharing)).await);
+        signals.changed().await?;
     }
 }
 
@@ -89,14 +92,9 @@ async fn speech_pid(bus: &DBusProxy<'_>) -> Option<u32> {
 
 async fn follow_speech(bus: &Connection, board: &Board) -> zbus::Result<()> {
     let proxy = DBusProxy::new(bus).await?;
-    let mut owners = pin!(
-        proxy
-            .receive_name_owner_changed_with_args(&[(0, SPEECH)])
-            .await?
-    );
-    board.set_speech(speech_pid(&proxy).await);
-    while owners.next().await.is_some() {
-        board.set_speech(speech_pid(&proxy).await);
+    let mut signals = Signals::follow(bus, [owner(SPEECH)?]).await?;
+    loop {
+        board.set_speech(signals.during(speech_pid(&proxy)).await);
+        signals.changed().await?;
     }
-    Ok(())
 }

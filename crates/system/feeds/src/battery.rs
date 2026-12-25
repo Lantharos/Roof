@@ -1,10 +1,10 @@
 use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
 
 use adler::{Feed, Update};
-use futures_lite::StreamExt;
 use serde_json::json;
+use status::signals::Signals;
 use std::collections::{BTreeMap, HashMap};
-use zbus::{Connection, MatchRule, MessageStream, OwnedObjectPath, OwnedVariant, message::Type};
+use zbus::{Connection, MatchRule, OwnedObjectPath, OwnedVariant, message::Type};
 
 use crate::Notifier;
 
@@ -158,33 +158,24 @@ pub async fn watch(connection: Connection, notifier: Notifier) -> zbus::Result<(
         .sender(UPOWER)
         .path_namespace("/org/freedesktop/UPower")
         .build()?;
-    let mut stream = MessageStream::for_match_rule(rule, &connection, None).await?;
+    let mut signals = Signals::follow(&connection, [rule]).await?;
     let mut devices = BTreeMap::new();
     let mut display = DisplayState::default();
-    display.apply(&mut properties(&connection, DISPLAY).await);
-    if let Ok(list) = connection
-        .call_method(
-            Some(UPOWER),
-            "/org/freedesktop/UPower",
-            Some(UPOWER),
-            "EnumerateDevices",
-            &(),
-        )
-        .await
-    {
-        for path in list.body().deserialize::<Vec<OwnedObjectPath>>()? {
-            read_accessory(&connection, path.as_str(), &mut devices).await;
-        }
-    }
+    display.apply(&mut signals.during(properties(&connection, DISPLAY)).await);
+    signals
+        .during(read_accessories(&connection, &mut devices))
+        .await?;
     let mut previous = display.json(&devices).to_string();
     notifier.publish("battery", previous.clone());
-    while let Some(message) = stream.next().await {
-        let message = message?;
+    loop {
+        let message = signals.next().await?;
         let header = message.header();
         match header.member().map(|m| m.as_str()) {
             Some("DeviceAdded") => {
                 let path = message.body().deserialize::<OwnedObjectPath>()?;
-                read_accessory(&connection, path.as_str(), &mut devices).await;
+                signals
+                    .during(read_accessory(&connection, path.as_str(), &mut devices))
+                    .await;
             }
             Some("DeviceRemoved") => {
                 let path = message.body().deserialize::<OwnedObjectPath>()?;
@@ -225,7 +216,7 @@ pub async fn watch(connection: Connection, notifier: Notifier) -> zbus::Result<(
                 if path == DISPLAY {
                     if needs_refresh {
                         display = DisplayState::default();
-                        display.apply(&mut properties(&connection, path).await);
+                        display.apply(&mut signals.during(properties(&connection, path)).await);
                     } else {
                         display.apply(&mut changed);
                     }
@@ -235,7 +226,9 @@ pub async fn watch(connection: Connection, notifier: Notifier) -> zbus::Result<(
                             devices.remove(path);
                         }
                     } else {
-                        read_accessory(&connection, path, &mut devices).await;
+                        signals
+                            .during(read_accessory(&connection, path, &mut devices))
+                            .await;
                     }
                 }
             }
@@ -246,6 +239,27 @@ pub async fn watch(connection: Connection, notifier: Notifier) -> zbus::Result<(
             previous = next;
             notifier.publish("battery", previous.clone());
         }
+    }
+}
+
+async fn read_accessories(
+    connection: &Connection,
+    devices: &mut BTreeMap<String, AccessoryState>,
+) -> zbus::Result<()> {
+    let Ok(list) = connection
+        .call_method(
+            Some(UPOWER),
+            "/org/freedesktop/UPower",
+            Some(UPOWER),
+            "EnumerateDevices",
+            &(),
+        )
+        .await
+    else {
+        return Ok(());
+    };
+    for path in list.body().deserialize::<Vec<OwnedObjectPath>>()? {
+        read_accessory(connection, path.as_str(), devices).await;
     }
     Ok(())
 }

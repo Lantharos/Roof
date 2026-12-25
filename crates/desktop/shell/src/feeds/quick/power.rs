@@ -1,12 +1,12 @@
 use std::collections::HashMap;
 
 use crate::devices::BACKLIGHT;
-use futures_lite::StreamExt;
-use serde_json::json;
+use serde_json::{Value, json};
 use zbus::{Connection, OwnedVariant};
 
 use feeds::Notifier;
 use status::bus::{changes, property};
+use status::signals::Signals;
 
 const PROFILES: &str = "org.freedesktop.UPower.PowerProfiles";
 const PROFILES_PATH: &str = "/org/freedesktop/UPower/PowerProfiles";
@@ -15,32 +15,32 @@ pub(super) async fn follow_profiles(
     connection: Connection,
     notifier: Notifier,
 ) -> zbus::Result<()> {
-    let mut stream = changes(&connection, PROFILES).await?;
+    let mut signals = Signals::follow(&connection, [changes(PROFILES)?]).await?;
     loop {
-        let active = property::<String>(
-            &connection,
-            PROFILES,
-            PROFILES_PATH,
-            PROFILES,
-            "ActiveProfile",
-        )
-        .await;
-        let listed: Vec<HashMap<String, OwnedVariant>> =
-            property(&connection, PROFILES, PROFILES_PATH, PROFILES, "Profiles")
-                .await
-                .unwrap_or_default();
-        let names: Vec<String> = listed
-            .iter()
-            .filter_map(|profile| String::try_from(profile.get("Profile")?.try_clone().ok()?).ok())
-            .collect();
-        notifier.publish(
-            "profiles",
-            json!({ "active": active, "profiles": names }).to_string(),
-        );
-        if stream.next().await.is_none() {
-            return Ok(());
-        }
+        let profiles = signals.during(profiles(&connection)).await;
+        notifier.publish("profiles", profiles.to_string());
+        signals.changed().await?;
     }
+}
+
+async fn profiles(connection: &Connection) -> Value {
+    let active = property::<String>(
+        connection,
+        PROFILES,
+        PROFILES_PATH,
+        PROFILES,
+        "ActiveProfile",
+    )
+    .await;
+    let listed: Vec<HashMap<String, OwnedVariant>> =
+        property(connection, PROFILES, PROFILES_PATH, PROFILES, "Profiles")
+            .await
+            .unwrap_or_default();
+    let names: Vec<String> = listed
+        .iter()
+        .filter_map(|profile| String::try_from(profile.get("Profile")?.try_clone().ok()?).ok())
+        .collect();
+    json!({ "active": active, "profiles": names })
 }
 
 pub(super) async fn set_profile(connection: &Connection, profile: &str) {

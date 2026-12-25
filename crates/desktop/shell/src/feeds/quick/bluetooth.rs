@@ -1,11 +1,11 @@
 use std::collections::HashMap;
 
-use futures_lite::StreamExt;
 use serde_json::{Value, json};
 use zbus::message::Type;
-use zbus::{Connection, MatchRule, MessageStream, OwnedObjectPath, OwnedVariant};
+use zbus::{Connection, MatchRule, OwnedObjectPath, OwnedVariant};
 
 use feeds::Notifier;
+use status::signals::Signals;
 
 const BLUEZ: &str = "org.bluez";
 const ADAPTER: &str = "org.bluez.Adapter1";
@@ -19,12 +19,11 @@ pub(super) async fn follow(connection: Connection, notifier: Notifier) -> zbus::
         .msg_type(Type::Signal)
         .sender(BLUEZ)
         .build()?;
-    let mut stream = MessageStream::for_match_rule(rule, &connection, None).await?;
+    let mut signals = Signals::follow(&connection, [rule]).await?;
     loop {
-        notifier.publish("bluez", snapshot(&connection).await.to_string());
-        if stream.next().await.is_none() {
-            return Ok(());
-        }
+        let state = signals.during(snapshot(&connection)).await;
+        notifier.publish("bluez", state.to_string());
+        signals.changed().await?;
     }
 }
 

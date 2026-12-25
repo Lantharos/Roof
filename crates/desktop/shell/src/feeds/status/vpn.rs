@@ -1,10 +1,10 @@
 use std::collections::HashMap;
 
 use feeds::Notifier;
-use futures_lite::StreamExt;
 use serde_json::json;
 use status::bus::property;
-use zbus::{Connection, MatchRule, MessageStream, OwnedObjectPath, OwnedVariant, message::Type};
+use status::signals::Signals;
+use zbus::{Connection, MatchRule, Message, OwnedObjectPath, OwnedVariant, message::Type};
 
 const MANAGER: &str = "org.freedesktop.NetworkManager";
 const ROOT: &str = "/org/freedesktop/NetworkManager";
@@ -113,51 +113,49 @@ pub(super) async fn watch(bus: Connection, notifier: Notifier) -> zbus::Result<(
         .sender(MANAGER)
         .path_namespace(ROOT)
         .build()?;
-    let mut stream = MessageStream::for_match_rule(rule, &bus, None).await?;
-    let mut profiles = load(&bus).await;
+    let mut signals = Signals::follow(&bus, [rule]).await?;
+    let mut profiles = signals.during(load(&bus)).await;
     loop {
-        notifier.publish("vpn", snapshot(&bus, &profiles).await);
+        let rows = signals.during(snapshot(&bus, &profiles)).await;
+        notifier.publish("vpn", rows);
         loop {
-            let Some(message) = stream.next().await else {
-                return Ok(());
-            };
-            let msg = message?;
-            let header = msg.header();
-            let Some(path) = header.path().map(|p| p.as_str()) else {
-                continue;
-            };
-            if path.starts_with(SETTINGS_PATH)
-                && matches!(
-                    header.member().map(|m| m.as_str()),
-                    Some("Updated" | "NewConnection" | "ConnectionRemoved")
-                )
-            {
-                profiles = load(&bus).await;
+            let messages = signals.changed().await?;
+            if messages.iter().any(profiles_changed) {
+                profiles = signals.during(load(&bus)).await;
                 break;
             }
-            if profiles.is_empty() {
-                continue;
-            }
-            if path.starts_with(ACTIVE_BASE)
-                && header
-                    .member()
-                    .is_some_and(|m| m.as_str() == "StateChanged")
-            {
-                break;
-            }
-            if path == ROOT
-                && header
-                    .member()
-                    .is_some_and(|m| m.as_str() == "PropertiesChanged")
-                && let Ok((_, properties, _)) =
-                    msg.body()
-                        .deserialize::<(String, HashMap<String, OwnedVariant>, Vec<String>)>()
-                && properties.contains_key("ActiveConnections")
-            {
+            if !profiles.is_empty() && messages.iter().any(active_changed) {
                 break;
             }
         }
     }
+}
+
+fn profiles_changed(message: &Message) -> bool {
+    let header = message.header();
+    header
+        .path()
+        .is_some_and(|path| path.as_str().starts_with(SETTINGS_PATH))
+        && matches!(
+            header.member().map(|member| member.as_str()),
+            Some("Updated" | "NewConnection" | "ConnectionRemoved")
+        )
+}
+
+fn active_changed(message: &Message) -> bool {
+    let header = message.header();
+    let (Some(path), Some(member)) = (header.path(), header.member()) else {
+        return false;
+    };
+    if path.as_str().starts_with(ACTIVE_BASE) {
+        return member == "StateChanged";
+    }
+    path.as_str() == ROOT
+        && member == "PropertiesChanged"
+        && message
+            .body()
+            .deserialize::<(String, HashMap<String, OwnedVariant>, Vec<String>)>()
+            .is_ok_and(|(_, properties, _)| properties.contains_key("ActiveConnections"))
 }
 
 pub(crate) async fn toggle(bus: &Connection, path: &str, on: bool) -> zbus::Result<()> {

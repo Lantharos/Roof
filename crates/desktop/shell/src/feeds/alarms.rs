@@ -4,14 +4,16 @@ use std::process::Command;
 use std::thread;
 
 use adler::{Feed, Update};
-use futures_lite::StreamExt;
+use futures_lite::future;
 use rustix::time::{
     Itimerspec, TimerfdClockId, TimerfdFlags, TimerfdTimerFlags, Timespec, timerfd_create,
     timerfd_settime,
 };
 use serde::Deserialize;
+use status::bus;
+use status::signals::Signals;
 use zbus::message::Type;
-use zbus::{Connection, MatchRule, MessageStream, Variant};
+use zbus::{MatchRule, Message, Variant};
 
 const NAME: &str = "org.freedesktop.Notifications";
 const PATH: &str = "/org/freedesktop/Notifications";
@@ -93,25 +95,32 @@ impl Feed for Alarms {
     }
 }
 
+enum Step {
+    Remind(Reminder),
+    Signal(Message),
+    Stopped,
+}
+
 async fn follow(receiver: async_channel::Receiver<Reminder>) -> zbus::Result<()> {
-    let bus = Connection::session().await?;
+    let bus = bus::session().await?;
     let rule = MatchRule::builder()
         .msg_type(Type::Signal)
         .sender(NAME)
         .interface(NAME)
         .path(PATH)
         .build()?;
-    let mut signals = MessageStream::for_match_rule(rule, &bus, None).await?;
+    let mut signals = Signals::follow(&bus, [rule]).await?;
     let mut devices = HashMap::<String, u32>::new();
     let mut links = HashMap::<u32, String>::new();
     loop {
-        let next = futures_lite::future::or(async { receiver.recv().await.ok().map(Ok) }, async {
-            signals.next().await.map(Err)
-        })
-        .await;
-        match next {
-            None => return Ok(()),
-            Some(Ok(notice)) => {
+        let step = future::or(
+            async { Ok(receiver.recv().await.map_or(Step::Stopped, Step::Remind)) },
+            async { signals.next().await.map(Step::Signal) },
+        )
+        .await?;
+        match step {
+            Step::Stopped => return Ok(()),
+            Step::Remind(notice) => {
                 let previous = notice
                     .device
                     .as_ref()
@@ -119,14 +128,14 @@ async fn follow(receiver: async_channel::Receiver<Reminder>) -> zbus::Result<()>
                     .unwrap_or(0);
                 let Some(title) = notice.title else {
                     if previous != 0 {
-                        let _ = bus
-                            .call_method(
+                        let _ = signals
+                            .during(bus.call_method(
                                 Some(NAME),
                                 PATH,
                                 Some(NAME),
                                 "CloseNotification",
                                 &(previous,),
-                            )
+                            ))
                             .await;
                     }
                     continue;
@@ -154,8 +163,8 @@ async fn follow(receiver: async_channel::Receiver<Reminder>) -> zbus::Result<()>
                     hints,
                     -1i32,
                 );
-                let Ok(reply) = bus
-                    .call_method(Some(NAME), PATH, Some(NAME), "Notify", &args)
+                let Ok(reply) = signals
+                    .during(bus.call_method(Some(NAME), PATH, Some(NAME), "Notify", &args))
                     .await
                 else {
                     continue;
@@ -168,33 +177,28 @@ async fn follow(receiver: async_channel::Receiver<Reminder>) -> zbus::Result<()>
                     links.insert(id, link);
                 }
             }
-            Some(Err(signal)) => {
-                let signal = signal?;
-                match signal.header().member().map(|name| name.as_str()) {
-                    Some("NotificationClosed") => {
-                        let (id, _) = signal.body().deserialize::<(u32, u32)>()?;
-                        links.remove(&id);
-                        devices.retain(|_, value| *value != id);
-                    }
-                    Some("ActionInvoked") => {
-                        let (id, action) = signal.body().deserialize::<(u32, String)>()?;
-                        if action == "join"
-                            && let Some(url) = links.get(&id)
-                            && (url.starts_with("https://") || url.starts_with("http://"))
-                        {
-                            let url = url.clone();
-                            let _ =
-                                thread::Builder::new()
-                                    .name("roof-open".into())
-                                    .spawn(move || {
-                                        let _ =
-                                            Command::new("gio").args(["open", "--", &url]).status();
-                                    });
-                        }
-                    }
-                    _ => (),
+            Step::Signal(signal) => match signal.header().member().map(|name| name.as_str()) {
+                Some("NotificationClosed") => {
+                    let (id, _) = signal.body().deserialize::<(u32, u32)>()?;
+                    links.remove(&id);
+                    devices.retain(|_, value| *value != id);
                 }
-            }
+                Some("ActionInvoked") => {
+                    let (id, action) = signal.body().deserialize::<(u32, String)>()?;
+                    if action == "join"
+                        && let Some(url) = links.get(&id)
+                        && (url.starts_with("https://") || url.starts_with("http://"))
+                    {
+                        let url = url.clone();
+                        let _ = thread::Builder::new()
+                            .name("roof-open".into())
+                            .spawn(move || {
+                                let _ = Command::new("gio").args(["open", "--", &url]).status();
+                            });
+                    }
+                }
+                _ => (),
+            },
         }
     }
 }
