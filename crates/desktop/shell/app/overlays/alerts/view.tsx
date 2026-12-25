@@ -83,7 +83,7 @@ export function AlertView(props: AlertViewProps) {
         {props.header}
         {alert.title && <view class="text-[19px] font-semibold text-ink">{alert.title}</view>}
         {alert.message && <view class="text-sm text-muted">{alert.message}</view>}
-        {field && <view class="mt-1">{field.node(() => focused() < 0, () => setFocused(-1))}</view>}
+        {field && <view class="mt-1 flex-col">{field.node(() => focused() < 0, () => setFocused(-1))}</view>}
         {alert.details !== null && <Details text={alert.details} />}
       </view>
       <view style={stacked ? rows.stacked : rows.side}>{alert.buttons.map(button)}</view>
