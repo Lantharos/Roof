@@ -5044,6 +5044,7 @@ dependencies = [
  "png",
  "resvg",
  "rustix 1.1.6",
+ "serde",
  "serde_json",
  "settings",
  "sha1",

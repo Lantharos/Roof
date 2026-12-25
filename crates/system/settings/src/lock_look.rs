@@ -1,5 +1,7 @@
 use serde_json::{Value, json};
 
+use crate::Snapshot;
+
 const KEYS: &str = "/com/lantharos/luft/";
 
 #[derive(Clone, Debug, PartialEq)]
@@ -24,6 +26,14 @@ impl Default for LockLook {
 }
 
 impl LockLook {
+    pub fn of(settings: &Snapshot) -> Self {
+        Self::read(
+            |key| settings.text(key),
+            |key| Some(settings.number(key, 0.6)),
+            |key| settings.list(key),
+        )
+    }
+
     pub(crate) fn read(
         string: impl Fn(&str) -> Option<String>,
         number: impl Fn(&str) -> Option<f64>,
