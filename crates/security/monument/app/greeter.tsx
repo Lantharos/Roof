@@ -86,8 +86,8 @@ const { progress, awake, wake: wakeUp, sleep: rest, drag } = createWake({
     if (!talk.done()) sign.stop();
   },
 });
-const way = steps(talk, upgrade);
-const sign = signing(talk, person, () => awake() && !asksName() && !way.step() && !talk.done());
+const guide = steps(talk, upgrade);
+const sign = signing(talk, person, () => awake() && !asksName() && !guide.step() && !talk.done());
 
 const prompt: Talk = {
   busy: () => held() !== null || (!asksName() && talk.busy()),
@@ -133,9 +133,9 @@ const choose = (picked: Person | null) => {
 
 const sleep = () => {
   if (talk.done()) return;
-  if (way.step()) {
+  if (guide.step()) {
     if (talk.busy()) return;
-    way.clear();
+    guide.clear();
   }
   if (typed() !== null && chosen() === null) {
     setTyped(null);
@@ -176,9 +176,9 @@ talk.heard(({ kind }) => {
   if (kind === "failed") setLeaving(false);
 });
 
-shade(() => !way.keyed() && sleep());
-idle(KEY_KEPT_MS, { idled: () => way.keyed() && sleep() });
-const panel = signInPanel(() => awake() && !talk.done() && (way.step() ? way.typing() && !talk.busy() : asksName() || (sign.way() !== "fingerprint" && !talk.waiting())));
+shade(() => !guide.keyed() && sleep());
+idle(KEY_KEPT_MS, { idled: () => guide.keyed() && sleep() });
+const panel = signInPanel(() => awake() && !talk.done() && (guide.step() ? guide.typing() && !talk.busy() : asksName() || (sign.way() !== "fingerprint" && !talk.waiting())));
 onKey((key) => {
   if (key.key === "XF86PowerOff") setPowerAsked(powerAsked() + 1);
 });
@@ -263,8 +263,8 @@ render(() => (
         class="starting:opacity-0 starting:scale-[1.03] delay-[196ms] ease-smooth"
         style={panel.space}
       >
-        {() => way.step() ? (
-          <Steps steps={way} talk={talk} panel={panel} back={sleep} />
+        {() => guide.step() ? (
+          <Steps steps={guide} talk={talk} panel={panel} back={sleep} />
         ) : (
           <Login />
         )}
