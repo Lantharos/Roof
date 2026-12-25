@@ -8,7 +8,8 @@ import { desktop } from "../../feeds.ts";
 import { Glyph } from "../../glyph.tsx";
 import { Agenda } from "./agenda.tsx";
 import { dateOf, dayNumber, firstOfMonth, isoWeek, localWeekStart, monthIndex, Weeks } from "./days.ts";
-import { marks } from "./events.ts";
+import { marks, writable } from "./events.ts";
+import { closeEvent, newEvent, shown as editing } from "./event/state.ts";
 
 const ROWS = 6;
 const PITCH = 33;
@@ -21,7 +22,7 @@ const cellRest = tw("w-[34px] h-[31px] flex-col items-center pt-1.5 rounded-[17p
 const cellSelected = { ...tw("w-[34px] h-[31px] flex-col items-center pt-1.5 rounded-[17px]"), background: accent.buttonHover };
 const number = tw("text-[13px]");
 const dot = tw("size-1 mt-0.5 rounded-sm");
-const heading = tw("grow flex justify-center pt-0.5 pb-1.5 text-[11px] font-medium text-ink-50");
+const heading = tw("grow w-0 flex justify-center pt-0.5 pb-1.5 text-[11px] font-medium text-ink-50");
 
 function weekStart(): number {
   const chosen = desktop()?.weekStart;
@@ -60,7 +61,10 @@ export function Calendar(props: { close: () => void }) {
   const target = createMemo(() => weeks().startOf(shown()));
   const base = untrack(target);
   const [span, setSpan] = createSignal<[number, number]>([base, base]);
-  const selected = () => picked() ?? today;
+  const selected = () => {
+    const draft = editing();
+    return draft?.access === "full" ? draft.day(draft.picking()) : picked() ?? today;
+  };
   let settle = () => {};
   onCleanup(() => settle());
 
@@ -76,6 +80,9 @@ export function Calendar(props: { close: () => void }) {
 
   const pick = (day: number) => {
     setPicked(day);
+    const draft = editing();
+    if (draft?.access === "full") draft.pickDay(draft.picking(), day);
+    else closeEvent();
     const month = monthIndex(dateOf(day));
     if (month !== shown()) show(month);
   };
@@ -108,13 +115,20 @@ export function Calendar(props: { close: () => void }) {
     );
 
   return (
-    <view class="flex-col gap-2.5" onScroll={scrolled}>
+    <view class="flex-col gap-2.5">
       <view class="flex items-center gap-0.5">
         <view class="grow flex">
           <view style={monthButton} onClick={showToday}>
             <view class="text-[13px] font-semibold text-ink">{title}</view>
           </view>
         </view>
+        {() =>
+          writable().length > 0 && (
+            <view style={pageButton} onClick={() => newEvent(untrack(selected))}>
+              <Glyph name="list-add" />
+            </view>
+          )
+        }
         <view style={pageButton} onClick={() => show(shown() - 1)}>
           <Glyph name="go-previous" />
         </view>
@@ -122,11 +136,9 @@ export function Calendar(props: { close: () => void }) {
           <Glyph name="go-next" />
         </view>
       </view>
-      <view class="flex-col gap-0.5">
+      <view class="flex-col gap-0.5" onScroll={scrolled}>
         <view class="flex">
-          <For each={headings} by={(name) => name}>
-            {(name) => <view style={heading}>{name()}</view>}
-          </For>
+          {() => headings().map((name) => <view style={heading}>{name}</view>)}
         </view>
         <view style={viewport}>
           <view style={() => ({ position: "absolute", inset: [0, 0, null, 0], y: -(target() - base) * PITCH })}>

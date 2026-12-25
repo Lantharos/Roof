@@ -54,7 +54,7 @@ function StatusPopup(props: { elements: string[]; place: (element: string) => Pa
             starting: { opacity: 0.2, ...(vertical ? { y: distance } : { x: distance }) },
           };
           first = false;
-          return untrack(() => clock ? <NotificationCenter entry={entry} /> : <QuickSettings entry={entry} />);
+          return untrack(() => clock ? <NotificationCenter entry={entry} place={place} /> : <QuickSettings entry={entry} />);
         }}
       </PanelPopup>
     );

@@ -45,6 +45,7 @@ pub(crate) struct Center {
     notifier: Notifier,
     woken: OwnedFd,
     commands: Sender<Command>,
+    calendar: async_channel::Sender<calendar::Request>,
 }
 
 impl Center {
@@ -73,7 +74,8 @@ impl Center {
                     eprintln!("roof: notifications stopped: {error}");
                 }
             })?;
-        calendar::watch(notifier.clone());
+        let (calendar, requests) = async_channel::unbounded();
+        calendar::watch(notifier.clone(), requests);
         watch_on(
             Bus::Session,
             "media",
@@ -90,6 +92,7 @@ impl Center {
             notifier,
             woken,
             commands,
+            calendar,
         })
     }
 }
@@ -109,6 +112,10 @@ impl Feed for Center {
         json: &str,
         token: &mut dyn FnMut() -> Option<String>,
     ) -> bool {
+        if topic == "calendar" {
+            return serde_json::from_str(json)
+                .is_ok_and(|request| self.calendar.try_send(request).is_ok());
+        }
         if topic != "notifications" && topic != "media" {
             return false;
         }

@@ -3,12 +3,16 @@ import { createMemo, feed } from "@lantharos/adler";
 
 import { formats, t } from "../../../../../../app/i18n/index.ts";
 import { dateOf, dayNumber } from "./days.ts";
+import type { Repeat } from "./event/draft.ts";
+
+export type Access = "full" | "reminder" | "none";
 
 interface ServiceCalendar {
   title: string;
   id: string;
   color: string;
   shown: boolean;
+  writable: boolean;
 }
 
 interface ServiceEvent {
@@ -21,6 +25,10 @@ interface ServiceEvent {
   location?: string;
   joinUrl?: string;
   alerts?: number[];
+  access: Access;
+  repeat: Repeat;
+  reminder: number | null;
+  version: string;
 }
 
 export interface CalendarEvent {
@@ -34,6 +42,10 @@ export interface CalendarEvent {
   location?: string;
   joinUrl?: string;
   alerts?: number[];
+  access?: Access;
+  repeat?: Repeat;
+  reminder?: number | null;
+  version?: string;
 }
 
 const service = feed<{ calendars: ServiceCalendar[]; events: ServiceEvent[] }>("calendar");
@@ -77,14 +89,20 @@ export const calendars = createMemo(() => [
   ...extensions().map(item => item.info),
 ]);
 
-export const events = createMemo<CalendarEvent[]>(() => {
+export const writable = createMemo(() => service()?.calendars.filter(calendar => calendar.writable) ?? []);
+
+export const calendarOf = (id: string) => service()?.calendars.find(calendar => calendar.id === id) ?? calendars().find(calendar => calendar.id === id);
+
+export const calendarTitle = (id: string) => calendarOf(id)?.title || t("widget-personal");
+
+export const events = createMemo(() => {
   const loaded = service();
   const provided = extensions().flatMap(item => item.events);
   if (!loaded) return provided;
   const colors = new Map(loaded.calendars.filter((calendar) => calendar.shown).map((calendar) => [calendar.id, calendar.color]));
   return loaded.events
     .filter((event) => colors.has(event.calendarId))
-    .map(event => ({ ...event, color: colors.get(event.calendarId)! }))
+    .map((event): CalendarEvent => ({ ...event, color: colors.get(event.calendarId)! }))
     .concat(provided)
     .sort((a, b) => a.start - b.start || a.end - b.end);
 });

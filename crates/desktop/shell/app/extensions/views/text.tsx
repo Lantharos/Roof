@@ -1,4 +1,4 @@
-import { after, createEffect, createMemo, createSignal, measureText, onCleanup, type Key, type Style } from "@lantharos/adler";
+import { after, createEffect, createMemo, createSignal, measureText, onCleanup, untrack, type Key, type Style } from "@lantharos/adler";
 import { Caret, textCursor } from "../../../../../../app/text-input.tsx";
 import { palette } from "../../../../../../app/palette.ts";
 import { clipboardText, copyText } from "../../pickers/index.ts";
@@ -41,10 +41,11 @@ export function Text(props: { node: () => Node; taskbar: boolean }) {
     : <view class="truncate" style={() => ({ ...style(), maxWidth: node().maxWidth })}>{text}</view>;
 }
 
-type Field = { focus(): void; key(event: Key): void };
+export type Field = { focus(): void; key(event: Key): void };
 export function editor() {
   const fields = new Set<Field>();
   const [focused, set] = createSignal<Field | undefined>(undefined);
+  const [tabbed, setTabbed] = createSignal(false);
   return {
     add(field: Field) {
       fields.add(field);
@@ -54,18 +55,23 @@ export function editor() {
         if (focused() === field) set([...fields][0]);
       });
     },
-    focused, set,
+    focused, set, tabbed,
+    click(field: Field) {
+      setTabbed(false);
+      field.focus();
+    },
     key(event: Key) {
       if (!fields.size) return;
       if (event.key === "Tab") {
         const order = [...fields];
+        setTabbed(true);
         order[(order.indexOf(focused()!) + (event.shift ? -1 : 1) + order.length) % order.length]!.focus();
       } else focused()?.key(event);
     },
   };
 }
 
-export function Entry(props: { node: () => Node; selectOnOpen?: boolean; fontSize?: number; maxLength?: number; control?: number; edit: ReturnType<typeof editor>; change?: (text: string) => void }) {
+export function Entry(props: { node: () => Node; selectOnOpen?: boolean; selectOnFocus?: boolean; keys?: (event: Key) => boolean; onFocus?: (focused: boolean) => void; fontSize?: number; maxLength?: number; control?: number; edit: ReturnType<typeof editor>; change?: (text: string) => void }) {
   const { node, control, edit } = props;
   const [text, setText] = createSignal("");
   const [caret, move] = createSignal(0);
@@ -78,6 +84,7 @@ export function Entry(props: { node: () => Node; selectOnOpen?: boolean; fontSiz
     const sent = pending.indexOf(value);
     if (sent >= 0) { pending.splice(0, sent + 1); return; }
     pending.length = 0;
+    if (value === untrack(text)) return;
     setText(value);
     const end = [...value].length;
     move(end);
@@ -86,6 +93,7 @@ export function Entry(props: { node: () => Node; selectOnOpen?: boolean; fontSiz
   const field: Field = {
     focus: () => edit.set(field),
     key(event) {
+      if (props.keys?.(event)) return;
       const value = [...text()];
       const first = Math.min(caret(), anchor());
       const last = Math.max(caret(), anchor());
@@ -151,6 +159,14 @@ export function Entry(props: { node: () => Node; selectOnOpen?: boolean; fontSiz
     },
   };
   edit.add(field);
+  createEffect(() => {
+    const focused = edit.focused() === field;
+    props.onFocus?.(focused);
+    if (focused && props.selectOnFocus) untrack(() => {
+      select(0);
+      move([...text()].length);
+    });
+  });
   const fontSize = props.fontSize ?? 14;
   const height = Math.ceil(fontSize * 1.4);
   const position = (at: number) => measureText([...text()].slice(0, at).join(""), { fontSize }).width;
@@ -167,14 +183,17 @@ export function Entry(props: { node: () => Node; selectOnOpen?: boolean; fontSiz
     return low;
   }
   let start = 0;
-  return <view class="px-3 py-2 rounded-xl bg-field" onHover={textCursor()} onClick={field.focus} onDrag={{
+  let placing = false;
+  return <view class="px-3 py-2 rounded-xl bg-field" onHover={textCursor()} onClick={() => edit.click(field)} onDrag={{
     start: x => {
-      field.focus();
+      placing = !props.selectOnFocus || edit.focused() === field;
+      edit.click(field);
+      if (!placing) return;
       start = x - 12 + offset();
       move(indexAt(start));
       select(caret());
     },
-    move: dx => move(indexAt(start + dx)),
+    move: dx => { if (placing) move(indexAt(start + dx)); },
   }}>
     <view class="relative overflow-hidden items-center" style={{ height }} onLayout={setWidth}>
       {() => {
