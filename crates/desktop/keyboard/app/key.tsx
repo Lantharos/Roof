@@ -19,6 +19,22 @@ export interface KeyHandlers {
   hold?(): void;
 }
 
+interface Press {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  dx: number;
+  dy: number;
+  held: boolean;
+}
+
+function within({ x, y, width, height, dx, dy }: Press): boolean {
+  const left = x + dx + GAP / 2;
+  const top = y + dy + GAP / 2;
+  return left >= 0 && top >= 0 && left < width + GAP && top < height + GAP;
+}
+
 export function keyLook(key: ModelKey, isLatched: () => boolean): () => Style {
   const isFunctional = !!key.action || !!key.keyval;
   return () => (isLatched() ? latched : isFunctional ? functional : character);
@@ -37,11 +53,10 @@ export function Key(props: {
   const { model: key, unit, handlers } = props;
   const [held, setHeld] = createSignal(false);
   let cancelHold: (() => void) | null = null;
-  let heldDown = false;
-  onCleanup(() => {
-    cancelHold?.();
-    cancelHold = null;
-  });
+  let settle: (() => void) | null = null;
+  let press: Press | null = null;
+  let pressing = false;
+  onCleanup(() => release());
 
   const style = () => ({
     ...props.look(),
@@ -50,13 +65,33 @@ export function Key(props: {
     margin: [GAP / 2, GAP / 2, GAP / 2, (key.leftOffset ?? 0) * unit() + GAP / 2] as [number, number, number, number],
   });
 
+  const release = () => {
+    cancelHold?.();
+    cancelHold = null;
+    const released = press;
+    press = null;
+    if (released) handlers.up?.();
+    return released;
+  };
+
+  const settled = () => {
+    settle = after(0, () => {
+      settle = null;
+      pressing = false;
+    });
+  };
+
   const drag = {
-    start() {
-      heldDown = false;
+    start(x: number, y: number, width: number, height: number) {
+      settle?.();
+      settle = null;
+      pressing = true;
+      press = { x, y, width, height, dx: 0, dy: 0, held: false };
       handlers.down?.();
       cancelHold = after(LONG_PRESS, () => {
-        heldDown = true;
         cancelHold = null;
+        if (!handlers.hold && !props.alternates?.length) return;
+        press!.held = true;
         handlers.hold?.();
         if (props.alternates?.length) {
           if (props.chooseInline) props.chooseInline(props.alternates);
@@ -64,16 +99,22 @@ export function Key(props: {
         }
       });
     },
+    move(dx: number, dy: number) {
+      if (press) Object.assign(press, { dx, dy });
+    },
     end() {
-      cancelHold?.();
-      cancelHold = null;
-      handlers.up?.();
+      const released = release();
+      settled();
+      if (released && !released.held && within(released)) handlers.tap();
+    },
+    cancel() {
+      release();
+      settled();
     },
   };
 
   const click = () => {
-    if (heldDown) return;
-    handlers.tap();
+    if (!pressing) handlers.tap();
   };
 
   const icon = () => props.icon?.() ?? key.iconName;
