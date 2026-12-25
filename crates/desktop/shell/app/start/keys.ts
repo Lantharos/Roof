@@ -29,7 +29,7 @@ function back() {
 }
 
 function activate(reveal: boolean) {
-  const at = Math.max(0, highlighted());
+  const at = highlighted();
   if (paletteGrid()) {
     const app = sheet()[at];
     if (app) open(app);
