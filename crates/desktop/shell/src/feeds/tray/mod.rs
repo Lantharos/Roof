@@ -16,8 +16,8 @@ use async_executor::LocalExecutor;
 use serde_json::Value;
 use status::bus;
 use status::signals::Signals;
-use zbus::message::{Flags, Type};
-use zbus::{Connection, MatchRule, Message, connection};
+use zbus::message::Type;
+use zbus::{Connection, MatchRule, connection};
 
 use crate::lanes::Lanes;
 use commands::Command;
@@ -198,26 +198,5 @@ async fn follow(
         if items.knows(sender, path) {
             refreshes.push((sender.to_string(), path.to_string()));
         }
-    }
-}
-
-/// Calls a method of a tray app without waiting for its reply, which a hung app never sends.
-async fn tell<B>(
-    connection: &Connection,
-    (bus, path): (&str, &str),
-    interface: &str,
-    method: &str,
-    body: &B,
-) where
-    B: serde::Serialize + zbus::DynamicType,
-{
-    let message = Message::method_call(path, method)
-        .destination(bus)
-        .interface(interface)
-        .with_flags(Flags::NO_REPLY_EXPECTED)
-        .build(body);
-    let told = async { connection.send(&message?).await };
-    if let Err(error) = told.await {
-        eprintln!("roof: a tray app wasn't told {method}: {error}");
     }
 }

@@ -21,6 +21,7 @@ use futures_lite::StreamExt;
 use serde_json::Value;
 use zbus::{Connection, Proxy};
 
+pub(crate) use media::Players;
 pub(crate) use sharing::Sharing;
 
 use daemon::{Closed, Notifications, PATH, destination};
@@ -49,7 +50,7 @@ pub(crate) struct Center {
 }
 
 impl Center {
-    pub(crate) fn start() -> Result<Self, adler::Error> {
+    pub(crate) fn start(players: Players) -> Result<Self, adler::Error> {
         let (notifier, woken) = Notifier::new()?;
         let (commands, received) = mpsc::channel();
         let notifications = Notifications {
@@ -81,7 +82,7 @@ impl Center {
             Bus::Session,
             "media",
             notifier.clone(),
-            move |bus, notifier| media::follow(bus, notifier, shown, covers),
+            move |bus, notifier| media::follow(bus, notifier, players, shown, covers),
         );
         watch_on(
             Bus::Session,

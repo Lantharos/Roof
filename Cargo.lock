@@ -3736,6 +3736,7 @@ dependencies = [
  "libc",
  "libpulse-binding",
  "luft-identity",
+ "serde",
  "serde_json",
  "zbus 6.6.0",
 ]

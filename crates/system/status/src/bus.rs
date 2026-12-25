@@ -1,7 +1,8 @@
 use std::time::Duration;
 
-use zbus::message::Type;
-use zbus::{Connection, MatchRule, OwnedVariant, connection};
+use serde::Serialize;
+use zbus::message::{Flags, Type};
+use zbus::{Connection, DynamicType, MatchRule, Message, OwnedVariant, connection};
 
 const BUS: &str = "org.freedesktop.DBus";
 const REPLY_TIMEOUT: Duration = Duration::from_secs(25);
@@ -52,6 +53,30 @@ pub fn departures() -> zbus::Result<MatchRule<'static>> {
         .member("NameOwnerChanged")
         .arg(2, "")
         .build()
+}
+
+/// Calls a method of an app without waiting for its reply, which a hung app never sends.
+pub async fn tell<B>(
+    connection: &Connection,
+    destination: &str,
+    path: &str,
+    interface: &str,
+    method: &str,
+    body: &B,
+) where
+    B: Serialize + DynamicType,
+{
+    let told = async {
+        let message = Message::method_call(path, method)
+            .destination(destination)
+            .interface(interface)
+            .with_flags(Flags::NO_REPLY_EXPECTED)
+            .build(body)?;
+        connection.send(&message).await
+    };
+    if let Err(error) = told.await {
+        eprintln!("roof: {destination} wasn't told {method}: {error}");
+    }
 }
 
 pub async fn property<T>(

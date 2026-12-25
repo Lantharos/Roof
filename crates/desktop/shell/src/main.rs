@@ -44,7 +44,16 @@ fn main() -> Result<(), adler::Error> {
     let (dictation, speech) = osd::DictationFeed::connect()?;
     let sound = osd::sound::start(notices.clone())?;
     let alerts = overlays::Alerts::connect(sound.clone())?;
-    let actions = osd::Actions::start(notices, outbox, inbox, keys.shared(), dim.fader(), sound)?;
+    let players = feeds::Players::default();
+    let actions = osd::Actions::start(
+        notices,
+        outbox,
+        inbox,
+        keys.shared(),
+        dim.fader(),
+        sound,
+        players.clone(),
+    )?;
     run_script(
         AppOptions {
             role: Role::Layer(LayerOptions {
@@ -74,7 +83,7 @@ fn main() -> Result<(), adler::Error> {
             Box::new(feeds::Status::start()?),
             Box::new(::feeds::Account),
             Box::new(feeds::Tray::start()?),
-            Box::new(feeds::Center::start()?),
+            Box::new(feeds::Center::start(players)?),
             Box::new(feeds::Alarms::start()?),
             Box::new(feeds::Sharing::connect()?),
             Box::new(feeds::Extensions::start()?),

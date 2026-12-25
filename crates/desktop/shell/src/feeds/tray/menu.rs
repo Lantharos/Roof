@@ -1,13 +1,14 @@
 use std::collections::HashMap;
 
 use serde_json::{Value, json};
+use status::bus::tell;
 use status::signals::Signals;
 use zbus::message::Type;
 use zbus::{Connection, MatchRule, Message, OwnedVariant};
 
 use super::super::picture;
+use super::icon;
 use super::item::Item;
-use super::{icon, tell};
 
 const MENU: &str = "com.canonical.dbusmenu";
 pub(super) const ROOT: i32 = 0;
@@ -61,7 +62,8 @@ impl Menu {
         let body = (entry, event, zbus::Variant::from(0i32), 0u32);
         tell(
             &self.connection,
-            (&self.bus, &self.path),
+            &self.bus,
+            &self.path,
             MENU,
             "Event",
             &body,

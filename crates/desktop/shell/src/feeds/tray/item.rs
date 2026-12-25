@@ -3,11 +3,11 @@ use std::os::fd::AsFd;
 
 use luft_identity::caller::{self, Caller};
 use serde_json::{Value, json};
+use status::bus::tell;
 use zbus::names::UniqueName;
 use zbus::{Connection, OwnedObjectPath, OwnedVariant, fdo};
 
 use super::icon::{self, Pixmap};
-use super::tell;
 
 pub(super) const ITEM: &str = "org.kde.StatusNotifierItem";
 const PROPERTIES: &str = "org.freedesktop.DBus.Properties";
@@ -138,7 +138,8 @@ pub(super) async fn activate(connection: &Connection, item: &Item) {
     };
     tell(
         connection,
-        (&item.bus, &item.path),
+        &item.bus,
+        &item.path,
         ITEM,
         method,
         &(0i32, 0i32),

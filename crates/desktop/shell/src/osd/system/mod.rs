@@ -1,7 +1,6 @@
 mod devices;
 mod ending;
 mod keyboard;
-mod players;
 mod power;
 mod radios;
 
@@ -14,13 +13,13 @@ use status::{bus, screensaver};
 use zbus::proxy::{Builder, CacheProperties};
 use zbus::{Connection, Proxy};
 
+use crate::feeds::Players;
 use crate::lanes;
 use crate::osd::desktop::launch::Launcher;
-use crate::osd::notice::Osd;
+use crate::osd::notice::{Notice, Osd};
 pub(crate) use ending::Ending;
 use keyboard::Keyboard;
 pub(crate) use keyboard::KeyboardStep;
-use players::Players;
 use power::Power;
 pub(crate) use power::Sleep;
 pub(crate) use radios::Radio;
@@ -57,25 +56,34 @@ pub(crate) fn start(
     osd: Osd,
     launcher: Launcher,
     sound: mpsc::Sender<super::Sound>,
+    players: Players,
 ) -> Result<Sender<Job>, adler::Error> {
     let (sender, received) = async_channel::unbounded();
-    let (session, system) = zbus::block_on(async {
-        Ok::<_, zbus::Error>((bus::session().await?, bus::system().await?))
-    })?;
-    zbus::block_on(super::sound::serve(&session, osd.clone(), sound))?;
-    let worker = Worker {
-        players: zbus::block_on(Players::follow())?,
-        power: Power::follow(system.clone()),
-        keyboard: Keyboard::default(),
-        radios: Radios::default(),
-        osd,
-        launcher,
-        session,
-        system,
-    };
     thread::Builder::new()
         .name("osd-system".into())
-        .spawn(move || lanes::serve(worker, received))?;
+        .spawn(move || {
+            let connected = zbus::block_on(async {
+                let session = bus::session().await?;
+                super::sound::serve(&session, osd.clone(), sound).await?;
+                Ok::<_, zbus::Error>((session, bus::system().await?))
+            });
+            match connected {
+                Ok((session, system)) => {
+                    let worker = Worker {
+                        players,
+                        power: Power::follow(system.clone()),
+                        keyboard: Keyboard::default(),
+                        radios: Radios::default(),
+                        osd,
+                        launcher,
+                        session,
+                        system,
+                    };
+                    lanes::serve(worker, received);
+                }
+                Err(error) => eprintln!("shell: the hardware keys stopped: {error}"),
+            }
+        })?;
     Ok(sender)
 }
 
@@ -96,7 +104,11 @@ impl lanes::Worker for Worker {
 
     async fn run(&self, job: Job) {
         match job {
-            Job::Player(key) => self.players.press(&self.osd, &key).await,
+            Job::Player(key) => {
+                if !self.players.press(&self.session, &key).await {
+                    self.osd.show(Notice::icon("action-unavailable"));
+                }
+            }
             Job::Keyboard(step) => {
                 if let Err(error) = self.keyboard.step(&self.session, &self.osd, step).await {
                     eprintln!("shell: the keyboard backlight didn't change: {error}");

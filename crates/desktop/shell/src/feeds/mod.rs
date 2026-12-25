@@ -14,7 +14,7 @@ mod start;
 mod status;
 mod tray;
 
-pub(crate) use center::{Center, Sharing};
+pub(crate) use center::{Center, Players, Sharing};
 pub(crate) use floor::Floor;
 pub(crate) use launchers::Launchers;
 pub(crate) use monitors::Monitors;

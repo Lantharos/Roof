@@ -4,6 +4,7 @@ use std::os::fd::AsRawFd;
 use std::sync::Arc;
 
 use luft_identity::caller::refuse_sandboxed;
+use status::bus::tell;
 use zbus::{Connection, OwnedVariant, Variant, fdo, interface, message::Header};
 
 use super::{
@@ -12,6 +13,8 @@ use super::{
 };
 const NAME: &str = "org.gtk.Notifications";
 const PATH: &str = "/org/gtk/Notifications";
+const APPLICATION: &str = "org.freedesktop.Application";
+
 pub(super) type Fields = HashMap<String, OwnedVariant>;
 
 pub(super) struct Notice {
@@ -30,19 +33,10 @@ impl Notice {
             platform.insert("activation-token", Variant::from(id.clone()));
             platform.insert("desktop-startup-id", Variant::from(id));
         }
-        let app = Some(self.app.as_str());
-        let interface = Some("org.freedesktop.Application");
         if let Some((action, args)) = self.actions.get(key) {
             if let Some(local) = action.strip_prefix("app.") {
-                let _ = bus
-                    .call_method(
-                        app,
-                        path.as_str(),
-                        interface,
-                        "ActivateAction",
-                        &(local, args, platform),
-                    )
-                    .await;
+                let body = (local, args, platform);
+                tell(bus, &self.app, &path, APPLICATION, "ActivateAction", &body).await;
             } else {
                 let _ = bus
                     .emit_signal(
@@ -55,9 +49,7 @@ impl Notice {
                     .await;
             }
         } else if key == "default" {
-            let _ = bus
-                .call_method(app, path.as_str(), interface, "Activate", &(platform,))
-                .await;
+            tell(bus, &self.app, &path, APPLICATION, "Activate", &(platform,)).await;
         }
     }
 }

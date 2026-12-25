@@ -5,6 +5,7 @@ use adler::{Feed, Update};
 use feeds::outbox::{Inbox, Outbox};
 use serde_json::Value;
 
+use crate::feeds::Players;
 use crate::osd::brightness::{self, Brightness, Light, Shown, Step};
 use crate::osd::desktop::{accessibility, devices, launch::Launcher};
 use crate::osd::idle;
@@ -46,9 +47,10 @@ impl Actions {
         keys: Shared,
         fader: Fader,
         sound: Sender<Sound>,
+        players: Players,
     ) -> Result<Self, adler::Error> {
         let launcher = Launcher::new(outbox.clone());
-        let system = system::start(osd.clone(), launcher.clone(), sound.clone())?;
+        let system = system::start(osd.clone(), launcher.clone(), sound.clone(), players)?;
         let brightness = brightness::start(osd.clone(), outbox)?;
         let (dimming, dimming_screens) = (system.clone(), brightness.clone());
         idle::follow(move |dimmed| {
