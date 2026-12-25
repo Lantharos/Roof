@@ -29,7 +29,6 @@ const PROBLEMS: Record<string, string> = {
   refused: "calendar-problem-refused",
   unmovable: "calendar-problem-unmovable",
   fixedRepeat: "calendar-problem-fixed-repeat",
-  crossing: "calendar-problem-crossing",
 };
 const REMINDERS = [null, 0, 10, 60, 1440];
 const choice = tw("text-[13px] text-ink max-w-[170px] truncate");

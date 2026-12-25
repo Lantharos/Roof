@@ -39,7 +39,7 @@ export const SETTINGS_PAGES: SettingsPage[] = [
     "secure boot, tpm, encryption, disk encryption, drive encryption, bitlocker, luks, recovery key, check recovery key, pin, firmware, hardware security, signing key, usb, passwords, keyring, ssh, remote login, developer tools",
   ),
   page("apps", "start-settings-apps", "view-app-grid", "default apps, browser, startup, autostart, permissions, location, camera, clipboard, full access, sandbox, saved passwords"),
-  page("accounts", "start-settings-accounts", "system-users", "users, online accounts, cloud, icloud, icloud drive, apple, onedrive, microsoft, dropbox, nextcloud, webdav, sync, files on demand, sign in"),
+  page("accounts", "start-settings-accounts", "system-users", "users, online accounts, cloud, icloud, icloud drive, apple, dropbox, nextcloud, webdav, sync, files on demand, sign in"),
   page("language", "start-settings-language", "preferences-desktop-locale", "region, date and time"),
   page(
     "system",
@@ -75,7 +75,7 @@ export const SETTINGS_PAGES: SettingsPage[] = [
   page("security/keyring", "start-settings-security-keyring", "dialog-password"),
   page("security/remote-login", "start-settings-security-remote-login", "utilities-terminal", "ssh, sshd, remote login, remote access, authorized keys, public key, terminal, server, sign in from another device"),
   page("accounts/login", "start-settings-accounts-login", "system-lock-screen", "greeter, sign in, automatic login, autologin, session, wallpaper, users, lock screen, hidden users"),
-  page("accounts/add", "start-settings-accounts-add", "list-add", "sign in, online accounts, icloud, onedrive, dropbox, nextcloud, webdav"),
+  page("accounts/add", "start-settings-accounts-add", "list-add", "sign in, online accounts, icloud, dropbox, nextcloud, webdav"),
   page(
     "system/update-settings",
     "start-settings-system-update-settings",

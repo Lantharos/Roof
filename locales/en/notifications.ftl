@@ -82,7 +82,6 @@ calendar-problem-unavailable = The calendar server isn’t answering. Try again 
 calendar-problem-refused = The calendar server didn’t accept this.
 calendar-problem-unmovable = This event can’t move to that calendar.
 calendar-problem-fixed-repeat = This event can’t repeat on that day.
-calendar-problem-crossing = This event can’t move past the one before or after it.
 calendar-problem-failed = Couldn’t save this change.
 notification-app-unknown = Couldn’t find this app.
 notification-title-needed = This notification needs a title.
