@@ -59,9 +59,13 @@ migration-update-title = Finish the last update first
 migration-update-detail = Restart to install it, then sign in again.
 migration-restart-title = Restarting for the upgrade
 migration-restart-detail = Have your recovery key ready.
+# Shown when the computer refused to restart by itself for the upgrade
+migration-finish-title = Restart to finish
 migration-continue = Continue
 migration-retry = Try again
 migration-later = Upgrade later
+# Goes back to the recovery key while the copy of it is checked
+migration-words = Show the words again
 migration-back = Back to sign-in
 migration-preparing = Preparing the upgrade…
 migration-restarting = Restarting…

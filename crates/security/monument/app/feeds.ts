@@ -34,6 +34,7 @@ export const ways = feed<{ ways: string[]; last: string | null }>("ways");
 export const session = feed<{ unlocked: boolean }>("session");
 export const notice = feed<Notice>("osd");
 export const powerMenu = feed<number>("powerMenu");
+export const powerRefused = feed<object>("powerRefused");
 
 export interface Accessibility {
   screenReader: boolean;

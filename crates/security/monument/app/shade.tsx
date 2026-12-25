@@ -1,5 +1,7 @@
 import { after, createEffect, createSignal, feed, idle, type Style } from "@lantharos/adler";
 
+import { powerRefused } from "./feeds.ts";
+
 interface Start {
   dark: boolean;
   awake?: boolean;
@@ -49,6 +51,7 @@ export function shade(asleep: () => void) {
       });
   });
   createEffect(() => wake() && light());
+  createEffect(() => powerRefused() && light());
 }
 
 export function Shade() {

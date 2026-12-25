@@ -1,22 +1,29 @@
-import { createSignal, onKey, post, symbol, tw, type Accessor } from "@lantharos/adler";
+import { createEffect, createSignal, post, symbol, tw, untrack } from "@lantharos/adler";
 
 import { accent } from "../../../../../app/accent.ts";
 import { t } from "../../../../../app/i18n/index.ts";
 import { palette } from "../../../../../app/palette.ts";
 import type { Conversation } from "../../../../../app/sign-in/conversation.ts";
+import { powerRefused } from "../feeds.ts";
+import { onFreeKey } from "../keys.ts";
 import type { SignInPanel } from "../prompt/panel.tsx";
-import { blackout } from "../shade.tsx";
 import { RecoveryPrompt } from "../prompt/prompt.tsx";
+import { blackout } from "../shade.tsx";
 
 const SAVE = "luft-migration:save:";
 const MANAGED_SAVE = "luft-managed:save:";
 const SPACE = "luft-migration:space:";
 const TRUSTED_STARTUP = "Trusted startup recovery key: ";
+const CONFIRM = "Confirm personal recovery key: ";
+const CHECK = "Check personal recovery key: ";
+const RESTART = "luft-migration:restart";
+const RESTART_REFUSED = "restart-refused";
 const LATER = "later";
+const SETTLE_MS = 500;
 const screens = {
   personal: ["migration-personal-title", "migration-personal-detail", "continue"],
-  "Confirm personal recovery key: ": ["migration-confirm-title", "migration-confirm-detail", null],
-  "Check personal recovery key: ": ["migration-wrong-key-title", "migration-wrong-key-detail", null],
+  [CONFIRM]: ["migration-confirm-title", "migration-confirm-detail", null],
+  [CHECK]: ["migration-wrong-key-title", "migration-wrong-key-detail", null],
   "luft-migration:waiting": ["migration-waiting-title", "migration-waiting-detail", LATER],
   "luft-migration:encrypt": ["migration-encrypt-title", "migration-encrypt-detail", "continue"],
   [TRUSTED_STARTUP]: ["migration-personal-key-title", "trusted-startup-confirm-detail", null],
@@ -30,7 +37,8 @@ const screens = {
   [SPACE]: ["migration-space-title", "migration-space-detail", LATER],
   "luft-migration:update": ["migration-update-title", "migration-update-detail", "restart"],
   "luft-migration:failed": ["migration-failed-title", "migration-failed-detail", "retry"],
-  "luft-migration:restart": ["migration-restart-title", "migration-restart-detail", null],
+  [RESTART]: ["migration-restart-title", "migration-restart-detail", null],
+  [RESTART_REFUSED]: ["migration-finish-title", "migration-restart-detail", "restart"],
 } as const;
 
 type Screen = keyof typeof screens;
@@ -41,6 +49,15 @@ export function migration(talk: Conversation) {
   const [missing, setMissing] = createSignal(0);
   const [managed, setManaged] = createSignal(false);
   const [unattended, setUnattended] = createSignal(false);
+  let opened = 0;
+  const open = (next: Screen | null) => {
+    opened = Date.now();
+    show(next);
+  };
+  const restart = () => {
+    if (screen() === RESTART_REFUSED) open(RESTART);
+    blackout(() => post("power", "restart"));
+  };
   const clear = () => {
     setWords([]);
     setManaged(false);
@@ -52,32 +69,40 @@ export function migration(talk: Conversation) {
       const { text } = reply;
       const prefix = [SAVE, MANAGED_SAVE, SPACE].find((start) => text.startsWith(start));
       const rest = text.slice(prefix?.length ?? 0);
-      setWords(prefix && prefix !== SPACE ? rest.split(" ") : []);
+      if (prefix && prefix !== SPACE) setWords(rest.split(" "));
+      else if (text !== CONFIRM && text !== CHECK) setWords([]);
       if (prefix === SPACE) setMissing(Number(rest));
       if (prefix === MANAGED_SAVE || text === TRUSTED_STARTUP) setManaged(true);
-      show(prefix === SPACE ? SPACE : prefix ? "personal" : Object.hasOwn(screens, text) ? (text as Screen) : null);
-      if (text === "luft-migration:restart") restart();
+      open(prefix === SPACE ? SPACE : prefix ? "personal" : Object.hasOwn(screens, text) ? (text as Screen) : null);
+      if (text === RESTART) restart();
     }
     if (reply.kind === "failed" || reply.kind === "success") clear();
+  });
+  createEffect(() => {
+    if (powerRefused()) untrack(() => screen() === RESTART && open(RESTART_REFUSED));
   });
   return {
     screen,
     words,
     missing,
     clear,
+    restart,
+    /** Whether the screen has been up long enough for a press to be meant for it. */
+    settled: () => Date.now() - opened >= SETTLE_MS,
+    typing: () => talk.recovery() && screen() !== "personal",
+    review: () => open("personal"),
+    confirm: () => open(CONFIRM),
     /** Whether a recovery key is being written down or typed. */
     keyed: () => screen() !== null && (words().length > 0 || talk.recovery()),
     /** Nobody is at the computer, so signing in takes the password again. */
     unattend: () => setUnattended(screen() !== null),
-    postponable: () => !managed() && !unattended(),
+    postponable: () => !managed() && !unattended() && screen() !== RESTART_REFUSED,
     postpone() {
       clear();
       talk.submit(LATER);
     },
   };
 }
-
-const restart = () => blackout(() => post("power", "restart"));
 
 const labels = { later: "migration-later", continue: "migration-continue", retry: "migration-retry", restart: "greeter-restart" };
 
@@ -104,12 +129,12 @@ interface Props {
 }
 
 export function Migration({ upgrade, talk, panel, back }: Props) {
-  const { screen, words } = upgrade;
+  const { screen, words, typing } = upgrade;
   const step = () => {
     const key = screen();
     return key ? screens[key] : null;
   };
-  const restarting = () => screen() === "luft-migration:restart";
+  const restarting = () => screen() === RESTART;
   const working = () => restarting() || talk.busy();
   const action = () => {
     const main = step()?.[2] ?? null;
@@ -117,20 +142,21 @@ export function Migration({ upgrade, talk, panel, back }: Props) {
   };
   const advance = () => {
     const main = action();
-    if (working() || !main) return;
+    if (working() || !main || !upgrade.settled()) return;
     if (main === LATER) return upgrade.postpone();
-    if (main === "restart") return restart();
+    if (main === "restart") return upgrade.restart();
+    if (talk.recovery()) return upgrade.confirm();
     talk.submit(main);
   };
-  onKey(({ key }) => {
-    if (talk.recovery() || working()) return;
+  onFreeKey(({ key, repeat }) => {
+    if (repeat || typing() || working()) return;
     if (key === "Return" || key === "KP_Enter" || key === "space") advance();
-    if (key === "Escape" && !words().length) back();
+    if (key === "Escape" && screen() !== "personal") back();
   });
   return (
     <view class="w-full h-full flex-col items-center justify-center px-6">
       <view class="flex-col items-center starting:opacity-0 ease-smooth">
-        <image class="size-14 mb-5" src={() => symbol(talk.recovery() ? "key-round" : "system-lock-screen")} fit="contain" tint={palette.ink} />
+        <image class="size-14 mb-5" src={() => symbol(typing() ? "key-round" : "system-lock-screen")} fit="contain" tint={palette.ink} />
         <view class="text-[28px] font-semibold text-ink">{() => {
           const current = step();
           return current ? t(current[0], { amount: upgrade.missing() }) : "";
@@ -139,7 +165,7 @@ export function Migration({ upgrade, talk, panel, back }: Props) {
           const current = step();
           return current ? t(current[1]) : "";
         }}</view>
-        {() => !working() && words().length === 12 && (
+        {() => !working() && screen() === "personal" && (
           <view class="flex-row mb-7">
             {[0, 1, 2].map((column) => (
               <view class="flex-col mx-4">
@@ -161,7 +187,7 @@ export function Migration({ upgrade, talk, panel, back }: Props) {
               </view>
             );
           }
-          if (talk.recovery()) return <RecoveryPrompt panel={panel} conversation={talk} />;
+          if (typing()) return <RecoveryPrompt panel={panel} conversation={talk} />;
           const main = action();
           if (!main) return null;
           return (
@@ -172,6 +198,7 @@ export function Migration({ upgrade, talk, panel, back }: Props) {
         }}
         {() => !working() && step() && (
           <view class="flex-row mt-3 gap-1">
+            {typing() && words().length > 0 && <Quiet text={t("migration-words")} run={upgrade.review} />}
             {upgrade.postponable() && action() !== LATER && <Quiet text={t("migration-later")} run={upgrade.postpone} />}
             <Quiet text={t("migration-back")} run={back} />
           </view>

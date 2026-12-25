@@ -152,7 +152,7 @@ shade(() => {
   if (!upgrade.keyed()) sleep();
 });
 idle(KEY_KEPT_MS, { idled: () => upgrade.keyed() && sleep() });
-const panel = signInPanel(() => awake() && !talk.done() && (upgrade.screen() ? talk.recovery() && !talk.busy() : asksName() || (sign.way() !== "fingerprint" && !talk.waiting())));
+const panel = signInPanel(() => awake() && !talk.done() && (upgrade.screen() ? upgrade.typing() && !talk.busy() : asksName() || (sign.way() !== "fingerprint" && !talk.waiting())));
 onKey((key) => {
   if (key.key === "XF86PowerOff") setPowerAsked(powerAsked() + 1);
 });
