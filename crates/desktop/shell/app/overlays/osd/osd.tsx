@@ -52,7 +52,7 @@ function Pill(props: { output: () => string }) {
 
 function place(output: Output): LayerPlace {
   const [width, height] = size();
-  return { output: output.id, level: "overlay", anchor: ["bottom"], width, height, margin: [0, 0, MARGIN, 0] };
+  return { output: output.id, level: "overlay", anchor: ["bottom"], width, height, margin: [0, 0, MARGIN, 0], input: false };
 }
 
 function OsdLayer(props: { output: () => Output }) {
