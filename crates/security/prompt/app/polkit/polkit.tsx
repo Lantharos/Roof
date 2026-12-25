@@ -109,9 +109,9 @@ export function Polkit(props: { prompt: PolkitPrompt }) {
       title={title}
       description={prompt.message}
       size="roomy"
-      choices={[
+      choices={() => [
         { label: t("polkit-cancel"), pick: () => finish(false) },
-        { label: t("polkit-allow"), pick: allow, enabled: () => !asked() || text() !== "", suggested: true },
+        { label: t("polkit-allow"), pick: allow, enabled: () => !asked() || text() !== "", suggested: asked() },
       ]}
     >
       <view class="flex-col gap-4">

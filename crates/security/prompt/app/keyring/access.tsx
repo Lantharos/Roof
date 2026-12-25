@@ -14,8 +14,8 @@ export function accessParts(request: KeyringRequest) {
   const remembered = () => !!request.remember && remember();
   const choices: Choice[] = [
     ...(request.alternative ? [{ label: request.alternative, pick: () => say({ alternative: true }) }] : []),
-    ...(request.single ? [] : [{ label: request.deny || t("keyring-deny"), pick: () => say({ denied: true, remember: remembered() }) }]),
-    ...(request.fingerprint ? [] : [{ label: request.allow || t("keyring-allow"), pick: () => say({ allowed: true, remember: remembered() }), suggested: true }]),
+    ...(request.single ? [] : [{ label: request.deny || t("keyring-deny"), pick: () => say({ denied: true, remember: remembered() }), suggested: true }]),
+    ...(request.fingerprint ? [] : [{ label: request.allow || t("keyring-allow"), pick: () => say({ allowed: true, remember: remembered() }), suggested: request.single }]),
   ];
   const body = (request.fingerprint || request.remember) && (
     <view class="flex-col gap-2">

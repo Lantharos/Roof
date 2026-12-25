@@ -32,7 +32,6 @@ export function Drive(props: { prompt: DrivePrompt }) {
         { label: t("portal-deny"), pick: () => answer(false), suggested: true },
         { label: t("portal-allow"), pick: () => answer(true) },
       ]}
-      preferred={0}
     />
   );
 }

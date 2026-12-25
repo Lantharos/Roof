@@ -20,7 +20,6 @@ export function Firewall(props: { prompt: FirewallPrompt }) {
         { label: t("portal-deny"), pick: () => answer(false), suggested: true },
         { label: t("portal-allow"), pick: () => answer(true) },
       ]}
-      preferred={0}
     />
   );
 }

@@ -47,7 +47,7 @@ export function Apps(props: { prompt: AppsPrompt }) {
   const offered: Choice[] = [
     { label: t("portal-cancel"), pick: () => post("answer", {}) },
     ...(store.file ? [{ label: t("portal-app-chooser-find"), pick: findInStore }] : []),
-    { label: t("portal-app-chooser-open"), enabled: () => chosen() !== "", pick: open },
+    { label: t("portal-app-chooser-open"), enabled: () => chosen() !== "", pick: open, suggested: true },
   ];
   return (
     <Dialog icon="application-x-executable" {...heading(prompt)} choices={offered}>
