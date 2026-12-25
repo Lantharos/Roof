@@ -7,6 +7,7 @@ use zbus::names::UniqueName;
 use zbus::{Connection, OwnedObjectPath, OwnedVariant, fdo};
 
 use super::icon::{self, Pixmap};
+use super::tell;
 
 pub(super) const ITEM: &str = "org.kde.StatusNotifierItem";
 const PROPERTIES: &str = "org.freedesktop.DBus.Properties";
@@ -135,13 +136,12 @@ pub(super) async fn activate(connection: &Connection, item: &Item) {
     } else {
         "Activate"
     };
-    let _ = connection
-        .call_method(
-            Some(item.bus.as_str()),
-            item.path.as_str(),
-            Some(ITEM),
-            method,
-            &(0i32, 0i32),
-        )
-        .await;
+    tell(
+        connection,
+        (&item.bus, &item.path),
+        ITEM,
+        method,
+        &(0i32, 0i32),
+    )
+    .await;
 }

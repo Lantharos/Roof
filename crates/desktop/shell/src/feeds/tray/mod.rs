@@ -6,21 +6,24 @@ mod menu;
 mod watcher;
 
 use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
+use std::rc::Rc;
 use std::thread;
 use std::time::Duration;
 
 use adler::{Feed, Update};
 use async_channel::{Receiver, Sender};
-use futures_lite::StreamExt;
-use futures_lite::stream;
+use async_executor::LocalExecutor;
 use serde_json::Value;
-use zbus::message::Type;
-use zbus::{Connection, MatchRule, MessageStream, connection};
+use status::bus;
+use status::signals::Signals;
+use zbus::message::{Flags, Type};
+use zbus::{Connection, MatchRule, Message, connection};
 
+use crate::lanes::Lanes;
 use commands::Command;
 use feeds::Notifier;
 use item::ITEM;
-use items::Items;
+use items::{Items, Refresher};
 use watcher::{ITEM_PATH, WATCHER, WATCHER_PATH, Watcher};
 
 const BUS: &str = "org.freedesktop.DBus";
@@ -43,7 +46,9 @@ impl Tray {
         thread::Builder::new()
             .name("roof-tray".into())
             .spawn(move || {
-                if let Err(error) = zbus::block_on(host(items, menus, registered, received)) {
+                let executor = Rc::new(LocalExecutor::new());
+                let hosted = host(executor.clone(), items, menus, registered, received);
+                if let Err(error) = zbus::block_on(executor.run(hosted)) {
                     eprintln!("roof: the tray stopped: {error}");
                 }
             })?;
@@ -87,12 +92,13 @@ impl Feed for Tray {
 }
 
 async fn host(
+    executor: Rc<LocalExecutor<'static>>,
     items: Items,
     menus: Notifier,
     registered: Sender<Command>,
     commands: Receiver<Command>,
 ) -> zbus::Result<()> {
-    let connection = Connection::session().await?;
+    let connection = bus::session().await?;
     let watcher = Watcher {
         items: items.clone(),
         commands: registered,
@@ -108,18 +114,26 @@ async fn host(
             &(),
         )
         .await?;
-    let worker = (connection.clone(), items.clone());
-    thread::Builder::new()
-        .name("roof-tray-menus".into())
-        .spawn(move || zbus::block_on(commands::serve(worker.0, worker.1, menus, commands)))?;
-    let found = (connection.clone(), items.clone());
-    thread::Builder::new()
-        .name("roof-tray-discovery".into())
-        .spawn(move || zbus::block_on(discover(found.0, found.1)))?;
-    follow(&connection, &items).await
+    let refresher = Refresher {
+        connection: connection.clone(),
+        items: items.clone(),
+    };
+    let refreshes = Rc::new(Lanes::new(executor.clone(), refresher));
+    executor
+        .spawn(commands::serve(
+            executor.clone(),
+            connection.clone(),
+            items.clone(),
+            menus,
+            refreshes.clone(),
+            commands,
+        ))
+        .detach();
+    executor.spawn(discover(refreshes.clone())).detach();
+    follow(&connection, &items, &refreshes).await
 }
 
-async fn discover(connection: Connection, items: Items) -> zbus::Result<()> {
+async fn discover(refreshes: Rc<Lanes<Refresher>>) -> zbus::Result<()> {
     let probe = connection::Builder::session()
         .method_timeout(PROBE_TIMEOUT)
         .build()
@@ -134,7 +148,7 @@ async fn discover(connection: Connection, items: Items) -> zbus::Result<()> {
         )
         .await?;
     let names: Vec<String> = reply.body().deserialize()?;
-    for name in names.iter().filter(|name| name.starts_with(':')) {
+    for name in names.into_iter().filter(|name| name.starts_with(':')) {
         let found = probe
             .call_method(
                 Some(name.as_str()),
@@ -145,13 +159,17 @@ async fn discover(connection: Connection, items: Items) -> zbus::Result<()> {
             )
             .await;
         if found.is_ok() {
-            items.refresh(&connection, name, ITEM_PATH).await;
+            refreshes.push((name, ITEM_PATH.to_owned()));
         }
     }
     Ok(())
 }
 
-async fn follow(connection: &Connection, items: &Items) -> zbus::Result<()> {
+async fn follow(
+    connection: &Connection,
+    items: &Items,
+    refreshes: &Lanes<Refresher>,
+) -> zbus::Result<()> {
     let signals = MatchRule::builder()
         .msg_type(Type::Signal)
         .interface(ITEM)
@@ -161,28 +179,15 @@ async fn follow(connection: &Connection, items: &Items) -> zbus::Result<()> {
         .member("PropertiesChanged")
         .arg(0, ITEM)
         .build()?;
-    let owners = MatchRule::builder()
-        .msg_type(Type::Signal)
-        .sender(BUS)
-        .member("NameOwnerChanged")
-        .build()?;
-    let mut messages = stream::or(
-        MessageStream::for_match_rule(signals, connection, None).await?,
-        stream::or(
-            MessageStream::for_match_rule(changes, connection, None).await?,
-            MessageStream::for_match_rule(owners, connection, None).await?,
-        ),
-    );
-    while let Some(message) = messages.next().await {
-        let message = message?;
+    let mut messages = Signals::follow(connection, [signals, changes, bus::departures()?]).await?;
+    loop {
+        let message = messages.next().await?;
         let header = message.header();
         if header
             .member()
             .is_some_and(|member| member == "NameOwnerChanged")
         {
-            if let Ok((name, _, owner)) = message.body().deserialize::<(String, String, String)>()
-                && owner.is_empty()
-            {
+            if let Ok((name, _, _)) = message.body().deserialize::<(String, String, String)>() {
                 items.forget(connection, &name).await;
             }
             continue;
@@ -191,8 +196,28 @@ async fn follow(connection: &Connection, items: &Items) -> zbus::Result<()> {
             continue;
         };
         if items.knows(sender, path) {
-            items.refresh(connection, sender, path).await;
+            refreshes.push((sender.to_string(), path.to_string()));
         }
     }
-    Ok(())
+}
+
+/// Calls a method of a tray app without waiting for its reply, which a hung app never sends.
+async fn tell<B>(
+    connection: &Connection,
+    (bus, path): (&str, &str),
+    interface: &str,
+    method: &str,
+    body: &B,
+) where
+    B: serde::Serialize + zbus::DynamicType,
+{
+    let message = Message::method_call(path, method)
+        .destination(bus)
+        .interface(interface)
+        .with_flags(Flags::NO_REPLY_EXPECTED)
+        .build(body);
+    let told = async { connection.send(&message?).await };
+    if let Err(error) = told.await {
+        eprintln!("roof: a tray app wasn't told {method}: {error}");
+    }
 }
