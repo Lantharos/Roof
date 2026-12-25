@@ -103,6 +103,7 @@ async fn serve(updates: outbox::Outbox, events: Receiver<String>) -> zbus::Resul
                 let Some(saved) = state.clone() else { continue };
                 saved
             }
+            Event::Refresh if state.is_none() => continue,
             Event::Refresh => "{}".to_string(),
             Event::FromShell(message) => {
                 if message.starts_with("{\"state\":") {
