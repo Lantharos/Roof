@@ -105,13 +105,17 @@ impl Drop for Running {
 
 fn record(area: &Area, cursor: bool, stem: &Path, cancelled: &AtomicBool, outcomes: Outcomes) {
     let blocklist = Blocklist::load();
-    let started = Source::start(area, cursor).and_then(|source| {
-        if let Some(folder) = stem.parent() {
-            fs::create_dir_all(folder).map_err(|error| Failure::WriteFailed(error.to_string()))?;
-        }
-        let running = play(&source, stem, &blocklist)?;
-        Ok((source, running))
-    });
+    let initialized = gst::init().map_err(|error| Failure::recorder(error.to_string()));
+    let started = initialized
+        .and_then(|()| Source::start(area, cursor))
+        .and_then(|source| {
+            if let Some(folder) = stem.parent() {
+                fs::create_dir_all(folder)
+                    .map_err(|error| Failure::WriteFailed(error.to_string()))?;
+            }
+            let running = play(&source, stem, &blocklist)?;
+            Ok((source, running))
+        });
     let (source, running) = match started {
         Ok(started) => started,
         Err(failure) => {

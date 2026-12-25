@@ -26,15 +26,13 @@ type Recorders = Arc<Mutex<HashMap<OwnedUniqueName, recorder::Recorder>>>;
 
 pub(crate) struct Service {
     shell: PathBuf,
-    supported: bool,
     recorders: Recorders,
 }
 
 impl Service {
-    pub(crate) fn new(shell: PathBuf, supported: bool) -> Self {
+    pub(crate) fn new(shell: PathBuf) -> Self {
         Self {
             shell,
-            supported,
             recorders: Recorders::default(),
         }
     }
@@ -171,29 +169,6 @@ fn watch(
 
 #[interface(name = "com.lantharos.Roof.Screencast")]
 impl Service {
-    #[zbus(property)]
-    fn screencast_supported(&self) -> bool {
-        self.supported
-    }
-
-    async fn screencast(
-        &self,
-        file_template: String,
-        options: Options,
-        #[zbus(header)] header: Header<'_>,
-        #[zbus(connection)] connection: &Connection,
-    ) -> Result<(bool, String), Failure> {
-        let area = match options
-            .get(DISPLAY)
-            .and_then(|value| String::try_from(value.try_clone().ok()?).ok())
-        {
-            Some(name) => Area::Display(name),
-            None => Area::Screen,
-        };
-        self.record(area, &file_template, &options, header, connection)
-            .await
-    }
-
     #[allow(clippy::too_many_arguments)]
     async fn screencast_area(
         &self,

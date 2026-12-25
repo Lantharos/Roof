@@ -20,12 +20,12 @@ const VIDEO: [(&str, &str, &str); 5] = [
     (
         "hwenc-dmabuf-h264-vaapi-lp",
         "mp4",
-        "capsfilter caps=video/x-raw(memory:DMABuf),format=DMA_DRM,max-framerate=%F/1 ! vapostproc ! vah264lpenc rate-control=vbr bitrate=2048 target-percentage=50 ! queue ! h264parse",
+        "capsfilter caps=video/x-raw(memory:DMABuf),format=DMA_DRM,max-framerate=%F/1 ! vapostproc ! vah264lpenc rate-control=vbr ! queue ! h264parse",
     ),
     (
         "hwenc-dmabuf-h264-vaapi",
         "mp4",
-        "capsfilter caps=video/x-raw(memory:DMABuf),format=DMA_DRM,max-framerate=%F/1 ! vapostproc ! vah264enc rate-control=vbr bitrate=2048 target-percentage=50 ! queue ! h264parse",
+        "capsfilter caps=video/x-raw(memory:DMABuf),format=DMA_DRM,max-framerate=%F/1 ! vapostproc ! vah264enc rate-control=vbr ! queue ! h264parse",
     ),
     (
         "hwenc-memfd-h264-nvenc",
@@ -48,19 +48,6 @@ const DESKTOP_SOUND: &str = "pulsesrc device=@DEFAULT_MONITOR@ do-timestamp=true
 
 fn found(element: &str) -> bool {
     gst::ElementFactory::find(element).is_some()
-}
-
-pub(crate) fn supported() -> bool {
-    gst::init().is_ok()
-        && [
-            "pipewiresrc",
-            "filesink",
-            "videoconvert",
-            "vp8enc",
-            "webmmux",
-        ]
-        .into_iter()
-        .all(found)
 }
 
 pub(crate) fn candidates() -> Vec<Pipeline> {
