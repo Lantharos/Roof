@@ -32,6 +32,7 @@ const INTL_UNITS: [Intl.RelativeTimeFormatUnit, Unit][] = [['minute', 'minutes']
 const COUNTS = [1, 2, 3, 5, 21];
 const SUNDAY = Date.UTC(2024, 0, 7);
 const lexicons = new Map<string, Lexicon>();
+const building = new Map<string, (() => void)[]>();
 
 const meaningful = (text: string) => tokens(text).filter(token => !FILLERS.has(token));
 const lastWord = (text: string) => tokens(text).filter(token => !/^\d/.test(token)).pop();
@@ -126,17 +127,24 @@ function finish(found: Lexicon, locale: string): void {
   found.monthStems = [...found.months].filter(([name]) => name.length >= 3).sort(([a], [b]) => b.length - a.length);
   found.order = supported(locale) ? numericOrder(locale) : 'dmy';
   lexicons.set(locale, found);
+  building.delete(locale);
 }
 
 export function lexiconSteps(locale: string): (() => void)[] {
   if (lexicons.has(locale)) return [];
-  const found = emptyLexicon();
-  const languages = [...new Set([locale, ...PHRASE_LOCALES])].filter(supported);
-  return [...languages.flatMap(language => languageSteps(found, language)), () => finish(found, locale)];
+  let steps = building.get(locale);
+  if (!steps) {
+    const found = emptyLexicon();
+    const languages = [...new Set([locale, ...PHRASE_LOCALES])].filter(supported);
+    steps = [...languages.flatMap(language => languageSteps(found, language)), () => finish(found, locale)];
+    building.set(locale, steps);
+  }
+  return steps;
 }
 
 export function lexicon(locale: string): Lexicon {
-  if (!lexicons.has(locale)) for (const step of lexiconSteps(locale)) step();
+  const steps = lexiconSteps(locale);
+  while (steps.length) steps.shift()!();
   return lexicons.get(locale)!;
 }
 

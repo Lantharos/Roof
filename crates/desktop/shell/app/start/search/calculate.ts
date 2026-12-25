@@ -26,7 +26,7 @@ function result(text: string, locale: string): string | undefined {
     case "time":
       return new Intl.DateTimeFormat(locale, { timeZone: found.at.zone, timeStyle: "short" }).format(found.instant);
     case "date":
-      return new Intl.DateTimeFormat(locale, { dateStyle: "long" }).format(new Date(found.date.year, found.date.month - 1, found.date.day));
+      return new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "UTC" }).format(Date.UTC(found.date.year, found.date.month - 1, found.date.day));
     case "span":
       return new Intl.ListFormat(locale).format(
         Object.entries(found.parts)

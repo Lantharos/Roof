@@ -1,10 +1,11 @@
-import { createMemo, createEffect, feed, post, symbol, type AppInfo } from "@lantharos/adler";
+import { after, createMemo, createEffect, feed, onCleanup, post, symbol, type AppInfo } from "@lantharos/adler";
 import { formats, t } from "../../../../../../app/i18n/index.ts";
 import { act, controls } from "../../extensions/state.ts";
 import { desktop } from "../../feeds.ts";
 import type { Row } from "../apps.ts";
 import { closeStart, query, startShown } from "../state.ts";
 import { unrestricted } from "./access.ts";
+import { warmStep } from "./answers/answers.ts";
 import { calculate } from "./calculate.ts";
 import { mentionsCurrency, parseRates, useRates } from "./calculator/currencies.ts";
 import { launchWeigher } from "./history.ts";
@@ -19,6 +20,19 @@ import { webItem } from "./providers/web.ts";
 import { WindowResults } from "./providers/windows.ts";
 import { query as terms } from "./ranking.ts";
 
+const WARM_UP_DELAY = 3000;
+const WARM_UP_PAUSE = 20;
+
+function warmAnswers() {
+  createEffect(() => {
+    const locale = formats();
+    let cancel = after(WARM_UP_DELAY, function next() {
+      if (warmStep(locale)) cancel = after(WARM_UP_PAUSE, next);
+    });
+    onCleanup(() => cancel());
+  });
+}
+
 function group(rows: Row[], title: string, items: SearchItem[]) {
   if (!items.length) return;
   rows.push({ kind: "group", title });
@@ -26,6 +40,7 @@ function group(rows: Row[], title: string, items: SearchItem[]) {
 }
 
 export function searchResults(installed: () => AppInfo[]) {
+  warmAnswers();
   const apps = new AppResults(closeStart);
   const commands = new CommandResults(closeStart);
   const actions = new ActionResults(closeStart);

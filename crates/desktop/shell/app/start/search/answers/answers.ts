@@ -177,13 +177,17 @@ function counted(cursor: Cursor, scope: Scope): { amount: number; unit: Unit } |
 
 function shifted(base: Day | null, amount: number, unit: Unit, scope: Scope): Answer | null {
   const minutes = MINUTES[unit];
-  if (minutes) return base ? null : { kind: 'time', instant: scope.context.now + amount * minutes * 60_000, at: here(scope), from: null };
+  if (minutes) {
+    const instant = scope.context.now + amount * minutes * 60_000;
+    return base || Number.isNaN(new Date(instant).getTime()) ? null : { kind: 'time', instant, at: here(scope), from: null };
+  }
   const start = base ?? scope.today;
   const whole = Number.isInteger(amount);
   const target = unit === 'days' ? addDays(start, Math.round(amount))
     : unit === 'weeks' ? addDays(start, Math.round(amount * 7))
     : whole ? addMonths(start, amount * (unit === 'years' ? 12 : 1)) : null;
-  return target && { kind: 'date', date: target, days: dayNumber(target) - dayNumber(scope.today) };
+  if (!target || Number.isNaN(dayNumber(target))) return null;
+  return { kind: 'date', date: target, days: dayNumber(target) - dayNumber(scope.today) };
 }
 
 function offset(cursor: Cursor, scope: Scope): Answer | null {
@@ -220,8 +224,11 @@ function day(cursor: Cursor, scope: Scope): Answer | null {
   return found && { kind: 'date', date: found, days: dayNumber(found) - dayNumber(scope.today) };
 }
 
-export function answerSteps(locale: string): (() => void)[] {
-  return [...lexiconSteps(locale), () => { placeIndex(); }];
+export function warmStep(locale: string): boolean {
+  const step = lexiconSteps(locale).shift();
+  if (step) step();
+  else placeIndex();
+  return !!step;
 }
 
 export function answer(text: string, context: AnswerContext): Answer | null {

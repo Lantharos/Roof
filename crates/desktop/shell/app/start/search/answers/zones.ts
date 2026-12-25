@@ -61,15 +61,6 @@ const CITIES: Record<string, string> = {
   'Europe/Istanbul': 'carigrad, stamboll, ankara',
 };
 
-export function knownZone(zone: string): boolean {
-  try {
-    new Intl.DateTimeFormat('en', { timeZone: zone });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 let places: { exact: Map<string, string>; stems: [string, string][] } | null = null;
 
 export function placeIndex(): NonNullable<typeof places> {
@@ -81,7 +72,7 @@ export function placeIndex(): NonNullable<typeof places> {
     if (!exact.has(city)) exact.set(city, zone);
     if (city.includes(' ') && !exact.has(city.replaceAll(' ', ''))) exact.set(city.replaceAll(' ', ''), zone);
   }
-  for (const [zone, names] of Object.entries(CITIES)) if (knownZone(zone)) for (const name of names.split(', ')) exact.set(name, zone);
+  for (const [zone, names] of Object.entries(CITIES)) for (const name of names.split(', ')) exact.set(name, zone);
   const stems = [...exact].filter(([name]) => name.length >= 4 && !name.includes(' ')).sort(([a], [b]) => b.length - a.length);
   for (const [name, zone] of Object.entries(ABBREVIATIONS)) exact.set(name, zone);
   places = { exact, stems };
