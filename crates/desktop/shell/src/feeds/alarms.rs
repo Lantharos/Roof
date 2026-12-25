@@ -5,6 +5,7 @@ use std::thread;
 
 use adler::{Feed, Update};
 use futures_lite::future;
+use rustix::io::Errno;
 use rustix::time::{
     Itimerspec, TimerfdClockId, TimerfdFlags, TimerfdTimerFlags, Timespec, timerfd_create,
     timerfd_settime,
@@ -58,13 +59,13 @@ impl Feed for Alarms {
 
     fn read(&mut self) -> Vec<Update> {
         let mut buffer = [0u8; 8];
-        if !matches!(rustix::io::read(&self.timer, &mut buffer), Ok(8)) {
-            return Vec::new();
+        match rustix::io::read(&self.timer, &mut buffer) {
+            Ok(_) | Err(Errno::CANCELED) => vec![Update {
+                topic: "alarm",
+                json: "{}".into(),
+            }],
+            Err(_) => Vec::new(),
         }
-        vec![Update {
-            topic: "alarm",
-            json: "{}".into(),
-        }]
     }
 
     fn receive(&mut self, topic: &str, json: &str) -> bool {
