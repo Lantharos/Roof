@@ -41,7 +41,7 @@ export function Text(props: { node: () => Node; taskbar: boolean }) {
     : <view class="truncate" style={() => ({ ...style(), maxWidth: node().maxWidth })}>{text}</view>;
 }
 
-export type Field = { focus(): void; key(event: Key): void };
+export type Field = { focus(): void; key(event: Key): void; enter?: () => void; hidden?: () => boolean };
 export function editor() {
   const fields = new Set<Field>();
   const [focused, set] = createSignal<Field | undefined>(undefined);
@@ -62,16 +62,17 @@ export function editor() {
     },
     key(event: Key) {
       if (!fields.size) return;
-      if (event.key === "Tab") {
-        const order = [...fields];
+      const back = event.key === "ISO_Left_Tab";
+      if (back || event.key === "Tab") {
+        const order = [...fields].filter(field => !field.hidden?.());
         setTabbed(true);
-        order[(order.indexOf(focused()!) + (event.shift ? -1 : 1) + order.length) % order.length]!.focus();
+        order[(order.indexOf(focused()!) + (back || event.shift ? -1 : 1) + order.length) % order.length]!.focus();
       } else focused()?.key(event);
     },
   };
 }
 
-export function Entry(props: { node: () => Node; selectOnOpen?: boolean; selectOnFocus?: boolean; keys?: (event: Key) => boolean; onFocus?: (focused: boolean) => void; fontSize?: number; maxLength?: number; control?: number; edit: ReturnType<typeof editor>; change?: (text: string) => void }) {
+export function Entry(props: { node: () => Node; selectOnOpen?: boolean; selectOnFocus?: boolean; keys?: (event: Key) => boolean; hidden?: () => boolean; onFocus?: (focused: boolean) => void; fontSize?: number; maxLength?: number; control?: number; edit: ReturnType<typeof editor>; change?: (text: string) => void }) {
   const { node, control, edit } = props;
   const [text, setText] = createSignal("");
   const [caret, move] = createSignal(0);
@@ -92,6 +93,7 @@ export function Entry(props: { node: () => Node; selectOnOpen?: boolean; selectO
   });
   const field: Field = {
     focus: () => edit.set(field),
+    hidden: props.hidden,
     key(event) {
       if (props.keys?.(event)) return;
       const value = [...text()];

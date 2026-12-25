@@ -8,7 +8,7 @@ import { Spinner } from "../../../../../../../app/spinner.tsx";
 import { calendarOf, calendarTitle, writable } from "../events.ts";
 import { Details } from "./details.tsx";
 import type { Draft, Repeat } from "./draft.ts";
-import { Choice, Day, Row, Time, Toggle } from "./fields.tsx";
+import { Choice, Day, Pressable, Row, Time, Toggle } from "./fields.tsx";
 import { busy, closeEvent, problem, remove, save, type Scope } from "./state.ts";
 
 const REPEATS: Record<Repeat, string> = {
@@ -34,7 +34,7 @@ const PROBLEMS: Record<string, string> = {
 const REMINDERS = [null, 0, 10, 60, 1440];
 const choice = tw("text-[13px] text-ink max-w-[170px] truncate");
 const quiet = tw("rounded-full px-4 py-2 text-sm text-ink hover:bg-fill-12 active:squeeze");
-const destructive: Style = { ...tw("rounded-full px-4 py-2 text-sm text-danger hover:bg-danger-wash active:squeeze"), margin: [0, 0, 0, -16] };
+const destructive: Style = { ...tw("rounded-full px-3.5 py-1.5 text-sm text-danger hover:bg-danger-wash active:squeeze"), margin: [0, 0, 0, -16] };
 const primary = tw("flex items-center justify-center min-w-[72px] h-[35px] rounded-full px-4 text-sm font-medium active:squeeze");
 
 function reminderText(minutes: number | null): string {
@@ -73,7 +73,12 @@ export function Form(props: { draft: Draft; keys: (listener: (key: Key) => void)
         onClose={() => ask(null)}
       />
     );
-  const keys = (key: Key) => (key.key === "Return" || key.key === "KP_Enter" ? press("save") : edit.key(key));
+  const keys = (key: Key) => {
+    if (key.key !== "Return" && key.key !== "KP_Enter") return edit.key(key);
+    const enter = edit.focused()?.enter;
+    if (enter) enter();
+    else press("save");
+  };
   props.keys(keys);
 
   const repeatEntries = () =>
@@ -113,7 +118,7 @@ export function Form(props: { draft: Draft; keys: (listener: (key: Key) => void)
         {(["start", "end"] as const).map((moment) => (
           <Row label={t(moment === "start" ? "calendar-event-starts" : "calendar-event-ends")}>
             <Day edit={edit} draft={draft} moment={moment} />
-            {() => !draft.allDay() && <Time edit={edit} draft={draft} moment={moment} keys={keys} />}
+            <Time edit={edit} draft={draft} moment={moment} keys={keys} />
           </Row>
         ))}
         <Row label={t("calendar-event-repeat")}>
@@ -142,10 +147,10 @@ export function Form(props: { draft: Draft; keys: (listener: (key: Key) => void)
       }}
       <view class="flex items-center gap-1 pt-1">
         {event && (
-          <view style={destructive} onClick={() => press("delete")}>
+          <Pressable edit={edit} style={() => destructive} press={() => press("delete")} enter={() => press("delete")}>
             <view>{t("calendar-event-delete")}</view>
             {scopes("delete", "start")}
-          </view>
+          </Pressable>
         )}
         <view class="grow" />
         <view style={quiet} onClick={closeEvent}>

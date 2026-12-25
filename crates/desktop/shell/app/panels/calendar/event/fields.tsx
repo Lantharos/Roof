@@ -20,6 +20,8 @@ const label = tw("grow text-[13px] text-ink-72");
 const value = tw("flex items-center gap-2 px-2 py-1.5 rounded-[10px] border-2");
 const flush = { margin: [0, -10, 0, 0] } satisfies Style;
 const option = tw("px-2.5 py-2 rounded-lg text-[13px] text-ink hover:bg-fill-12");
+const time = tw("w-[88px] flex-col");
+const hidden = tw("hidden");
 const ROW = 32;
 
 export function Row(props: { label: string; children: Child }) {
@@ -31,13 +33,14 @@ export function Row(props: { label: string; children: Child }) {
   );
 }
 
-function Pressable(props: { edit: Editor; style?: () => Style; press: () => void; step?: (by: number) => void; focus?: () => void; children: Child }) {
+export function Pressable(props: { edit: Editor; style?: () => Style; press: () => void; enter?: () => void; step?: (by: number) => void; focus?: () => void; children: Child }) {
   const { edit } = props;
   const field: Field = {
     focus: () => {
       edit.set(field);
       props.focus?.();
     },
+    enter: props.enter,
     key(event) {
       if (event.key === "space") props.press();
       else if (event.key === "Up") props.step?.(-1);
@@ -113,9 +116,10 @@ export function Time(props: { edit: Editor; draft: Draft; moment: Moment; keys: 
     if (!focused()) setText(timeText(draft.minutes(moment)));
   });
   return (
-    <view class="w-[88px] flex-col" onScroll={wheelSteps(step)}>
+    <view style={() => (draft.allDay() ? hidden : time)} onScroll={wheelSteps(step)}>
       <Entry
         edit={props.edit}
+        hidden={draft.allDay}
         fontSize={13}
         selectOnFocus
         node={() => ({ type: "entry", text: text() })}
