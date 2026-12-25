@@ -3,7 +3,7 @@ use auth::{Authenticator, Conversation, Fingerprint};
 use feeds::LocaleFeed;
 use feeds::appearance::AppearanceFeed;
 use feeds::battery::BatteryFeed;
-use feeds::{AccessibilityFeed, Account, DesktopFeed};
+use feeds::{AccessibilityFeed, Account, DesktopFeed, Sounds};
 use settings::Person;
 use std::sync::{
     Arc,
@@ -52,6 +52,7 @@ pub(crate) fn run() -> Result<(), adler::Error> {
             Box::new(Notices::start()?),
             Box::new(BatteryFeed::start()?),
             Box::new(Osd::start()?),
+            Box::new(Sounds::start()?),
         ],
     )?;
     session::unlocked(edit.load(Ordering::Relaxed));

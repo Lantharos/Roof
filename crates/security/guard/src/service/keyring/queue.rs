@@ -7,6 +7,8 @@ use std::sync::Arc;
 use async_channel::{Receiver, Sender};
 use futures_lite::future;
 use serde_json::{Value, json};
+use status::sounds;
+use zbus::Connection;
 
 use super::channel::Channel;
 use super::dialog::Dialog;
@@ -64,12 +66,14 @@ pub(super) struct Queue(Sender<Event>);
 impl Queue {
     pub(super) fn new(
         program: PathBuf,
+        bus: Connection,
         shield: Arc<Shield>,
         on_screen: OnScreen,
     ) -> (Self, Prompts) {
         let (events, inbox) = async_channel::unbounded();
         let prompts = Prompts {
             program,
+            bus,
             on_screen,
             shield,
             inbox,
@@ -122,6 +126,7 @@ struct Active {
 /// time while the screen is unlocked.
 pub(crate) struct Prompts {
     program: PathBuf,
+    bus: Connection,
     on_screen: OnScreen,
     shield: Arc<Shield>,
     inbox: Receiver<Event>,
@@ -214,6 +219,9 @@ impl Prompts {
             };
             match Dialog::open(&self.program, &call.shown(), self.on_screen.show()).await {
                 Ok(dialog) => {
+                    if call.kind == Kind::Password {
+                        sounds::play(&self.bus, sounds::NOTE).await;
+                    }
                     self.active = Some(Active {
                         key: call.key.clone(),
                         kind: call.kind,
