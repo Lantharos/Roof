@@ -1,14 +1,16 @@
 mod natives;
 mod timers;
+mod watchdog;
 
 use std::sync::Once;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 pub use timers::Timers;
 
 use crate::Error;
 use crate::inbox::Message;
 use crate::ops::Ops;
+use watchdog::Watchdog;
 
 #[derive(Default)]
 pub(super) struct Callbacks {
@@ -22,7 +24,11 @@ pub struct Engine {
 }
 
 impl Engine {
-    pub fn new(runtime: &'static str, ops: Ops) -> Result<Self, Error> {
+    pub fn new(
+        runtime: &'static str,
+        ops: Ops,
+        longest_call: Option<Duration>,
+    ) -> Result<Self, Error> {
         static PLATFORM: Once = Once::new();
         PLATFORM.call_once(|| {
             v8::V8::initialize_platform(v8::new_default_platform(0, false).make_shared());
@@ -63,6 +69,9 @@ impl Engine {
         if callbacks.receive.is_none() || callbacks.fire.is_none() {
             return Err("the runtime never registered its callbacks".into());
         }
+        if let Some(limit) = longest_call {
+            Watchdog::start(&mut engine.isolate, engine.context.clone(), limit)?;
+        }
         Ok(engine)
     }
 
@@ -99,6 +108,10 @@ impl Engine {
     }
 
     pub fn receive(&mut self, message: Message) -> Result<(), Error> {
+        let asked = match &message {
+            Message::Service(id, _) => Some(*id),
+            _ => None,
+        };
         let (kind, id, json) = match message {
             Message::Graphics(socket) => {
                 self.ops().graphics = Some(socket);
@@ -108,8 +121,9 @@ impl Engine {
             Message::Failed(id, error) => ("failed", id, serde_json::to_string(&error)?),
             Message::Event(id, json) => ("event", id, json),
             Message::Service(id, json) => ("service", id, json),
+            Message::Stopped(owner) => ("stopped", 0, serde_json::to_string(&owner)?),
         };
-        self.call(
+        let received = self.call(
             |callbacks| callbacks.receive.clone(),
             |scope| {
                 let kind = v8::String::new(scope, kind).ok_or("kind is too large")?;
@@ -117,7 +131,11 @@ impl Engine {
                 let json = v8::String::new(scope, &json).ok_or("message is too large")?;
                 Ok([kind.into(), id.into(), json.into()])
             },
-        )
+        );
+        if let (Some(id), Err(error)) = (asked, &received) {
+            self.ops().refuse(id, error.to_string());
+        }
+        received
     }
 
     fn evaluate(&mut self, source: &'static str) -> Result<(), Error> {
@@ -159,8 +177,21 @@ impl Engine {
         let function = v8::Local::new(scope, &callback);
         let receiver = v8::undefined(scope).into();
         let arguments = arguments(scope)?;
+        Watchdog::began(scope);
         let called = function.call(scope, receiver, &arguments);
+        let mut stopped = Watchdog::stopped(scope);
+        if stopped.is_some() {
+            scope.reset();
+            scope.set_continuation_preserved_embedder_data(receiver);
+        }
+        Watchdog::began(scope);
         scope.perform_microtask_checkpoint();
+        stopped = stopped.or(Watchdog::stopped(scope));
+        if let Some(owner) = stopped {
+            let ops = scope.get_slot_mut::<Ops>().expect("set at startup");
+            ops.stopped(owner);
+            return Err("a call took too long and was stopped".into());
+        }
         match called {
             Some(_) if !scope.has_caught() => Ok(()),
             _ => Err(exception(scope).into()),
@@ -174,4 +205,45 @@ fn exception(scope: &mut v8::PinnedRef<'_, v8::TryCatch<'_, '_, v8::HandleScope<
         || "the runtime failed".to_owned(),
         |value| value.to_rust_string_lossy(scope),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+    use std::time::Duration;
+
+    use super::Engine;
+    use crate::inbox::{self, Message};
+    use crate::ops::Ops;
+
+    const RUNTIME: &str = "
+        const { register, setOwner } = roof;
+        const loop = () => { for (;;); };
+        const run = {
+            called: () => { setOwner('called'); loop(); },
+            awaited: () => { setOwner('awaited'); Promise.resolve().then(loop); setOwner(); },
+            short: () => {},
+        };
+        register(kind => run[kind](), () => {});
+    ";
+
+    #[test]
+    fn code_that_never_returns_is_stopped_and_named() {
+        let (outbox, inbox) = inbox::channel().expect("a pipe");
+        let ops = Ops::new(outbox, None, Arc::default());
+        let limit = Duration::from_millis(100);
+        let mut engine = Engine::new(RUNTIME, ops, Some(limit)).expect("an engine");
+        let mut run = |kind: &'static str| {
+            engine.call(
+                |callbacks| callbacks.receive.clone(),
+                |scope| Ok([v8::String::new(scope, kind).expect("short").into()]),
+            )
+        };
+        for owner in ["called", "awaited"] {
+            assert!(run(owner).is_err());
+            let told = inbox.drain().expect("open");
+            assert!(matches!(told.as_slice(), [Message::Stopped(Some(name))] if name == owner));
+            assert!(run("short").is_ok());
+        }
+    }
 }

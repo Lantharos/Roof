@@ -11,6 +11,8 @@ pub(super) fn install(scope: &mut v8::PinScope, context: v8::Local<v8::Context>)
         ("cancelTimer", v8::Function::new(scope, cancel_timer)),
         ("load", v8::Function::new(scope, load)),
         ("zoneChanged", v8::Function::new(scope, zone_changed)),
+        ("owner", v8::Function::new(scope, owner)),
+        ("setOwner", v8::Function::new(scope, set_owner)),
         ("register", v8::Function::new(scope, register)),
     ];
     for (name, function) in natives {
@@ -112,6 +114,18 @@ fn cancel_timer(
 
 fn zone_changed(scope: &mut v8::PinScope, _: v8::FunctionCallbackArguments, _: v8::ReturnValue) {
     scope.date_time_configuration_change_notification(v8::TimeZoneDetection::Redetect);
+}
+
+fn owner(scope: &mut v8::PinScope, _: v8::FunctionCallbackArguments, mut result: v8::ReturnValue) {
+    result.set(scope.get_continuation_preserved_embedder_data());
+}
+
+fn set_owner(
+    scope: &mut v8::PinScope,
+    arguments: v8::FunctionCallbackArguments,
+    _: v8::ReturnValue,
+) {
+    scope.set_continuation_preserved_embedder_data(arguments.get(0));
 }
 
 fn load<'s>(

@@ -46,7 +46,7 @@ const writing = new Set<Promise<unknown>>();
 Object.assign(globalThis, { print: (...args: unknown[]) => console.log(...args) });
 
 async function enable(init: Init): Promise<void> {
-  const running = scope = new Scope(error => link.failed(error));
+  const running = scope = new Scope(init.manifest.id, error => link.failed(error));
   const context: HostContext = {
     link, scope: running, manifest: init.manifest, path: init.path, dataPath: init.dataPath, translations: new Translations(init.path), writing, helpers: new Set(),
   };

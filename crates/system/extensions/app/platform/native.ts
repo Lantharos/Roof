@@ -6,6 +6,8 @@ interface Natives {
   cancelTimer(id: number): void;
   load(source: string, name: string): [Promise<unknown>, Record<string, unknown>];
   zoneChanged(): void;
+  owner(): string | undefined;
+  setOwner(owner: string | undefined): void;
   register(
     receive: (kind: string, id: number, json: string) => void,
     fire: (ids: number[]) => void,
@@ -66,6 +68,23 @@ export function cancel(id: number): void {
   if (timers.delete(id)) bridge.cancelTimer(id);
 }
 
+/** Runs a callback as an extension's code, along with everything it awaits. */
+export function runAs<Result>(owner: string | undefined, callback: () => Result): Result {
+  const previous = bridge.owner();
+  bridge.setOwner(owner);
+  try {
+    return callback();
+  } finally {
+    bridge.setOwner(previous);
+  }
+}
+
+let stopped: (owner: string | null) => void = () => {};
+
+export function whenStopped(told: typeof stopped): void {
+  stopped = told;
+}
+
 let service: (id: number, call: { method: string; args: unknown[] }) => void = () => {};
 
 export function serve(answer: typeof service): void {
@@ -77,6 +96,7 @@ bridge.register(
     const value = JSON.parse(json) as unknown;
     if (kind === 'event') return streams.get(id)?.(value);
     if (kind === 'service') return service(id, value as { method: string; args: unknown[] });
+    if (kind === 'stopped') return stopped(value as string | null);
     const pending = waiting.get(id);
     if (pending) {
       waiting.delete(id);
