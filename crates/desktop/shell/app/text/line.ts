@@ -34,10 +34,11 @@ export function textLine({ maxLength = Infinity, changed }: LineOptions = {}) {
   }
 
   function set(value: string, selected = false) {
+    const end = [...value].length;
     batch(() => {
       setText(value);
-      const end = characters().length;
-      select(selected ? 0 : end, end);
+      setAnchor(selected ? 0 : end);
+      setCaret(end);
     });
   }
 
