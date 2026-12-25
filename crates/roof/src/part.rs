@@ -61,6 +61,10 @@ impl Part {
         self.child.as_ref().map(Pid::from_child)
     }
 
+    pub(crate) fn may_finish(&self) -> bool {
+        self.program.ends_with("ibus")
+    }
+
     pub(crate) fn exited(&mut self) {
         self.child = None;
     }
