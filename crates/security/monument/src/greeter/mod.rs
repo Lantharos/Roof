@@ -264,7 +264,7 @@ async fn serve(
                     if let Err(error) = remembered {
                         eprintln!("monument: the session choice wasn't remembered: {error}");
                     }
-                    outbox.send("remembered", json!(user).to_string());
+                    outbox.send("remembered", json!({ "user": user }).to_string());
                     continue;
                 }
                 Heard::Accounts => {

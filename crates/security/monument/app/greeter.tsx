@@ -12,7 +12,7 @@ import { createWake } from "./faces/wake.ts";
 import { Controls } from "./controls/controls.tsx";
 import { backdrop, desktop } from "./feeds.ts";
 import { followScreenReader, powerEntries, preferredSession, sessionControl } from "./greeter/choices.tsx";
-import { greeter, remembered, signIn, typed as lookedUp, wake, type Person, type Session } from "./greeter/feeds.ts";
+import { greeter, remembered, typed as lookedUp, wake, type Person, type Session } from "./greeter/feeds.ts";
 import { Migration, migration } from "./greeter/migration.tsx";
 import { People } from "./greeter/people.tsx";
 import { signing } from "./greeter/signing.ts";
@@ -32,7 +32,6 @@ const [chosen, setChosen] = createSignal<Person | null | undefined>(undefined);
 const [typed, setTyped] = createSignal<string | null>(null);
 const [typedPerson, setTypedPerson] = createSignal<Person | null>(null);
 const [session, setSession] = createSignal<Session | null>(null);
-const [signedIn, setSignedIn] = createSignal(false);
 const [leaving, setLeaving] = createSignal(false);
 const [powerAsked, setPowerAsked] = createSignal(0);
 const ready = createMemo(() => !!desktop() && !!backdrop());
@@ -44,21 +43,29 @@ const user = () => chosen()?.user ?? typed();
 const asksName = () => chosen() === null && typed() === null;
 const person = () => chosen() ?? typedPerson();
 
+let gone = new Set<string>();
+const leave = (step: "faded" | "remembered" | "started") => {
+  gone.add(step);
+  if (gone.size === 3) quit();
+};
 const finish = () => {
-  const name = user();
-  if (signedIn() || !name) return;
-  setSignedIn(true);
-  post("greeter", { do: "remember", user: name, session: session()?.id ?? "", method: sign.method() });
+  const { id, command, environment } = session()!;
+  const language = greeter()!.language || person()?.language;
+  gone = new Set();
+  setLeaving(true);
+  after(LEAVE_MS, () => leave("faded"));
+  post("sign-in", { do: "start", command, environment: [...environment, ...(language ? [`LANG=${language}`] : [])] });
+  post("greeter", { do: "remember", user: user(), session: id, method: sign.method() });
 };
 const talk = conversation("sign-in", finish, () => ({ user: user() ?? undefined, way: sign.running() ?? "password" }));
 const { progress, awake, wake: wakeUp, sleep: rest, drag } = createWake({
   woken: () => {
     if (!asksName() && !sign.running()) sign.begin();
   },
-  asleep: () => sign.stop(),
+  asleep: () => talk.done() || sign.stop(),
 });
 const upgrade = migration(talk);
-const sign = signing(talk, person, () => awake() && !asksName() && !upgrade.screen());
+const sign = signing(talk, person, () => awake() && !asksName() && !upgrade.screen() && !talk.done());
 
 const prompt: Talk = {
   busy: () => !asksName() && talk.busy(),
@@ -78,7 +85,7 @@ const prompt: Talk = {
 };
 
 const choose = (picked: Person | null) => {
-  if (signedIn() || talk.busy() || picked === chosen()) return;
+  if (talk.busy() || picked === chosen()) return;
   setChosen(picked);
   setTyped(null);
   setTypedPerson(null);
@@ -90,6 +97,7 @@ const choose = (picked: Person | null) => {
 };
 
 const sleep = () => {
+  if (talk.done()) return;
   if (upgrade.screen()) {
     if (talk.busy()) return;
     upgrade.clear();
@@ -126,23 +134,15 @@ createEffect(() => {
 createEffect(() => wake() && untrack(() => post("greeter", { do: "show", uid: person()?.uid })));
 
 createEffect(() => {
-  const name = remembered();
-  const start = untrack(session);
-  if (!name || !untrack(signedIn) || !start) return;
-  const language = untrack(greeter)?.language || untrack(person)?.language;
-  post("sign-in", { do: "start", command: start.command, environment: [...start.environment, ...(language ? [`LANG=${language}`] : [])] });
+  if (remembered()) leave("remembered");
 });
-createEffect(() => {
-  const said = signIn()?.kind;
-  if (said === "started") untrack(() => {
-    setLeaving(true);
-    after(LEAVE_MS, quit);
-  });
-  else if (said === "failed") untrack(() => setSignedIn(false));
+talk.heard(({ kind }) => {
+  if (kind === "started") leave("started");
+  if (kind === "failed") setLeaving(false);
 });
 
 shade(sleep);
-const panel = signInPanel(() => awake() && !signedIn() && (upgrade.screen() ? talk.recovery() && !talk.busy() : asksName() || (sign.way() !== "fingerprint" && !talk.waiting())));
+const panel = signInPanel(() => awake() && !talk.done() && (upgrade.screen() ? talk.recovery() && !talk.busy() : asksName() || (sign.way() !== "fingerprint" && !talk.waiting())));
 onKey((key) => {
   if (key.key === "XF86PowerOff") setPowerAsked(powerAsked() + 1);
 });
