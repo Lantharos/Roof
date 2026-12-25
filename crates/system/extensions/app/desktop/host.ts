@@ -28,26 +28,26 @@ const providers: { [K in Key]: (context: ApiContext) => Capabilities[K] } = {
       get microphone() { return state().privacy.includes('microphone'); },
       get camera() { return state().privacy.includes('camera'); },
       get active() { return this.microphone || this.camera; },
-      onChanged: observe(context, s => s.privacy),
+      onChanged: observe(context, ['privacy'], s => s.privacy),
     };
   },
 };
 
 export const desktop: Desktop = {
   get active() { return state().active; },
-  watch,
+  watch: changed => watch(['active'], changed),
   services(context) {
     return {
       ...files(context),
       widgets: widgets(context),
       desktop: {
         get wallpaperVisible() { return state().wallpaperVisible; },
-        onChanged: observe(context, s => s.wallpaperVisible),
+        onChanged: observe(context, ['wallpaperVisible'], s => s.wallpaperVisible),
       },
       power: {
         get onBattery() { return state().onBattery; },
         get saving() { return state().saving; },
-        onChanged: observe(context, s => [s.onBattery, s.saving]),
+        onChanged: observe(context, ['onBattery', 'saving'], s => [s.onBattery, s.saving]),
       },
       appearance: appearance(context),
     };

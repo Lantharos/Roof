@@ -37,7 +37,7 @@ function followAppearance() {
     for (const listener of listeners) listener();
   });
   let previous = scheme();
-  const unwatch = watch(() => {
+  const unwatch = watch(['accent', 'wallpaperAccent', 'colors', 'dark', 'squareCorners'], () => {
     const next = scheme();
     if (previous === next) return;
     previous = next;

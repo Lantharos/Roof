@@ -31,7 +31,7 @@ export function media(context: ApiContext): Media {
   return {
     get players() { return state().players.map(remote); },
     get player() { const players = this.players; return players.find(item => item.playing) ?? players.at(-1) ?? null; },
-    onChanged: observe(context, s => s.players),
+    onChanged: observe(context, ['players'], s => s.players),
     output: {
       get volume() { return Math.min(1, (sink()?.percent ?? 0) / 100); },
       set volume(volume) { if (sink()) quickAction('volume', { name: sink()!.name, percent: Math.max(0, Math.min(1, volume)) * 100 }); },
@@ -41,7 +41,7 @@ export function media(context: ApiContext): Media {
         id: device.name, name: device.description, active: device.name === state().audio?.output, detail: null,
       })); },
       choose(name) { if (this.devices.some(device => device.id === name)) quickAction('default', { name }); },
-      onChanged: observe(context, s => s.audio),
+      onChanged: observe(context, ['audio'], s => s.audio),
     },
   };
 }

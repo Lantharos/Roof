@@ -60,7 +60,7 @@ export function followBoard(listener: () => void) {
     update();
     read();
     const changed = watchDconf(read);
-    const unwatch = watch(update);
+    const unwatch = watch(['active', 'screens'], update);
     stop = () => { changed(); unwatch(); };
   }
   listeners.add(listener);
