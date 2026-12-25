@@ -9,6 +9,8 @@ const path = '/com/lantharos/Calendar1';
 const shared = new Map<string, { info: CalendarInfo; events: CalendarEvent[] }>();
 const listeners = new Set<() => void>();
 
+type StoredEvent = CalendarEvent & Record<'repeat' | 'reminder' | 'access' | 'version', unknown>;
+
 function changed() {
   refresh();
   for (const notify of [...listeners]) notify();
@@ -32,9 +34,11 @@ export function calendar(context: ApiContext): Calendar {
   return {
     calendars,
     async events(start, end) {
-      const [shown, events] = await Promise.all([calendars(), load<CalendarEvent>('Events', [start, end])]);
+      const [shown, events] = await Promise.all([calendars(), load<StoredEvent>('Events', [start, end])]);
       const colors = new Map(shown.map(calendar => [calendar.id, calendar.color]));
-      const found = events.filter(event => colors.has(event.calendarId)).map(event => ({ ...event, color: colors.get(event.calendarId)! }));
+      const found = events.filter(event => colors.has(event.calendarId)).map(({ repeat, reminder, access, version, ...event }): CalendarEvent => ({
+        ...event, color: colors.get(event.calendarId)!,
+      }));
       for (const source of shared.values()) {
         for (const event of source.events) if (event.start < end && event.end > start) found.push({ ...event });
       }
