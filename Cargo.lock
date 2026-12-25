@@ -2140,6 +2140,7 @@ name = "keyboard"
 version = "0.1.0"
 dependencies = [
  "adler",
+ "adler-engine",
  "feeds",
  "i18n",
  "kbvm",
@@ -2491,6 +2492,7 @@ name = "monument"
 version = "0.1.0"
 dependencies = [
  "adler",
+ "adler-engine",
  "async-channel",
  "async-io",
  "auth",
@@ -3067,6 +3069,7 @@ name = "prompt"
 version = "0.1.0"
 dependencies = [
  "adler",
+ "adler-engine",
  "auth",
  "feeds",
  "i18n",
@@ -3590,6 +3593,7 @@ version = "0.1.0"
 dependencies = [
  "adler",
  "adler-apps",
+ "adler-engine",
  "async-channel",
  "async-executor",
  "async-io",

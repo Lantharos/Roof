@@ -22,6 +22,7 @@ fn main() {
         .status()
         .expect("building the interface needs Bun");
     assert!(status.success(), "the interface failed to build");
+    adler_engine::compile(&out, "main");
 }
 
 fn write_layouts(folder: impl AsRef<Path>, target: impl AsRef<Path>) {

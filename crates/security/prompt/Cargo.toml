@@ -18,5 +18,8 @@ rustix.workspace = true
 serde_json.workspace = true
 zbus.workspace = true
 
+[build-dependencies]
+adler-engine.workspace = true
+
 [lints]
 workspace = true

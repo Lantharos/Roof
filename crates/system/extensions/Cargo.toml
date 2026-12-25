@@ -50,5 +50,8 @@ zbus.workspace = true
 zgvariant.workspace = true
 zvariant = { version = "5.9", default-features = false, features = ["gvariant"] }
 
+[build-dependencies]
+adler-engine.workspace = true
+
 [lints]
 workspace = true

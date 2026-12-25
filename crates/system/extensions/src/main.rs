@@ -9,6 +9,7 @@ use std::sync::Arc;
 use std::thread;
 use std::time::Instant;
 
+use adler_engine::{Interface, interface};
 use async_executor::Executor;
 use i18n::{Localizer, localizer};
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
@@ -24,7 +25,7 @@ use service::{Answers, Extensions};
 pub type Error = Box<dyn std::error::Error + Send + Sync>;
 
 static L10N: Localizer = localizer!("../../../locales", ["system"]);
-const RUNTIME: &str = include_str!(concat!(env!("OUT_DIR"), "/runtime.js"));
+const RUNTIME: Interface = interface!("runtime");
 const API_VERSIONS: [u32; 1] = [1];
 const SANDBOX_LEAVES_OUT: [&str; 6] = [
     "wallpaper",
@@ -52,7 +53,7 @@ fn main() -> Result<(), Error> {
     let (outbox, inbox) = inbox::channel()?;
     let mut engine = if mode.as_deref() == Some("--host") {
         let ops = Ops::new(outbox, None, Arc::default());
-        Engine::new(include_str!(concat!(env!("OUT_DIR"), "/host.js")), ops)?
+        Engine::new(interface!("host"), ops)?
     } else {
         i18n::translate(&L10N);
         let executor = Arc::new(Executor::new());

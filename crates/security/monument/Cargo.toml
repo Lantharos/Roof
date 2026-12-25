@@ -25,5 +25,8 @@ serde_json.workspace = true
 zbus.workspace = true
 zgvariant.workspace = true
 
+[build-dependencies]
+adler-engine.workspace = true
+
 [lints]
 workspace = true

@@ -62,7 +62,7 @@ fn main() -> Result<(), adler::Error> {
             list_toplevels: true,
             reopen_lost: true,
         },
-        include_str!(concat!(env!("OUT_DIR"), "/main.js")),
+        adler::interface!("main"),
         vec![
             Box::new(LocaleFeed::new(&L10N)?),
             Box::new(::feeds::Startup::default()),

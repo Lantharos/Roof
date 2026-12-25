@@ -47,7 +47,7 @@ fn main() -> Result<(), adler::Error> {
             list_toplevels: lists_windows,
             reopen_lost: false,
         },
-        include_str!(concat!(env!("OUT_DIR"), "/main.js")),
+        adler::interface!("main"),
         feeds,
     )
 }
