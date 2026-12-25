@@ -8,6 +8,7 @@ const SESSION: &str = "org.gnome.SessionManager";
 const SESSION_PATH: &str = "/org/gnome/SessionManager";
 const HANDLER_PATH: &str = "/org/gtk/MountOperationHandler";
 const INTERFACE: &str = "org.Gtk.MountOperationHandler";
+const DISKS: &str = "com.lantharos.disks.desktop";
 
 pub(super) fn watch(desk: &Desktop) -> gio::VolumeMonitor {
     let monitor = gio::VolumeMonitor::get();
@@ -95,6 +96,19 @@ async fn attach(desk: Desktop, volume: gio::Volume, interactive: bool) {
             {
                 retry = true;
                 continue;
+            }
+            Ok(Err(error))
+                if interactive
+                    && ![
+                        gio::IOErrorEnum::Cancelled,
+                        gio::IOErrorEnum::FailedHandled,
+                        gio::IOErrorEnum::AlreadyMounted,
+                    ]
+                    .iter()
+                    .any(|kind| error.matches(*kind)) =>
+            {
+                eprintln!("shell: a drive can't be opened: {error}");
+                report(&desk, &volume).await;
             }
             _ => {}
         }
@@ -205,6 +219,38 @@ fn ask(op: &gio::MountOperation, bus: &gio::DBusConnection, method: &str, args: 
     );
 }
 
+async fn report(desk: &Desktop, volume: &gio::Volume) {
+    let disks = gio::AppInfo::all()
+        .into_iter()
+        .find(|app| app.id().is_some_and(|id| id == DISKS));
+    let mut buttons = Actions::new();
+    if let Some(disks) = disks
+        && let Some(device) = volume.identifier(gio::VOLUME_IDENTIFIER_KIND_UNIX_DEVICE)
+    {
+        buttons.push(open_with(disks, gio::File::for_path(device).uri()));
+    }
+    let id = desk
+        .notify(
+            0,
+            "drive-harddisk",
+            t!(L10N, "drive-failed", driveName = volume.name().to_string()),
+            t!(L10N, "drive-failed-why"),
+            buttons,
+        )
+        .await;
+    let desk = desk.clone();
+    volume.connect_removed(move |_| desk.close(id));
+}
+
+fn open_with(app: gio::AppInfo, uri: glib::GString) -> (String, Box<dyn FnOnce()>) {
+    (
+        t!(L10N, "autorun-open-with", appName = app.name().to_string()),
+        Box::new(move || {
+            let _ = app.launch_uris(&[&uri], gio::AppLaunchContext::NONE);
+        }),
+    )
+}
+
 async fn announce(desk: &Desktop, mount: gio::Mount) {
     let uri = mount.root().uri();
     if !uri.starts_with("file:") {
@@ -225,16 +271,11 @@ async fn announce(desk: &Desktop, mount: gio::Mount) {
             apps.push(app)
         }
     }
-    let mut buttons = Actions::new();
-    for app in apps.into_iter().take(3) {
-        let uri = uri.clone();
-        buttons.push((
-            t!(L10N, "autorun-open-with", appName = app.name().to_string()),
-            Box::new(move || {
-                let _ = app.launch_uris(&[&uri], gio::AppLaunchContext::NONE);
-            }),
-        ));
-    }
+    let buttons = apps
+        .into_iter()
+        .take(3)
+        .map(|app| open_with(app, uri.clone()))
+        .collect();
     let id = desk
         .notify(
             0,
