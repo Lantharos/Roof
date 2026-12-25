@@ -1,10 +1,11 @@
-import { controlToplevel, createMemo, symbol, tw } from "@lantharos/adler";
+import { controlToplevel, createMemo, symbol, tw, type Style } from "@lantharos/adler";
 
 import { palette } from "../../../../../../app/palette.ts";
 import type { Group } from "../dock/groups.ts";
 
 const PREVIEW_HEIGHT = 116;
 
+const appIcon: Style = { width: 16, height: 16, shrink: 0, margin: [0, 6, 0, 0] };
 const header = tw("flex items-center gap-2 pl-1.5");
 const close = tw("p-1.5 rounded-lg hover:bg-close-hover");
 const window = tw("p-0.5 rounded-[10px] hover:bg-fill-16");
@@ -21,11 +22,17 @@ export interface CardProps {
 export function Card(props: CardProps) {
   const { group, window: id, width } = props;
   const shown = createMemo(() => group().windows.find((candidate) => candidate.id === id)!);
-  const icon = () => group().app.icon || shown().windowIcon || symbol("application-x-executable");
+  const icon = createMemo(() => group().app.icon || shown().windowIcon);
   return (
     <view style={() => ({ direction: "column", gap: 4, width: width() })}>
       <view style={header}>
-        <image style={{ width: 16, height: 16, shrink: 0, margin: [0, 6, 0, 0] }} src={icon} fit="contain" />
+        {() =>
+          icon() ? (
+            <image style={appIcon} src={() => icon()!} fit="contain" />
+          ) : (
+            <image style={appIcon} src={symbol("application-x-executable")} fit="contain" tint={palette.ink} />
+          )
+        }
         <view class="w-0 grow text-[13px] text-ink truncate">{() => shown().title || group().app.name}</view>
         <view style={close} onClick={() => controlToplevel(id, "close")}>
           <image class="size-4" src={symbol("window-close")} fit="contain" tint={palette.ink} />

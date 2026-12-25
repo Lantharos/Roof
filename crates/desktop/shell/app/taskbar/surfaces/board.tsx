@@ -27,7 +27,13 @@ export function BoardDock() {
           const active = () => group().some(w => w.identifier === entered());
           return (
             <view style={() => active() ? selected : button} onClick={() => cycle(group())}>
-              <image class="size-6" src={() => first().icon || first().windowIcon || symbol("application-x-executable")} fit="contain" />
+              {() =>
+                first().icon || first().windowIcon ? (
+                  <image class="size-6" src={() => first().icon || first().windowIcon!} fit="contain" />
+                ) : (
+                  <image class="size-6 tint-ink" src={symbol("application-x-executable")} fit="contain" />
+                )
+              }
             </view>
           );
         }}

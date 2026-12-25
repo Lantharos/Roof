@@ -94,7 +94,7 @@ function Banner(props: { id: number; leaving: () => boolean }) {
       }}
     >
       <view class="flex items-center gap-1.5 h-4 mb-2">
-        {() => source().icon && <image class="size-4" src={source().icon!} fit="contain" />}
+        {() => source().icon && <image class={source().icon!.endsWith("-symbolic.svg") ? "size-4 tint-ink" : "size-4"} src={source().icon!} fit="contain" />}
         <view class="text-xs font-medium text-ink-72 truncate">{() => source().title}</view>
         <view class="grow text-xs text-ink-50">{since(notice().time)}</view>
         <view style={close} onClick={() => closeBanner(props.id)}>
