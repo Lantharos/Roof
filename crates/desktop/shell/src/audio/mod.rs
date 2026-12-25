@@ -142,12 +142,8 @@ impl Client {
 
     pub(crate) fn set_percent(&mut self, output: bool, name: &CStr, percent: f64) -> Option<()> {
         let device = self.named(output, name)?;
-        let mut volume = device.volume;
-        volume.set(
-            volume.len(),
-            Volume((percent / 100.0 * f64::from(Volume::NORMAL.0)) as u32),
-        );
-        self.set_volume(&device, &volume)
+        self.set_level(&device, percent / 100.0);
+        Some(())
     }
 
     pub(crate) fn set_level(&mut self, device: &Device, level: f64) -> bool {

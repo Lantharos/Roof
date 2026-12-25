@@ -30,7 +30,7 @@ impl Device {
     }
 
     pub(crate) fn percent(&self) -> f64 {
-        (100.0 * f64::from(self.volume.avg().0) / f64::from(Volume::NORMAL.0)).round()
+        (100.0 * self.level()).round()
     }
 
     pub(crate) fn playing(&self, sinks: &[u32]) -> bool {
