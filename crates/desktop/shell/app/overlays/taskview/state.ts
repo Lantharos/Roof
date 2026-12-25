@@ -1,7 +1,8 @@
-import { after, createEffect, createMemo, createSignal, feed, measureToplevels, motion, peek, toplevels, untrack, workspaces, type Toplevel } from "@lantharos/adler";
+import { after, createEffect, createMemo, createSignal, feed, measureToplevels, motion, outputs, peek, toplevels, untrack, workspaces, type Toplevel } from "@lantharos/adler";
 
 import { locked } from "../../feeds.ts";
 import { onActiveWorkspace } from "../switchers/switchable.ts";
+import { setDragging } from "./drag.ts";
 import { windowSlots, type Rect } from "./grid.ts";
 import { screenOutput, setCornerOutput, stripTop } from "./screen.ts";
 
@@ -44,7 +45,10 @@ export const placed = createMemo<Placed[]>(() => {
     const frame = window.place!;
     if (window.minimized) return { window, slot, origin: { x: 0, y: 0, scale: 1 } };
     const scale = frame.width / slot.width;
-    return { window, slot, origin: { x: frame.x - slot.x, y: frame.y - slot.y - CARD_HEADER * scale, scale } };
+    const home = outputs().find((output) => output.id === frame.output) ?? screen;
+    const x = home.x - screen.x + frame.x - slot.x;
+    const y = home.y - screen.y + frame.y - slot.y - CARD_HEADER * scale;
+    return { window, slot, origin: { x, y, scale } };
   });
 });
 
@@ -79,6 +83,7 @@ function openTaskView() {
 export function closeTaskView() {
   if (!opened()) return;
   setFollowing(false);
+  setDragging(null);
   setProgress(0);
   stopClosing();
   const finish = () => {

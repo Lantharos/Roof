@@ -25,7 +25,7 @@ export function Card(props: { placed: Accessor<Placed>; index: Accessor<number> 
   const settle = () => (following() ? "follow" : "snappy");
   const moved = () => {
     const drag = dragging();
-    return drag?.id === props.placed().window.id ? drag.offset : null;
+    return drag?.moved && drag.id === props.placed().window.id ? drag.offset : null;
   };
   const frame = (): Style => {
     const { slot, origin, window } = props.placed();
