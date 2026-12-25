@@ -59,7 +59,7 @@ export interface PromptProps {
 const MODIFIERS = ["Shift_L", "Shift_R", "Control_L", "Control_R", "Alt_L", "Alt_R", "Super_L", "Super_R", "Caps_Lock", "Num_Lock", "ISO_Level3_Shift"];
 const printable = (text: string | null) => !!text && /^\P{C}$/u.test(text) && text.trim() !== "";
 
-type RecoveryProps = Pick<PromptProps, "panel" | "conversation" | "sleep">;
+type RecoveryProps = Pick<PromptProps, "panel" | "conversation">;
 
 export function RecoveryPrompt(props: RecoveryProps) {
   onCleanup(() => edit("clear"));
@@ -77,7 +77,7 @@ export function Prompt(props: PromptProps) {
   );
 }
 
-function input(props: RecoveryProps & Partial<Pick<PromptProps, "typing" | "awake" | "wake" | "subject">>): Entry {
+function input(props: RecoveryProps & Partial<Pick<PromptProps, "typing" | "awake" | "wake" | "sleep" | "subject">>): Entry {
   const { conversation } = props;
   const [text, setText] = createSignal("");
   const [revealed, setRevealed] = createSignal(false);
@@ -138,6 +138,7 @@ function input(props: RecoveryProps & Partial<Pick<PromptProps, "typing" | "awak
       return;
     }
     if (key.key === "Escape") {
+      if (!props.sleep) return;
       clear();
       return props.sleep();
     }

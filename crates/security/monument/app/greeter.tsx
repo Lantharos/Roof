@@ -1,4 +1,4 @@
-import { after, createEffect, createMemo, createSignal, onKey, post, quit, render, untrack, type Style } from "@lantharos/adler";
+import { after, createEffect, createMemo, createSignal, idle, onKey, post, quit, render, untrack, type Style } from "@lantharos/adler";
 
 import { t } from "../../../../app/i18n/index.ts";
 import { confirmStartup, startupLayout } from "../../../../app/startup.ts";
@@ -24,6 +24,7 @@ import { Shade, shade } from "./shade.tsx";
 
 const PEOPLE_BOTTOM = 24 + 40 + 28;
 const LEAVE_MS = 300;
+const KEY_KEPT_MS = 900_000;
 
 followScheme(desktop);
 followScreenReader();
@@ -141,7 +142,11 @@ talk.heard(({ kind }) => {
   if (kind === "failed") setLeaving(false);
 });
 
-shade(sleep);
+shade(() => {
+  upgrade.unattend();
+  if (!upgrade.keyed()) sleep();
+});
+idle(KEY_KEPT_MS, { idled: () => upgrade.keyed() && sleep() });
 const panel = signInPanel(() => awake() && !talk.done() && (upgrade.screen() ? talk.recovery() && !talk.busy() : asksName() || (sign.way() !== "fingerprint" && !talk.waiting())));
 onKey((key) => {
   if (key.key === "XF86PowerOff") setPowerAsked(powerAsked() + 1);
@@ -223,7 +228,7 @@ render(() => (
         style={panel.space}
       >
         {() => upgrade.screen() ? (
-          <Migration screen={upgrade.screen} words={upgrade.words} talk={talk} panel={panel} back={sleep} />
+          <Migration upgrade={upgrade} talk={talk} panel={panel} back={sleep} />
         ) : (
           <Login />
         )}
