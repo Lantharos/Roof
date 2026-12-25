@@ -1,40 +1,33 @@
-import { createSignal, onKey, tw, type Key } from "@lantharos/adler";
-import { Caret, textCursor } from "../../../../../../app/text-input.tsx";
+import { onKey, tw, type Style } from "@lantharos/adler";
 
-const shell = tw("grow flex items-center px-4 py-3 rounded-full bg-fill-13");
+import { textCursor } from "../../../../../../app/text-input.tsx";
+import { textLine } from "../../text/line.ts";
+import { lineView } from "../../text/view.tsx";
+
+const PADDING = 16;
+const shell: Style = { ...tw("grow min-w-0 flex-col rounded-full bg-fill-13"), padding: [12, PADDING, 12, PADDING] };
 
 export interface FieldProps {
   placeholder: string;
-  secret?: boolean;
   submit(text: string): void;
   cancel(): void;
 }
 
-function typed(key: Key): string | null {
-  return key.text && key.text >= " " && !key.ctrl && !key.alt && !key.logo ? key.text : null;
-}
-
 export function Field(props: FieldProps) {
-  const [text, setText] = createSignal("");
+  const line = textLine();
+  const { view, placing } = lineView({ line, fontSize: 14, focused: () => true, placeholder: () => props.placeholder });
   onKey((key) => {
-    if (key.key === "Escape") return props.cancel();
-    if (key.key === "Return" || key.key === "KP_Enter") {
-      const value = text().trim();
+    if (key.key === "Escape") props.cancel();
+    else if (key.key === "Return" || key.key === "KP_Enter") {
+      const value = line.text().trim();
       if (value) props.submit(value);
-      return;
-    }
-    if (key.key === "BackSpace") return setText(text().slice(0, -1));
-    const character = typed(key);
-    if (character) setText(text() + character);
+    } else line.key(key);
   });
-  const shown = () => (props.secret ? "•".repeat(text().length) : text());
   return {
-    text,
+    text: line.text,
     node: (
-      <view style={shell} onHover={textCursor()}>
-        {() => (text() ? <view class="text-sm text-ink">{shown()}</view> : null)}
-        <Caret watch={text} />
-        {() => (text() ? null : <view class="text-sm text-ink-65 pl-px">{props.placeholder}</view>)}
+      <view style={shell} onHover={textCursor()} onDrag={placing(PADDING)}>
+        {view}
       </view>
     ),
   };

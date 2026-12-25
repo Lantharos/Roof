@@ -1,6 +1,6 @@
 import { Builtin } from "../../home/widgets/widget.tsx";
 import { title } from "../../home/widgets/model.ts";
-import { Entry, editor } from "../views/text.tsx";
+import { Entry, editor } from "../../text/entry.tsx";
 import { sizeName } from "./size.ts";
 import { createEffect, createMemo, createSignal, displaysOn, For, onCleanup, outputs, untrack } from "@lantharos/adler";
 import { accent } from "../../../../../../app/accent.ts";

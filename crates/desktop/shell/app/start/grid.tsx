@@ -1,5 +1,5 @@
 import { symbol, tw, type AppInfo } from "@lantharos/adler";
-import { Caret, textCursor } from "../../../../../app/text-input.tsx";
+import { textCursor } from "../../../../../app/text-input.tsx";
 
 import { t } from "../../../../../app/i18n/index.ts";
 import { scrollFade } from "../../../../../app/scroller.tsx";
@@ -7,13 +7,16 @@ import { palette } from "../../../../../app/palette.ts";
 import { cells, type Cell } from "./apps.ts";
 import { desktop } from "../feeds.ts";
 import { open } from "./launch.ts";
-import { editName, selecting } from "./search/edit.ts";
-import { folder, highlighted, renaming, scrolled } from "./state.ts";
+import { editName } from "./search/edit.ts";
+import { lineView } from "../text/view.tsx";
+import { folder, folderLine, highlighted, renaming, scrolled } from "./state.ts";
 
 import { accent } from "../../../../../app/accent.ts";
 import { enter } from "./pins/layout.ts";
 import { cellEntries, context } from "./pins/menu.tsx";
 import { COLUMNS, PITCH, dragFor, hint, maxScroll } from "./pins/drag.ts";
+
+const NAME_PADDING = 8;
 const cell = tw("w-[96px] flex-col items-center gap-2 pt-3 pb-2 px-1 rounded-xl hover:bg-tile active:bg-tile-pressed");
 const lit = tw("w-[96px] flex-col items-center gap-2 pt-3 pb-2 px-1 rounded-xl bg-tile hover:bg-tile active:bg-tile-pressed");
 
@@ -70,6 +73,15 @@ function CellView(props: { target: Cell; index: number }) {
   );
 }
 
+function NameField() {
+  const { view, placing } = lineView({ line: folderLine, fontSize: 13, fontWeight: 600, focused: renaming, maxWidth: 520 });
+  return (
+    <view class="h-7 min-w-0 items-center rounded-lg bg-hover" style={{ padding: [0, NAME_PADDING, 0, NAME_PADDING] }} onHover={textCursor()} onDrag={placing(NAME_PADDING)}>
+      {view}
+    </view>
+  );
+}
+
 function FolderHeader() {
   const name = () => desktop()?.start?.folders[folder() ?? ""]?.name ?? "";
   return (
@@ -80,10 +92,11 @@ function FolderHeader() {
         <view class="text-[13px] font-semibold text-quiet">{() => t("gust-pinned")}</view>
       </view>
       <image class="size-3" src={symbol("go-next")} fit="contain" tint={palette.quiet} />
-      <view class="h-7 items-center gap-0.5 rounded-lg px-2 hover:bg-hover" onHover={textCursor()} onClick={() => editName(name())}>
-        <view class="text-[13px] font-semibold text-ink truncate" style={() => ({ background: selecting() ? palette.plate : undefined })}>{() => renaming() ?? name()}</view>
-        {() => renaming() !== null && !selecting() && <Caret watch={renaming} />}
-      </view>
+      {() => renaming() ? <NameField /> : (
+        <view class="h-7 min-w-0 items-center rounded-lg px-2 hover:bg-hover" onHover={textCursor()} onClick={() => editName(name())}>
+          <view class="text-[13px] font-semibold text-ink truncate">{name}</view>
+        </view>
+      )}
     </view>
   );
 }

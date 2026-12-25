@@ -5,7 +5,8 @@ import { accent } from "../../../../../../app/accent.ts";
 import { palette } from "../../../../../../app/palette.ts";
 import { Glyph } from "../../glyph.tsx";
 import { act, type Node, type Control } from "../state.ts";
-import { Entry, Text, editor } from "./text.tsx";
+import { editor, Entry } from "../../text/entry.tsx";
+import { Text } from "./text.tsx";
 
 function ringImage(size: number, stroke: number, value: number) {
   const radius = (size - stroke) / 2;

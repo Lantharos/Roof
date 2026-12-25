@@ -2,7 +2,7 @@ import { createSignal, untrack } from "@lantharos/adler";
 import { accent } from "../../../../../../app/accent.ts";
 import { t } from "../../../../../../app/i18n/index.ts";
 import { act } from "../../extensions/state.ts";
-import { editor, Entry } from "../../extensions/views/text.tsx";
+import { editor, Entry } from "../../text/entry.tsx";
 import { defaultZones, validZones } from "./clocks.tsx";
 import { Calendars, Moments, Papers } from "./choices.tsx";
 import { title, type Widget } from "./model.ts";

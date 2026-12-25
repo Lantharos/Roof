@@ -2,7 +2,7 @@ import { createEffect, createMemo, createSignal, feed, For, measureText, outputs
 
 import { palette } from "../../../../../app/palette.ts";
 import { t } from "../../../../../app/i18n/index.ts";
-import { editor, Entry } from "../extensions/views/text.tsx";
+import { editor, Entry } from "../text/entry.tsx";
 import { boardShown } from "./board.ts";
 
 interface Note {

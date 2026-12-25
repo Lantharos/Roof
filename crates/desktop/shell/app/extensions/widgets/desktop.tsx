@@ -11,7 +11,7 @@ import { uncovered } from "../coverage.ts";
 import { act, controls, type Control } from "../state.ts";
 import { actions } from "../views.tsx";
 import { movingSurface } from "../views/drag.tsx";
-import { editor } from "../views/text.tsx";
+import { editor } from "../../text/entry.tsx";
 import { Tree } from "../views/tree.tsx";
 import { sizeName } from "./size.ts";
 import { openWidgets, WidgetPicker } from "./picker.tsx";
