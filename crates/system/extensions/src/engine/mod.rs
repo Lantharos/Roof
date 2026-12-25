@@ -1,9 +1,9 @@
 mod natives;
 mod timers;
 
-use std::sync::Once;
 use std::time::Instant;
 
+use adler_engine::Tasks;
 pub use timers::Timers;
 
 use crate::Error;
@@ -17,17 +17,14 @@ pub(super) struct Callbacks {
 }
 
 pub struct Engine {
+    tasks: &'static Tasks,
     isolate: v8::OwnedIsolate,
     context: v8::Global<v8::Context>,
 }
 
 impl Engine {
     pub fn new(runtime: &'static str, ops: Ops) -> Result<Self, Error> {
-        static PLATFORM: Once = Once::new();
-        PLATFORM.call_once(|| {
-            v8::V8::initialize_platform(v8::new_default_platform(0, false).make_shared());
-            v8::V8::initialize();
-        });
+        let tasks = adler_engine::start();
         let (heap_limit, code_limit) = if ops.isolated() {
             (192 << 20, 64 << 20)
         } else {
@@ -48,7 +45,11 @@ impl Engine {
             natives::install(scope, context);
             v8::Global::new(scope, context)
         };
-        let mut engine = Self { isolate, context };
+        let mut engine = Self {
+            tasks,
+            isolate,
+            context,
+        };
         engine.evaluate(runtime)?;
         {
             v8::scope!(let scope, &mut engine.isolate);
@@ -75,6 +76,17 @@ impl Engine {
             .get_slot::<Timers>()
             .expect("set at startup")
             .next_deadline()
+            .into_iter()
+            .chain(self.tasks.next_deadline())
+            .min()
+    }
+
+    pub fn tasks(&self) -> &'static Tasks {
+        self.tasks
+    }
+
+    pub fn run_tasks(&mut self) {
+        self.tasks.run_due(&mut self.isolate);
     }
 
     pub fn fire_due(&mut self) -> Result<(), Error> {
