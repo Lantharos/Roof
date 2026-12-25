@@ -18,6 +18,7 @@ static L10N: Localizer = localizer!("../../../locales", ["lock", "sign-in", "she
 const GREETER: &str = "--greeter";
 
 fn main() -> Result<(), adler::Error> {
+    auth::never_dump();
     if env::args().nth(1).as_deref() == Some(GREETER) {
         greeter::run()
     } else {

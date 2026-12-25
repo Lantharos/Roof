@@ -11,5 +11,5 @@ pub use conversation::Conversation;
 pub use exchange::{Exchange, Halt, Reply};
 pub use fingerprint::{Fingerprint, Scans};
 pub use polkit::PolkitHelper;
-pub use secret::forget;
+pub use secret::{forget, never_dump};
 pub use ways::Ways;
