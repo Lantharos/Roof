@@ -43,6 +43,17 @@ fn same_targets(first: &[Target], second: &[Target]) -> bool {
         })
 }
 
+/// The one buffer of a zoomed or stretched picture only depends on the widest
+/// and the tallest display, so it stays through other changes to the displays.
+fn same_buffer(style: Style, first: &[Target], second: &[Target]) -> bool {
+    let largest = |targets: &[Target]| {
+        targets.iter().fold((0, 0), |(width, height), target| {
+            (width.max(target.physical.0), height.max(target.physical.1))
+        })
+    };
+    matches!(style, Style::Zoom | Style::Stretched) && largest(first) == largest(second)
+}
+
 fn targets(wall: &Wall) -> Vec<Target> {
     wall.desk
         .screens
@@ -91,21 +102,21 @@ impl Drawing {
         if targets.is_empty() {
             return;
         }
-        let current = self.drawn.as_ref().is_some_and(|drawn| {
-            drawn.path == path && drawn.style == style && same_targets(&drawn.targets, &targets)
-        });
-        if current {
-            self.failed = None;
-            let drawn = self.drawn.as_mut().expect("checked above");
-            if drawn.focus != focus && style == Style::Zoom {
-                drawn.focus = focus;
-                for target in &drawn.targets {
-                    if let Some(source) = source(drawn, target, wall) {
-                        wall.refocus(target.name, source);
-                    }
+        if let Some(drawn) = self.drawn.as_mut()
+            && drawn.path == path
+            && drawn.style == style
+        {
+            let moved = !same_targets(&drawn.targets, &targets);
+            if !moved || same_buffer(style, &drawn.targets, &targets) {
+                self.failed = None;
+                let refocused = drawn.focus != focus && style == Style::Zoom;
+                if moved || refocused {
+                    drawn.focus = focus;
+                    drawn.targets = targets;
+                    wall.place(drawn);
                 }
+                return;
             }
-            return;
         }
         if self.working
             || self
@@ -194,6 +205,19 @@ impl Drawing {
                 }
             }
             self.drawn = Some(drawn);
+        }
+    }
+}
+
+impl Wall {
+    fn place(&mut self, drawn: &Drawn) {
+        for target in &drawn.targets {
+            let source = source(drawn, target, self);
+            if self.shows(target.name) {
+                self.reframe(target.name, source);
+            } else if let Some(buffer) = &drawn.shared {
+                self.show(target.name, buffer.clone(), source, false);
+            }
         }
     }
 }
