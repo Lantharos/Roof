@@ -1,10 +1,14 @@
 use std::io;
 use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
+use std::os::unix::process::CommandExt;
 use std::path::PathBuf;
 use std::process::{Child, Command};
 use std::time::{Duration, Instant};
 
-use rustix::process::{Pid, PidfdFlags, Signal, kill_process, pidfd_open};
+use rustix::process::{
+    Pid, PidfdFlags, Signal, getpid, getppid, kill_process, pidfd_open,
+    set_parent_process_death_signal,
+};
 
 const UNAVAILABLE: i32 = 69;
 const RESTART_DELAYS: [Duration; 3] = [
@@ -22,7 +26,19 @@ struct Running {
 
 impl Running {
     fn start(program: &PathBuf, uri: &str) -> io::Result<Self> {
-        let child = Command::new(program).arg(uri).spawn()?;
+        let mut command = Command::new(program);
+        command.arg(uri);
+        let wallpaper = getpid();
+        unsafe {
+            command.pre_exec(move || {
+                set_parent_process_death_signal(Some(Signal::TERM))?;
+                if getppid() != Some(wallpaper) {
+                    return Err(io::ErrorKind::Interrupted.into());
+                }
+                Ok(())
+            });
+        }
+        let child = command.spawn()?;
         let pid = Pid::from_child(&child);
         Ok(Self {
             exited: pidfd_open(pid, PidfdFlags::empty())?,
