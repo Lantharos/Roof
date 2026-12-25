@@ -1,5 +1,6 @@
 use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
 use std::sync::{Arc, Mutex};
+use std::thread;
 
 use gstreamer as gst;
 use gstreamer::prelude::*;
@@ -13,6 +14,8 @@ use crate::{Error, cuda};
 
 const QUEUED: u32 = 3;
 const POOLED: u32 = 6;
+const ON_PROCESSOR: &str = "videoconvertscale";
+const CONVERT_THREADS: usize = 4;
 const SHARED: &str = "video/x-raw, format=BGRx";
 
 struct Chain {
@@ -37,7 +40,7 @@ fn chain() -> Chain {
         }
     } else {
         Chain {
-            convert: "videoconvertscale",
+            convert: ON_PROCESSOR,
             upload: None,
             download: None,
         }
@@ -145,6 +148,10 @@ impl Player {
         );
         let bin = gst::Bin::new();
         let convert = gst::ElementFactory::make(chain.convert).build()?;
+        if chain.convert == ON_PROCESSOR {
+            let threads = thread::available_parallelism()?.get().min(CONVERT_THREADS);
+            convert.set_property("n-threads", threads as u32);
+        }
         let size = gst::ElementFactory::make("capsfilter").build()?;
         let mut elements: Vec<gst::Element> = Vec::new();
         if let Some(upload) = chain.upload {
