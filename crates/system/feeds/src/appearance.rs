@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::os::fd::BorrowedFd;
-use std::sync::mpsc::{self, Receiver, Sender};
+use std::sync::mpsc::{self, Receiver, SyncSender};
 use std::thread;
 use std::time::Duration;
 
@@ -28,7 +28,7 @@ pub struct AppearanceFeed {
 impl AppearanceFeed {
     pub fn start() -> Result<Self, adler::Error> {
         let (outbox, inbox) = outbox::channel()?;
-        let (published, first) = mpsc::channel();
+        let (published, first) = mpsc::sync_channel(1);
         thread::Builder::new()
             .name("roof-appearance".into())
             .spawn(move || {
@@ -70,7 +70,7 @@ async fn subscribe() -> zbus::Result<(Connection, Signals)> {
     Ok((connection, signals))
 }
 
-async fn follow(outbox: Outbox, published: Sender<()>) -> zbus::Result<()> {
+async fn follow(outbox: Outbox, published: SyncSender<()>) -> zbus::Result<()> {
     let (connection, mut signals) = subscribe().await?;
     let mut sent = None;
     loop {
@@ -80,7 +80,7 @@ async fn follow(outbox: Outbox, published: Sender<()>) -> zbus::Result<()> {
             outbox.send("appearance", colors.clone());
             sent = Some(colors);
         }
-        let _ = published.send(());
+        let _ = published.try_send(());
         signals.changed().await?;
     }
 }
