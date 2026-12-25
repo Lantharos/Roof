@@ -55,14 +55,15 @@ pub(super) async fn battery(system: &Connection, osd: &Osd) {
     osd.show(Notice::level(icon, percentage / 100.0, 1.0));
 }
 
-pub(super) async fn eject(system: &Connection, osd: &Osd) {
+pub(super) async fn eject(osd: &Osd) {
     osd.show(Notice::icon("media-eject"));
-    if let Err(error) = eject_drive(system).await {
+    if let Err(error) = eject_drive().await {
         eprintln!("shell: the drive didn't eject: {error}");
     }
 }
 
-async fn eject_drive(system: &Connection) -> zbus::Result<()> {
+async fn eject_drive() -> zbus::Result<()> {
+    let system = &Connection::system().await?;
     let objects: HashMap<OwnedObjectPath, Interfaces> = uncached(
         system,
         UDISKS,

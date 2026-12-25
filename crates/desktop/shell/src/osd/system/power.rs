@@ -1,3 +1,4 @@
+use std::cell::Cell;
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -46,7 +47,7 @@ impl Sleep {
 
 pub(super) struct Power {
     woke: Arc<Mutex<Option<Instant>>>,
-    virtual_machine: Option<bool>,
+    virtual_machine: Cell<Option<bool>>,
 }
 
 impl Power {
@@ -78,7 +79,7 @@ impl Power {
             .expect("threads start");
         Self {
             woke,
-            virtual_machine: None,
+            virtual_machine: Cell::default(),
         }
     }
 
@@ -89,8 +90,8 @@ impl Power {
             .is_some_and(|woke| woke.elapsed() < WAKE_PRESS)
     }
 
-    async fn is_virtual(&mut self, system: &Connection) -> bool {
-        if let Some(known) = self.virtual_machine {
+    async fn is_virtual(&self, system: &Connection) -> bool {
+        if let Some(known) = self.virtual_machine.get() {
             return known;
         }
         let chassis = match uncached(system, HOSTNAME, HOSTNAME_PATH, HOSTNAME).await {
@@ -98,11 +99,11 @@ impl Power {
             Err(_) => None,
         };
         let known = chassis.as_deref() == Some("vm");
-        self.virtual_machine = Some(known);
+        self.virtual_machine.set(Some(known));
         known
     }
 
-    pub(super) async fn button(&mut self, system: &Connection, session: &Connection, osd: &Osd) {
+    pub(super) async fn button(&self, system: &Connection, session: &Connection, osd: &Osd) {
         if self.just_woke() {
             return;
         }

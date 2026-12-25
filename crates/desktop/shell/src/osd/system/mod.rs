@@ -5,13 +5,16 @@ mod players;
 mod power;
 mod radios;
 
-use std::sync::mpsc::{self, Sender};
+use std::mem::{self, Discriminant};
+use std::sync::mpsc;
 use std::thread;
 
-use status::screensaver;
+use async_channel::Sender;
+use status::{bus, screensaver};
 use zbus::proxy::{Builder, CacheProperties};
 use zbus::{Connection, Proxy};
 
+use crate::lanes;
 use crate::osd::desktop::launch::Launcher;
 use crate::osd::notice::Osd;
 pub(crate) use ending::Ending;
@@ -53,15 +56,15 @@ struct Worker {
 pub(crate) fn start(
     osd: Osd,
     launcher: Launcher,
-    sound: Sender<super::Sound>,
+    sound: mpsc::Sender<super::Sound>,
 ) -> Result<Sender<Job>, adler::Error> {
-    let (sender, received) = mpsc::channel::<Job>();
+    let (sender, received) = async_channel::unbounded();
     let (session, system) = zbus::block_on(async {
-        Ok::<_, zbus::Error>((Connection::session().await?, Connection::system().await?))
+        Ok::<_, zbus::Error>((bus::session().await?, bus::system().await?))
     })?;
     zbus::block_on(super::sound::serve(&session, osd.clone(), sound))?;
-    let mut worker = Worker {
-        players: Players::follow(session.clone()),
+    let worker = Worker {
+        players: zbus::block_on(Players::follow())?,
         power: Power::follow(system.clone()),
         keyboard: Keyboard::default(),
         radios: Radios::default(),
@@ -72,18 +75,28 @@ pub(crate) fn start(
     };
     thread::Builder::new()
         .name("osd-system".into())
-        .spawn(move || {
-            for job in received {
-                zbus::block_on(worker.run(job));
-            }
-        })?;
+        .spawn(move || lanes::serve(worker, received))?;
     Ok(sender)
 }
 
-impl Worker {
-    async fn run(&mut self, job: Job) {
+impl lanes::Worker for Worker {
+    type Job = Job;
+    type Lane = Discriminant<Job>;
+
+    fn lane(job: &Job) -> Self::Lane {
         match job {
-            Job::Player(key) => self.players.press(&self.session, &self.osd, &key).await,
+            Job::Dimmed(_) => mem::discriminant(&Job::Keyboard(KeyboardStep::Toggle)),
+            job => mem::discriminant(job),
+        }
+    }
+
+    fn replaces(_: &Job, _: &Job) -> bool {
+        false
+    }
+
+    async fn run(&self, job: Job) {
+        match job {
+            Job::Player(key) => self.players.press(&self.osd, &key).await,
             Job::Keyboard(step) => {
                 if let Err(error) = self.keyboard.step(&self.session, &self.osd, step).await {
                     eprintln!("shell: the keyboard backlight didn't change: {error}");
@@ -118,7 +131,7 @@ impl Worker {
             }
             Job::Battery => devices::battery(&self.system, &self.osd).await,
             Job::Radios(radio) => self.radios.toggle(&self.session, &self.osd, radio).await,
-            Job::Eject => devices::eject(&self.system, &self.osd).await,
+            Job::Eject => devices::eject(&self.osd).await,
             Job::Launch(launcher) => self.launcher.open(&launcher),
             Job::Lock => {
                 if let Err(error) = screensaver::lock(&self.session).await {

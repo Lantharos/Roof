@@ -1,11 +1,12 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::thread;
+use std::time::Duration;
 
-use futures_lite::{StreamExt, stream};
+use status::signals::Signals;
 use zbus::message::Type;
 use zbus::names::OwnedUniqueName;
-use zbus::{Connection, MatchRule, MessageStream, OwnedVariant};
+use zbus::{Connection, MatchRule, OwnedVariant, connection};
 
 use super::uncached;
 
@@ -18,6 +19,7 @@ const PLAYER: &str = "org.mpris.MediaPlayer2.Player";
 const BUS: &str = "org.freedesktop.DBus";
 const REWIND: i64 = -10_000_000;
 const FORWARD: i64 = 45_000_000;
+const REPLY_TIMEOUT: Duration = Duration::from_secs(2);
 
 struct Player {
     name: String,
@@ -28,25 +30,30 @@ struct Player {
 type Known = Arc<Mutex<Vec<Player>>>;
 
 pub(super) struct Players {
+    session: Connection,
     known: Known,
 }
 
 impl Players {
-    pub(super) fn follow(session: Connection) -> Self {
+    pub(super) async fn follow() -> zbus::Result<Self> {
+        let session = connection::Builder::session()
+            .method_timeout(REPLY_TIMEOUT)
+            .build()
+            .await?;
         let known = Known::default();
-        let following = known.clone();
+        let (followed, following) = (session.clone(), known.clone());
         thread::Builder::new()
             .name("osd-players".into())
             .spawn(move || {
-                if let Err(error) = zbus::block_on(follow(&session, &following)) {
+                if let Err(error) = zbus::block_on(follow(&followed, &following)) {
                     eprintln!("shell: media players can't be followed: {error}");
                 }
             })
             .expect("threads start");
-        Self { known }
+        Ok(Self { session, known })
     }
 
-    pub(super) async fn press(&self, session: &Connection, osd: &Osd, key: &str) {
+    pub(super) async fn press(&self, osd: &Osd, key: &str) {
         let current = self
             .known
             .lock()
@@ -57,7 +64,7 @@ impl Players {
             osd.show(Notice::icon("action-unavailable"));
             return;
         };
-        if let Err(error) = send(session, &name, key).await {
+        if let Err(error) = send(&self.session, &name, key).await {
             eprintln!("shell: the media player didn't take the key: {error}");
         }
     }
@@ -110,26 +117,23 @@ async fn follow(session: &Connection, known: &Known) -> zbus::Result<()> {
         .member("PropertiesChanged")
         .arg(0, PLAYER)
         .build()?;
-    let mut messages = stream::or(
-        MessageStream::for_match_rule(owners, session, None).await?,
-        MessageStream::for_match_rule(changes, session, None).await?,
-    );
-    let names: Vec<String> = session
-        .call_method(
+    let mut signals = Signals::follow(session, [owners, changes]).await?;
+    let names: Vec<String> = signals
+        .during(session.call_method(
             Some(BUS),
             "/org/freedesktop/DBus",
             Some(BUS),
             "ListNames",
             &(),
-        )
+        ))
         .await?
         .body()
         .deserialize()?;
     for name in names.iter().filter(|name| name.starts_with(PREFIX)) {
-        track(session, known, name).await;
+        signals.during(track(session, known, name)).await;
     }
-    while let Some(message) = messages.next().await {
-        let message = message?;
+    loop {
+        let message = signals.next().await?;
         let header = message.header();
         if header
             .member()
@@ -141,7 +145,7 @@ async fn follow(session: &Connection, known: &Known) -> zbus::Result<()> {
                 .expect("never poisoned")
                 .retain(|player| player.name != name);
             if !owner.is_empty() {
-                track(session, known, &name).await;
+                signals.during(track(session, known, &name)).await;
             }
             continue;
         }
@@ -160,11 +164,10 @@ async fn follow(session: &Connection, known: &Known) -> zbus::Result<()> {
         {
             playing_changed(known, sender.as_str(), status == "Playing");
         } else if invalidated.contains(&"PlaybackStatus") {
-            let playing = is_playing(session, sender.as_str()).await;
+            let playing = signals.during(is_playing(session, sender.as_str())).await;
             playing_changed(known, sender.as_str(), playing);
         }
     }
-    Ok(())
 }
 
 async fn track(session: &Connection, known: &Known, name: &str) {

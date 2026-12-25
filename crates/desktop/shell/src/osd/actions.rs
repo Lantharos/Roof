@@ -33,7 +33,7 @@ pub(crate) struct Actions {
     keys: Shared,
     launcher: Launcher,
     sound: Sender<Sound>,
-    system: Sender<Job>,
+    system: async_channel::Sender<Job>,
     brightness: Sender<Brightness>,
     locks: Option<Value>,
 }
@@ -53,7 +53,7 @@ impl Actions {
         let (dimming, dimming_screens) = (system.clone(), brightness.clone());
         idle::follow(move |dimmed| {
             fader.idle(dimmed);
-            let _ = dimming.send(Job::Dimmed(dimmed));
+            let _ = dimming.try_send(Job::Dimmed(dimmed));
             let _ = dimming_screens.send(Brightness::Dimmed(dimmed));
         });
         Ok(Self {
@@ -129,7 +129,7 @@ impl Actions {
             "hibernate" => Job::Sleep(system::Sleep::Hibernate),
             custom => return self.custom(custom),
         };
-        let _ = self.system.send(job);
+        let _ = self.system.try_send(job);
     }
 
     fn volume(&self, volume: Volume) {
@@ -164,7 +164,7 @@ impl Actions {
         if let Some(on) = locks["numLock"].as_bool()
             && previous.as_ref().is_none_or(|locks| locks["numLock"] != on)
         {
-            let _ = self.system.send(Job::NumLock(on));
+            let _ = self.system.try_send(Job::NumLock(on));
         }
         let notices = self
             .keys
