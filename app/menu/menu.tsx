@@ -11,6 +11,7 @@ export interface MenuProps {
   onClose: () => void;
   atPointer?: boolean;
   side?: "top" | "right" | "bottom" | "left";
+  align?: "start" | "center" | "end";
 }
 
 interface Branch {
@@ -91,9 +92,9 @@ function Level(props: LevelProps): Child {
   return (
     <popup
       side={props.side ?? (props.atPointer ? "bottom" : "top")}
-      align={props.side ? "center" : "start"}
+      align={props.align ?? (props.side ? "center" : "start")}
       gap={nested ? 12 : props.atPointer ? 8 : 10}
-      fromCenter={!props.atPointer}
+      fromCenter={!props.atPointer && !props.align}
       fluid={visible}
       onKey={keyDown}
       onClose={close}
