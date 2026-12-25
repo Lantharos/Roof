@@ -15,6 +15,8 @@ import {
   setQuery, setScrolled, setShowingAll, showingAll,
 } from "./state.ts";
 
+const MODIFIER = /^(Shift|Control|Alt|Super|Meta|Hyper|ISO_Level)/;
+
 const pinned = () => !paletteMode() && !query() && !showingAll();
 const grid = () => pinned() || paletteGrid();
 
@@ -93,6 +95,7 @@ export function listenToStartKeys() {
       return;
     }
     if (focusing() && !["Escape", "Up", "Down"].includes(key.key) && moveFocus(key)) return;
+    if (MODIFIER.test(key.key)) return;
     leaveFocus();
     if (key.key === "Menu" || (key.shift && key.key === "F10")) return openMenu();
     if (key.key === "Escape") return back();

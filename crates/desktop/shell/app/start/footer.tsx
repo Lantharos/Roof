@@ -16,8 +16,8 @@ const checkedPower = tw("size-10 items-center justify-center rounded-[10px] bg-p
 const SWAP_MS = 167;
 const rows = {
   account: {
-    still: tw("grow flex items-center gap-3"),
-    arriving: tw("grow flex items-center gap-3 starting:opacity-0 starting:-translate-x-4"),
+    still: tw("grow flex items-center gap-3 rounded-full"),
+    arriving: tw("grow flex items-center gap-3 rounded-full starting:opacity-0 starting:-translate-x-4"),
     leaving: tw("absolute top-3 bottom-0 left-0 right-12 flex items-center gap-3 opacity-0 -translate-x-4 starting:opacity-100 starting:translate-x-0"),
   },
   actions: {

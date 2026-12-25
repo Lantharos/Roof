@@ -16,6 +16,6 @@ export function tooltip(label: () => string, side: PopupProps["side"] = "top") {
       hide();
       if (inside) cancel = after(DELAY_MS, () => show(true));
     },
-    view: () => shown() && <popup side={side} grab={false} gap={8} class="rounded-xl px-3 py-2 glass bg-glass text-ink text-sm">{label}</popup>,
+    view: () => shown() && <popup side={side} grab={false} gap={8} class="rounded-xl px-3 py-2 glass bg-glass-deep text-ink text-sm">{label}</popup>,
   };
 }
