@@ -1,4 +1,4 @@
-use super::{Desktop, glib, open};
+use super::{Desktop, NOTICES, glib, open};
 use crate::L10N;
 use gio::prelude::*;
 use i18n::t;
@@ -11,8 +11,12 @@ pub(super) fn watch(desk: &Desktop) -> Option<gio::SignalSubscription> {
     let system = gio::bus_get_sync(gio::BusType::System, gio::Cancellable::NONE).ok()?;
     let desk = desk.clone();
     let previous = Rc::new(RefCell::new((String::new(), 0)));
-    let bus = system.clone();
-    let refresh = move || {
+    let forget = {
+        let (desk, previous) = (desk.clone(), previous.clone());
+        move || desk.close(previous.take().1)
+    };
+    let (session, bus) = (desk.bus.clone(), system.clone());
+    let refresh = Rc::new(move || {
         let desk = desk.clone();
         let previous = previous.clone();
         let bus = bus.clone();
@@ -64,14 +68,31 @@ pub(super) fn watch(desk: &Desktop) -> Option<gio::SignalSubscription> {
                     vec![(title, Box::new(move || open(&link)))],
                 )
                 .await;
-            if previous.borrow().0 == current {
-                previous.borrow_mut().1 = id
+            if previous.borrow().0 != current {
+                desk.close(id);
+            } else if id == 0 {
+                previous.take();
             } else {
-                desk.close(id)
+                previous.borrow_mut().1 = id;
             }
         });
-    };
-    refresh();
+    });
+    let announced = refresh.clone();
+    gio::bus_watch_name_on_connection(
+        &session,
+        NOTICES,
+        gio::BusNameWatcherFlags::NONE,
+        move |_, _, _| announced(),
+        |_, _| (),
+    );
+    let started = refresh.clone();
+    gio::bus_watch_name_on_connection(
+        &system,
+        NM,
+        gio::BusNameWatcherFlags::NONE,
+        move |_, _, _| started(),
+        move |_, _| forget(),
+    );
     Some(system.subscribe_to_signal(
         Some(NM),
         Some("org.freedesktop.DBus.Properties"),
