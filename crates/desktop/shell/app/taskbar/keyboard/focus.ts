@@ -38,9 +38,8 @@ export function focusable(entry: Focusable): () => boolean {
   return () => focusedId() === entry.id;
 }
 
-export function focusFirst(output: number, backward: boolean) {
-  const mine = ordered().filter((entry) => entry.output === output);
-  setFocusedId((backward ? mine.at(-1) : mine[0])?.id ?? null);
+export function focusFirst(output: number) {
+  setFocusedId(ordered().find((entry) => entry.output === output)?.id ?? null);
 }
 
 export function moveFocus(step: number) {

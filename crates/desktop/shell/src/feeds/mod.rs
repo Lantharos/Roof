@@ -4,7 +4,6 @@ mod extensions;
 pub(crate) use extensions::Extensions;
 mod center;
 mod floor;
-mod focus;
 mod launchers;
 mod monitors;
 mod picture;
@@ -17,7 +16,6 @@ mod tray;
 
 pub(crate) use center::{Center, Sharing};
 pub(crate) use floor::Floor;
-pub(crate) use focus::Focus;
 pub(crate) use launchers::Launchers;
 pub(crate) use monitors::Monitors;
 pub(crate) use printing::Printing;

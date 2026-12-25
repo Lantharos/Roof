@@ -64,7 +64,7 @@ function panels(): Panel[] {
       icon: "view-grid",
       focus: () => {
         const output = untrack(primaryOutput);
-        if (output) focusFirst(output.id, false);
+        if (output) focusFirst(output.id);
       },
     },
   ];
