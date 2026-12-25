@@ -201,9 +201,6 @@ impl Seat {
                     self.history.remove(None);
                     self.publish();
                     self.files(None);
-                    if self.owned.is_some() {
-                        self.device.set_selection(None);
-                    }
                 }
             }
             _ if self.locked => {}
