@@ -25,7 +25,7 @@ import { scrollWorkspaces } from "../frame/scroll.ts";
 
 const PEEK = 8;
 const SLIDE_MS = 200;
-export const FRAME_KEY = "taskbar-frame";
+const FRAME_KEY = "taskbar-frame";
 
 function frameInset(edge: Edge, margin: number): Style["inset"] {
   switch (edge) {
