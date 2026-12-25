@@ -1,3 +1,4 @@
+mod accelerators;
 mod accessibility;
 mod account;
 mod dconf;
@@ -14,6 +15,7 @@ mod snapshot;
 mod taskbar;
 mod uri;
 
+pub use accelerators::bound as bound_accelerators;
 pub use accessibility::Accessibility;
 pub use account::Person;
 pub use dconf::{Changes, change, remember_sources};

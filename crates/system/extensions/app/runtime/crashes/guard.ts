@@ -12,6 +12,7 @@ export class CrashGuard {
   private readonly record: Record;
   private desktop: Record = { started: -Infinity, running: [], crashes: {}, turnedOff: [] };
   readonly culprits: string[];
+  private written = '';
 
   constructor() {
     const now = monotonicMs() * 1000;
@@ -40,7 +41,10 @@ export class CrashGuard {
 
   running(ids: string[]): void {
     this.record.running = [...ids].sort();
+    const record = JSON.stringify(this.record);
+    if (record === this.written) return;
     makeFolder(parent(this.file));
-    writeNow(this.file, JSON.stringify(this.record));
+    writeNow(this.file, record);
+    this.written = record;
   }
 }

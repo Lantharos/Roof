@@ -1,5 +1,6 @@
 import type { Disposable, Helper, HelperProcess, Manifest } from '@luft/extension-api';
 
+import { after, cancel } from '../../../platform/native.ts';
 import { spawn } from '../../../platform/process.ts';
 import { confinedPath } from './confined.ts';
 import type { ApiContext } from './context.ts';
@@ -63,8 +64,22 @@ function start(context: HelperContext, args: string[]): HelperProcess {
   };
 }
 
-export function runTurnedOffHelper(path: string, manifest: Manifest): void {
-  if (manifest.helper?.turnedOff) spawn(command(path, manifest, manifest.helper.turnedOff));
+const LONGEST_UNDOING = 10000;
+
+/** Resolves once the helper has ended, or after ten seconds. */
+export function awaitHelper(run: (ended: () => void) => void): Promise<void> {
+  return new Promise(resolve => {
+    const limit = after(LONGEST_UNDOING, resolve);
+    run(() => {
+      cancel(limit);
+      resolve();
+    });
+  });
+}
+
+export async function runTurnedOffHelper(path: string, manifest: Manifest): Promise<void> {
+  const turnedOff = manifest.helper?.turnedOff;
+  if (turnedOff) await awaitHelper(ended => spawn({ ...command(path, manifest, turnedOff), onExit: ended }));
 }
 
 export function helperApi(context: HelperContext): Helper {

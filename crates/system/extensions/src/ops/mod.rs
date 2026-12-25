@@ -5,6 +5,7 @@ pub mod dbus;
 pub mod dconf;
 mod descriptions;
 mod files;
+mod graphics;
 mod home;
 mod icon;
 mod levels;
@@ -14,6 +15,7 @@ pub mod sound;
 mod translations;
 mod watch;
 
+use std::collections::VecDeque;
 use std::env;
 use std::sync::Arc;
 use std::thread;
@@ -34,6 +36,7 @@ pub struct Ops {
     clipboard: clipboard::Clipboard,
     descriptions: descriptions::Descriptions,
     pub graphics: Option<std::os::unix::net::UnixDatagram>,
+    pub undrawn: VecDeque<Vec<u8>>,
     pub visuals: u64,
     outbox: Outbox,
     buses: Option<Buses>,
@@ -66,6 +69,7 @@ impl Ops {
             outbox,
             buses,
             graphics: None,
+            undrawn: VecDeque::new(),
             clipboard: Default::default(),
             descriptions: Default::default(),
             visuals: 0,
@@ -122,6 +126,11 @@ impl Ops {
                 }
                 serde_json::json!(reader.into_dimensions().map_err(|e| e.to_string())?)
             }
+            "boundAccelerators" if self.buses.is_some() => {
+                let schemas: Vec<String> = parse(json)?;
+                let schemas: Vec<&str> = schemas.iter().map(String::as_str).collect();
+                serde_json::json!(settings::bound_accelerators(&schemas))
+            }
             "sandboxLeavesOut" => serde_json::json!(crate::SANDBOX_LEAVES_OUT),
             "approvalRequired" => {
                 let permissions: String = parse(json)?;
@@ -176,15 +185,10 @@ impl Ops {
             "toml" => files::toml(&parse::<String>(json)?),
             "kind" => files::kind(&parse::<String>(json)?),
             "folders" => files::folders(&parse::<String>(json)?),
-            "files" => {
-                let (folder, ending): (String, String) = parse(json)?;
-                files::files(&folder, &ending)
-            }
             "systemOnly" => {
                 let (path, file): (String, bool) = parse(json)?;
                 Value::from(files::system_only(&path, file))
             }
-            "resolve" => files::resolve(&parse::<String>(json)?),
             "link" => std::fs::read_link(parse::<String>(json)?)
                 .ok()
                 .and_then(|target| target.into_os_string().into_string().ok())
@@ -195,10 +199,6 @@ impl Ops {
             "mime" => files::mime(&parse::<String>(json)?),
             "makeFolder" => return done(files::make_folder(&parse::<String>(json)?)),
             "remove" => return done(files::remove(&parse::<String>(json)?)),
-            "copy" => {
-                let (from, to): (String, String) = parse(json)?;
-                return done(files::copy(&from, &to));
-            }
             "writeNow" => {
                 let (path, text): (String, String) = parse(json)?;
                 return done(files::write_whole(&path, text.as_bytes()));
@@ -212,11 +212,6 @@ impl Ops {
             "development" => {
                 Value::from(env::current_exe().is_ok_and(|running| !running.starts_with("/usr/")))
             }
-            "wall" => Value::from(
-                std::time::SystemTime::now()
-                    .duration_since(std::time::UNIX_EPOCH)
-                    .map_or(0.0, |since| since.as_millis() as f64),
-            ),
             "insert" if self.buses.is_some() => Value::from(
                 self.graphics
                     .as_ref()
@@ -290,11 +285,7 @@ impl Ops {
                 self.descriptions.describe(sprite, label);
             }
             "graphics" if self.buses.is_some() => self.visuals = id,
-            "visual" if self.buses.is_some() => {
-                if let Some(socket) = &self.graphics {
-                    socket.send(json.as_bytes()).map_err(|e| e.to_string())?;
-                }
-            }
+            "visual" if self.buses.is_some() => self.draw(json.as_bytes())?,
             "play" if self.buses.is_some() => {
                 self.sounds.start(id, parse(json)?, self.outbox.clone())?
             }

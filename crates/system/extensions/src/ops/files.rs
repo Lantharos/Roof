@@ -70,19 +70,6 @@ pub fn folders(path: &str) -> Value {
     json!(names)
 }
 
-pub fn files(path: &str, ending: &str) -> Value {
-    let Ok(entries) = fs::read_dir(path) else {
-        return json!([]);
-    };
-    let mut names: Vec<String> = entries
-        .flatten()
-        .filter_map(|entry| entry.file_name().into_string().ok())
-        .filter(|name| name.ends_with(ending))
-        .collect();
-    names.sort();
-    json!(names)
-}
-
 pub fn system_only(path: &str, file: bool) -> bool {
     let held = |path: &Path, file: bool| {
         fs::symlink_metadata(path).is_ok_and(|metadata| {
@@ -104,13 +91,6 @@ pub fn system_only(path: &str, file: bool) -> bool {
     folders.is_some_and(|folder| folder.ancestors().all(|folder| held(folder, false)))
 }
 
-pub fn resolve(path: &str) -> Value {
-    fs::canonicalize(path)
-        .ok()
-        .and_then(|path| path.into_os_string().into_string().ok())
-        .map_or(Value::Null, Value::String)
-}
-
 pub fn make_folder(path: &str) -> Result<(), String> {
     fs::DirBuilder::new()
         .recursive(true)
@@ -127,12 +107,6 @@ pub fn remove(path: &str) -> Result<(), String> {
         Err(error) => Err(error),
     };
     removed.map_err(|error| error.to_string())
-}
-
-pub fn copy(from: &str, to: &str) -> Result<(), String> {
-    fs::copy(from, to)
-        .map(|_| ())
-        .map_err(|error| error.to_string())
 }
 
 pub fn write_whole(path: &str, contents: &[u8]) -> Result<(), String> {
