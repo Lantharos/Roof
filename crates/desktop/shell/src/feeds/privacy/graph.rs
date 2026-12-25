@@ -47,7 +47,8 @@ struct Graph {
     links: HashMap<u32, (u32, u32)>,
     peers: HashMap<u32, Peer>,
     daemon: Option<u32>,
-    shown: Vec<Capture>,
+    listed: bool,
+    shown: Option<Vec<Capture>>,
 }
 
 impl Graph {
@@ -140,9 +141,12 @@ fn follow(board: &Board, stopped: &mut Option<Receiver<u32>>) -> Result<(), pw::
         let board = board.clone();
         move |graph: &RefCell<Graph>| {
             let mut graph = graph.borrow_mut();
+            if !graph.listed {
+                return;
+            }
             let captures = graph.captures();
-            if captures != graph.shown {
-                graph.shown = captures.clone();
+            if graph.shown.as_ref() != Some(&captures) {
+                graph.shown = Some(captures.clone());
                 board.set_media(captures);
             }
         }
@@ -156,6 +160,16 @@ fn follow(board: &Board, stopped: &mut Option<Receiver<u32>>) -> Result<(), pw::
         .info(move |info| {
             if let (Some(graph), Some(props)) = (daemon.upgrade(), info.props()) {
                 graph.borrow_mut().daemon = props.get(APP_PID).and_then(|pid| pid.parse().ok());
+            }
+        })
+        .done({
+            let graph = Rc::downgrade(&graph);
+            let changed = changed.clone();
+            move |_, _| {
+                if let Some(graph) = graph.upgrade() {
+                    graph.borrow_mut().listed = true;
+                    changed(&graph);
+                }
             }
         })
         .error(move |id, _, _, message| {
@@ -202,6 +216,8 @@ fn follow(board: &Board, stopped: &mut Option<Receiver<u32>>) -> Result<(), pw::
             }
         })
         .register();
+
+    core.sync(0)?;
 
     let destroying = registry.clone();
     let received = stopped.take().expect("given back below");

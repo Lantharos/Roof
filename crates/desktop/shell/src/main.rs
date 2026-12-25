@@ -41,10 +41,11 @@ fn main() -> Result<(), adler::Error> {
     connections::watch(pickers.copier())?;
     let dim = overlays::Dim::start()?;
     let notices = osd::Osd::start(outbox.clone())?;
-    let capture = capture::Capture::start(notices.clone())?;
     let keys = osd::KeysFeed::new()?;
     let (dictation, speech) = osd::DictationFeed::connect()?;
     let sound = osd::sound::start(notices.clone())?;
+    let capture = capture::Capture::start(notices.clone(), sound.clone())?;
+    let privacy = feeds::Privacy::start(sound.clone())?;
     let alerts = overlays::Alerts::connect(sound.clone())?;
     let players = feeds::Players::default();
     let actions = osd::Actions::start(
@@ -90,7 +91,7 @@ fn main() -> Result<(), adler::Error> {
             Box::new(feeds::Sharing::connect()?),
             Box::new(feeds::Extensions::start()?),
             Box::new(feeds::Printing::start()?),
-            Box::new(feeds::Privacy::start()?),
+            Box::new(privacy),
             Box::new(feeds::Quick::start()?),
             Box::new(feeds::Monitors::connect()?),
             Box::new(feeds::Launchers::start()?),
@@ -100,6 +101,7 @@ fn main() -> Result<(), adler::Error> {
             Box::new(share),
             Box::new(keys),
             Box::new(osd::pens::Pens::connect()?),
+            Box::new(osd::sound::Plugged::start()?),
             Box::new(actions),
             Box::new(dictation),
             Box::new(speech),

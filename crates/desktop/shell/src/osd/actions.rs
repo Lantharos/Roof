@@ -229,10 +229,7 @@ impl Feed for Actions {
             }
             "chime" => {
                 let chime = match (value["name"].as_str(), value["notification"].as_str()) {
-                    (Some("recording-started"), _) => Chime::RecordingStarted,
-                    (Some("recording-stopped"), _) => Chime::RecordingStopped,
-                    (Some("screenshot"), _) => Chime::Screenshot,
-                    (Some("warning"), _) => Chime::Warning,
+                    (Some(name), _) => Chime::named(name),
                     (_, Some(sound)) => Chime::Notification(sound.to_owned()),
                     _ => return false,
                 };

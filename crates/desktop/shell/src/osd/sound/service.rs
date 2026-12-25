@@ -7,11 +7,13 @@ use luft_identity::caller;
 use zbus::message::Header;
 use zbus::{Connection, fdo, interface};
 
+use super::chime::ERROR;
 use super::{Chime, Osd, Sound, sample};
 
 const NAME: &str = "com.lantharos.Roof.Sounds";
 const PATH: &str = "/com/lantharos/Roof/Sounds";
 const PER_SECOND: usize = 4;
+const KEY: &str = "keyboard-tap";
 
 struct Sounds {
     osd: Osd,
@@ -73,13 +75,30 @@ impl Sounds {
 
 #[interface(name = "com.lantharos.Roof.Sounds")]
 impl Sounds {
-    fn play(&self, #[zbus(header)] header: Header<'_>, name: String) -> fdo::Result<()> {
+    /// While the screen is locked, only the lock screen's errors are played.
+    /// The on-screen keyboard's keys are, however fast someone types.
+    async fn play(
+        &self,
+        #[zbus(connection)] connection: &Connection,
+        #[zbus(header)] header: Header<'_>,
+        name: String,
+    ) -> fdo::Result<()> {
         validate(&name)?;
-        if !self.osd.locked()
-            && header
-                .sender()
-                .is_some_and(|sender| self.admit(sender.as_str()))
-        {
+        let locked = self.osd.locked();
+        let vouched = if locked {
+            name == ERROR
+        } else {
+            name.starts_with(KEY)
+        };
+        let played = if vouched && caller::refuse_sandboxed(connection, &header).await.is_ok() {
+            true
+        } else {
+            !locked
+                && header
+                    .sender()
+                    .is_some_and(|sender| self.admit(sender.as_str()))
+        };
+        if played {
             let _ = self.sender.send(Sound::Chime(Chime::Named(name)));
         }
         Ok(())
@@ -93,9 +112,7 @@ impl Sounds {
     ) -> fdo::Result<()> {
         caller::refuse_sandboxed(connection, &header).await?;
         validate(&name)?;
-        if !self.osd.locked() {
-            let _ = self.sender.send(Sound::Chime(Chime::Preview(name)));
-        }
+        let _ = self.sender.send(Sound::Chime(Chime::Preview(name)));
         Ok(())
     }
 

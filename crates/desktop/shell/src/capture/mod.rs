@@ -22,7 +22,7 @@ use status::policy::Policy;
 use tiny_skia::Transform;
 
 use crate::L10N;
-use crate::osd::{Notice, Osd};
+use crate::osd::{Notice, Osd, Sound};
 use markup::Drawn;
 use notify::Notifications;
 use shots::Target;
@@ -84,13 +84,13 @@ pub(crate) struct Capture {
 }
 
 impl Capture {
-    pub(crate) fn start(osd: Osd) -> Result<Self, adler::Error> {
+    pub(crate) fn start(osd: Osd, sound: Sender<Sound>) -> Result<Self, adler::Error> {
         let (outbox, inbox) = outbox::channel()?;
         let (asked, waiting) = mpsc::channel();
         let (recording, recordings) = async_channel::unbounded();
         thread::Builder::new().name("shell-capture".into()).spawn({
             let osd = osd.clone();
-            move || work(&waiting, recordings, &outbox, &osd)
+            move || work(&waiting, recordings, &outbox, &osd, sound)
         })?;
         Ok(Self {
             inbox,
@@ -162,6 +162,7 @@ fn work(
     recordings: async_channel::Receiver<recording::Asked>,
     outbox: &Outbox,
     osd: &Osd,
+    sound: Sender<Sound>,
 ) {
     let notifications = zbus::block_on(Notifications::follow())
         .inspect_err(|error| eprintln!("shell: screenshots won't be announced: {error}"))
@@ -171,7 +172,8 @@ fn work(
         .name("shell-recording".into())
         .spawn(move || {
             let (outbox, notifications) = recorder;
-            if let Err(error) = recording::serve(&recordings, &outbox, notifications.as_ref()) {
+            let served = recording::serve(&recordings, &outbox, &sound, notifications.as_ref());
+            if let Err(error) = served {
                 eprintln!("shell: the screen can't be recorded: {error}");
             }
         });

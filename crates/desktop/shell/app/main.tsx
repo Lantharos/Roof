@@ -29,6 +29,7 @@ import { followWindowSwitcher, WindowSwitcher } from "./overlays/switchers/windo
 import { followTaskView, TaskView } from "./overlays/taskview/taskview.tsx";
 import { followWorkspaceSwitcher, WorkspaceSwitcher } from "./overlays/workspaces/switcher.tsx";
 import { bindShortcuts } from "./shortcuts.ts";
+import { followSounds } from "./sounds.ts";
 import { navigateWithKeyboard } from "./taskbar/keyboard/keys.ts";
 import { bounceLaunches } from "./taskbar/dock/launches.ts";
 import { Taskbars } from "./taskbar/surfaces/bars.tsx";
@@ -41,6 +42,7 @@ followRecent();
 followWindows();
 followReminders();
 followBatteries();
+followSounds();
 bindShortcuts();
 bounceLaunches();
 navigateWithKeyboard();

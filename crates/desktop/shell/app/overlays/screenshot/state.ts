@@ -209,7 +209,7 @@ export function followCapture() {
     const copied = taken();
     if (!copied) return;
     copyFile(copied.clip, "image/png");
-    post("chime", { name: "screenshot" });
+    post("chime", { name: "screen-capture" });
   });
   createEffect(() => {
     if (refused() === serial()) setOpening(false);

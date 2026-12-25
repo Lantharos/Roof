@@ -3,6 +3,7 @@ import { after, createEffect, createMemo, createSignal, feed, onCleanup, post, t
 const SETTLE_MS = 5000;
 const trial = feed<boolean>("startupTrial");
 const [laidOut, setLaidOut] = createSignal(false);
+export { laidOut };
 
 export function startupLayout(width: number, height: number) {
   if (width > 0 && height > 0) setLaidOut(true);

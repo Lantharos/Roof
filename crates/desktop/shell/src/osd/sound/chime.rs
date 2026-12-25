@@ -14,34 +14,34 @@ use super::{sample, theme};
 
 const EVENT_SOUNDS: &str = "/org/gnome/desktop/sound/event-sounds";
 const FEEDBACK: &str = "/com/lantharos/luft/sounds/volume-feedback";
-const RECORDING: &str = "/com/lantharos/luft/sounds/recording";
 const NOTIFICATIONS: &str = "/com/lantharos/luft/sounds/notifications";
-const SCREENSHOTS: &str = "/com/lantharos/luft/sounds/screenshots";
 const LOUDNESS: &str = "/com/lantharos/luft/sounds/volume";
 const AUDIBLE_BELL: &str = "/org/gnome/desktop/wm/preferences/audible-bell";
+pub(super) const ERROR: &str = "dialog-error";
 
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub(crate) enum Chime {
     Volume,
-    RecordingStarted,
-    RecordingStopped,
     Bell,
-    Screenshot,
-    Warning,
     Notification(String),
     Named(String),
     Preview(String),
 }
 
 impl Chime {
+    pub(crate) fn named(name: &str) -> Self {
+        Self::Named(name.to_owned())
+    }
+
+    /// Whether it's heard while the screen is locked, as errors are.
+    pub(super) fn heard_locked(&self) -> bool {
+        self.name() == ERROR
+    }
+
     fn name(&self) -> &str {
         match self {
             Self::Volume => "audio-volume-change",
-            Self::RecordingStarted => "recording-started",
-            Self::RecordingStopped => "recording-stopped",
-            Self::Bell => "dialog-error",
-            Self::Screenshot => "screen-capture",
-            Self::Warning => "dialog-warning",
+            Self::Bell => ERROR,
             Self::Notification(sound) | Self::Preview(sound) | Self::Named(sound) => sound,
         }
     }
@@ -64,10 +64,7 @@ impl Chime {
     fn allowed(&self, settings: &Snapshot) -> bool {
         let category = match self {
             Self::Volume => FEEDBACK,
-            Self::RecordingStarted | Self::RecordingStopped => RECORDING,
             Self::Bell => AUDIBLE_BELL,
-            Self::Screenshot => SCREENSHOTS,
-            Self::Warning => EVENT_SOUNDS,
             Self::Notification(_) => NOTIFICATIONS,
             Self::Preview(_) => return true,
             Self::Named(name) => match name.as_str() {
@@ -80,9 +77,9 @@ impl Chime {
                     return settings.flag(EVENT_SOUNDS, true)
                         && settings.flag("/com/lantharos/luft/sounds/keyboard", false);
                 }
-                "screen-capture" => SCREENSHOTS,
+                "screen-capture" => "/com/lantharos/luft/sounds/screenshots",
                 "audio-volume-change" => FEEDBACK,
-                "recording-started" | "recording-stopped" => RECORDING,
+                "recording-started" | "recording-stopped" => "/com/lantharos/luft/sounds/recording",
                 _ => EVENT_SOUNDS,
             },
         };

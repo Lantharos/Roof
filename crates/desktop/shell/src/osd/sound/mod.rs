@@ -1,9 +1,9 @@
 mod chime;
 mod headset;
 mod playback;
+mod plugged;
 mod sample;
 mod service;
-pub(super) use service::serve;
 mod theme;
 
 use std::sync::mpsc::{self, Sender};
@@ -21,6 +21,8 @@ pub(crate) use chime::Chime;
 use chime::Chimes;
 pub(crate) use playback::Origin;
 use playback::Playbacks;
+pub(crate) use plugged::Plugged;
+pub(super) use service::serve;
 
 const STEP: f64 = 0.06;
 const PRECISE_STEP: f64 = 0.02;
@@ -96,6 +98,9 @@ pub(crate) fn start(osd: Osd) -> Result<Sender<Sound>, adler::Error> {
                         chime
                     }
                 };
+                if osd.locked() && !chime.heard_locked() {
+                    continue;
+                }
                 let connected = server
                     .take()
                     .filter(|server: &Server| server.context.get_state() == State::Ready)
@@ -155,7 +160,7 @@ fn change(client: &mut Client, osd: &Osd, asked: Volume) -> bool {
         ..Notice::level(icon(asked.output, muted, shown), shown, max)
     });
     let changed = muted != device.muted || level_changed;
-    asked.output && changed && !asked.quiet && !muted && !device.running && !osd.locked()
+    asked.output && changed && !asked.quiet && !muted && !device.running
 }
 
 fn icon(output: bool, muted: bool, level: f64) -> &'static str {

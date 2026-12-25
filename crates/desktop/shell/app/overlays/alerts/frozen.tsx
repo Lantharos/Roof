@@ -45,7 +45,7 @@ export function Frozen(props: FrozenProps) {
   const wait = () => controlToplevel(id, "wait");
   const quit = () => controlToplevel(id, "forceQuit");
   const title = () => t("close-dialog-title", { appName: props.window().name || props.window().title });
-  post("chime", { name: "warning" });
+  post("chime", { name: "dialog-warning" });
   props.take((key) => {
     if (key.key === "Escape") wait();
     if (key.key === "Return" || key.key === "KP_Enter") quit();
