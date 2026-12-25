@@ -82,9 +82,8 @@ enum Command {
         uris: Vec<String>,
         cut: bool,
     },
-    Emoji {
+    Type {
         text: String,
-        paste: bool,
         terminal: bool,
     },
     #[serde(skip)]
@@ -250,7 +249,16 @@ impl Seat {
             } => {
                 if let Some(contents) = self.history.select(id) {
                     self.publish();
-                    self.select(contents, None, paste, terminal, handle);
+                    if paste {
+                        self.insert_soon(Insertion {
+                            contents,
+                            text: None,
+                            terminal,
+                        });
+                    } else {
+                        self.files(None);
+                        self.offer(contents, handle);
+                    }
                 }
             }
             Command::Send { id } => {
@@ -273,29 +281,22 @@ impl Seat {
                 }
             }
             Command::Text { text } => {
-                self.copy(text, handle);
+                self.history.add(Entry::text(text.clone()));
+                self.publish();
+                self.files(None);
+                self.offer(history::plain(text), handle);
             }
             Command::Files { uris, cut } => {
                 let files = Files { uris, cut };
                 self.offer(files.contents(), handle);
                 self.files(Some(files));
             }
-            Command::Emoji {
-                text,
-                paste,
-                terminal,
-            } => {
-                if paste {
-                    self.select(
-                        history::plain(text.clone()),
-                        Some(text),
-                        true,
-                        terminal,
-                        handle,
-                    );
-                } else {
-                    self.copy(text, handle);
-                }
+            Command::Type { text, terminal } => {
+                self.insert_soon(Insertion {
+                    contents: history::plain(text.clone()),
+                    text: Some(text),
+                    terminal,
+                });
             }
             Command::Read {
                 generation,
@@ -319,31 +320,8 @@ impl Seat {
         }
     }
 
-    fn copy(&mut self, text: String, handle: &QueueHandle<Self>) {
-        self.history.add(Entry::text(text.clone()));
-        self.publish();
-        self.files(None);
-        self.offer(history::plain(text), handle);
-    }
-
-    fn select(
-        &mut self,
-        contents: Contents,
-        text: Option<String>,
-        paste: bool,
-        terminal: bool,
-        handle: &QueueHandle<Self>,
-    ) {
-        if !paste {
-            self.files(None);
-            self.offer(contents, handle);
-            return;
-        }
-        self.pending = Some(Insertion {
-            contents,
-            text,
-            terminal,
-        });
+    fn insert_soon(&mut self, insertion: Insertion) {
+        self.pending = Some(insertion);
         let tx = self.tx.clone();
         self.deadline = Some(self.exec.spawn(async move {
             Timer::after(Duration::from_millis(120)).await;

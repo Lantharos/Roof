@@ -1,5 +1,4 @@
 mod notices;
-mod paste;
 mod speech;
 mod typing;
 
@@ -35,9 +34,6 @@ enum Asked {
         text: String,
     },
     ClearPreedit,
-    Paste {
-        text: String,
-    },
     Notify {
         title: String,
         body: String,
@@ -125,7 +121,6 @@ impl Feed for DictationFeed {
             Asked::Preedit { text } => self.typing.preedit(&text),
             Asked::Commit { text } => self.typing.commit(&text),
             Asked::ClearPreedit => self.typing.clear(),
-            Asked::Paste { text } => paste::paste(text),
             Asked::Notify {
                 title,
                 body,
