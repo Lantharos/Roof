@@ -90,6 +90,7 @@ export interface Keys {
   cycleWindowsBackward: string[];
   cycleGroup: string[];
   cycleGroupBackward: string[];
+  showDesktop: string[];
   switchMonitor: string[];
   switchPanels: string[];
   switchPanelsBackward: string[];
