@@ -7,9 +7,19 @@ type Asked<Layout> = (layout: Layout) => Promise<unknown>;
 
 export const elementAnchors = new WeakMap<object, TaskbarElement>();
 
-/** Views the sandboxed extension draws for each layout, asked for once each and kept until it changes them. */
+interface Known {
+  view: View;
+  generation: number;
+  shown: boolean;
+  outdated: boolean;
+}
+
+/**
+ * Views the sandboxed extension draws for each layout, asked for once each and kept until it changes them.
+ * A layout nothing has shown since its view arrived is only asked for again when something shows it.
+ */
 class Views<Layout> {
-  private readonly known = new Map<string, { view: View; generation: number }>();
+  private readonly known = new Map<string, Known>();
   private readonly asked = new Map<string, number>();
   private generation = 0;
 
@@ -23,8 +33,16 @@ class Views<Layout> {
     if (!this.ask) return null;
     const key = JSON.stringify(layout);
     const known = this.known.get(key);
-    if (!known && !this.asked.has(key)) this.fetch(key, layout);
-    return known?.view ?? null;
+    if (!known) {
+      if (!this.asked.has(key)) this.fetch(key, layout);
+      return null;
+    }
+    known.shown = true;
+    if (known.outdated) {
+      known.outdated = false;
+      this.fetch(key, layout);
+    }
+    return known.view;
   }
 
   replace(ask: Asked<Layout> | null): void {
@@ -35,7 +53,11 @@ class Views<Layout> {
       this.asked.clear();
       return;
     }
-    for (const key of new Set([...this.known.keys(), ...this.asked.keys()])) this.fetch(key, JSON.parse(key) as Layout);
+    for (const key of new Set([...this.known.keys(), ...this.asked.keys()])) {
+      const known = this.known.get(key);
+      if (known && !known.shown && !this.asked.has(key)) known.outdated = true;
+      else this.fetch(key, JSON.parse(key) as Layout);
+    }
   }
 
   private fetch(key: string, layout: Layout): void {
@@ -47,7 +69,7 @@ class Views<Layout> {
     this.ask!(layout).then(view => {
       settled();
       if (!this.ask || generation < (this.known.get(key)?.generation ?? -1)) return;
-      this.known.set(key, { view: view as View, generation });
+      this.known.set(key, { view: view as View, generation, shown: false, outdated: false });
       this.arrived();
     }, settled);
   }

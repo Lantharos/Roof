@@ -17,6 +17,7 @@ use crate::{
 };
 
 const ZONE_FILE: &str = "/etc/localtime";
+const LOCALE: [&str; 5] = ["LUFT_LOCALE", "LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"];
 
 fn inherit(file: &impl AsFd) -> Result<String, Error> {
     fcntl_setfd(file, FdFlags::empty())?;
@@ -102,15 +103,17 @@ pub fn isolate() -> Result<(), Error> {
         "HOME",
         &env::var("HOME")?,
         "--setenv",
-        "LANG",
-        &env::var("LANG")?,
-        "--setenv",
         "PATH",
         "/usr/bin",
         "--setenv",
         "LUFT_EXTENSION_DIR",
         &folder,
     ]);
+    for name in LOCALE {
+        if let Ok(value) = env::var(name) {
+            command.args(["--setenv", name, &value]);
+        }
+    }
     if let Ok(zone) = read_link(ZONE_FILE) {
         command.arg("--symlink").arg(zone).arg(ZONE_FILE);
     }

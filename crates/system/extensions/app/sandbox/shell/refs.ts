@@ -1,3 +1,4 @@
+import { Refused } from './accept.ts';
 import type { Kind } from './served.ts';
 
 const MOST_THINGS = 512;
@@ -17,14 +18,18 @@ export class Refs {
   private lasting = 0;
 
   claim(id: unknown): number {
-    if (!Number.isSafeInteger(id) || (id as number) <= this.highest) throw new Error('it named something it made with a number it used before');
+    if (!Number.isSafeInteger(id) || (id as number) <= this.highest) throw new Refused('it named something it made with a number it used before');
     return this.highest = id as number;
   }
 
   adopt(id: number, kind: Kind, object: unknown): void {
+    if (kind !== 'notification' && this.lasting >= MOST_THINGS) {
+      (object as Methods).dispose!();
+      throw new Refused(`it made more than ${MOST_THINGS} things that last at once`);
+    }
     this.things.set(id, { kind, object: object as Methods });
     if (kind !== 'notification') {
-      if (++this.lasting > MOST_THINGS) throw new Error(`it made more than ${MOST_THINGS} things that last at once`);
+      this.lasting++;
       return;
     }
     this.notifications.push(id);
