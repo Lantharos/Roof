@@ -59,7 +59,7 @@ fn desktop(here: &Path) -> io::Result<()> {
             continue;
         };
         let ended = finished && parts[index].may_finish();
-        if ended || !parts[index].restart()? {
+        if ended || !parts[index].restart() {
             parts.swap_remove(index);
         }
     }
@@ -73,7 +73,7 @@ fn foreground(app: Part, mut parts: Vec<Part>) -> io::Result<()> {
             continue;
         };
         let ended = finished && index == 0;
-        if !ended && parts[index].restart()? {
+        if !ended && parts[index].restart() {
             continue;
         }
         parts.swap_remove(index);
