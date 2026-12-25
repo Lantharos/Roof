@@ -70,11 +70,10 @@ struct Server {
 pub(crate) fn start(osd: Osd) -> Result<Sender<Sound>, adler::Error> {
     let (sender, received) = mpsc::channel::<Sound>();
     headset::follow();
-    let playbacks = Playbacks::follow();
+    let chimes = start_chimes(osd.clone())?;
     thread::Builder::new()
         .name("osd-sound".into())
         .spawn(move || {
-            let mut server = None;
             let mut volume = None;
             for sound in received {
                 let chime = match sound {
@@ -88,16 +87,30 @@ pub(crate) fn start(osd: Osd) -> Result<Sender<Sound>, adler::Error> {
                         if !change(client, &osd, asked) {
                             continue;
                         }
-                        Chime::Volume
+                        (Chime::Volume, None)
                     }
-                    Sound::Chime(chime) => chime,
-                    Sound::UnlessOriginPlays(chime, origin) => {
-                        if playbacks.origin_plays(&origin) {
-                            continue;
-                        }
-                        chime
-                    }
+                    Sound::Chime(chime) => (chime, None),
+                    Sound::UnlessOriginPlays(chime, origin) => (chime, Some(origin)),
                 };
+                let _ = chimes.send(chime);
+            }
+        })?;
+    Ok(sender)
+}
+
+/// Sounds are played on a thread of their own, where waiting for an app's sound or decoding one
+/// holds up no volume key.
+fn start_chimes(osd: Osd) -> Result<Sender<(Chime, Option<Origin>)>, adler::Error> {
+    let (sender, received) = mpsc::channel::<(Chime, Option<Origin>)>();
+    let playbacks = Playbacks::follow();
+    thread::Builder::new()
+        .name("osd-chime".into())
+        .spawn(move || {
+            let mut server = None;
+            for (chime, origin) in received {
+                if origin.is_some_and(|origin| playbacks.origin_plays(&origin)) {
+                    continue;
+                }
                 if osd.locked() && !chime.heard_locked() {
                     continue;
                 }

@@ -1,6 +1,6 @@
 use std::collections::VecDeque;
 use std::fs;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -24,7 +24,13 @@ struct Playback {
 }
 
 #[derive(Clone, Default)]
-pub(super) struct Playbacks(Arc<Mutex<VecDeque<Playback>>>);
+pub(super) struct Playbacks(Arc<Recent>);
+
+#[derive(Default)]
+struct Recent {
+    playbacks: Mutex<VecDeque<Playback>>,
+    started: Condvar,
+}
 
 impl Playbacks {
     pub(super) fn follow() -> Self {
@@ -41,30 +47,27 @@ impl Playbacks {
         playbacks
     }
 
+    /// Whether the app plays a sound of its own, which it gets a moment to start.
     pub(super) fn origin_plays(&self, origin: &Origin) -> bool {
         let since = Instant::now() - LEAD;
-        if self.played_by(origin, since) {
-            return true;
-        }
-        thread::sleep(WAIT);
-        self.played_by(origin, since)
-    }
-
-    fn played_by(&self, origin: &Origin, since: Instant) -> bool {
         let names: Vec<String> = origin
             .names
             .iter()
             .map(|name| name.to_lowercase())
             .collect();
-        self.0
-            .lock()
-            .expect("never poisoned")
-            .iter()
-            .any(|playback| {
-                playback.started >= since
-                    && (origin.pids.iter().any(|pid| playback.lineage.contains(pid))
-                        || playback.names.iter().any(|name| names.contains(name)))
+        let playbacks = self.0.playbacks.lock().expect("never poisoned");
+        let (_heard, waited) = self
+            .0
+            .started
+            .wait_timeout_while(playbacks, WAIT, |playbacks| {
+                !playbacks.iter().any(|playback| {
+                    playback.started >= since
+                        && (origin.pids.iter().any(|pid| playback.lineage.contains(pid))
+                            || playback.names.iter().any(|name| names.contains(name)))
+                })
             })
+            .expect("never poisoned");
+        !waited.timed_out()
     }
 
     fn run(&self) -> Option<()> {
@@ -107,7 +110,7 @@ impl Playbacks {
     }
 
     fn remember(&self, playback: Playback) {
-        let mut recent = self.0.lock().expect("never poisoned");
+        let mut recent = self.0.playbacks.lock().expect("never poisoned");
         while recent
             .front()
             .is_some_and(|oldest| playback.started.duration_since(oldest.started) > REMEMBER)
@@ -115,6 +118,7 @@ impl Playbacks {
             recent.pop_front();
         }
         recent.push_back(playback);
+        self.0.started.notify_all();
     }
 }
 
