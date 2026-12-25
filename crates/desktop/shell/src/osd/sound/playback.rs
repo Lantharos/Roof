@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use libpulse_binding::callbacks::ListResult;
 use libpulse_binding::context::subscribe::{Facility, InterestMaskSet, Operation};
-use libpulse_binding::mainloop::standard::IterateResult;
+use status::pulse;
 
 const REMEMBER: Duration = Duration::from_secs(2);
 const LEAD: Duration = Duration::from_millis(500);
@@ -33,7 +33,7 @@ impl Playbacks {
         thread::Builder::new()
             .name("osd-playback".into())
             .spawn(move || {
-                if let Err(error) = followed.run() {
+                if let Err(error) = pulse::follow(|| followed.run().is_some()) {
                     eprintln!("shell: apps' own sounds can't be followed: {error}");
                 }
             })
@@ -67,16 +67,16 @@ impl Playbacks {
             })
     }
 
-    fn run(self) -> Result<(), adler::Error> {
-        let (mut mainloop, mut context) =
-            status::pulse::connect("Roof playback").ok_or("the sound server isn't there")?;
+    fn run(&self) -> Option<()> {
+        let (mut mainloop, mut context) = pulse::connect("Roof playback")?;
         let introspect = context.introspect();
+        let playbacks = self.clone();
         context.set_subscribe_callback(Some(Box::new(move |facility, operation, index| {
             if facility != Some(Facility::SinkInput) || operation != Some(Operation::New) {
                 return;
             }
             let started = Instant::now();
-            let recent = self.clone();
+            let recent = playbacks.clone();
             introspect.get_sink_input_info(index, move |listed| {
                 if let ListResult::Item(input) = listed {
                     let property = |key: &str| input.proplist.get_str(key);
@@ -102,11 +102,8 @@ impl Playbacks {
             });
         })));
         context.subscribe(InterestMaskSet::SINK_INPUT, |_| {});
-        loop {
-            if !matches!(mainloop.iterate(true), IterateResult::Success(_)) {
-                return Err("the sound server is gone".into());
-            }
-        }
+        pulse::run(&mut mainloop, &context);
+        Some(())
     }
 
     fn remember(&self, playback: Playback) {

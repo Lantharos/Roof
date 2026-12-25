@@ -6,6 +6,12 @@ pub fn home() -> PathBuf {
     env::var_os("HOME").map(PathBuf::from).unwrap_or_default()
 }
 
+pub fn runtime() -> PathBuf {
+    env::var_os("XDG_RUNTIME_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_default()
+}
+
 pub fn special(name: &str) -> PathBuf {
     let config = env::var_os("XDG_CONFIG_HOME")
         .map(PathBuf::from)

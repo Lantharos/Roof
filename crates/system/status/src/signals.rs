@@ -22,12 +22,17 @@ impl Signals {
     ) -> zbus::Result<Self> {
         let mut signals = Self::default();
         for rule in rules {
-            let stream = signals
-                .during(MessageStream::for_match_rule(rule, connection, None))
-                .await?;
-            signals.streams.push(stream);
+            signals.add(connection, rule).await?;
         }
         Ok(signals)
+    }
+
+    pub async fn add(&mut self, connection: &Connection, rule: MatchRule<'_>) -> zbus::Result<()> {
+        let stream = self
+            .during(MessageStream::for_match_rule(rule, connection, None))
+            .await?;
+        self.streams.push(stream);
+        Ok(())
     }
 
     pub async fn during<T>(&mut self, work: impl Future<Output = T>) -> T {

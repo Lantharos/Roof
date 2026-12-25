@@ -6,3 +6,4 @@ pub mod pulse;
 pub mod screencast;
 pub mod screensaver;
 pub mod signals;
+pub mod socket;

@@ -4,10 +4,12 @@ use std::rc::{Rc, Weak};
 use std::thread;
 
 use pipewire as pw;
+use pw::channel::Receiver;
 use pw::client::{Client, ClientListener};
 use pw::registry::{GlobalObject, RegistryRc};
 use pw::spa::utils::dict::DictRef;
 use pw::types::ObjectType;
+use status::{folders, socket};
 
 use super::apps::{self, Props, SEC_PID, Who};
 use super::board::{Board, Capture, Device};
@@ -112,17 +114,22 @@ pub(super) fn watch(board: Board) -> Graphs {
     thread::Builder::new()
         .name("roof-privacy-graph".into())
         .spawn(move || {
-            if let Err(error) = follow(&board, stopped) {
+            pw::init();
+            let mut stopped = Some(stopped);
+            let followed = socket::follow(&folders::runtime().join("pipewire-0"), || {
+                let followed = follow(&board, &mut stopped);
+                board.set_media(Vec::new());
+                followed.is_ok()
+            });
+            if let Err(error) = followed {
                 eprintln!("shell: cameras and microphones aren't followed: {error}");
             }
-            board.set_media(Vec::new());
         })
         .expect("threads start");
     Graphs { stops }
 }
 
-fn follow(board: &Board, stopped: pw::channel::Receiver<u32>) -> Result<(), pw::Error> {
-    pw::init();
+fn follow(board: &Board, stopped: &mut Option<Receiver<u32>>) -> Result<(), pw::Error> {
     let mainloop = pw::main_loop::MainLoopRc::new(None)?;
     let context = pw::context::ContextRc::new(&mainloop, None)?;
     let core = context.connect_rc(None)?;
@@ -197,11 +204,13 @@ fn follow(board: &Board, stopped: pw::channel::Receiver<u32>) -> Result<(), pw::
         .register();
 
     let destroying = registry.clone();
-    let _stops = stopped.attach(mainloop.loop_(), move |node| {
+    let received = stopped.take().expect("given back below");
+    let stops = received.attach(mainloop.loop_(), move |node| {
         let _ = destroying.destroy_global(node);
     });
 
     mainloop.run();
+    *stopped = Some(stops.deattach());
     Ok(())
 }
 
