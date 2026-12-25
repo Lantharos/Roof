@@ -1,5 +1,5 @@
 import { boardShown } from "./board.ts";
-import { controlToplevel, createEffect, createMemo, onCleanup, outputs, shortcut, toplevels, workspaces, type Toplevel } from "@lantharos/adler";
+import { controlToplevel, createEffect, createMemo, createSignal, onCleanup, outputs, shortcut, toplevels, workspaces, type Toplevel } from "@lantharos/adler";
 
 import { desktop, locked, type Desktop } from "../feeds.ts";
 import { writeSetting } from "../panels/quick/state.ts";
@@ -13,12 +13,14 @@ const spaces = new Map<string, Space>();
 const spaceKey = (window: Toplevel) => `${window.workspace === null ? null : desktopNumber(window.workspace)}:${window.output}`;
 const active = () => toplevels().find(window => window.activated);
 const floating = new Map<number, boolean>();
+const [refloated, setRefloated] = createSignal(0);
 let managed = new Set<number>();
 let layout = "";
 
 function sync() {
   const settings = desktop()?.tiling;
   if (!settings) return;
+  refloated();
   const windows = toplevels();
   const nextLayout = settings.mode + settings.layout;
   if (layout !== nextLayout) {
@@ -57,7 +59,7 @@ function toggleFloating(window: Toplevel, settings: Preferences) {
   if (!window.tileable) return;
   const value = !floating.get(window.id);
   floating.set(window.id, value);
-  sync();
+  setRefloated((count) => count + 1);
   if (!window.appId) return;
   const apps = new Set(settings.floating);
   if (value) apps.add(window.appId);

@@ -46,9 +46,11 @@ export const placed = createMemo<Placed[]>(() => {
   });
 });
 
+const arrangement = createMemo(() => JSON.stringify(toplevels(), ["id", "output", "workspace", "minimized", "maximized", "fullscreen"]));
+
 createEffect(() => {
   if (!opened()) return;
-  toplevels().length;
+  arrangement();
   workspaces().active;
   untrack(measureToplevels);
 });

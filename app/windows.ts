@@ -4,11 +4,11 @@ const [order, setOrder] = createSignal<number[]>([]);
 
 export function followRecent() {
   createEffect(() => {
-    const windows = toplevels();
+    const open = toplevels().map((window) => window.id);
+    const active = toplevels().find((window) => window.activated)?.id;
     untrack(() => {
-      const kept = order().filter((id) => windows.some((window) => window.id === id));
-      const opened = windows.filter((window) => !kept.includes(window.id)).map((window) => window.id);
-      const active = windows.find((window) => window.activated)?.id;
+      const kept = order().filter((id) => open.includes(id));
+      const opened = open.filter((id) => !kept.includes(id));
       const known = [...kept, ...opened];
       setOrder(active === undefined ? known : [active, ...known.filter((id) => id !== active)]);
     });

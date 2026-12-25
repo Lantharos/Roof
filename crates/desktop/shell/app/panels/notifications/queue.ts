@@ -39,7 +39,7 @@ function bannerAllowed(notice: Notice): boolean {
   return notice.enabled && notice.urgency !== LOW && (notice.banners || notice.urgency === CRITICAL) && quietAllows(notice);
 }
 
-const playingFullscreenGame = () => untrack(toplevels).some((window) => window.activated && window.fullscreen && window.game);
+const playingFullscreenGame = () => untrack(() => toplevels().some((window) => window.activated && window.fullscreen && window.game));
 const busy = () => untrack(sharing) || playingFullscreenGame();
 
 function chime(notice: Notice) {
@@ -51,8 +51,8 @@ function chime(notice: Notice) {
 function soundSender(notice: Notice) {
   if (!notice.soundSender) return null;
   const { pid, names } = notice.soundSender;
-  const windows = untrack(toplevels).filter((window) => bare(window.appId) === bare(notice.app));
-  const pids = [pid, ...windows.map((window) => window.pid)].filter((pid): pid is number => pid !== null && pid > 1);
+  const windows = untrack(() => toplevels().filter((window) => bare(window.appId) === bare(notice.app)).map((window) => window.pid));
+  const pids = [pid, ...windows].filter((pid): pid is number => pid !== null && pid > 1);
   return { pids, names };
 }
 
