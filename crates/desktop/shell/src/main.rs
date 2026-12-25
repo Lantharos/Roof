@@ -3,6 +3,7 @@ mod capture;
 mod connections;
 mod devices;
 mod feeds;
+mod lanes;
 mod osd;
 mod overlays;
 mod paste;

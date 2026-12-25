@@ -2,12 +2,13 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use futures_lite::{StreamExt, stream};
 use serde_json::{Value, json};
-use zbus::{Connection, MessageStream, OwnedObjectPath, OwnedVariant};
+use zbus::message::Type;
+use zbus::{Connection, MatchRule, OwnedObjectPath, OwnedVariant};
 
 use feeds::Notifier;
 use status::bus::{changes, property};
+use status::signals::Signals;
 
 const MANAGER: &str = "org.freedesktop.NetworkManager";
 const ROOT: &str = "/org/freedesktop/NetworkManager";
@@ -17,6 +18,9 @@ const ACCESS_POINT: &str = "org.freedesktop.NetworkManager.AccessPoint";
 const SETTINGS: &str = "org.freedesktop.NetworkManager.Settings";
 const SETTINGS_PATH: &str = "/org/freedesktop/NetworkManager/Settings";
 const CONNECTION: &str = "org.freedesktop.NetworkManager.Settings.Connection";
+const ACTIVE: &str = "org.freedesktop.NetworkManager.Connection.Active";
+const CONNECTING: u32 = 1;
+const CONNECTED: u32 = 2;
 const WIFI_DEVICE: u32 = 2;
 const ACTIVATING: std::ops::Range<u32> = 40..100;
 
@@ -26,32 +30,14 @@ pub(super) async fn follow(
     connection: Connection,
     notifier: Notifier,
     browsing: Arc<AtomicBool>,
-    requests: async_channel::Receiver<(String, String)>,
 ) -> zbus::Result<()> {
-    let signals = MessageStream::for_match_rule(changes(MANAGER)?, &connection, None).await?;
-    let mut events = std::pin::pin!(stream::or(signals.map(|_| None), requests.map(Some)));
-    let mut pending: Vec<Attempt> = Vec::new();
+    let mut signals = Signals::follow(&connection, [changes(MANAGER)?]).await?;
     loop {
-        notifier.publish(
-            "wifi",
-            snapshot(&connection, browsing.load(Ordering::Relaxed))
-                .await
-                .to_string(),
-        );
-        match events.next().await {
-            None => return Ok(()),
-            Some(Some((path, ssid))) => match join(&connection, &path, &ssid).await {
-                Ok(Some(attempt)) => pending.push(attempt),
-                Ok(None) => {}
-                Err(error) => eprintln!("shell: Wi-Fi activation failed: {error}"),
-            },
-            Some(None) => {}
-        }
-        for index in (0..pending.len()).rev() {
-            if pending[index].finished(&connection).await {
-                pending.swap_remove(index);
-            }
-        }
+        let state = signals
+            .during(snapshot(&connection, browsing.load(Ordering::Relaxed)))
+            .await;
+        notifier.publish("wifi", state.to_string());
+        signals.changed().await?;
     }
 }
 
@@ -193,45 +179,13 @@ pub(super) async fn disconnect(connection: &Connection) {
     }
 }
 
-struct Attempt {
-    profile: OwnedObjectPath,
-    active: OwnedObjectPath,
-}
-
-impl Attempt {
-    async fn finished(&self, connection: &Connection) -> bool {
-        const ACTIVE: &str = "org.freedesktop.NetworkManager.Connection.Active";
-        const CONNECTING: u32 = 1;
-        const CONNECTED: u32 = 2;
-        match property::<u32>(connection, MANAGER, self.active.as_str(), ACTIVE, "State").await {
-            Some(CONNECTING) => return false,
-            Some(CONNECTED) => {
-                if let Err(error) = connection
-                    .call_method(
-                        Some(MANAGER),
-                        self.profile.as_str(),
-                        Some(CONNECTION),
-                        "Save",
-                        &(),
-                    )
-                    .await
-                {
-                    eprintln!("shell: the Wi-Fi profile wasn't saved: {error}");
-                }
-            }
-            _ => {}
-        }
-        true
-    }
-}
-
-async fn join(connection: &Connection, point: &str, ssid: &str) -> zbus::Result<Option<Attempt>> {
+pub(super) async fn join(connection: &Connection, point: &str, ssid: &str) -> zbus::Result<()> {
     let Some(device) = device(connection).await else {
-        return Ok(None);
+        return Ok(());
     };
     let point = OwnedObjectPath::try_from(point)?;
     if let Some(saved) = saved(connection, ssid).await {
-        connection
+        return connection
             .call_method(
                 Some(MANAGER),
                 ROOT,
@@ -239,8 +193,8 @@ async fn join(connection: &Connection, point: &str, ssid: &str) -> zbus::Result<
                 "ActivateConnection",
                 &(saved, &device, point),
             )
-            .await?;
-        return Ok(None);
+            .await
+            .map(drop);
     }
     let blank: Settings = HashMap::new();
     let options = HashMap::from([("persist", zbus::Variant::from("volatile"))]);
@@ -253,8 +207,39 @@ async fn join(connection: &Connection, point: &str, ssid: &str) -> zbus::Result<
             &(blank, &device, point, options),
         )
         .await?;
-    let (profile, active, _): (_, _, HashMap<String, OwnedVariant>) = reply.body().deserialize()?;
-    Ok(Some(Attempt { profile, active }))
+    let (profile, active, _): (
+        OwnedObjectPath,
+        OwnedObjectPath,
+        HashMap<String, OwnedVariant>,
+    ) = reply.body().deserialize()?;
+    if connects(connection, &active).await? {
+        connection
+            .call_method(
+                Some(MANAGER),
+                profile.as_str(),
+                Some(CONNECTION),
+                "Save",
+                &(),
+            )
+            .await?;
+    }
+    Ok(())
+}
+
+async fn connects(connection: &Connection, active: &OwnedObjectPath) -> zbus::Result<bool> {
+    let progress = MatchRule::builder()
+        .msg_type(Type::Signal)
+        .sender(MANAGER)
+        .path(active)
+        .build()?;
+    let mut signals = Signals::follow(connection, [progress]).await?;
+    loop {
+        let state = property::<u32>(connection, MANAGER, active.as_str(), ACTIVE, "State");
+        match signals.during(state).await {
+            Some(CONNECTING) => signals.changed().await?,
+            state => return Ok(state == Some(CONNECTED)),
+        };
+    }
 }
 
 async fn saved(connection: &Connection, ssid: &str) -> Option<OwnedObjectPath> {
