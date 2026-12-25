@@ -300,7 +300,7 @@ changes-asked = { $count ->
    *[other] A program wants to change these settings.
 }
 changes-administrator = Approving asks for an administrator’s password next.
-# A setting with the page of Settings it is on, as Settings' search shows it, such as "Taskbar and Gust · Size"
+# A setting with the page of Settings it is on, as Settings' search shows it, such as "Taskbar and Start · Size"
 changes-setting = { $page } · { $setting }
 # A setting going from its current value to the new one, such as "Off → On"
 changes-from-to = { $from } → { $to }
@@ -339,9 +339,9 @@ administrator-leave = Leave kiosk
 administrator-sign-out = Sign out
 administrator-cancel = Cancel
 portal-launcher-website-title = Add this website to your apps?
-portal-launcher-website-description = { $site } will open in its own window from Gust.
+portal-launcher-website-description = { $site } will open in its own window from Start.
 portal-launcher-title = Add this to your apps?
-portal-launcher-description = { $appName } wants to add an app to Gust.
+portal-launcher-description = { $appName } wants to add an app to Start.
 portal-launcher-name = Name
 portal-launcher-add = Add
 vpn-certificate-untrusted = { $host } presented a certificate that can’t be verified ({ $reason }). Its fingerprint is { $fingerprint }.

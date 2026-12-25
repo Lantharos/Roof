@@ -1,6 +1,6 @@
 ## Start
 
-# Placeholder of the search field at the top of Gust
+# Placeholder of the search field at the top of Start
 gust-search-placeholder = Search apps, files and more
 # Button that leads from an app folder back to the pinned apps, and screen-reader label of the button that leads from all apps back to them
 gust-pinned = Pinned
@@ -70,8 +70,8 @@ gust-search-copy = Copy
 gust-search-paste = Paste
 gust-search-select-all = Select all
 gust-account-settings = Account settings
-gust-pin = Pin to Gust
-gust-unpin = Unpin from Gust
+gust-pin = Pin to Start
+gust-unpin = Unpin from Start
 gust-folder-default-name = Folder
 gust-folder-open = Open folder
 gust-folder-rename = Rename
