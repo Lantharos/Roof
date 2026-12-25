@@ -13,6 +13,7 @@ const STARTING_HEIGHT: u32 = 1;
 fn main() -> Result<(), adler::Error> {
     let mut input = KeyboardFeed::connect()?;
     input.wait_until_needed()?;
+    adler::report_script_errors(luft_dbus::panics::script_failed);
     run_script(
         AppOptions {
             role: Role::Layer(LayerOptions {

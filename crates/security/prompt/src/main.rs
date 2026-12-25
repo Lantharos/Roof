@@ -32,6 +32,7 @@ fn main() -> Result<(), adler::Error> {
     feeds.extend(companions);
     let lists_windows = prompt.lists_windows();
     feeds.push(Box::new(prompt));
+    adler::report_script_errors(luft_dbus::panics::script_failed);
     run_script(
         AppOptions {
             role: Role::Layer(LayerOptions {

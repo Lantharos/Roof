@@ -25,6 +25,7 @@ kbvm = "0.2"
 kestrel-protocols.workspace = true
 libpulse-binding.workspace = true
 libpulse-sys = { version = "1.23", features = ["pa_v14"] }
+luft-dbus.workspace = true
 luft-identity.workspace = true
 pipewire.workspace = true
 png.workspace = true

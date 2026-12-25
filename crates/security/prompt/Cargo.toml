@@ -10,6 +10,7 @@ repository.workspace = true
 adler.workspace = true
 feeds.workspace = true
 image.workspace = true
+luft-dbus.workspace = true
 luft-identity.workspace = true
 png.workspace = true
 auth.workspace = true

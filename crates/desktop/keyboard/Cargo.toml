@@ -12,6 +12,7 @@ feeds.workspace = true
 kbvm = "0.2"
 kestrel-protocols.workspace = true
 i18n.workspace = true
+luft-dbus.workspace = true
 rustix.workspace = true
 serde.workspace = true
 serde_json.workspace = true
