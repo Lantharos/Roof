@@ -24,14 +24,15 @@ export function createDraft(day: number, event?: CalendarEvent) {
   const at = { start, end };
   const access: Access = event ? event.access ?? "none" : "full";
 
-  const move = (moment: Moment, time: number) => batch(() => {
-    const length = end() - start();
+  const move = (moment: Moment, day: number, minutes: number) => batch(() => {
+    const [days, clock] = [dayAt(end()) - dayAt(start()), minutesAt(end()) - minutesAt(start())];
+    const time = timeOn(day, minutes);
     if (moment === "start") {
       setStart(time);
-      setEnd(time + length);
+      setEnd(timeOn(day + days, minutes + clock));
     } else {
       setEnd(time);
-      if (time < start()) setStart(time - length);
+      if (time < start()) setStart(timeOn(day - days, minutes - clock));
     }
   });
 
@@ -39,8 +40,8 @@ export function createDraft(day: number, event?: CalendarEvent) {
     event, access, title, setTitle, allDay, repeat, setRepeat, reminder, setReminder, calendar, setCalendar, location, setLocation, picking, setPicking,
     day: (moment: Moment) => dayAt(at[moment]()),
     minutes: (moment: Moment) => minutesAt(at[moment]()),
-    pickDay: (moment: Moment, day: number) => move(moment, timeOn(day, minutesAt(at[moment]()))),
-    pickTime: (moment: Moment, minutes: number) => move(moment, timeOn(dayAt(at[moment]()), minutes)),
+    pickDay: (moment: Moment, day: number) => move(moment, day, minutesAt(at[moment]())),
+    pickTime: (moment: Moment, minutes: number) => move(moment, dayAt(at[moment]()), minutes),
     hold: () => {
       const [from, to] = [start(), end()];
       return () => batch(() => {
