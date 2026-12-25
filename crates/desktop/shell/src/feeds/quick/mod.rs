@@ -1,15 +1,11 @@
 mod audio;
-mod bluetooth;
 mod night_light;
 mod power;
 mod rotation;
-mod wifi;
 
 use std::cell::Cell;
 use std::mem::{self, Discriminant};
 use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
 use std::thread;
 
@@ -19,6 +15,7 @@ use i18n::t;
 use serde_json::Value;
 use zbus::Connection;
 
+use super::connectivity::{self, vpn, wifi, wired};
 use crate::awake;
 use crate::lanes::{self, Worker};
 use audio::Sound;
@@ -50,13 +47,8 @@ pub(crate) struct Quick {
 impl Quick {
     pub(crate) fn start() -> Result<Self, adler::Error> {
         let (notifier, woken) = Notifier::new()?;
-        let browsing = Arc::new(AtomicBool::new(false));
-        let watching = Arc::clone(&browsing);
-        watch("wifi", notifier.clone(), move |connection, notifier| {
-            wifi::follow(connection, notifier, watching)
-        });
+        let browse = connectivity::watch(&notifier);
         watch("rotation", notifier.clone(), rotation::follow);
-        watch("bluez", notifier.clone(), bluetooth::follow);
         watch("profiles", notifier.clone(), power::follow_profiles);
         watch_on(
             Bus::Session,
@@ -71,15 +63,12 @@ impl Quick {
             night_light::follow,
         );
         let (commands, received) = async_channel::unbounded();
-        let publisher = notifier.clone();
         thread::Builder::new()
             .name("roof-quick".into())
-            .spawn(
-                move || match zbus::block_on(Changes::connect(publisher, browsing)) {
-                    Ok(changes) => lanes::serve(changes, received),
-                    Err(error) => eprintln!("shell: quick settings stopped: {error}"),
-                },
-            )?;
+            .spawn(move || match zbus::block_on(Changes::connect(browse)) {
+                Ok(changes) => lanes::serve(changes, received),
+                Err(error) => eprintln!("shell: quick settings stopped: {error}"),
+            })?;
         Ok(Self {
             notifier,
             woken,
@@ -159,18 +148,16 @@ impl Feed for Quick {
 struct Changes {
     system: Connection,
     session: Connection,
-    notifier: Notifier,
-    browsing: Arc<AtomicBool>,
+    browse: Sender<bool>,
     awake: Cell<Option<u32>>,
 }
 
 impl Changes {
-    async fn connect(notifier: Notifier, browsing: Arc<AtomicBool>) -> zbus::Result<Self> {
+    async fn connect(browse: Sender<bool>) -> zbus::Result<Self> {
         Ok(Self {
             system: Connection::system().await?,
             session: Connection::session().await?,
-            notifier,
-            browsing,
+            browse,
             awake: Cell::default(),
         })
     }
@@ -218,22 +205,20 @@ impl Worker for Changes {
         match command {
             Command::Wifi(on) => wifi::set_enabled(system, on).await,
             Command::Vpn(path, on) => {
-                if let Err(error) = super::status::vpn::toggle(system, &path, on).await {
+                if let Err(error) = vpn::toggle(system, &path, on).await {
                     eprintln!("shell: VPN connection failed: {error}");
                 }
             }
             Command::Wired(path, on) => {
-                if let Err(error) = super::status::wired::set_connected(system, &path, on).await {
+                if let Err(error) = wired::set_connected(system, &path, on).await {
                     eprintln!("shell: wired connection failed: {error}");
                 }
             }
             Command::Browse(on) => {
-                self.browsing.store(on, Ordering::Relaxed);
+                let _ = self.browse.try_send(on);
                 if on {
                     wifi::scan(system).await;
                 }
-                let state = wifi::snapshot(system, on).await;
-                self.notifier.publish("wifi", state.to_string());
             }
             Command::Join(path, ssid) => {
                 if let Err(error) = wifi::join(system, &path, &ssid).await {
@@ -241,8 +226,8 @@ impl Worker for Changes {
                 }
             }
             Command::Disconnect => wifi::disconnect(system).await,
-            Command::Bluetooth(on) => bluetooth::set_powered(system, session, on).await,
-            Command::Device(path, on) => bluetooth::link(system, &path, on).await,
+            Command::Bluetooth(on) => connectivity::set_powered(system, session, on).await,
+            Command::Device(path, on) => connectivity::link(system, &path, on).await,
             Command::Profile(profile) => power::set_profile(system, &profile).await,
             Command::Backlight(level) => power::set_backlight(session, level).await,
             Command::Awake(on) => {

@@ -3,6 +3,7 @@ pub(crate) use alarms::Alarms;
 mod extensions;
 pub(crate) use extensions::Extensions;
 mod center;
+mod connectivity;
 mod floor;
 mod launchers;
 mod monitors;

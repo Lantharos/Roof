@@ -1,9 +1,5 @@
 mod airplane;
-mod bluetooth;
-mod network;
 mod sound;
-pub(super) mod vpn;
-pub(super) mod wired;
 
 use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
 
@@ -20,10 +16,7 @@ pub(crate) struct Status {
 impl Status {
     pub(crate) fn start() -> Result<Self, adler::Error> {
         let (notifier, woken) = Notifier::new()?;
-        bus::watch("vpn", notifier.clone(), vpn::watch);
-        bus::watch("network", notifier.clone(), network::watch);
         bus::watch("battery", notifier.clone(), battery::watch);
-        bus::watch("bluetooth", notifier.clone(), bluetooth::watch);
         bus::watch_on(
             bus::Bus::Session,
             "airplane",
