@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 use std::fs;
+use std::process;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -72,7 +73,11 @@ impl Windows {
         thread::Builder::new()
             .name("notices-windows".into())
             .spawn(move || {
-                while queue.blocking_dispatch(&mut tracker).is_ok() {
+                loop {
+                    if let Err(error) = queue.blocking_dispatch(&mut tracker) {
+                        eprintln!("notices: the windows can't be followed: {error}");
+                        process::exit(1);
+                    }
                     if tracker.publish() {
                         changed();
                     }
