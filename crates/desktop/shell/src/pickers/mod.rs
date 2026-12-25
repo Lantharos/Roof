@@ -198,6 +198,7 @@ impl Seat {
                     self.deadline = None;
                     self.remember(None);
                     self.selection += 1;
+                    self.owned = None;
                     self.history.remove(None);
                     self.publish();
                     self.files(None);
