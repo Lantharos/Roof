@@ -1,6 +1,6 @@
 use crate::Snapshot;
 
-const OVERLAY_KEY: &str = "/org/gnome/mutter/overlay-key";
+const OVERLAY_KEY: &str = "/com/lantharos/luft/keybindings/overlay-key";
 const KEYBINDINGS: &str = "/com/lantharos/luft/keybindings/";
 const SEARCH: &str = "/com/lantharos/luft/media-keys/search";
 const WM_KEYBINDINGS: &str = "/org/gnome/desktop/wm/keybindings/";
@@ -134,9 +134,7 @@ impl Keys {
             cycle_windows_backward: window_keys("cycle-windows-backward", &["<Shift><Alt>Escape"]),
             cycle_group: window_keys("cycle-group", &["<Alt>F6"]),
             cycle_group_backward: window_keys("cycle-group-backward", &["<Shift><Alt>F6"]),
-            switch_monitor: stored
-                .list("/org/gnome/mutter/keybindings/switch-monitor")
-                .unwrap_or_else(|| vec!["<Super>p".into(), "XF86Display".into()]),
+            switch_monitor: keys("switch-monitor", &["<Super>p", "XF86Display"]),
             switch_panels: window_keys("switch-panels", &["<Control><Alt>Tab"]),
             switch_panels_backward: window_keys(
                 "switch-panels-backward",

@@ -4,8 +4,6 @@ import { spawn } from '../platform/process.ts';
 const SCHEMAS = [
   'org.gnome.desktop.wm.keybindings',
   'com.lantharos.luft.keybindings',
-  'org.gnome.mutter.keybindings',
-  'org.gnome.mutter.wayland.keybindings',
   'com.lantharos.luft.media-keys',
 ];
 const MODIFIERS: Record<string, string> = {
