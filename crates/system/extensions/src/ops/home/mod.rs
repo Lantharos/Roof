@@ -74,10 +74,10 @@ fn files(home: &Path, enabled: bool) -> Value {
                         .to_string_lossy()
                         .to_lowercase()
                 };
-                let look = if meta.is_file() {
-                    look::of(&item)
-                } else {
+                let look = if meta.is_dir() {
                     Default::default()
+                } else {
+                    look::of(&item)
                 };
                 entries.push(json!({"uri":uri(&item),"name":name.to_string_lossy(),"group":group,"modified":meta.mtime(),"kind":kind,"symbols":look.symbols,"thumbnail":look.thumbnail}));
             }
