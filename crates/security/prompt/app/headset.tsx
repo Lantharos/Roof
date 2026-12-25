@@ -1,4 +1,4 @@
-import { post, spawn } from "@lantharos/adler";
+import { open, post } from "@lantharos/adler";
 
 import { t } from "../../../../app/i18n/index.ts";
 import { Dialog } from "./dialog.tsx";
@@ -14,7 +14,7 @@ const DEVICES: Record<HeadsetChoice, { title: () => string; icon: string }> = {
 export function Headset(props: { prompt: HeadsetPrompt }) {
   const answer = (device: HeadsetChoice | null) => post("answer", { device });
   const openSettings = () => {
-    spawn("gio", "open", "luft-settings:sound");
+    open("luft-settings:sound");
     answer(null);
   };
   return (

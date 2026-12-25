@@ -72,8 +72,10 @@ dependencies = [
 name = "adler-apps"
 version = "0.1.0"
 dependencies = [
+ "adler-scopes",
  "libc",
  "rustix 1.1.6",
+ "zbus 6.6.0",
 ]
 
 [[package]]
@@ -101,6 +103,14 @@ dependencies = [
  "resvg",
  "taffy",
  "tiny-skia",
+]
+
+[[package]]
+name = "adler-scopes"
+version = "0.1.0"
+dependencies = [
+ "futures-lite",
+ "zbus 6.6.0",
 ]
 
 [[package]]
@@ -3860,6 +3870,7 @@ dependencies = [
 name = "tandem"
 version = "0.1.0"
 dependencies = [
+ "adler-scopes",
  "async-channel",
  "async-executor",
  "async-io",

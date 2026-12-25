@@ -20,6 +20,7 @@ event-listener = "5.4"
 adler = { path = "../adler/crates/adler" }
 adler-apps = { path = "../adler/crates/adler-apps" }
 adler-scene = { path = "../adler/crates/adler-scene" }
+adler-scopes = { path = "../adler/crates/adler-scopes" }
 glib = "0.22"
 gvdb = "0.10"
 feeds = { path = "crates/system/feeds" }

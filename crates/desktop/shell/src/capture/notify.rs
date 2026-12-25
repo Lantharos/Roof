@@ -1,6 +1,5 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::{Arc, Mutex};
 
 use futures_lite::StreamExt;
@@ -160,11 +159,5 @@ impl Notifications {
 }
 
 fn open(file: &Path) {
-    if let Ok(mut opener) = Command::new("xdg-open")
-        .envs(::feeds::app_display())
-        .arg(file)
-        .spawn()
-    {
-        std::thread::spawn(move || opener.wait());
-    }
+    adler_apps::open(&file.to_string_lossy(), None);
 }

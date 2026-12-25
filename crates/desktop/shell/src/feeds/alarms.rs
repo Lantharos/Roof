@@ -1,6 +1,5 @@
 use std::collections::HashMap;
 use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
-use std::process::Command;
 use std::thread;
 
 use adler::{Feed, Update};
@@ -182,14 +181,7 @@ async fn follow(receiver: async_channel::Receiver<Reminder>) -> zbus::Result<()>
                             && let Some(url) = links.get(&id)
                             && (url.starts_with("https://") || url.starts_with("http://"))
                         {
-                            let url = url.clone();
-                            let _ =
-                                thread::Builder::new()
-                                    .name("roof-open".into())
-                                    .spawn(move || {
-                                        let _ =
-                                            Command::new("gio").args(["open", "--", &url]).status();
-                                    });
+                            adler_apps::open(url, None);
                         }
                     }
                     _ => (),

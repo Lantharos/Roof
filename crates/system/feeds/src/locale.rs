@@ -7,7 +7,7 @@ use serde_json::json;
 
 use crate::Notifier;
 
-pub fn app_display() -> Option<(String, String)> {
+fn app_display() -> Option<(String, String)> {
     std::env::var("ROOF_X11_DISPLAY")
         .ok()
         .map(|display| ("DISPLAY".into(), display))
