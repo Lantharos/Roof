@@ -1,4 +1,4 @@
-import { createEffect, outputs, tw, withScheme } from "@lantharos/adler";
+import { createEffect, createMemo, outputs, tw, untrack, withScheme } from "@lantharos/adler";
 
 import { Scroller } from "../../../../../../app/scroller.tsx";
 import type { Slot } from "../dock/dock.tsx";
@@ -21,9 +21,8 @@ export function previewsFor(group: () => Group, slot: Slot): PreviewState {
   return previewState(group, slot, closePanels);
 }
 
-function sizes(group: Group, slot: Slot) {
+function sizes(count: number, slot: Slot) {
   const screen = outputs().find((output) => output.id === slot.output) ?? { width: 0, height: 0 };
-  const count = group.windows.length;
   const width = Math.min(CARD_WIDTH, Math.floor((screen.width - 40) / Math.min(count, MOST_COLUMNS)) - 12);
   const columns = Math.max(1, Math.floor((screen.width - 24) / (width + 12)));
   const vertical = slot.edge === "left" || slot.edge === "right";
@@ -41,27 +40,30 @@ export function Previews(props: { group: () => Group; slot: Slot; state: Preview
     const ids = props.group().windows.map((window) => window.id);
     if (state.open() && previewed().some((id) => !ids.includes(id))) closePreviews();
   });
+  const open = createMemo(state.open);
+  const count = createMemo(() => props.group().windows.length);
+  const gap = (slot.metrics.thickness - slot.metrics.button) / 2 + POPUP_GAP;
   return () => {
-    const group = props.group();
-    if (!state.open() || group.windows.length === 0) return null;
-    const { width, columns, room } = sizes(group, slot);
-    const gap = (slot.metrics.thickness - slot.metrics.button) / 2 + POPUP_GAP;
+    if (!open() || count() === 0) return null;
+    const ids = untrack(props.group).windows.map((window) => window.id);
+    const size = createMemo(() => sizes(ids.length, slot));
+    const columns = createMemo(() => size().columns);
     return (
       <popup side={SIDES[slot.edge]} align="center" gap={gap} grab={false} fluid={() => !state.leaving()}>
         {withScheme(null, () => (
-        <view style={{ ...frame, maxHeight: room }} onHover={state.keep}>
-          <Scroller>
-            <view style={{ direction: "column", gap: ROW_GAP }}>
-              {rowsOf(group.windows, columns).map((row) => (
-                <view style={{ direction: "row", gap: ROW_GAP }}>
-                  {row.map((window) => (
-                    <Card group={group} window={window} width={width} focused={() => previewed()[cardFocus() ?? -1] === window.id} activated={closePreviews} />
-                  ))}
-                </view>
-              ))}
-            </view>
-          </Scroller>
-        </view>
+          <view style={() => ({ ...frame, maxHeight: size().room })} onHover={state.keep}>
+            <Scroller>
+              <view style={{ direction: "column", gap: ROW_GAP }}>
+                {() => rowsOf(ids, columns()).map((row) => (
+                  <view style={{ direction: "row", gap: ROW_GAP }}>
+                    {row.map((id) => (
+                      <Card group={props.group} window={id} width={() => size().width} focused={() => previewed()[cardFocus() ?? -1] === id} activated={closePreviews} />
+                    ))}
+                  </view>
+                ))}
+              </view>
+            </Scroller>
+          </view>
         ))}
       </popup>
     );
