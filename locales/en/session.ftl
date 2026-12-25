@@ -56,6 +56,10 @@ end-session-install-updates = Install the update that’s ready
 end-session-install-version = Install version { $version }
 # A nightly build of a version that isn't out yet, like "1.2 Nightly 21": $release is the version it leads to, $number counts the nightly builds toward it
 end-session-version-nightly = { $release } Nightly { $number }
+# Shown while the update is being installed, before the computer restarts or turns off
+end-session-installing = Installing the update. Open apps close after that.
+# Shown when the update can’t be installed or the password was refused. The computer can still be restarted without it
+end-session-install-failed = The update couldn’t be installed.
 end-session-low-battery = The battery is low. Plug in before installing updates.
 end-session-busy-apps = Some apps are busy or have unsaved work
 end-session-other-users = Other people are signed in

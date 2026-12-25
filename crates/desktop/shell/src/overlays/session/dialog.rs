@@ -5,6 +5,7 @@ use async_channel::{Receiver, Sender};
 use feeds::outbox::Outbox;
 use futures_lite::future;
 use i18n::t;
+use serde_json::json;
 use status::peer::refuse_sandboxed;
 use status::screensaver;
 use zbus::message::Header;
@@ -19,6 +20,7 @@ const NAME: &str = "com.lantharos.Roof.Session";
 const PATH: &str = "/org/gnome/SessionManager/EndSessionDialog";
 const DIALOG: &str = "session";
 const UPDATE: &str = "session-update";
+const INSTALL: &str = "session-install";
 const INTERFACE: &str = "org.gnome.SessionManager.EndSessionDialog";
 const ANSWERS: [&str; 4] = [
     "ConfirmedLogout",
@@ -98,6 +100,7 @@ impl EndSessionDialog {
         }
         hide(connection, &self.outbox, &self.shown).await;
         shown(&self.shown).kind = Some(kind);
+        self.outbox.send(INSTALL, "null".into());
         self.outbox.send(UPDATE, update::expected().to_string());
         let _ = self.updates.try_send(());
         let asked = Asked {
@@ -168,6 +171,15 @@ pub(super) async fn serve(outbox: Outbox, chosen: Receiver<Choice>) -> zbus::Res
         .await?;
     let answering = async {
         while let Ok(choice) = chosen.recv().await {
+            if matches!(choice, Choice::Confirm { install: true, .. })
+                && shown(&showing).kind.is_some()
+            {
+                outbox.send(INSTALL, json!("installing").to_string());
+                if !act::install_update(&buses).await {
+                    outbox.send(INSTALL, json!("failed").to_string());
+                    continue;
+                }
+            }
             if hide(&connection, &outbox, &showing).await {
                 emit(&connection, &act::carry_out(&buses, choice).await).await;
             }

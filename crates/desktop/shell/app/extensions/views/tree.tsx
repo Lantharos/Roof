@@ -1,9 +1,10 @@
-import { For, createEffect, createMemo, createSignal, every, forgetImage, onCleanup, type Child, type Style } from "@lantharos/adler";
+import { For, createEffect, createMemo, forgetImage, onCleanup, type Child, type Style } from "@lantharos/adler";
 import { Slider } from "../../panels/quick/slider.tsx";
 import { ProgressBar } from "../../panels/printing/bars.tsx";
 import { accent } from "../../../../../../app/accent.ts";
 import { palette } from "../../../../../../app/palette.ts";
 import { Glyph } from "../../glyph.tsx";
+import { Spinner } from "../../spinner.tsx";
 import { act, type Node, type Control } from "../state.ts";
 import { Entry, Text, editor } from "./text.tsx";
 
@@ -45,21 +46,6 @@ function Picture({ node }: { node: () => Node }) {
     <image src={path} style={image} fit="cover" />
     {() => ring() && <RingImage size={size} stroke={() => 2} value={() => node().progress ?? 0} tint={palette.ink} />}
   </view>;
-}
-
-function Spinner({ size }: { size: number }) {
-  const [frame, turn] = createSignal(0);
-  onCleanup(every(90, () => turn(step => (step + 1) % 8)));
-  const dots = Array.from({ length: 8 }, (_, index) => {
-    const angle = index * Math.PI / 4;
-    const radius = size / 12;
-    const offset = (x: number) => size / 2 + x * size * 0.38 - radius;
-    return <view style={() => ({
-      position: "absolute", inset: [offset(Math.sin(angle)), null, null, offset(Math.cos(angle))],
-      width: radius * 2, height: radius * 2, radius, background: palette.ink, opacity: 1 - (frame() - index + 8) % 8 / 9,
-    })} />;
-  });
-  return <view class="relative" style={{ width: size, height: size }}>{dots}</view>;
 }
 
 type Context = { control: number; edit: ReturnType<typeof editor>; taskbar: boolean };

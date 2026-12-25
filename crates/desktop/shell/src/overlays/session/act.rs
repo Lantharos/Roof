@@ -42,9 +42,6 @@ pub(super) async fn carry_out(buses: &Buses, choice: Choice) -> String {
                 )
                 .await;
             }
-            if install {
-                install_update(buses).await;
-            }
             if boot_options && let Some(bus) = &buses.system {
                 let _: Option<()> = call(
                     bus,
@@ -61,18 +58,20 @@ pub(super) async fn carry_out(buses: &Buses, choice: Choice) -> String {
     }
 }
 
-async fn install_update(buses: &Buses) {
+/// Installs the update that's ready, which asks for a password where the
+/// computer's rules want one, and says whether it's installed.
+pub(super) async fn install_update(buses: &Buses) -> bool {
     let Some(bus) = &buses.system else {
-        return;
+        return false;
     };
-    let applied = match Proxy::new(bus, UPDATER, UPDATER_PATH, UPDATER).await {
-        Ok(updater) => updater
+    let applied = async {
+        Proxy::new(bus, UPDATER, UPDATER_PATH, UPDATER)
+            .await?
             .call_with_flags::<_, _, ()>("Apply", MethodFlags::ALLOW_INTERACTIVE_AUTH, &())
             .await
-            .map(drop),
-        Err(error) => Err(error),
     };
-    if let Err(error) = applied {
-        eprintln!("shell: the update wasn't installed: {error}");
-    }
+    applied
+        .await
+        .inspect_err(|error| eprintln!("shell: the update wasn't installed: {error}"))
+        .is_ok()
 }

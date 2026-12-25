@@ -42,3 +42,4 @@ export interface Session {
 
 export const session = feed<Session>("session");
 export const stagedUpdate = feed<StagedUpdate>("session-update");
+export const install = feed<"installing" | "failed">("session-install");
