@@ -11,7 +11,7 @@ const MANUAL_FADE_MS = 300;
 const IDLE_FADE_MS = 10_000;
 
 const start = feed<Start>("shade");
-const wake = feed<boolean>("wake");
+const wake = feed<number>("wake");
 
 const [fading, setFading] = createSignal<number | null>(null);
 let watching: (() => void) | null = null;

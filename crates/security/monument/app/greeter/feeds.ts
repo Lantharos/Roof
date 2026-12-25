@@ -38,4 +38,4 @@ export const ways = feed<{ uid: number; ways: string[] }>("ways");
 export const typed = feed<{ user: string; person: Person | null }>("typed");
 export const remembered = feed<{ user: string }>("remembered");
 export const scans = feed<Scans>("scans");
-export const wake = feed<boolean>("wake");
+export const wake = feed<number>("wake");

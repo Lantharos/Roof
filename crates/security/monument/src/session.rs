@@ -111,9 +111,11 @@ pub(crate) async fn follow_wakes(bus: &Connection, outbox: &Outbox) -> zbus::Res
         .member("PrepareForSleep")
         .build()?;
     let mut resumes = MessageStream::for_match_rule(resumes, bus, None).await?;
+    let mut wakes = 0u32;
     while let Some(message) = resumes.next().await {
         if matches!(message?.body().deserialize::<bool>(), Ok(false)) {
-            outbox.send("wake", "true".into());
+            wakes += 1;
+            outbox.send("wake", wakes.to_string());
         }
     }
     Ok(())
