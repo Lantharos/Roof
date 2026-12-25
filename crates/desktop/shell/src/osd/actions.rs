@@ -105,9 +105,6 @@ impl Actions {
             "logout" => Job::End(Ending::Logout),
             "reboot" => Job::End(Ending::Restart),
             "shutdown" => Job::End(Ending::PowerOff),
-            "control-center" => {
-                return self.launcher.command(&["gio", "open", "luft-settings:"]);
-            }
             "play" | "pause" | "stop" | "previous" | "next" | "playback-rewind"
             | "playback-forward" | "playback-repeat" | "playback-random" => {
                 Job::Player(name.trim_start_matches("playback-").to_owned())
@@ -120,7 +117,7 @@ impl Actions {
             "rfkill" => Job::Radios(Radio::All),
             "rfkill-bluetooth" => Job::Radios(Radio::Bluetooth),
             "eject" => Job::Eject,
-            "www" | "email" | "calculator" | "media" | "home" | "terminal" => {
+            "www" | "email" | "calculator" | "media" | "home" | "terminal" | "control-center" => {
                 Job::Launch(name.to_owned())
             }
             "screensaver" => Job::Lock,

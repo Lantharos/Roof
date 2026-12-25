@@ -112,10 +112,7 @@ impl Notices {
     async fn run(&self, action: Action) {
         match action {
             Action::OpenSettings(page) => {
-                let _ = async_process::Command::new("gio")
-                    .arg("open")
-                    .arg(format!("{SETTINGS}{page}"))
-                    .spawn();
+                adler_apps::open(&format!("{SETTINGS}{page}"), None);
             }
             Action::KillUnit(unit) => crate::memory::units::kill(&self.bus, &unit).await,
         }
