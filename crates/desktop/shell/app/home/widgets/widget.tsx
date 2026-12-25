@@ -8,10 +8,10 @@ import { papers, type Widget } from "./model.ts";
 
 function Photo({ current }: Widget) {
   const { control, options, builtin, kind } = current();
-  const [index, set] = createSignal(0);
+  const period = Math.max(1, Number(options?.interval) || 5) * 60_000;
+  const slot = () => Math.floor(Date.now() / period);
+  const [index, set] = createSignal(builtin === "stack" ? slot() : 0);
   if (builtin === "stack" && kind === "widget") {
-    const period = Math.max(1, Number(options?.interval) || 5) * 60_000;
-    const slot = () => Math.floor(Date.now() / period);
     let stop = () => {};
     const wait = () => {
       stop = after(period - (Date.now() % period), () => {
@@ -20,7 +20,6 @@ function Photo({ current }: Widget) {
         wait();
       });
     };
-    set(slot());
     wait();
     onCleanup(() => stop());
   }

@@ -38,7 +38,7 @@ function Dial({ now, seconds, size }: { now: () => Date; seconds: () => boolean;
     const total = length + width + 4;
     return <view class="absolute" style={() => ({
       inset: [(DIAL_SIZE / 2 - reach) * scale, null, null, (DIAL_SIZE - width) / 2 * scale], width: width * scale, height: total * scale,
-      radius: width / 2 * scale, background: palette.ink, origin: [0.5, reach / total], rotate: angle(),
+      radius: width / 2 * scale, background: palette.ink, origin: [0.5, reach / total], rotate: angle(), settle: "follow",
     })} />;
   };
   return <view class="relative shrink-0" style={{ width: size, height: size }}>
