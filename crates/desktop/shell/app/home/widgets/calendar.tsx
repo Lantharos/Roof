@@ -1,4 +1,4 @@
-import { createMemo, open } from "@lantharos/adler";
+import { createMemo, For, open } from "@lantharos/adler";
 import { accent } from "../../../../../../app/accent.ts";
 import { formats, t } from "../../../../../../app/i18n/index.ts";
 import { desktop } from "../../feeds.ts";
@@ -10,26 +10,37 @@ type Include = (event: CalendarEvent) => boolean;
 
 function Agenda({ now, limit, include }: { now: () => Date; limit: number; include: Include }) {
   const upcoming = createMemo(() => events().filter(event => include(event) && event.end > now().getTime()).slice(0, limit));
+  const today = createMemo(() => dayNumber(now()));
+  const any = createMemo(() => upcoming().length > 0);
   return <view class="flex-col w-full gap-2">
-    {() => upcoming().length === 0 ? <view class="text-sm text-quiet">{t("widget-empty")}</view> : upcoming().map(event => {
-      const start = new Date(event.start);
-      const url = event.joinUrl;
-      return <view class="items-center gap-2">
-        <view class="w-1 h-8 rounded-full" style={{ background: event.color }} />
-        <view class="flex-col grow min-w-0">
-          <view class="text-xs text-quiet truncate">{(dayNumber(start) === dayNumber(now()) ? "" : date(start) + " ") + (event.allDay ? t("calendar-all-day") : time(start))}</view>
-          <view class="font-semibold text-sm truncate">{event.title}</view>
-        </view>
-        {url && event.start - now().getTime() <= 900_000 &&
-          <view class="rounded-full px-2 py-1 bg-fill-14 text-xs" onClick={() => open(url)}>{t("widget-join")}</view>}
-      </view>;
-    })}
+    {() => !any() && <view class="text-sm text-quiet">{t("widget-empty")}</view>}
+    <For each={upcoming} by={event => event.calendarId + event.id + event.start}>
+      {event => <Upcoming event={event} now={now} today={today} />}
+    </For>
+  </view>;
+}
+
+function Upcoming({ event, now, today }: { event: () => CalendarEvent; now: () => Date; today: () => number }) {
+  const when = () => {
+    const { start, allDay } = event();
+    const at = new Date(start);
+    return (dayNumber(at) === today() ? "" : date(at) + " ") + (allDay ? t("calendar-all-day") : time(at));
+  };
+  const soon = createMemo(() => !!event().joinUrl && event().start - now().getTime() <= 900_000);
+  return <view class="items-center gap-2">
+    <view class="w-1 h-8 rounded-full" style={() => ({ background: event().color })} />
+    <view class="flex-col grow min-w-0">
+      <view class="text-xs text-quiet truncate">{when}</view>
+      <view class="font-semibold text-sm truncate">{() => event().title}</view>
+    </view>
+    {() => soon() && <view class="rounded-full px-2 py-1 bg-fill-14 text-xs" onClick={() => open(event().joinUrl!)}>{t("widget-join")}</view>}
   </view>;
 }
 
 function Month({ now, wide, include }: { now: () => Date; wide: boolean; include: Include }) {
+  const current = createMemo(() => dayNumber(now()));
   return () => {
-    const day = now();
+    const day = dateOf(current());
     const month = new Date(day.getFullYear(), day.getMonth(), 1);
     const start = desktop()?.weekStart === "sunday" ? 0 : desktop()?.weekStart === "monday" ? 1 : localWeekStart();
     const first = wide ? day : month;
@@ -42,7 +53,7 @@ function Month({ now, wide, include }: { now: () => Date; wide: boolean; include
         {Array.from({ length: 7 }, (_, i) => {
           const n = from + week * 7 + i;
           const date = dateOf(n);
-          const today = n === dayNumber(day);
+          const today = n === current();
           return <view class="relative rounded-full items-center justify-center text-[11px]" style={{
             width: wide ? 41 : 19, height: wide ? 41 : 16, background: today ? accent.button : undefined,
             color: today ? accent.onButton : undefined, opacity: date.getMonth() === day.getMonth() ? 1 : 0.4,

@@ -1,5 +1,5 @@
-import { dial, lunarPhase, moonGlyph } from "../../../../../../app/time.ts";
-import { createEffect, createMemo, forgetImage, onCleanup, tw } from "@lantharos/adler";
+import { DIAL_FACE, DIAL_SIZE, lunarPhase, moonGlyph } from "../../../../../../app/time.ts";
+import { createMemo, tw } from "@lantharos/adler";
 import { formats, t } from "../../../../../../app/i18n/index.ts";
 import { palette } from "../../../../../../app/palette.ts";
 import { profiles } from "../../panels/quick/state.ts";
@@ -31,6 +31,24 @@ function World({ now, zones }: { now: () => Date; zones: string[] }) {
   </view>;
 }
 
+function Dial({ now, seconds, size }: { now: () => Date; seconds: () => boolean; size: number }) {
+  const scale = size / DIAL_SIZE;
+  const hand = (angle: () => number, length: number, width: number) => {
+    const reach = length + width / 2;
+    const total = length + width + 4;
+    return <view class="absolute" style={() => ({
+      inset: [(DIAL_SIZE / 2 - reach) * scale, null, null, (DIAL_SIZE - width) / 2 * scale], width: width * scale, height: total * scale,
+      radius: width / 2 * scale, background: palette.ink, origin: [0.5, reach / total], rotate: angle(),
+    })} />;
+  };
+  return <view class="relative shrink-0" style={{ width: size, height: size }}>
+    <image style={{ width: size, height: size }} fit="contain" tint={palette.ink} src={DIAL_FACE} />
+    {hand(() => (now().getHours() + now().getMinutes() / 60) * 30, 30, 6)}
+    {hand(() => now().getMinutes() * 6, 46, 4)}
+    {() => seconds() && hand(() => now().getSeconds() * 6, 54, 1.5)}
+  </view>;
+}
+
 export function Clock({ current }: Widget) {
   const { builtin, options, size } = current();
   const seconds = createMemo(() => builtin === "analog" && options?.seconds !== "off" && profiles()?.active !== "power-saver");
@@ -38,22 +56,10 @@ export function Clock({ current }: Widget) {
   const zones = cities(options?.cities || defaultZones);
   const large = size === "large";
   if (builtin === "world") return <World now={now} zones={zones.slice(0, size === "small" || size === "wide" ? 4 : 6)} />;
-  const dialSvg = builtin === "analog" ? createMemo(() => dial(now(), seconds())) : undefined;
-  if (dialSvg) {
-    let previous: string | undefined;
-    createEffect(() => {
-      const next = dialSvg();
-      if (previous && previous !== next) forgetImage(previous);
-      previous = next;
-    });
-    onCleanup(() => {
-      if (previous) forgetImage(previous);
-    });
-  }
   return <view class="flex-col w-full items-center justify-center gap-4">
     <view style={size === "wide" ? tw("flex items-center gap-4") : tw("flex-col items-center gap-1")}>
-      {dialSvg
-        ? <image style={{ width: large ? 224 : 132, height: large ? 224 : 132 }} fit="contain" tint={palette.ink} src={dialSvg} />
+      {builtin === "analog"
+        ? <Dial now={now} seconds={seconds} size={large ? 224 : DIAL_SIZE} />
         : <view style={{ fontSize: large ? 64 : size === "wide" ? 44 : 32, fontWeight: 600, tabular: true }}>{() => time(now())}</view>}
       {(builtin !== "analog" || size !== "small") && <view class="text-[13px] text-quiet">{() => date(now())}</view>}
     </view>
