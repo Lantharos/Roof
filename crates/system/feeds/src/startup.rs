@@ -1,13 +1,8 @@
 use std::os::fd::BorrowedFd;
-use std::path::Path;
 use std::thread;
 
 use adler::{Feed, Update};
-use zbus::Connection;
-
-const ON_TRIAL: &str =
-    "/sys/firmware/efi/efivars/LoaderBootCountPath-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f";
-const TRUST: &str = "com.lantharos.Trust1";
+use status::startup;
 
 pub struct Startup {
     pending: bool,
@@ -16,7 +11,7 @@ pub struct Startup {
 impl Default for Startup {
     fn default() -> Self {
         Self {
-            pending: Path::new(ON_TRIAL).exists(),
+            pending: startup::on_trial(),
         }
     }
 }
@@ -42,7 +37,7 @@ impl Feed for Startup {
             let spawned = thread::Builder::new()
                 .name("roof-startup".into())
                 .spawn(|| {
-                    if let Err(error) = zbus::block_on(confirm()) {
+                    if let Err(error) = zbus::block_on(startup::confirm()) {
                         eprintln!("roof: this start of Luft couldn't be confirmed: {error}");
                     }
                 });
@@ -52,18 +47,4 @@ impl Feed for Startup {
         }
         false
     }
-}
-
-async fn confirm() -> zbus::Result<()> {
-    Connection::system()
-        .await?
-        .call_method(
-            Some(TRUST),
-            "/com/lantharos/Trust1",
-            Some(TRUST),
-            "ConfirmStartup",
-            &(),
-        )
-        .await?;
-    Ok(())
 }

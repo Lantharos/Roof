@@ -11,6 +11,7 @@ use gio::prelude::*;
 use gio::{AppInfo, AppLaunchContext};
 use rustix::process::{Pid, PidfdFlags, pidfd_open};
 use serde_json::Value;
+use status::startup;
 
 use crate::wayland::Error;
 
@@ -21,12 +22,27 @@ const SHORT_RUN: Duration = Duration::from_secs(3);
 pub(crate) struct Windows {
     count: AtomicIsize,
     empty: Event,
+    filled: Event,
 }
 
 impl Windows {
     pub(crate) fn changed(&self, change: isize) {
-        if self.count.fetch_add(change, Ordering::Release) == -change && change < 0 {
+        let before = self.count.fetch_add(change, Ordering::Release);
+        if before == -change && change < 0 {
             self.empty.notify(usize::MAX);
+        }
+        if before == 0 && change > 0 {
+            self.filled.notify(usize::MAX);
+        }
+    }
+
+    async fn wait_until_shown(&self) {
+        loop {
+            let shown = self.filled.listen();
+            if self.count.load(Ordering::Acquire) > 0 {
+                return;
+            }
+            shown.await;
         }
     }
 
@@ -80,6 +96,18 @@ async fn show(policy: &Value) -> Result<(), Error> {
         }
     }
     Ok(())
+}
+
+/// A kiosk has no desktop to say that this start of Luft worked, so its first
+/// window does.
+pub(super) async fn confirm_startup(windows: Arc<Windows>) {
+    if !startup::on_trial() {
+        return;
+    }
+    windows.wait_until_shown().await;
+    if let Err(error) = startup::confirm().await {
+        eprintln!("guard: this start of Luft couldn't be confirmed: {error}");
+    }
 }
 
 pub(super) async fn keep_open(policy: Value, windows: Arc<Windows>) {

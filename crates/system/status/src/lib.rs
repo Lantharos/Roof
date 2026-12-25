@@ -5,3 +5,4 @@ pub mod policy;
 pub mod pulse;
 pub mod screencast;
 pub mod screensaver;
+pub mod startup;
