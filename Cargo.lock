@@ -130,7 +130,7 @@ name = "adler-wayland"
 version = "0.1.0"
 dependencies = [
  "kbvm",
- "kestrel-protocols 0.1.0 (git+https://github.com/Lantharos/Kestrel)",
+ "kestrel-protocols",
  "rustix 1.1.6",
  "smallvec",
  "wayland-backend",
@@ -779,7 +779,7 @@ dependencies = [
  "async-io",
  "futures-lite",
  "glib",
- "kestrel-protocols 0.1.0",
+ "kestrel-protocols",
  "luft-daylight",
  "rustix 1.1.6",
  "settings",
@@ -1100,6 +1100,7 @@ dependencies = [
  "rustix 1.1.6",
  "serde_json",
  "settings",
+ "status",
  "zbus 6.6.0",
 ]
 
@@ -1811,7 +1812,7 @@ dependencies = [
  "futures-lite",
  "gio",
  "i18n",
- "kestrel-protocols 0.1.0",
+ "kestrel-protocols",
  "luft-dbus-macros",
  "luft-identity",
  "luft-shelter",
@@ -2571,18 +2572,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "kestrel-protocols"
-version = "0.1.0"
-source = "git+https://github.com/Lantharos/Kestrel#3511146757c6f44cd0acfc02f2c9caffa3fd0e29"
-dependencies = [
- "bitflags",
- "wayland-backend",
- "wayland-client",
- "wayland-protocols",
- "wayland-scanner",
-]
-
-[[package]]
 name = "keyboard"
 version = "0.1.0"
 dependencies = [
@@ -2590,7 +2579,7 @@ dependencies = [
  "feeds",
  "i18n",
  "kbvm",
- "kestrel-protocols 0.1.0",
+ "kestrel-protocols",
  "rustix 1.1.6",
  "serde",
  "serde_json",
@@ -3114,7 +3103,7 @@ dependencies = [
  "async-process",
  "futures-lite",
  "i18n",
- "kestrel-protocols 0.1.0",
+ "kestrel-protocols",
  "libc",
  "luft-identity",
  "serde_json",
@@ -4214,7 +4203,7 @@ dependencies = [
  "i18n",
  "image",
  "kbvm",
- "kestrel-protocols 0.1.0",
+ "kestrel-protocols",
  "libpulse-binding",
  "libpulse-sys",
  "luft-dbus-macros",
@@ -4511,7 +4500,7 @@ dependencies = [
  "event-listener",
  "futures-lite",
  "i18n",
- "kestrel-protocols 0.1.0",
+ "kestrel-protocols",
  "libc",
  "luft-identity",
  "reis",
