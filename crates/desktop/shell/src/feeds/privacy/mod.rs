@@ -6,9 +6,9 @@ mod graph;
 use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
 
 use adler::{Feed, Update};
+use async_channel::Sender;
 use feeds::Notifier;
 use serde::Deserialize;
-use zbus::Connection;
 
 use board::Board;
 use graph::Graphs;
@@ -24,21 +24,20 @@ pub(crate) struct Privacy {
     notifier: Notifier,
     woken: OwnedFd,
     graphs: Graphs,
-    bus: Connection,
+    shares: Sender<String>,
 }
 
 impl Privacy {
     pub(crate) fn start() -> Result<Self, adler::Error> {
         let (notifier, woken) = Notifier::new()?;
         let board = Board::new(notifier.clone());
-        let bus = zbus::block_on(Connection::session())?;
         let graphs = graph::watch(board.clone());
-        buses::follow(bus.clone(), board);
+        let shares = buses::watch(board);
         Ok(Self {
             notifier,
             woken,
             graphs,
-            bus,
+            shares,
         })
     }
 
@@ -46,7 +45,7 @@ impl Privacy {
         if let Some(node) = id.strip_prefix("node:").and_then(|node| node.parse().ok()) {
             self.graphs.stop(node);
         } else if let Some(share) = id.strip_prefix("share:") {
-            buses::stop_share(&self.bus, share.to_owned());
+            let _ = self.shares.try_send(share.to_owned());
         }
     }
 }

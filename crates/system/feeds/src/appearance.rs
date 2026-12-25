@@ -1,6 +1,8 @@
 use std::collections::HashMap;
 use std::os::fd::BorrowedFd;
+use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
+use std::time::Duration;
 
 use adler::{Feed, Update};
 use serde_json::json;
@@ -15,19 +17,32 @@ const NAME: &str = "com.lantharos.Roof.Appearance";
 const PATH: &str = "/com/lantharos/Roof/Appearance";
 const PROPERTIES: &str = "org.freedesktop.DBus.Properties";
 
+/// How long the first frame waits for the colours.
+const LONGEST_WAIT: Duration = Duration::from_millis(500);
+
 pub struct AppearanceFeed {
     inbox: Inbox,
+    first: Receiver<()>,
 }
 
 impl AppearanceFeed {
     pub fn start() -> Result<Self, adler::Error> {
         let (outbox, inbox) = outbox::channel()?;
-        let (connection, signals) = zbus::block_on(subscribe())?;
-        zbus::block_on(publish(&connection, &outbox));
+        let (published, first) = mpsc::channel();
         thread::Builder::new()
             .name("roof-appearance".into())
-            .spawn(move || zbus::block_on(follow(connection, signals, outbox)))?;
-        Ok(Self { inbox })
+            .spawn(move || {
+                if let Err(error) = zbus::block_on(follow(outbox, published)) {
+                    eprintln!("roof: the desktop's colours can't be followed: {error}");
+                }
+            })?;
+        Ok(Self { inbox, first })
+    }
+
+    /// Waits until the colours were read, unless that takes too long.
+    pub fn ready(self) -> Self {
+        let _ = self.first.recv_timeout(LONGEST_WAIT);
+        self
     }
 }
 
@@ -55,9 +70,12 @@ async fn subscribe() -> zbus::Result<(Connection, Signals)> {
     Ok((connection, signals))
 }
 
-async fn follow(connection: Connection, mut signals: Signals, outbox: Outbox) {
-    while signals.changed().await.is_ok() {
+async fn follow(outbox: Outbox, published: Sender<()>) -> zbus::Result<()> {
+    let (connection, mut signals) = subscribe().await?;
+    loop {
         signals.during(publish(&connection, &outbox)).await;
+        let _ = published.send(());
+        signals.changed().await?;
     }
 }
 

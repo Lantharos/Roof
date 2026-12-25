@@ -12,6 +12,7 @@ mod pickers;
 mod share;
 
 use ::feeds::LocaleFeed;
+use ::feeds::appearance::AppearanceFeed;
 use ::feeds::outbox;
 use adler::{AppOptions, Edges, GlassRole, KeyboardMode, Layer, LayerOptions, Role, run_script};
 use i18n::{Localizer, localizer};
@@ -34,6 +35,7 @@ static L10N: Localizer = localizer!(
 fn main() -> Result<(), adler::Error> {
     i18n::share_with_apps();
     let (outbox, inbox) = outbox::channel()?;
+    let appearance = AppearanceFeed::start()?;
     let share = share::SendSheet::start()?;
     let pickers = pickers::Pickers::start(share.texts())?;
     connections::watch(pickers.copier())?;
@@ -79,7 +81,7 @@ fn main() -> Result<(), adler::Error> {
             Box::new(LocaleFeed::new(&L10N)?),
             Box::new(::feeds::Startup::default()),
             Box::new(::feeds::DesktopFeed::new()?),
-            Box::new(::feeds::appearance::AppearanceFeed::start()?),
+            Box::new(appearance.ready()),
             Box::new(feeds::Status::start()?),
             Box::new(::feeds::Account),
             Box::new(feeds::Tray::start()?),

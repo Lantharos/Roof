@@ -1,14 +1,16 @@
 use std::os::fd::{AsFd, BorrowedFd};
 use std::sync::{Arc, Mutex};
+use std::thread;
 
 use adler::{Feed, Update};
+use async_channel::{Receiver, Sender};
 use kestrel_protocols::pens::client::kestrel_pens_v1::{self, Action, KestrelPensV1, Kind};
 use serde_json::json;
 use wayland_client::globals::{GlobalListContents, registry_queue_init};
 use wayland_client::protocol::wl_registry::WlRegistry;
 use wayland_client::{Connection, Dispatch, EventQueue, QueueHandle, WEnum};
+use zbus::connection;
 use zbus::object_server::SignalEmitter;
-use zbus::runtime::traits::TaskHandle;
 
 const NAME: &str = "com.lantharos.Roof.Pens";
 const PATH: &str = "/com/lantharos/Roof/Pens";
@@ -40,7 +42,7 @@ pub(crate) struct Pens {
     queue: EventQueue<State>,
     state: State,
     _pens: KestrelPensV1,
-    bus: zbus::Connection,
+    changes: Sender<()>,
 }
 
 impl Pens {
@@ -51,20 +53,36 @@ impl Pens {
         let mut state = State::default();
         queue.roundtrip(&mut state)?;
         state.changed = false;
-        let bus = zbus::block_on(
-            zbus::connection::Builder::session()
-                .serve_at(PATH, state.devices.clone())
-                .name(NAME)
-                .build(),
-        )?;
+        let (changes, changed) = async_channel::unbounded();
+        let devices = state.devices.clone();
+        thread::Builder::new()
+            .name("roof-pens".into())
+            .spawn(move || {
+                if let Err(error) = zbus::block_on(serve(devices, changed)) {
+                    eprintln!("shell: pens can't be listed: {error}");
+                }
+            })?;
         Ok(Self {
             connection,
             queue,
             state,
             _pens: pens,
-            bus,
+            changes,
         })
     }
+}
+
+async fn serve(devices: Devices, changed: Receiver<()>) -> zbus::Result<()> {
+    let bus = connection::Builder::session()
+        .serve_at(PATH, devices.clone())
+        .name(NAME)
+        .build()
+        .await?;
+    let emitter = SignalEmitter::new(&bus, PATH)?;
+    while changed.recv().await.is_ok() {
+        devices.devices_changed(&emitter).await?;
+    }
+    Ok(())
 }
 
 impl Feed for Pens {
@@ -78,14 +96,7 @@ impl Feed for Pens {
         }
         let _ = self.queue.dispatch_pending(&mut self.state);
         if std::mem::take(&mut self.state.changed) {
-            let devices = self.state.devices.clone();
-            let bus = self.bus.clone();
-            self.bus
-                .spawn("pen-devices", async move {
-                    let emitter = SignalEmitter::new(&bus, PATH).expect("valid object path");
-                    let _ = devices.devices_changed(&emitter).await;
-                })
-                .detach();
+            let _ = self.changes.try_send(());
         }
         if self.state.actions.is_empty() {
             return Vec::new();

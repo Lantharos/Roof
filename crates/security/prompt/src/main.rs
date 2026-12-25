@@ -20,7 +20,7 @@ fn main() -> Result<(), adler::Error> {
     let mut feeds: Vec<Box<dyn Feed>> = vec![
         Box::new(LocaleFeed::new(&L10N)?),
         Box::new(DesktopFeed::new()?),
-        Box::new(AppearanceFeed::start()?),
+        Box::new(AppearanceFeed::start()?.ready()),
     ];
     match prompt.kind() {
         "account" => feeds.push(Box::new(Account)),

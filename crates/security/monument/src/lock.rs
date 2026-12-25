@@ -34,7 +34,7 @@ pub(crate) fn run() -> Result<(), adler::Error> {
             Box::new(LocaleFeed::new(&L10N)?),
             Box::new(DesktopFeed::new()?),
             Box::new(::keyboard::Layouts::default()),
-            Box::new(AppearanceFeed::start()?),
+            Box::new(AppearanceFeed::start()?.ready()),
             Box::new(Account),
             Box::new(AccessibilityFeed::new()?),
             Box::new(Backdrop::start()?),

@@ -1,8 +1,9 @@
 use std::collections::HashMap;
 use std::thread;
 
+use async_channel::{Receiver, Sender};
 use futures_lite::future;
-use status::bus::owner;
+use status::bus::{self, owner};
 use status::signals::Signals;
 use zbus::fdo::DBusProxy;
 use zbus::message::Type;
@@ -17,36 +18,44 @@ const SHARING: &str = "com.lantharos.Roof.Sharing";
 const SPEECH: &str = "com.lantharos.Speech1";
 
 /// Follows what apps share through Roof's guard, and which process records
-/// for dictation, on a thread of their own.
-pub(super) fn follow(bus: Connection, board: Board) {
+/// for dictation, on a thread of their own. Sending a share stops it.
+pub(super) fn watch(board: Board) -> Sender<String> {
+    let (shares, stopped) = async_channel::unbounded();
     thread::Builder::new()
         .name("roof-privacy-buses".into())
-        .spawn(move || {
-            let followed = zbus::block_on(future::zip(
-                follow_sharing(&bus, &board),
-                follow_speech(&bus, &board),
-            ));
-            for error in [followed.0.err(), followed.1.err()].into_iter().flatten() {
-                eprintln!("shell: the privacy indicator lost a source: {error}");
-            }
-        })
+        .spawn(move || lost(zbus::block_on(follow(&board, stopped))))
         .expect("threads start");
+    shares
 }
 
-pub(super) fn stop_share(bus: &Connection, id: String) {
-    let bus = bus.clone();
-    thread::spawn(move || {
-        let stopped = zbus::block_on(bus.call_method(
-            Some(GUARD),
-            SHARING_PATH,
-            Some(SHARING),
-            "Revoke",
-            &(id.as_str(),),
-        ));
-        if let Err(error) = stopped {
-            eprintln!("shell: sharing {id} didn't stop: {error}");
+async fn follow(board: &Board, stopped: Receiver<String>) -> zbus::Result<()> {
+    let bus = bus::session().await?;
+    let sharing = async { lost(follow_sharing(&bus, board).await) };
+    let speech = async { lost(follow_speech(&bus, board).await) };
+    let stopping = async {
+        while let Ok(share) = stopped.recv().await {
+            let answer = bus
+                .call_method(
+                    Some(GUARD),
+                    SHARING_PATH,
+                    Some(SHARING),
+                    "Revoke",
+                    &(&share,),
+                )
+                .await;
+            if let Err(error) = answer {
+                eprintln!("shell: sharing {share} didn't stop: {error}");
+            }
         }
-    });
+    };
+    future::zip(future::zip(sharing, speech), stopping).await;
+    Ok(())
+}
+
+fn lost(followed: zbus::Result<()>) {
+    if let Err(error) = followed {
+        eprintln!("shell: the privacy indicator lost a source: {error}");
+    }
 }
 
 fn text(entry: &HashMap<String, OwnedVariant>, key: &str) -> String {
