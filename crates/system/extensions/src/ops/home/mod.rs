@@ -6,6 +6,7 @@ use std::fs;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
+use gio::prelude::*;
 use serde_json::{Value, json};
 use url::Url;
 
@@ -36,9 +37,7 @@ fn user_dir(home: &Path, key: &str, initial: &str) -> PathBuf {
 }
 
 fn uri(path: &Path) -> String {
-    Url::from_file_path(path)
-        .map(String::from)
-        .unwrap_or_default()
+    gio::Vfs::local().file_for_path(path).uri().into()
 }
 
 fn files(home: &Path, enabled: bool) -> Value {

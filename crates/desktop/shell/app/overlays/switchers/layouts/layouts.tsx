@@ -4,6 +4,7 @@ import { listed, type Source } from "../../../../../../../app/layouts.ts";
 import { desktop } from "./feeds.ts";
 import { hasModifiers, holdsAny, modifiersOf } from "../../../../../../../app/held.ts";
 import { followRecentSources, recent } from "./recent.ts";
+import { isEnter } from "../../../../../../../app/keys.ts";
 
 const HEIGHT = 128;
 const POPUP_DELAY_MS = 150;
@@ -69,7 +70,7 @@ export function followLayoutSwitcher() {
     if (key.key === "Left") move(-1);
     else if (key.key === "Right") move(1);
     else if (key.key === "Escape") close();
-    else if (key.key === "Return") finish();
+    else if (isEnter(key)) finish();
   });
 
   const keys = createMemo(() => JSON.stringify([desktop()?.keys.nextLayout ?? [], desktop()?.keys.previousLayout ?? []]));

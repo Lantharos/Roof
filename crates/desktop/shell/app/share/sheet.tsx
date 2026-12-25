@@ -1,9 +1,10 @@
-import { app, createEffect, createMemo, createSignal, feed, For, post, toplevels, tw } from "@lantharos/adler";
+import { app, createEffect, createMemo, createSignal, feed, For, post, toplevels, tw, untrack } from "@lantharos/adler";
 
 import { t } from "../../../../../app/i18n/index.ts";
 import { Scroller, type Scroll } from "../../../../../app/scroller.tsx";
 import { locked } from "../feeds.ts";
 import { Glyph } from "../glyph.tsx";
+import { isEnter } from "../../../../../app/keys.ts";
 
 interface Sheet {
   serial: number;
@@ -60,6 +61,10 @@ function Dialog(props: { sheet: Sheet }) {
     return { key: id, app: id, title: target.name, icon: target.icon };
   }).sort((a, b) => a.title.localeCompare(b.title)));
   const targets = createMemo(() => [...nearby(), ...apps()]);
+  createEffect(() => {
+    const first = targets()[0];
+    if (first && !untrack(selection)) select(first.key);
+  });
   let scroll: Scroll;
   function move(step: number) {
     const items = targets();
@@ -83,11 +88,11 @@ function Dialog(props: { sheet: Sheet }) {
     )}</For>;
   }
   return <layer class="w-full h-full items-center justify-center bg-scrim" place={{
-    level: "overlay", anchor: ["top", "bottom", "left", "right"], width: 0, height: 0, keyboard: "exclusive",
+    level: "overlay", anchor: ["top", "bottom", "left", "right"], width: 0, height: 0, exclusiveZone: -1, keyboard: "exclusive",
   }} onKey={(key) => {
     if (key.key === "Escape") cancel();
     if (key.key === "Up" || key.key === "Down" || key.key === "Tab" || key.key === "ISO_Left_Tab") move(key.shift || key.key === "Up" ? -1 : 1);
-    if (key.key === "Return" || key.key === "KP_Enter") {
+    if (isEnter(key)) {
       const target = targets().find((item) => item.key === selection());
       if (target) choose(sheet, target);
     }

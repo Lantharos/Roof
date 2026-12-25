@@ -11,6 +11,7 @@ import { locked } from "../../feeds.ts";
 import { IconButton } from "../../button.tsx";
 import { act, controls } from "../state.ts";
 import { Tree } from "../views/tree.tsx";
+import { isEnter } from "../../../../../../app/keys.ts";
 
 const closeButton = tw("size-7 items-center justify-center rounded-full hover:bg-fill-12");
 const [target, setTarget] = createSignal<number | undefined>(undefined);
@@ -52,7 +53,7 @@ export function WidgetPicker() {
     return <layer class="relative w-full h-full items-center justify-center" place={() => ({
       output: output.id, anchor: ["top", "left", "bottom", "right"], exclusiveZone: -1, width: 0, height: 0,
       level: "overlay", keyboard: "exclusive",
-    })} onKey={key => { if (key.key === "Escape") close(); else if (key.key === "Return") add(); else fields.key(key); }}>
+    })} onKey={key => { if (key.key === "Escape") close(); else if (isEnter(key)) add(); else fields.key(key); }}>
       <view class="absolute inset-0" onClick={close} />
       <view class="flex-col gap-4 rounded-3xl glass bg-glass p-5 border border-ink/10"
         style={{ maxHeight: output.height - 48, maxWidth: output.width - 48 }}>

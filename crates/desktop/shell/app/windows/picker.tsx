@@ -5,6 +5,7 @@ import { layout } from "../taskbar/frame/screens.ts";
 import { locked } from "../feeds.ts";
 import { DIRECTIONS, neighbor, type Box } from "./layouts/geometry.ts";
 import type { Space } from "./space.ts";
+import { isEnter } from "../../../../../app/keys.ts";
 
 type Zone = [number, number, number, number];
 const LAYOUTS: Zone[][] = [
@@ -85,7 +86,7 @@ export function followPicker() {
     const direction = DIRECTIONS.find(name => name === key.key.toLowerCase());
     if (direction) setSelected(neighbor(current.box, choices.map(({ box }, index) => [index, box] as const), direction) ?? selected());
     else if (key.key === "Escape") closePicker();
-    else if (key.key === "Return" || key.key === "space") choose(current);
+    else if (isEnter(key) || key.key === "space") choose(current);
     else if (key.key === "Tab" || key.key === "ISO_Left_Tab") setSelected((selected() + (key.shift ? -1 : 1) + choices.length) % choices.length);
   });
 }

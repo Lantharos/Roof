@@ -7,6 +7,7 @@ import { desktop } from "../../../feeds.ts";
 import { focusedEntry, focusFirst, leaveFocus } from "../../../taskbar/keyboard/focus.ts";
 import { primaryOutput } from "../../../taskbar/frame/screens.ts";
 import { switchableWindows } from "../switchable.ts";
+import { isEnter } from "../../../../../../../app/keys.ts";
 
 interface Panel {
   key: string;
@@ -124,7 +125,7 @@ export function followPanelSwitcher() {
     if (key.key === "Left") move(-1);
     else if (key.key === "Right") move(1);
     else if (key.key === "Escape") close();
-    else if (key.key === "Return") finish();
+    else if (isEnter(key)) finish();
   });
   createEffect(() => {
     monitors();

@@ -1,4 +1,4 @@
-import { createMemo, For, forgetImage, onCleanup, spawn, symbol, untrack, type Style } from "@lantharos/adler";
+import { createMemo, For, forgetImage, onCleanup, post, spawn, symbol, untrack, type Style } from "@lantharos/adler";
 import { t } from "../../../../../app/i18n/index.ts";
 import { desktopMenu } from "./menu.tsx";
 import { selection } from "./selection.ts";
@@ -35,6 +35,15 @@ export function dropped(output: number, uris: string[], x: number, y: number) {
   const first = icons().find(item => item.uri === moved[0]);
   if (first) remember(moved, { output, x: x - first.width / 2, y: y - first.height / 2 });
   return uris.filter(uri => !known.has(uri));
+}
+
+function moveInto(folder: Item, uris: string[]) {
+  const group = new Map(icons().map(item => [item.uri, item.group]));
+  const local = folder.group === "files" || folder.kind === "user-home";
+  const moved = local ? uris.filter(uri => group.get(uri) === "files") : [];
+  const copied = uris.filter(uri => !moved.includes(uri) && (group.get(uri) ?? "files") === "files");
+  if (moved.length) post("desktop-transfer", { folder: folder.uri, uris: moved, cut: true });
+  if (copied.length) post("desktop-transfer", { folder: folder.uri, uris: copied, cut: false });
 }
 
 function glyph(file: File) {
@@ -80,7 +89,7 @@ function Icon({ current, chosen }: { current: () => Item; chosen: Selection }) {
       drop(uris) {
         if (uris.length === 0 || uris.includes(current().uri)) return;
         if (current().kind === "user-trash") spawn("gio", "trash", "--", ...uris);
-        else spawn("gio", "copy", "--interactive", "--", ...uris, current().uri);
+        else moveInto(current(), uris);
       },
     } : undefined}
     givesFiles={() => ({ uris: selected() ? chosen.selected() : [current().uri] })}>
