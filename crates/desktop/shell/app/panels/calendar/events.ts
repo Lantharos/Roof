@@ -89,7 +89,7 @@ export const calendars = createMemo(() => [
   ...extensions().map(item => item.info),
 ]);
 
-export const writable = createMemo(() => service()?.calendars.filter(calendar => calendar.writable) ?? []);
+export const writable = createMemo(() => service()?.calendars.filter(calendar => calendar.shown && calendar.writable) ?? []);
 
 export const calendarOf = (id: string) => service()?.calendars.find(calendar => calendar.id === id) ?? calendars().find(calendar => calendar.id === id);
 
