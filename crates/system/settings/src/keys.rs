@@ -1,3 +1,5 @@
+use crate::Snapshot;
+
 const OVERLAY_KEY: &str = "/org/gnome/mutter/overlay-key";
 const KEYBINDINGS: &str = "/com/lantharos/luft/keybindings/";
 const SEARCH: &str = "/com/lantharos/luft/media-keys/search";
@@ -35,16 +37,15 @@ pub struct Keys {
 }
 
 impl Keys {
-    pub(crate) fn read(
-        string: impl Fn(&str) -> Option<String>,
-        list: impl Fn(&str) -> Option<Vec<String>>,
-    ) -> Self {
+    pub(crate) fn read(stored: &Snapshot) -> Self {
         let keys = |name: &str, defaults: &[&str]| {
-            list(&format!("{KEYBINDINGS}{name}"))
+            stored
+                .list(&format!("{KEYBINDINGS}{name}"))
                 .unwrap_or_else(|| defaults.iter().map(|key| key.to_string()).collect())
         };
         let window_keys = |name: &str, defaults: &[&str]| {
-            list(&format!("{WM_KEYBINDINGS}{name}"))
+            stored
+                .list(&format!("{WM_KEYBINDINGS}{name}"))
                 .unwrap_or_else(|| defaults.iter().map(|key| key.to_string()).collect())
         };
         let switching = |applications: &str, windows: &str, defaults: &[&str]| -> Vec<String> {
@@ -54,7 +55,7 @@ impl Keys {
                 .chain(window_keys(windows, &[]))
                 .collect()
         };
-        let overlay = string(OVERLAY_KEY).unwrap_or_else(|| "Super_L".into());
+        let overlay = stored.text(OVERLAY_KEY).unwrap_or_else(|| "Super_L".into());
         Self {
             tiling: [
                 ("snap-layouts", &["<Super>z"][..]),
@@ -99,7 +100,9 @@ impl Keys {
             focus_notification: keys("focus-active-notification", &[]),
             notifications: keys("toggle-message-tray", &["<Super>n", "<Super>m"]),
             quick: keys("toggle-quick-settings", &["<Super>s"]),
-            search: list(SEARCH).unwrap_or_else(|| vec!["XF86Search".into()]),
+            search: stored
+                .list(SEARCH)
+                .unwrap_or_else(|| vec!["XF86Search".into()]),
             next_layout: window_keys("switch-input-source", &["<Super>space", "XF86Keyboard"]),
             previous_layout: window_keys(
                 "switch-input-source-backward",
@@ -131,7 +134,8 @@ impl Keys {
             cycle_windows_backward: window_keys("cycle-windows-backward", &["<Shift><Alt>Escape"]),
             cycle_group: window_keys("cycle-group", &["<Alt>F6"]),
             cycle_group_backward: window_keys("cycle-group-backward", &["<Shift><Alt>F6"]),
-            switch_monitor: list("/org/gnome/mutter/keybindings/switch-monitor")
+            switch_monitor: stored
+                .list("/org/gnome/mutter/keybindings/switch-monitor")
                 .unwrap_or_else(|| vec!["<Super>p".into(), "XF86Display".into()]),
             switch_panels: window_keys("switch-panels", &["<Control><Alt>Tab"]),
             switch_panels_backward: window_keys(

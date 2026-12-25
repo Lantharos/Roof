@@ -36,7 +36,7 @@ impl Config {
             warm: f64::from(settings.unsigned(TEMPERATURE, WARM)),
             automatic: settings.flag(AUTOMATIC, true),
             custom: (settings.number(FROM, 20.0), settings.number(TO, 6.0)),
-            coordinates: settings.numbers(COORDINATES).unwrap_or(UNKNOWN_PLACE),
+            coordinates: settings.point(COORDINATES).unwrap_or(UNKNOWN_PLACE),
             location: settings.flag(LOCATION, false),
             dark: settings.text(DARK_SCHEDULE).unwrap_or_else(|| "off".into()),
             dark_custom: (

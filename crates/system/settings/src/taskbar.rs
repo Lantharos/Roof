@@ -1,5 +1,6 @@
-use gvdb::read::HashTable;
 use serde_json::{Value, json};
+
+use crate::Snapshot;
 
 const KESTREL: &str = "/com/lantharos/luft/";
 const INTERFACE: &str = "/org/gnome/desktop/interface/";
@@ -33,33 +34,21 @@ pub struct Taskbar {
 
 impl Default for Taskbar {
     fn default() -> Self {
-        Self::read(None)
+        Self::read(&Snapshot::default())
     }
 }
 
 impl Taskbar {
-    pub(crate) fn read(table: Option<&HashTable<'_, '_>>) -> Self {
-        let flag = |key: &str, fallback: bool| {
-            table
-                .and_then(|table| table.get::<bool>(&format!("{KESTREL}{key}")).ok())
-                .unwrap_or(fallback)
-        };
+    pub(crate) fn read(stored: &Snapshot) -> Self {
+        let flag = |key: &str, fallback: bool| stored.flag(&format!("{KESTREL}{key}"), fallback);
         let text = |key: &str, fallback: &str| {
-            table
-                .and_then(|table| table.get::<String>(&format!("{KESTREL}{key}")).ok())
+            stored
+                .text(&format!("{KESTREL}{key}"))
                 .unwrap_or_else(|| fallback.into())
         };
-        let clock = |key: &str| {
-            table
-                .and_then(|table| table.get::<bool>(&format!("{INTERFACE}{key}")).ok())
-                .unwrap_or(false)
-        };
-        let arrangement = table
-            .and_then(|table| {
-                table
-                    .get::<Vec<(String, Vec<String>)>>(&format!("{KESTREL}taskbar-arrangement"))
-                    .ok()
-            })
+        let clock = |key: &str| stored.flag(&format!("{INTERFACE}{key}"), false);
+        let arrangement = stored
+            .groups(&format!("{KESTREL}taskbar-arrangement"))
             .unwrap_or_else(|| {
                 DEFAULT_ARRANGEMENT
                     .iter()
@@ -77,9 +66,7 @@ impl Taskbar {
             arrangement,
             look: text("taskbar-look", "glass"),
             style: text("taskbar-style", "bar"),
-            size: table
-                .and_then(|table| table.get::<i32>(&format!("{KESTREL}taskbar-size")).ok())
-                .unwrap_or(48),
+            size: stored.integer(&format!("{KESTREL}taskbar-size"), 48),
             auto_hide: text("taskbar-auto-hide", "never"),
             show_pinned: flag("taskbar-show-pinned", true),
             displays: text("taskbar-displays", "all"),
@@ -89,12 +76,8 @@ impl Taskbar {
             flash: flag("taskbar-flash", true),
             rounded_corners: flag("rounded-window-corners", true),
             pure_black: flag("pure-black", false),
-            touch_off: table
-                .and_then(|table| {
-                    table
-                        .get::<Vec<String>>(&format!("{KESTREL}touch-taskbar-off"))
-                        .ok()
-                })
+            touch_off: stored
+                .list(&format!("{KESTREL}touch-taskbar-off"))
                 .unwrap_or_default(),
             weekday: clock("clock-show-weekday"),
             battery_percentage: clock("show-battery-percentage"),
