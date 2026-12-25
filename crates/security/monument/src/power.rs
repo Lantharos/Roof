@@ -1,8 +1,10 @@
 use std::os::fd::{BorrowedFd, OwnedFd};
+use std::sync::{Arc, OnceLock};
 use std::thread;
 
 use adler::{Feed, Update};
 use feeds::outbox::{self, Inbox, Outbox};
+use futures_lite::future;
 use i18n::t;
 use serde_json::{Value, json};
 use zbus::Connection;
@@ -46,51 +48,59 @@ impl Action {
 }
 
 /// Suspends, restarts or powers off when the interface posts what to do under
-/// `power`. On the login screen it also keeps the power button from logind,
-/// so pressing it opens the power menu instead, and says under
-/// `powerChoices` which of them the system allows.
+/// `power`, and says under `powerRefused` when that didn't go through. On the
+/// login screen it also keeps the power button from logind, so pressing it
+/// opens the power menu instead, and says under `powerChoices` which of them
+/// the system allows.
 pub(crate) struct Power {
-    _button: Option<OwnedFd>,
-    choices: Option<Inbox>,
+    button: Arc<OnceLock<OwnedFd>>,
+    outbox: Outbox,
+    inbox: Inbox,
 }
 
 impl Power {
-    pub(crate) fn start() -> Self {
-        Self {
-            _button: None,
-            choices: None,
-        }
+    pub(crate) fn start() -> Result<Self, adler::Error> {
+        let (outbox, inbox) = outbox::channel()?;
+        Ok(Self {
+            button: Arc::default(),
+            outbox,
+            inbox,
+        })
     }
 
     pub(crate) fn holding_button() -> Result<Self, adler::Error> {
-        let (outbox, inbox) = outbox::channel()?;
+        let power = Self::start()?;
+        let (button, outbox) = (power.button.clone(), power.outbox.clone());
         thread::Builder::new()
             .name("monument-power".into())
-            .spawn(move || zbus::block_on(tell_choices(&outbox)))?;
-        let held = zbus::block_on(async {
-            let reason = t!(crate::L10N, "greeter-power-button-reason");
-            let what = ("handle-power-key", "Monument", reason.as_str(), "block");
-            let fd: zbus::OwnedFd = Connection::system()
-                .await?
-                .call_method(Some(LOGIN), LOGIN_PATH, Some(MANAGER), "Inhibit", &what)
-                .await?
-                .body()
-                .deserialize()?;
-            zbus::Result::Ok(OwnedFd::from(fd))
-        });
-        Ok(Self {
-            _button: held
-                .inspect_err(|error| eprintln!("monument: logind keeps the power button: {error}"))
-                .ok(),
-            choices: Some(inbox),
-        })
+            .spawn(move || {
+                let asked = zbus::block_on(async {
+                    let bus = Connection::system().await?;
+                    let (held, ()) =
+                        future::zip(hold_button(&bus), tell_choices(&bus, &outbox)).await;
+                    let _ = button.set(held?);
+                    zbus::Result::Ok(())
+                });
+                if let Err(error) = asked {
+                    eprintln!("monument: logind keeps the power button: {error}");
+                }
+            })?;
+        Ok(power)
     }
 }
 
-async fn tell_choices(outbox: &Outbox) {
-    let Ok(bus) = Connection::system().await else {
-        return;
-    };
+async fn hold_button(bus: &Connection) -> zbus::Result<OwnedFd> {
+    let reason = t!(crate::L10N, "greeter-power-button-reason");
+    let what = ("handle-power-key", "Monument", reason.as_str(), "block");
+    let fd: zbus::OwnedFd = bus
+        .call_method(Some(LOGIN), LOGIN_PATH, Some(MANAGER), "Inhibit", &what)
+        .await?
+        .body()
+        .deserialize()?;
+    Ok(fd.into())
+}
+
+async fn tell_choices(bus: &Connection, outbox: &Outbox) {
     let mut allowed = [false; 3];
     for (allows, action) in
         allowed
@@ -112,11 +122,11 @@ async fn tell_choices(outbox: &Outbox) {
 
 impl Feed for Power {
     fn fd(&self) -> Option<BorrowedFd<'_>> {
-        self.choices.as_ref().map(Inbox::fd)
+        Some(self.inbox.fd())
     }
 
     fn read(&mut self) -> Vec<Update> {
-        self.choices.as_ref().map(Inbox::drain).unwrap_or_default()
+        self.inbox.drain()
     }
 
     fn receive(&mut self, topic: &str, json: &str) -> bool {
@@ -126,6 +136,7 @@ impl Feed for Power {
         let Some(action) = Action::asked(json) else {
             return false;
         };
+        let outbox = self.outbox.clone();
         thread::spawn(move || {
             let asked = zbus::block_on(async {
                 Connection::system()
@@ -141,6 +152,10 @@ impl Feed for Power {
             });
             if let Err(error) = asked {
                 eprintln!("monument: {} didn't go through: {error}", action.method());
+                outbox.send(
+                    "powerRefused",
+                    json!({ "method": action.method() }).to_string(),
+                );
             }
         });
         false

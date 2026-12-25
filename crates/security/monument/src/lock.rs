@@ -51,7 +51,7 @@ pub(crate) fn run() -> Result<(), adler::Error> {
                 Authenticator::signed_in("lock-screen"),
             )?),
             Box::new(Session::start(edit.clone())?),
-            Box::new(Power::start()),
+            Box::new(Power::start()?),
             Box::new(Notices::start()?),
             Box::new(BatteryFeed::start()?),
             Box::new(Osd::start()?),
