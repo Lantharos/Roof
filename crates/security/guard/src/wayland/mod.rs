@@ -77,7 +77,7 @@ pub(crate) struct Desk {
 impl Desk {
     pub(crate) fn connect(focus: Arc<Focus>) -> Result<Self, Error> {
         let connection = Connection::connect_to_env()?;
-        let (globals, queue) = registry_queue_init::<Heard>(&connection)?;
+        let (globals, mut queue) = registry_queue_init::<Heard>(&connection)?;
         let handle = queue.handle();
         let windows = globals.bind(&handle, 6..=6, ()).ok().and_then(|controls| {
             globals
@@ -88,15 +88,22 @@ impl Desk {
             .bind::<KestrelDisplayPowerManagerV1, _, _>(&handle, 1..=1, ())
             .ok()
             .map(|manager| manager.get_power(&handle, ()));
+        let notifier = globals.bind(&handle, 1..=2, ())?;
+        let seat = globals.bind(&handle, 1..=9, ())?;
+        let prompter = globals.bind(&handle, 1..=1, ()).ok();
+        let lock = globals.bind(&handle, 5..=5, ())?;
+        let recordings = globals.bind(&handle, 1..=1, ()).ok();
+        let mut heard = Heard::default();
+        queue.roundtrip(&mut heard)?;
         Ok(Self {
-            notifier: globals.bind(&handle, 1..=2, ())?,
-            seat: globals.bind(&handle, 1..=9, ())?,
-            _prompter: globals.bind(&handle, 1..=1, ()).ok(),
-            _lock: globals.bind(&handle, 5..=5, ())?,
+            notifier,
+            seat,
+            _prompter: prompter,
+            _lock: lock,
             _windows: windows,
-            _recordings: globals.bind(&handle, 1..=1, ()).ok(),
+            _recordings: recordings,
             queue,
-            heard: Heard::default(),
+            heard,
             dim: None,
             blank: None,
             power,
