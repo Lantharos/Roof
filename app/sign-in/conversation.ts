@@ -1,8 +1,9 @@
-import { after, createEffect, createSignal, feed, post, untrack } from "@lantharos/adler";
+import { createEffect, createSignal, feed, post, untrack } from "@lantharos/adler";
 
-import { isRecoveryQuestion, isKnownMessage, isWrongAnswer, messageText, needsStartupRecovery, questionHint, waitingIcon } from "./words.ts";
+import { t } from "../i18n/index.ts";
+import { fieldFor, fieldHint, isKnownMessage, isRecoveryQuestion, isStep, isWrongAnswer, messageText, needsStartupRecovery, questionField, waitingIcon } from "./words.ts";
 
-const SUCCESS_HOLD = 320;
+const PATIENT = 10_000;
 
 export interface Told {
   text: string;
@@ -19,7 +20,8 @@ export type Reply =
   | { kind: "message"; text: string; error: boolean }
   | { kind: "listening" }
   | { kind: "failed"; refused: boolean; why: string }
-  | { kind: "success" };
+  | { kind: "success" }
+  | { kind: "started" };
 
 export interface Begin {
   user?: string;
@@ -27,34 +29,50 @@ export interface Begin {
 }
 
 export function conversation(topic: string, confirmed: () => void, starting: () => Begin = () => ({})) {
-  const reply = feed<Reply>(topic);
+  const reply = feed<Reply & { round: number }>(topic);
   const failures = new Set<() => void>();
   const listeners = new Set<(said: Reply) => void>();
   const [busy, setBusy] = createSignal(false);
-  const [hint, setHint] = createSignal("Password");
+  const [field, setField] = createSignal(fieldFor("password"));
   const [recovery, setRecovery] = createSignal(false);
   const [secret, setSecret] = createSignal(true);
   const [told, setTold] = createSignal<Told | null>(null);
   const [waiting, setWaiting] = createSignal<Waiting | null>(null);
+  const [done, setDone] = createSignal(false);
   let question: string | null = null;
-  let early: { text: string; hint: string } | null = null;
+  let early: { text: string; field: string } | null = null;
   let explained: string | null = null;
   let answered = false;
+  let round = 0;
   let running = false;
   let retrying = false;
+  let begun = 0;
+
+  const clearField = () => {
+    setField(fieldFor(starting().way ?? "password"));
+    setSecret(true);
+  };
 
   const begin = () => {
     question = null;
+    clearField();
     answered = false;
     explained = null;
+    round++;
     running = true;
+    begun = Date.now();
     setWaiting(null);
-    post(topic, { do: "begin", ...starting() });
+    post(topic, { do: "begin", round, ...starting() });
+  };
+
+  const answer = (text: string) => {
+    question = null;
+    post(topic, { do: "answer", answer: text });
   };
 
   createEffect(() => {
     const said = reply();
-    if (!said) return;
+    if (said?.round !== round) return;
     untrack(() => {
       react(said);
       listeners.forEach((heard) => heard(said));
@@ -69,12 +87,14 @@ export function conversation(topic: string, confirmed: () => void, starting: () 
         explained = null;
         setWaiting(null);
         setRecovery(isRecoveryQuestion(said.text));
-        setHint(questionHint(said.text));
-        setSecret(said.secret);
+        if (!isStep(said.text)) {
+          setField(questionField(said.text));
+          setSecret(said.secret);
+        }
         const pending = early;
         early = null;
-        if (pending && said.secret && !recovery() && pending.hint === hint()) {
-          post(topic, { do: "answer", answer: pending.text });
+        if (pending && said.secret && !recovery() && pending.field === field()) {
+          answer(pending.text);
           return;
         }
         setBusy(false);
@@ -89,14 +109,18 @@ export function conversation(topic: string, confirmed: () => void, starting: () 
       }
       case "failed": {
         if (!said.refused) console.log(`Authentication did not complete: ${said.why}`);
+        if (done()) explained = t("auth-prompt-session-failed");
+        const again = done() || answered || (!!waiting() && explained === null && Date.now() - begun > PATIENT);
         setTold(explained === null ? null : { text: explained, warning: true });
         setWaiting(null);
+        setDone(false);
         question = null;
         early = null;
         running = false;
+        clearField();
         setBusy(false);
         failures.forEach((failed) => failed());
-        if (answered) {
+        if (again) {
           retrying = true;
           begin();
         }
@@ -104,21 +128,28 @@ export function conversation(topic: string, confirmed: () => void, starting: () 
       }
       case "success":
         question = null;
-        after(SUCCESS_HOLD, confirmed);
+        setBusy(true);
+        setDone(true);
+        confirmed();
     }
   }
 
   return {
     busy,
     recovery,
-    hint,
+    hint: () => fieldHint(field()),
     secret,
     told,
     waiting,
+    /** Whether someone confirmed and what follows is under way. */
+    done,
+    /** Whether a question waits for an answer. */
+    asking: () => question !== null,
     start() {
       if (!running) begin();
     },
     restart() {
+      if (done()) return;
       setRecovery(false);
       if (running) post(topic, { do: "cancel" });
       early = null;
@@ -127,8 +158,11 @@ export function conversation(topic: string, confirmed: () => void, starting: () 
       begin();
     },
     stop() {
+      if (done()) return;
       setRecovery(false);
+      clearField();
       if (!running) return;
+      round++;
       running = false;
       early = null;
       setBusy(false);
@@ -140,14 +174,11 @@ export function conversation(topic: string, confirmed: () => void, starting: () 
       setBusy(true);
       answered = true;
       setTold(null);
-      if (question !== null) post(topic, { do: "answer", answer: text });
+      if (question !== null) answer(text);
       else {
-        early = { text, hint: hint() };
+        early = { text, field: field() };
         if (!running) begin();
       }
-    },
-    showHint(text: string) {
-      if (question === null) setHint(text);
     },
     quiet() {
       setTold(null);

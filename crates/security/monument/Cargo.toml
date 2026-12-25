@@ -12,6 +12,7 @@ async-channel.workspace = true
 async-io.workspace = true
 feeds.workspace = true
 futures-lite.workspace = true
+futures-util.workspace = true
 png.workspace = true
 auth.workspace = true
 i18n.workspace = true

@@ -17,8 +17,8 @@ export function AllowShortcuts(props: { prompt: BindShortcutsPrompt }) {
       description={t("shortcuts-consent-description", { appName: name })}
       size="roomy"
       choices={[
-        { label: t("portal-deny"), pick: () => answer(false) },
-        { label: t("portal-allow"), pick: () => answer(true), suggested: true },
+        { label: t("portal-deny"), pick: () => answer(false), suggested: true },
+        { label: t("portal-allow"), pick: () => answer(true) },
       ]}
     >
       <view class="flex-col gap-1">

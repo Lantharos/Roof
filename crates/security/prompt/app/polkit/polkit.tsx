@@ -2,13 +2,14 @@ import { after, createEffect, createSignal, onKey, post, untrack } from "@lantha
 
 import { t } from "../../../../../app/i18n/index.ts";
 import { palette } from "../../../../../app/palette.ts";
+import { confirming } from "../../../../../app/sign-in/confirming.ts";
 import { conversation } from "../../../../../app/sign-in/conversation.ts";
 import { matchShown } from "../../../../../app/sign-in/fingerprint-glyph.tsx";
 import { reading } from "../../../../../app/sign-in/fingerprint.ts";
 import { Method } from "../../../../../app/sign-in/method.tsx";
 import { shaker } from "../../../../../app/sign-in/shake.ts";
-import { knownWays, pickWay, usableWays } from "../../../../../app/sign-in/ways.ts";
-import { fieldHint, type Way } from "../../../../../app/sign-in/words.ts";
+import { knownWays } from "../../../../../app/sign-in/ways.ts";
+import type { Way } from "../../../../../app/sign-in/words.ts";
 import { Dialog } from "../dialog.tsx";
 import type { PolkitPrompt } from "../feeds.ts";
 import { askingApp } from "./asking.ts";
@@ -25,49 +26,34 @@ export function Polkit(props: { prompt: PolkitPrompt }) {
   const { prompt } = props;
   const asking = askingApp(prompt.launchers);
   const [uid, setUid] = createSignal(prompt.chosen);
-  const [way, setWay] = createSignal<Way>("password");
-  const [confirming, setConfirming] = createSignal(false);
+  const [asked, setAsked] = createSignal(true);
   const [text, setText] = createSignal("");
   const [revealed, setRevealed] = createSignal(false);
   const { offset, shake } = shaker();
-  let running: Way | null = null;
   let finished = false;
   let readingFor = prompt.chosen;
 
   const administrator = () => prompt.people.find((person) => person.uid === uid()) ?? prompt.people[0];
   const ways = () => knownWays(administrator().ways);
-  const lidClosed = () => reading()?.lidClosed ?? false;
-  const usable = () => usableWays(ways(), lidClosed());
 
   const finish = (confirmed: boolean) => {
     if (finished) return;
     finished = true;
     post("answer", { confirmed });
   };
-  const talk = conversation("confirm", () => finish(true), () => ({ user: administrator().user, way: running ?? "password" }));
+  const talk = conversation("confirm", () => finish(true), () => ({ user: administrator().user, way: sign.running() ?? "password" }));
+  const sign = confirming(talk, ways);
   talk.failures(shake);
 
-  const converse = () => {
-    const chosen = way();
-    const next = chosen === "fingerprint" ? (ways().includes("password") ? "password" : null) : chosen;
-    if (next === running) return;
-    running = next;
-    if (!next) return talk.stop();
-    talk.restart();
-    talk.showHint(fieldHint(next));
-  };
-  const use = (chosen: Way) => {
-    setWay(chosen);
-    if (chosen !== "fingerprint") setText("");
-    converse();
+  const use = (way: Way) => {
+    if (way !== "fingerprint") setText("");
+    sign.use(way);
   };
   const begin = () => {
-    running = null;
-    talk.stop();
+    sign.stop();
     setText("");
-    if (administrator().passwordless) return setConfirming(true);
-    setConfirming(false);
-    use(pickWay(ways(), lidClosed()));
+    setAsked(!administrator().passwordless);
+    if (asked()) sign.begin();
   };
 
   createEffect(() => {
@@ -81,8 +67,8 @@ export function Polkit(props: { prompt: PolkitPrompt }) {
     });
   });
   createEffect(() => {
-    lidClosed();
-    untrack(() => !text() && !confirming() && use(pickWay(ways(), lidClosed())));
+    sign.usable();
+    untrack(() => !text() && sign.reconsider());
   });
   createEffect(() => {
     if (reading()?.confirmed) untrack(() => after(matchShown, () => finish(true)));
@@ -94,14 +80,13 @@ export function Polkit(props: { prompt: PolkitPrompt }) {
     setRevealed(false);
   };
   const allow = () => {
-    if (!confirming()) return submit();
-    setConfirming(false);
-    running = "password";
-    talk.restart();
+    if (asked()) return submit();
+    setAsked(true);
+    sign.begin();
   };
   const type = (typed: string) => {
     if (talk.busy()) return;
-    if (way() === "fingerprint") {
+    if (sign.way() === "fingerprint") {
       if (!ways().includes("password")) return;
       use("password");
     }
@@ -110,7 +95,7 @@ export function Polkit(props: { prompt: PolkitPrompt }) {
   };
 
   onKey((key) => {
-    if (confirming() || talk.waiting()) return;
+    if (!asked() || talk.waiting()) return;
     if (key.key === "BackSpace") return setText(key.ctrl ? "" : [...text()].slice(0, -1).join(""));
     if (key.ctrl && key.key === "u") return setText("");
     if (printable(key.text) && !key.ctrl && !key.alt && !key.logo) type(key.text!);
@@ -124,19 +109,19 @@ export function Polkit(props: { prompt: PolkitPrompt }) {
       title={title}
       description={prompt.message}
       size="roomy"
-      choices={[
+      choices={() => [
         { label: t("polkit-cancel"), pick: () => finish(false) },
-        { label: t("polkit-allow"), pick: allow, enabled: () => confirming() || text() !== "", suggested: true },
+        { label: t("polkit-allow"), pick: allow, enabled: () => !asked() || text() !== "", suggested: asked() },
       ]}
     >
       <view class="flex-col gap-4">
         {prompt.choosing && <People people={prompt.people} chosen={uid} choose={setUid} />}
         {() =>
-          !confirming() && (
+          asked() && (
             <Method
               conversation={talk}
-              ways={usable}
-              way={way}
+              ways={sign.usable}
+              way={sign.way}
               reading={reading}
               text={text}
               revealed={revealed}

@@ -89,15 +89,15 @@ impl Agent {
     }
 }
 
-/// Becomes polkit's agent for the session on the screen of the account Roof
-/// runs as, so changes that need an administrator ask through Roof.
-pub(crate) async fn register(showing: Arc<Showing>) -> zbus::Result<Connection> {
+/// Serves polkit's agent on a system bus connection of its own, so changes
+/// that need an administrator ask through Roof.
+pub(crate) async fn serve(showing: Arc<Showing>) -> zbus::Result<Connection> {
     let authority_uid = nix::unistd::User::from_name("polkitd")
         .map_err(std::io::Error::from)?
         .ok_or_else(|| std::io::Error::from(std::io::ErrorKind::NotFound))?
         .uid
         .as_raw();
-    let system = connection::Builder::system()
+    connection::Builder::system()
         .serve_at(
             PATH,
             Agent {
@@ -106,8 +106,30 @@ pub(crate) async fn register(showing: Arc<Showing>) -> zbus::Result<Connection> 
             },
         )
         .build()
-        .await?;
-    let session = displayed_session(&system).await?;
+        .await
+}
+
+/// Keeps the agent registered with polkit, which forgets it when it restarts.
+pub(crate) async fn follow(system: Connection) {
+    let registered = async {
+        let mut owners = super::Owners::follow(&system, AUTHORITY).await?;
+        loop {
+            if let Err(error) = register(&system).await {
+                eprintln!("guard: polkit doesn't take the guard as its agent: {error}");
+            }
+            if owners.next().await.is_none() {
+                return zbus::Result::Ok(());
+            }
+        }
+    };
+    if let Err(error) = registered.await {
+        eprintln!("guard: polkit isn't followed: {error}");
+    }
+}
+
+/// Becomes the agent for the session on the screen of the account Roof runs as.
+async fn register(system: &Connection) -> zbus::Result<()> {
+    let session = displayed_session(system).await?;
     let subject = (
         "unix-session",
         HashMap::from([("session-id", Variant::from(session))]),
@@ -121,7 +143,7 @@ pub(crate) async fn register(showing: Arc<Showing>) -> zbus::Result<Connection> 
             &(subject, locale(), PATH),
         )
         .await?;
-    Ok(system)
+    Ok(())
 }
 
 async fn displayed_session(system: &Connection) -> zbus::Result<String> {

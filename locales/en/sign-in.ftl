@@ -30,6 +30,8 @@ auth-prompt-not-enrolled = This isn’t set up for your account
 auth-prompt-wrong-recovery-key = That isn’t this computer’s recovery key
 # Shown when a security key or smart card was used from another computer, such as over SSH
 auth-prompt-not-here = Security keys and smart cards only work at the computer itself
+# Shown on the login screen when the password was right but the desktop didn't start
+auth-prompt-session-failed = The desktop didn’t start. Try again.
 
 ## Fingerprint
 

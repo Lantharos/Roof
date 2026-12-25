@@ -4,7 +4,6 @@ import { t } from "../i18n/index.ts";
 import type { Told } from "./conversation.ts";
 
 export interface Reading {
-  enrolled: boolean;
   state: string;
   password: boolean;
   confirmed: boolean;
@@ -34,12 +33,11 @@ export function describeFingerprint(read: Reading): string {
   return said ? t(said) : "";
 }
 
+/** What the reader has to say while another way is shown. */
 export function fingerprintTold(): Told | null {
   const read = reading();
-  if (!read?.enrolled) return null;
-  if (read.state === "unavailable") return { text: unavailable(read.password), warning: true };
-  const said = SAID[read.state];
-  return said ? { text: t(said), warning: read.state === "no-match" } : null;
+  if (!read || ["idle", "preparing", "scanning", "match"].includes(read.state)) return null;
+  return { text: describeFingerprint(read), warning: !isRetry(read.state) };
 }
 
 export function fingerprint(confirmed: () => void, refused: () => void) {

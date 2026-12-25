@@ -1,35 +1,36 @@
 import { after, post, createEffect, createMemo, outputs, quit, render } from "@lantharos/adler";
 
 import { followScheme } from "../../../../app/scheme.ts";
-import { Backdrop, Covers } from "./backdrop.tsx";
+import { Backdrop, clockInk, Covers } from "./backdrop.tsx";
 import { Controls } from "./controls/controls.tsx";
 import { powerEntries } from "./controls/power.ts";
-import { account, backdrop, desktop, powerMenu, session } from "./feeds.ts";
+import { account, desktop, powerMenu, session } from "./feeds.ts";
 import { alignment } from "./faces/look.ts";
 import { Monument } from "./faces/monument.tsx";
 import { createWake } from "./faces/wake.ts";
 import { Widgets } from "./widgets.tsx";
 import { Notices } from "./notices.tsx";
 import { followNotices, LockNotice } from "./osd.tsx";
-import { conversation } from "../../../../app/sign-in/conversation.ts";
+import { fingerprint, reading } from "../../../../app/sign-in/fingerprint.ts";
 import { LiftedInterface, lift } from "./lift.tsx";
-import { signInPanel, SignInKeyboard } from "./panel.tsx";
-import { Prompt } from "./prompt.tsx";
+import { MethodEntry } from "./prompt/entry.tsx";
+import { signInPanel, SignInKeyboard } from "./prompt/panel.tsx";
+import { Prompt, type Entry } from "./prompt/prompt.tsx";
+import { unlocking } from "./prompt/unlocking.ts";
 import { Shade, shade } from "./shade.tsx";
 
 followScheme(desktop);
 followNotices();
 
 let editing = false;
-function confirmed() {
+const sign = unlocking(() => {
   if (editing) post("edit-after-unlock", true);
   lift();
-}
-
-const talk = conversation("unlock", confirmed);
-const { progress, awake, wake, sleep, drag } = createWake({ woken: talk.start, asleep: () => {
+});
+const { talk } = sign;
+const { progress, awake, wake, sleep, drag } = createWake({ woken: sign.resume, asleep: () => {
   editing = false;
-  talk.stop();
+  sign.stop();
 } });
 let cancel = () => {};
 let held = false;
@@ -51,14 +52,19 @@ const pull = {
     if (!held) drag.end!(x, y);
   },
 };
-const ready = createMemo(() => !!desktop() && !!backdrop());
+const ready = createMemo(() => !!desktop());
 const look = () => desktop()!.lockLook;
 
 createEffect(() => {
   if (session()?.unlocked) quit();
 });
 shade(sleep);
-const panel = signInPanel(() => awake() && !talk.waiting());
+const panel = signInPanel(() => awake() && !talk.waiting() && sign.way() !== "fingerprint");
+
+function SignInEntry(entry: Entry) {
+  fingerprint(sign.scanned, entry.shake);
+  return <MethodEntry entry={entry} conversation={talk} ways={sign.usable} way={sign.way} reading={reading} use={sign.use} />;
+}
 
 render(() => (
   <view class="w-full h-full relative">
@@ -76,11 +82,11 @@ render(() => (
           ready() && (
             <Monument
               look={look}
-              ink={() => backdrop()!.clock}
+              ink={clockInk}
               format={() => ({ twelveHour: desktop()!.twelveHour, seconds: desktop()!.showSeconds })}
               progress={progress}
               reserved={panel.reserved}
-              signIn={<Prompt panel={panel} person={account} conversation={talk} awake={awake} align={() => alignment(look().places.signIn)} wake={wake} sleep={sleep} confirmed={confirmed} />}
+              signIn={<Prompt panel={panel} person={account} conversation={talk} awake={awake} align={() => alignment(look().places.signIn)} wake={wake} sleep={sleep} entry={SignInEntry} subject={sign.way} typing={sign.typing} />}
               side={<Notices />}
               widgets={() => look().widgets.length > 0 && !awake() && <Widgets items={() => look().widgets} />}
             />

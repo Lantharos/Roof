@@ -20,6 +20,9 @@ const cards = {
   report: tw("w-[576px] flex-col gap-6 p-6 rounded-3xl glass bg-glass-deep starting:opacity-0"),
 };
 
+const SETTLED_MS = 750;
+const opened = Date.now();
+
 export interface Choice {
   label: string;
   pick: () => void;
@@ -33,7 +36,6 @@ export interface DialogProps {
   title: string;
   description?: string;
   choices: Choice[] | Accessor<Choice[]>;
-  preferred?: number;
   size?: keyof typeof cards;
   dismiss?: () => void;
   options?: Child;
@@ -42,15 +44,21 @@ export interface DialogProps {
 }
 
 const usable = (choice: Choice) => choice.enabled?.() ?? true;
+const settled = () => Date.now() - opened >= SETTLED_MS;
 
+/**
+ * Asks for one of `choices`. Enter picks the suggested one, or else the first,
+ * which turns down what's asked. Nothing can be picked right after the prompt
+ * appears, when a key or click can still be meant for what's behind it.
+ */
 export function Dialog(props: DialogProps) {
   const choices = () => (typeof props.choices === "function" ? props.choices() : props.choices);
   onKey((key) => {
-    if (props.takesKey?.(key)) return;
+    if (props.takesKey?.(key) || !settled()) return;
     const listed = choices();
-    const confirm = listed[props.preferred ?? listed.length - 1];
     if (key.key === "Escape") (props.dismiss ?? listed[0].pick)();
-    if ((key.key === "Return" || key.key === "KP_Enter") && usable(confirm)) confirm.pick();
+    const entered = listed.find((choice) => choice.suggested) ?? listed[0];
+    if ((key.key === "Return" || key.key === "KP_Enter") && usable(entered)) entered.pick();
   });
   return (
     <view style={cards[props.size ?? "narrow"]}>
@@ -69,7 +77,7 @@ export function Dialog(props: DialogProps) {
       <view class="flex gap-3">
         {() =>
           choices().map((choice) => (
-            <view style={() => (!usable(choice) ? unusable : choice.suggested ? suggested : button)} onClick={() => usable(choice) && choice.pick()}>
+            <view style={() => (!usable(choice) ? unusable : choice.suggested ? suggested : button)} onClick={() => settled() && usable(choice) && choice.pick()}>
               <view style={choice.suggested ? strongLabel : label}>{choice.label}</view>
             </view>
           ))

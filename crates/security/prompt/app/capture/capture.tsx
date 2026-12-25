@@ -63,6 +63,7 @@ export function Capture(props: { prompt: CapturePrompt }) {
   const choices = captureChoices(prompt, name.subject);
   const lists = prompt.displays || prompt.windows;
   const remote = prompt.purpose === "remote";
+  const chooses = lists && !remote;
   const words = {
     screenshot: { icon: "camera-photo", title: t("capture-screenshot-title", { appName: name.object }), description: t("capture-screenshot-description", { appName: name.subject }), cancel: t("portal-cancel"), confirm: t("screenshot-take") },
     screencast: { icon: "screen-shared", title: t("screen-share-title", { appName: name.object }), description: t("screen-share-description", { appName: name.subject }), cancel: t("portal-cancel"), confirm: t("portal-share") },
@@ -81,15 +82,14 @@ export function Capture(props: { prompt: CapturePrompt }) {
       title={words.title}
       description={words.description}
       choices={[
-        { label: words.cancel, pick: () => post("answer", { sources: [] }), suggested: remote },
+        { label: words.cancel, pick: () => post("answer", { sources: [] }), suggested: !chooses },
         {
           label: words.confirm,
           enabled: () => (lists ? chosen().length > 0 : choices.devicesChosen()),
           pick: () => post("answer", { sources: picked(), confirmed: true, ...choices.answered() }),
-          suggested: !remote,
+          suggested: chooses,
         },
       ]}
-      preferred={remote ? 0 : undefined}
     >
       <view class="flex-col gap-3">
         {lists && (

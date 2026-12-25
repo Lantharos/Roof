@@ -1,12 +1,11 @@
-import { createEffect, createSignal, onCleanup, onKey, symbol, untrack, type Accessor, type Child, type Style } from "@lantharos/adler";
+import { createEffect, createMemo, createSignal, onCleanup, symbol, untrack, type Accessor, type Child, type Style } from "@lantharos/adler";
 
-import { palette } from "../../../../app/palette.ts";
-import type { Conversation } from "../../../../app/sign-in/conversation.ts";
-import { Field } from "../../../../app/sign-in/field.tsx";
-import { fingerprint, fingerprintTold } from "../../../../app/sign-in/fingerprint.ts";
+import { palette } from "../../../../../app/palette.ts";
+import type { Conversation } from "../../../../../app/sign-in/conversation.ts";
+import { onFreeKey } from "../keys.ts";
 import { edit, followRecovery, RecoveryBox } from "./recovery.tsx";
 import type { SignInPanel } from "./panel.tsx";
-import { shaker } from "../../../../app/sign-in/shake.ts";
+import { shaker } from "../../../../../app/sign-in/shake.ts";
 
 export interface Shown {
   name: string;
@@ -32,12 +31,13 @@ function Avatar(props: { person: Accessor<Shown | null | undefined> }) {
   );
 }
 
-/** What is typed into the prompt, for an entry other than the field. */
+/** What is typed into the prompt. */
 export interface Entry {
   text: Accessor<string>;
   revealed: Accessor<boolean>;
   recoveryPaused: Accessor<boolean>;
   offset: Accessor<number>;
+  shake: () => void;
   focus: () => void;
   reveal: () => void;
   submit: () => void;
@@ -51,15 +51,16 @@ export interface PromptProps {
   align: Accessor<"start" | "center" | "end">;
   wake: () => void;
   sleep: () => void;
-  confirmed: () => void;
-  entry?: (entry: Entry) => Child;
-  typing?: () => boolean;
+  entry: (entry: Entry) => Child;
+  /** What is typed is for this, and gone once it changes. */
+  subject: Accessor<string>;
+  typing: () => boolean;
 }
 
 const MODIFIERS = ["Shift_L", "Shift_R", "Control_L", "Control_R", "Alt_L", "Alt_R", "Super_L", "Super_R", "Caps_Lock", "Num_Lock", "ISO_Level3_Shift"];
 const printable = (text: string | null) => !!text && /^\P{C}$/u.test(text) && text.trim() !== "";
 
-type RecoveryProps = Pick<PromptProps, "panel" | "conversation" | "sleep">;
+type RecoveryProps = Pick<PromptProps, "panel" | "conversation">;
 
 export function RecoveryPrompt(props: RecoveryProps) {
   onCleanup(() => edit("clear"));
@@ -67,25 +68,27 @@ export function RecoveryPrompt(props: RecoveryProps) {
 }
 
 export function Prompt(props: PromptProps) {
-  const entry = input(props);
-  fingerprint(props.confirmed, entry.shake);
   const style = (): Style => ({ direction: "column", align: props.align() });
   return (
     <view style={style}>
       <Avatar person={props.person} />
       <view class="mt-5 mb-4 text-[26px] font-semibold text-ink">{() => props.person()?.name ?? ""}</view>
-      {props.entry ? props.entry(entry) : () => props.conversation.recovery()
-        ? <RecoveryBox talk={props.conversation} entry={entry} />
-        : <FieldEntry conversation={props.conversation} entry={entry} />}
+      {props.entry(input(props))}
     </view>
   );
 }
 
-function input(props: RecoveryProps & Partial<Pick<PromptProps, "typing" | "awake" | "wake">>) {
+function input(props: RecoveryProps & Partial<Pick<PromptProps, "typing" | "awake" | "wake" | "sleep" | "subject">>): Entry {
   const { conversation } = props;
   const [text, setText] = createSignal("");
   const [revealed, setRevealed] = createSignal(false);
   const { offset, shake } = shaker();
+  const subject = createMemo(() => `${props.awake?.()} ${props.subject?.()}`);
+  createEffect(() => {
+    subject();
+    setText("");
+    setRevealed(false);
+  });
   followRecovery(conversation, shake);
   const [recoveryPaused, pauseRecovery] = createSignal(false);
   let recovering = false;
@@ -127,7 +130,7 @@ function input(props: RecoveryProps & Partial<Pick<PromptProps, "typing" | "awak
   };
   onCleanup(props.panel.bind({ insert: type, erase, submit }));
 
-  onKey((key) => {
+  onFreeKey((key) => {
     if (MODIFIERS.includes(key.key)) return;
     if (props.awake && !props.awake()) {
       if (key.key === "Escape") return;
@@ -136,6 +139,7 @@ function input(props: RecoveryProps & Partial<Pick<PromptProps, "typing" | "awak
       return;
     }
     if (key.key === "Escape") {
+      if (!props.sleep) return;
       clear();
       return props.sleep();
     }
@@ -154,29 +158,4 @@ function input(props: RecoveryProps & Partial<Pick<PromptProps, "typing" | "awak
     props.panel.show();
   };
   return { shake, focus, text, revealed, recoveryPaused, offset, reveal: () => setRevealed(!revealed()), submit };
-}
-
-function FieldEntry(props: { conversation: Talk; entry: Entry }) {
-  const { conversation, entry } = props;
-  return (
-    <view class="flex-col items-center">
-      <Field
-        text={entry.text}
-        focus={entry.focus}
-        hint={conversation.hint}
-        secret={conversation.secret}
-        revealed={entry.revealed}
-        waiting={conversation.busy}
-        offset={entry.offset}
-        reveal={entry.reveal}
-        submit={entry.submit}
-      />
-      <view class="mt-2.5 min-h-5 items-center">
-        {() => {
-          const told = conversation.told() ?? fingerprintTold();
-          return told && <view style={{ fontSize: 13, fontWeight: 500, color: told.warning ? palette.ink : palette["ink-80"] }}>{told.text}</view>;
-        }}
-      </view>
-    </view>
-  );
 }

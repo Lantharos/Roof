@@ -14,10 +14,18 @@ const DARK: &str = "ROOF_LOCK_DARK";
 const STEADY: Duration = Duration::from_secs(5);
 const RETRY: Duration = Duration::from_secs(1);
 
+#[derive(PartialEq)]
+enum Phase {
+    Starting,
+    Locked,
+    Lifting,
+}
+
 struct Running {
     child: Child,
     exited: OwnedFd,
-    ready: Option<OwnedFd>,
+    progress: Option<OwnedFd>,
+    phase: Phase,
     started: Instant,
 }
 
@@ -30,6 +38,7 @@ pub(crate) struct Locker {
     program: PathBuf,
     running: Option<Running>,
     respawn_at: Option<Instant>,
+    again: bool,
     sleep: Option<OwnedFd>,
 }
 
@@ -39,6 +48,7 @@ impl Locker {
             program,
             running: None,
             respawn_at: None,
+            again: false,
             sleep: None,
         }
     }
@@ -47,12 +57,15 @@ impl Locker {
         self.running.is_some() || self.respawn_at.is_some()
     }
 
+    /// Shows the lock screen, or shows it again as soon as one that is
+    /// already lifting has gone.
     pub(crate) fn lock(&mut self, dark: bool) -> io::Result<()> {
-        if self.running.is_some() {
+        if let Some(running) = &self.running {
+            self.again |= running.phase == Phase::Lifting;
             return Ok(());
         }
         self.respawn_at = None;
-        let (ready, announce) = pipe_with(PipeFlags::CLOEXEC)?;
+        let (progress, announce) = pipe_with(PipeFlags::CLOEXEC)?;
         let announce_raw = announce.as_raw_fd();
         let mut command = Command::new(&self.program);
         command.env(READY_FD, announce_raw.to_string());
@@ -71,7 +84,8 @@ impl Locker {
         self.running = Some(Running {
             exited: pidfd_open(pid, PidfdFlags::empty())?,
             child,
-            ready: Some(ready),
+            progress: Some(progress),
+            phase: Phase::Starting,
             started: Instant::now(),
         });
         Ok(())
@@ -81,40 +95,54 @@ impl Locker {
         let locking = self
             .running
             .as_ref()
-            .is_some_and(|running| running.ready.is_some());
-        if locking || self.respawn_at.is_some() {
+            .is_some_and(|running| running.phase == Phase::Starting && running.progress.is_some());
+        if locking || self.again || self.respawn_at.is_some() {
             self.sleep = Some(inhibitor);
         }
     }
 
-    pub(crate) fn ready_fd(&self) -> Option<BorrowedFd<'_>> {
-        self.running.as_ref()?.ready.as_ref().map(AsFd::as_fd)
+    pub(crate) fn progress_fd(&self) -> Option<BorrowedFd<'_>> {
+        self.running.as_ref()?.progress.as_ref().map(AsFd::as_fd)
     }
 
     pub(crate) fn exited_fd(&self) -> Option<BorrowedFd<'_>> {
         self.running.as_ref().map(|running| running.exited.as_fd())
     }
 
-    pub(crate) fn hear_ready(&mut self) -> bool {
-        let Some(ready) = self
-            .running
-            .as_mut()
-            .and_then(|running| running.ready.take())
-        else {
+    /// Hears that the lock screen holds, and later that it lifts, and gives
+    /// back whether it just started to hold.
+    pub(crate) fn hear_progress(&mut self) -> bool {
+        let Some(running) = &mut self.running else {
             return false;
         };
         let mut announced = [0u8; 1];
-        let locked = rustix::io::read(&ready, &mut announced).is_ok_and(|read| read > 0);
+        let told = running
+            .progress
+            .as_ref()
+            .is_some_and(|fd| rustix::io::read(fd, &mut announced).is_ok_and(|read| read > 0));
+        if !told {
+            running.progress = None;
+            return false;
+        }
+        let locked = running.phase == Phase::Starting;
         if locked {
+            running.phase = Phase::Locked;
             self.sleep = None;
+        } else {
+            running.phase = Phase::Lifting;
         }
         locked
     }
 
     pub(crate) fn reap(&mut self) -> io::Result<Ended> {
         let mut running = self.running.take().expect("only a running locker exits");
+        let again = std::mem::take(&mut self.again);
         if running.child.wait()?.success() {
-            self.sleep = None;
+            if again {
+                self.respawn_at = Some(Instant::now());
+            } else {
+                self.sleep = None;
+            }
             return Ok(Ended::Unlocked);
         }
         let delay = if running.started.elapsed() < STEADY {

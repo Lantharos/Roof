@@ -55,15 +55,20 @@ async fn keep_asking(system: &Connection, asking: &Asking) -> zbus::Result<()> {
             continue;
         };
         let asked = json!({ "kind": "firewall", "listener": listener.0, "id": listener.1 });
-        let allowed = asking
-            .show(&asked)
-            .await
-            .is_ok_and(|said| said["allow"] == true);
-        let access = if allowed { "home" } else { "blocked" };
-        if let Err(error) = firewall
-            .set_app_access(&listener.0, &listener.1, access)
-            .await
-        {
+        let kept = match asking.show(&asked).await {
+            Ok(said) => {
+                let access = if said["allow"] == true {
+                    "home"
+                } else {
+                    "blocked"
+                };
+                firewall
+                    .set_app_access(&listener.0, &listener.1, access)
+                    .await
+            }
+            Err(error) => Err(error.into()),
+        };
+        if let Err(error) = kept {
             eprintln!("guard: what {} may do wasn't kept: {error}", listener.1);
         }
         answered.insert(listener);

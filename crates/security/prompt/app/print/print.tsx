@@ -70,6 +70,7 @@ function Printing(props: { details: PrintDetails; title: string }) {
       label: details.acceptLabel || t("print-accept"),
       enabled: () => ready(choices()),
       pick: () => post("answer", { choices: answered(choices()) }),
+      suggested: true,
     },
   ];
   const back: Choice[] = [{ label: t("print-back"), pick: () => setPicking(null) }];
@@ -148,6 +149,7 @@ export function Print(props: { prompt: PrintPrompt }) {
             spawn("gio", "open", "luft-settings:printers");
             post("answer", {});
           },
+          suggested: true,
         },
       ]}
     />
@@ -163,7 +165,7 @@ export function TurnPages(props: { printer: string }) {
       description={t("print-turn-pages-description", { printer: props.printer })}
       choices={[
         { label: t("portal-cancel"), pick: () => answer(false) },
-        { label: t("print-turn-pages-continue"), pick: () => answer(true) },
+        { label: t("print-turn-pages-continue"), pick: () => answer(true), suggested: true },
       ]}
     />
   );

@@ -147,9 +147,10 @@ impl Prompts {
                 let _ = stdout.read_to_string(&mut said);
             }
             let allow = serde_json::from_str::<serde_json::Value>(&said)
-                .is_ok_and(|said| said["allow"] == true);
-            answer(&ended.request, allow);
-            if let Some(app) = &ended.remembered_as {
+                .ok()
+                .and_then(|said| said["allow"].as_bool());
+            answer(&ended.request, allow == Some(true));
+            if let (Some(app), Some(allow)) = (&ended.remembered_as, allow) {
                 self.remember(app, allow);
             }
         }

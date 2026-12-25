@@ -1,16 +1,13 @@
 mod storage;
 mod vpn;
 use std::collections::HashMap;
-use std::pin::pin;
 use std::sync::Arc;
 
-use futures_lite::StreamExt;
 use serde_json::json;
-use zbus::fdo::DBusProxy;
 use zbus::message::Header;
 use zbus::{Connection, DBusError, OwnedObjectPath, OwnedVariant, Variant, interface};
 
-use super::{Showing, require_owner};
+use super::{Owners, Showing, require_owner};
 
 pub(super) const PATH: &str = "/org/freedesktop/NetworkManager/SecretAgent";
 const MANAGER: &str = "org.freedesktop.NetworkManager";
@@ -298,12 +295,7 @@ impl Agent {
 
 pub(super) async fn follow(system: Connection) {
     let watching = async {
-        let mut owners = pin!(
-            DBusProxy::new(&system)
-                .await?
-                .receive_name_owner_changed_with_args(&[(0, MANAGER)])
-                .await?
-        );
+        let mut owners = Owners::follow(&system, MANAGER).await?;
         loop {
             if let Err(error) = system
                 .call_method(
@@ -317,14 +309,8 @@ pub(super) async fn follow(system: Connection) {
             {
                 eprintln!("guard: NetworkManager didn't register its agent: {error}");
             }
-            loop {
-                match owners.next().await {
-                    None => return zbus::Result::Ok(()),
-                    Some(change) if change.args().is_ok_and(|args| args.new_owner.is_some()) => {
-                        break;
-                    }
-                    Some(_) => {}
-                }
+            if owners.next().await.is_none() {
+                return zbus::Result::Ok(());
             }
         }
     };

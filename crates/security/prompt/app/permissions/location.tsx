@@ -17,7 +17,6 @@ export function Location(props: { prompt: LocationPrompt }) {
         { label: t("portal-deny"), pick: () => answer(false) },
         { label: t("portal-allow"), pick: () => answer(true) },
       ]}
-      preferred={0}
     >
       <view class="flex-col gap-2">
         {prompt.reason ? <view class="text-sm text-muted">{prompt.reason}</view> : null}
