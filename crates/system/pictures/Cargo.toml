@@ -1,0 +1,17 @@
+[package]
+name = "pictures"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+adler-scene.workspace = true
+futures-lite.workspace = true
+gio = "0.22"
+glycin = "4.0.5"
+image.workspace = true
+
+[lints]
+workspace = true

@@ -23,7 +23,7 @@ struct Defaults {
 
 static SCHEMAS: LazyLock<Defaults> = LazyLock::new(Defaults::load);
 
-pub(crate) fn text(key: &str) -> Option<String> {
+pub fn text(key: &str) -> Option<String> {
     match key {
         crate::PICTURE => &SCHEMAS.light,
         crate::PICTURE_DARK => &SCHEMAS.dark,

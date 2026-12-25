@@ -11,7 +11,7 @@ use settings::Snapshot;
 
 use service::Service;
 use tones::GRID;
-use tones::color::{Tonal, from_hex, to_hex};
+use tones::color::{Rgb, Tonal, from_hex, to_hex};
 use tones::palette::{self, Scheme};
 use tones::seeds::{NEUTRAL, accent_color, named_accent, seed_from_color, wallpaper_seeds};
 
@@ -52,18 +52,9 @@ impl Appearance {
         })
     }
 
-    pub(crate) fn sample(&mut self, (width, height): (u32, u32), bgra: &[u8]) {
-        let mut samples = tones::samples(width, height, bgra);
-        for pixel in &mut samples {
-            pixel.swap(0, 2);
-        }
-        self.wallpaper_chroma = cast::wallpaper_chroma(&samples, GRID as usize);
-        self.wallpaper = Some(
-            wallpaper_seeds(&samples)
-                .first()
-                .copied()
-                .unwrap_or(NEUTRAL),
-        );
+    pub(crate) fn sample(&mut self, samples: &[Rgb]) {
+        self.wallpaper_chroma = cast::wallpaper_chroma(samples, GRID as usize);
+        self.wallpaper = Some(wallpaper_seeds(samples).first().copied().unwrap_or(NEUTRAL));
     }
 
     pub(crate) fn update(&mut self, settings: &Snapshot) {

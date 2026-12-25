@@ -47,6 +47,7 @@ toml = "1.2"
 v8 = "158.1"
 zbus = { version = "6.6", default-features = false, features = ["default-rt", "proxy", "service"] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
+pictures = { path = "crates/system/pictures" }
 png = "0.18"
 tiny-skia = "0.12"
 roxmltree = "0.21"

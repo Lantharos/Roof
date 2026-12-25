@@ -59,7 +59,7 @@ fn follow(watcher: &Watcher, notifier: &Notifier) -> rustix::io::Result<()> {
         if shown.as_ref() != Some(&wanted) {
             let image = wanted
                 .as_ref()
-                .and_then(|path| Image::open(path, SVG_SIZE).ok());
+                .and_then(|path| pictures::open(path, SVG_SIZE).ok());
             notifier.publish("floor", samples(image.as_ref()));
             let preview = image.as_ref().and_then(thumbnail);
             notifier.publish(

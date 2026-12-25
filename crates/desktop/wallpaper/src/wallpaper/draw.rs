@@ -10,7 +10,7 @@ use settings::Snapshot;
 use wallpaper::{Mode, Style, fit, wake};
 
 use crate::wallpaper::buffers::Buffer;
-use crate::wallpaper::pictures::{self, Job, Look, Target};
+use crate::wallpaper::pictures::{self, Frames, Job, Look, Target};
 use crate::wallpaper::{Error, Wall};
 
 type Done = (Job, Result<Look, Error>);
@@ -117,15 +117,22 @@ impl Drawing {
         }
         self.working = true;
         let (sender, wake) = (self.sender.clone(), self.wake.clone());
+        let first = self.drawn.is_none();
         let job = Job {
             path,
+            fallback: first
+                .then(|| settings::default_text(mode.picture_key()))
+                .flatten()
+                .and_then(|picture| settings::to_path(&picture)),
             style,
             targets,
+            first,
         };
         thread::spawn(move || {
-            let look = pictures::prepare(&job);
-            let _ = sender.send((job, look));
-            let _ = rustix::io::write(&*wake, &[1]);
+            pictures::prepare(job, |job, look| {
+                let _ = sender.send((job, look));
+                let _ = rustix::io::write(&*wake, &[1]);
+            });
         });
     }
 
@@ -158,20 +165,14 @@ impl Drawing {
                 composed: HashMap::new(),
                 focus: Mode::current(snapshot).focus(snapshot),
             };
-            let sample = match &look {
-                Look::Shared(pixels) => Some(pixels),
-                Look::Composed(frames) => frames.first().map(|(_, pixels)| pixels),
-            };
-            if let Some(pixels) = sample {
-                appearance.sample(pixels.size, &pixels.data);
-                appearance.update(snapshot);
-            }
-            let uploaded = match look {
-                Look::Shared(pixels) => Buffer::upload(wall, &pixels).map(|buffer| {
+            appearance.sample(&look.samples);
+            appearance.update(snapshot);
+            let uploaded = match look.frames {
+                Frames::Shared(frame) => Buffer::new(wall, &frame).map(|buffer| {
                     drawn.shared = Some(Rc::new(buffer));
                 }),
-                Look::Composed(composed) => composed.iter().try_for_each(|(name, pixels)| {
-                    let buffer = Buffer::upload(wall, pixels)?;
+                Frames::Composed(composed) => composed.iter().try_for_each(|(name, frame)| {
+                    let buffer = Buffer::new(wall, frame)?;
                     drawn.composed.insert(*name, Rc::new(buffer));
                     Ok(())
                 }),

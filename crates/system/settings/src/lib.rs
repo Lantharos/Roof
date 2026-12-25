@@ -17,6 +17,7 @@ mod uri;
 pub use accessibility::Accessibility;
 pub use account::Person;
 pub use dconf::{Changes, change, remember_sources};
+pub use defaults::text as default_text;
 pub use keys::Keys;
 pub use layouts::LayoutName;
 pub use lock_look::LockLook;

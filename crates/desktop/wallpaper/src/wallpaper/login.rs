@@ -1,14 +1,18 @@
 use std::env;
 use std::fs::{self, File};
+use std::io::Seek;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+use image::codecs::jpeg::JpegEncoder;
+use rustix::fs::{MemfdFlags, memfd_create};
 use settings::Snapshot;
 use wallpaper::Mode;
 use zbus::Connection;
 
 const DELAY: Duration = Duration::from_millis(1500);
+const COPY_QUALITY: u8 = 95;
 const SHUFFLE: &str = "/com/lantharos/luft/wallpaper-shuffle";
 const LOCK_PICTURE: &str = "/com/lantharos/luft/lock-screen-picture";
 const LOCK_PICTURE_SHOWN: &str = "/com/lantharos/luft/lock-screen-picture-shown";
@@ -122,11 +126,25 @@ impl Login {
     }
 }
 
+/// The picture as a file the login screen can read, which only opens the most
+/// common formats.
+fn readable(path: &Path) -> Result<File, pictures::Error> {
+    if pictures::is_common(path)? {
+        return Ok(File::open(path)?);
+    }
+    let picture = pictures::decode(path)?.into_rgb8();
+    let mut copy = File::from(memfd_create("wallpaper", MemfdFlags::CLOEXEC)?);
+    picture.write_with_encoder(JpegEncoder::new_with_quality(&copy, COPY_QUALITY))?;
+    copy.rewind()?;
+    Ok(copy)
+}
+
 async fn send(appearance: &Appearance) -> zbus::Result<()> {
     let open = |uri: &str| {
         settings::to_path(uri)
-            .and_then(|path| File::open(path).ok())
-            .ok_or_else(|| zbus::Error::Failure(format!("{uri} can't be read")))
+            .ok_or_else(|| "it isn't a file".into())
+            .and_then(|path| readable(&path))
+            .map_err(|error| zbus::Error::Failure(format!("{uri} can't be read: {error}")))
     };
     let [(light, light_focus), (dark, dark_focus)] = appearance;
     let (light, dark) = (open(light)?, open(dark)?);
