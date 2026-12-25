@@ -37,7 +37,7 @@ export function timeText(minutes: number): string {
 }
 
 export function readTime(text: string, from: number, ahead: boolean): number | undefined {
-  const found = /^\s*(\d{1,2})[:.\s]?(\d{2})?\s*([ap])?/i.exec(text);
+  const found = /^\s*(\d{1,2}?)[:.\s]?(\d{2})?\s*([ap])?(?!\d)/i.exec(text);
   if (!found) return;
   const [, hours, minutes = "0", half] = found;
   const typed = Number(hours) * 60 + Number(minutes);
