@@ -8,7 +8,7 @@ import type { File } from "./state.ts";
 interface Details { serial: number; apps: string[]; eject: boolean; empty: boolean }
 const response = feed<Details>("desktop-context");
 let serial = 0;
-const card = tw("w-[360px] flex-col gap-5 p-5 rounded-3xl glass bg-glass");
+const card = tw("w-[360px] flex-col gap-5 p-5 rounded-3xl glass bg-glass-deep border border-ink/10");
 
 export function fileActions(current: () => File, output: number, selected: () => string[]) {
   const [confirm, show] = createSignal(false);
