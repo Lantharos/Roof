@@ -1,4 +1,4 @@
-import { onKey, onScroll, type Key } from "@lantharos/adler";
+import { onCleanup, onKey, onScroll, type Key } from "@lantharos/adler";
 import { focusing, leaveFocus, moveFocus } from "../../../../../app/focus/focus.ts";
 import { cells } from "./apps.ts";
 import { setPower } from "./footer.tsx";
@@ -73,6 +73,7 @@ function editFolder(key: Key) {
 }
 
 export function listenToStartKeys() {
+  onCleanup(leaveFocus);
   let travelled = 0;
   onScroll(delta => {
     if (menuOpen()) return;

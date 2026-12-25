@@ -11,6 +11,8 @@ export interface Stop {
 
 type Reveal = (top: number, bottom: number) => void;
 
+const MOVES = new Set(["Tab", "ISO_Left_Tab", "Left", "Right", "Up", "Down"]);
+
 const stops = new Map<number, Stop>();
 const viewports = new Map<number, Reveal | null>();
 let current: number | null = null;
@@ -65,6 +67,20 @@ function rowsOf(views: PlacedView[]): PlacedView[][] {
   return rows;
 }
 
+function arranged(all: PlacedView[]): PlacedView[][] {
+  const views = reachable(all);
+  const scrolled = new Map<PlacedView, PlacedView[]>();
+  for (const port of all) {
+    const inside = viewports.get(port.node) ? views.filter((view) => holds({ id: port.node }, view.node)) : [];
+    if (inside.length) scrolled.set(port, inside);
+  }
+  const inside = new Set([...scrolled.values()].flat());
+  return rowsOf([...views.filter((view) => !inside.has(view)), ...scrolled.keys()]).flatMap((row) => {
+    const beside = row.filter((view) => !scrolled.has(view));
+    return [...(beside.length ? [beside] : []), ...row.flatMap((view) => rowsOf(scrolled.get(view) ?? []))];
+  });
+}
+
 function nearest(views: PlacedView[], to: PlacedView) {
   const distance = (view: PlacedView) => Math.hypot(middle(view) - middle(to), view.y - to.y);
   return views.reduce<PlacedView | undefined>((best, view) => (best && distance(best) <= distance(view) ? best : view), undefined);
@@ -81,6 +97,8 @@ function reachable(all: PlacedView[]) {
 
 export function moveFocus(key: Key): boolean {
   const held = current === null ? undefined : stops.get(current);
+  const all = places();
+  spot = all.find((view) => view.node === current) ?? spot;
   if (held?.type?.(key)) return true;
   if (key.ctrl || key.alt || key.logo) return false;
   if (["Return", "KP_Enter", "space"].includes(key.key)) {
@@ -91,11 +109,9 @@ export function moveFocus(key: Key): boolean {
     if (!held?.menu) return false;
   }
 
-  const all = places();
-  const rows = rowsOf(reachable(all));
+  const rows = arranged(all);
   const order = rows.flat();
   const focused = order.find((view) => view.node === current);
-  const from = focused ?? (spot && nearest(order, spot));
   const go = (view: PlacedView | undefined, keepColumn = false) => {
     if (!view) return true;
     light(view.node);
@@ -118,28 +134,22 @@ export function moveFocus(key: Key): boolean {
     held.remove();
     return go(removable[at + 1] ?? removable[at - 1]);
   }
-  if (key.key === "Tab" || key.key === "ISO_Left_Tab") {
-    const step = key.shift || key.key === "ISO_Left_Tab" ? -1 : 1;
-    const at = from ? order.indexOf(from) : step > 0 ? -1 : 0;
-    return go(order.at((at + step) % order.length));
-  }
+  if (!MOVES.has(key.key)) return false;
+  const back = key.shift || ["ISO_Left_Tab", "Left", "Up"].includes(key.key);
+  if (!focused) return go(spot ? nearest(order, spot) : back ? order.at(-1) : order[0]);
+  if (key.key === "Tab" || key.key === "ISO_Left_Tab") return go(order.at((order.indexOf(focused) + (back ? -1 : 1)) % order.length));
   if (key.key === "Left" || key.key === "Right") {
     const step = key.key === "Left" ? -1 : 1;
-    if (!from) return go(order[0]);
     if (held?.step) held.step(step);
     else {
-      const row = rows.find((candidate) => candidate.includes(from))!;
-      go(row[row.indexOf(from) + step]);
+      const row = rows.find((candidate) => candidate.includes(focused))!;
+      go(row[row.indexOf(focused) + step]);
     }
     return true;
   }
-  if (key.key === "Up" || key.key === "Down") {
-    if (!from) return go(key.key === "Up" ? order.at(-1) : order[0]);
-    const row = rows[rows.findIndex((candidate) => candidate.includes(from)) + (key.key === "Up" ? -1 : 1)];
-    return go(row?.reduce((best, view) => {
-      const closer = away(view, column) - away(best, column);
-      return closer < 0 || (closer === 0 && view.width < best.width) ? view : best;
-    }), true);
-  }
-  return false;
+  const row = rows[rows.findIndex((candidate) => candidate.includes(focused)) + (key.key === "Up" ? -1 : 1)];
+  return go(row?.reduce((best, view) => {
+    const closer = away(view, column) - away(best, column);
+    return closer < 0 || (closer === 0 && view.width < best.width) ? view : best;
+  }), true);
 }
