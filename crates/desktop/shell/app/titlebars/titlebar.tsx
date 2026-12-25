@@ -16,13 +16,13 @@ const close = tw("size-5 items-center justify-center rounded-full bg-bar-button 
 
 function Button(props: { window: () => Toplevel; action: (typeof BUTTONS)[number] }) {
   const closing = props.action === "close";
-  const icon = () => props.action === "maximize" && props.window().maximized ? "restore" : props.action;
+  const restores = () => props.action === "maximize" && props.window().maximized;
   return (
-    <view class="group w-7 h-full items-center justify-center" onClick={() => controlToplevel(props.window().id, props.action)}>
+    <view class="group w-7 h-full items-center justify-center" onClick={() => controlToplevel(props.window().id, restores() ? "unmaximize" : props.action)}>
       <view style={closing ? close : circle}>
         <image
           style={closing ? closeGlyph : glyph}
-          src={() => symbol(`window-${icon()}`)}
+          src={() => symbol(`window-${restores() ? "restore" : props.action}`)}
           fit="contain"
         />
       </view>
