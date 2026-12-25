@@ -28,7 +28,7 @@ pub(super) fn start() -> Sender<Sound> {
         .spawn(move || {
             let mut client = None;
             for sound in received {
-                if !client.as_ref().is_some_and(Client::ready) {
+                if !client.as_mut().is_some_and(Client::stands) {
                     client = Client::connect(c"Roof controls");
                 }
                 if let Some(server) = client.as_mut() {

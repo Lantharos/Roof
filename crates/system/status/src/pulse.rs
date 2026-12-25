@@ -23,6 +23,11 @@ pub fn connect(name: &str) -> Option<(Mainloop, Context)> {
     }
 }
 
+/// Takes in what arrived since a connection was last used, such as its end.
+pub fn catch_up(mainloop: &mut Mainloop) {
+    while matches!(mainloop.iterate(false), IterateResult::Success(handled) if handled > 0) {}
+}
+
 /// Follows the sound server, and again each time it went away. `follow` returns when its connection
 /// ends, and whether it had one.
 pub fn follow(follow: impl FnMut() -> bool) -> io::Result<()> {

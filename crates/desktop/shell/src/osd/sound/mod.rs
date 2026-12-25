@@ -79,7 +79,7 @@ pub(crate) fn start(osd: Osd) -> Result<Sender<Sound>, adler::Error> {
             for sound in received {
                 let chime = match sound {
                     Sound::Volume(asked) => {
-                        if !volume.as_ref().is_some_and(Client::ready) {
+                        if !volume.as_mut().is_some_and(Client::stands) {
                             volume = Client::connect(c"Roof volume");
                         }
                         let Some(client) = volume.as_mut() else {
@@ -103,7 +103,7 @@ pub(crate) fn start(osd: Osd) -> Result<Sender<Sound>, adler::Error> {
                 }
                 let connected = server
                     .take()
-                    .filter(|server: &Server| server.context.get_state() == State::Ready)
+                    .and_then(|mut server: Server| server.stands().then_some(server))
                     .or_else(|| {
                         let (mainloop, context) = pulse::connect("Roof sounds")?;
                         Some(Server {
@@ -124,6 +124,11 @@ pub(crate) fn start(osd: Osd) -> Result<Sender<Sound>, adler::Error> {
 }
 
 impl Server {
+    fn stands(&mut self) -> bool {
+        pulse::catch_up(&mut self.mainloop);
+        self.context.get_state() == State::Ready
+    }
+
     fn chime(&mut self, chime: Chime) {
         let settings = Snapshot::current();
         self.chimes
