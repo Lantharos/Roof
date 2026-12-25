@@ -1,13 +1,12 @@
-use std::env;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use i18n::t;
 use serde_json::Value;
 use settings::Watcher;
 
-use crate::notices::{Action, Notice, Notices};
+use crate::notices::{Action, Notice, Notices, first_time};
 
 const INCIDENTS: &str = "/var/lib/luft-watchdog/incidents";
 const ICON: &str = "video-display-symbolic";
@@ -29,13 +28,6 @@ fn newest(folder: &Path) -> Option<Incident> {
             })
         })
         .max_by_key(|incident| incident.time)
-}
-
-fn last_notified() -> Option<PathBuf> {
-    let state = env::var_os("XDG_STATE_HOME")
-        .map(PathBuf::from)
-        .or_else(|| env::var_os("HOME").map(|home| Path::new(&home).join(".local/state")))?;
-    Some(state.join("kestrel/last-incident"))
 }
 
 fn local(time: i64) -> libc::tm {
@@ -81,17 +73,11 @@ fn body(time: i64, twelve_hour: bool) -> String {
 }
 
 pub(crate) async fn notify(notices: &Notices) {
-    let (Some(incident), Some(remembered)) = (newest(Path::new(INCIDENTS)), last_notified()) else {
+    let Some(incident) = newest(Path::new(INCIDENTS)) else {
         return;
     };
-    if fs::read_to_string(&remembered).is_ok_and(|told| told.trim() == incident.id) {
+    if !first_time("kestrel/last-incident", &incident.id) {
         return;
-    }
-    if let Some(folder) = remembered.parent() {
-        let _ = fs::create_dir_all(folder);
-    }
-    if let Err(error) = fs::write(&remembered, format!("{}\n", incident.id)) {
-        eprintln!("notices: the incident wasn't remembered: {error}");
     }
     let twelve_hour = Watcher::new().is_ok_and(|watcher| watcher.settings().twelve_hour);
     let mut notice = Notice::new(

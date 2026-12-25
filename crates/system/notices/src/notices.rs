@@ -1,4 +1,7 @@
 use std::collections::HashMap;
+use std::env;
+use std::fs;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use i18n::t;
@@ -191,4 +194,26 @@ impl Notices {
             .call_method(Some(NAME), PATH, Some(NAME), "CloseNotification", &(id,))
             .await;
     }
+}
+
+/// Whether this is the first time `mark` was told about under `file` in the state folder, which
+/// remembers it.
+pub(crate) fn first_time(file: &str, mark: &str) -> bool {
+    let Some(state) = env::var_os("XDG_STATE_HOME")
+        .map(PathBuf::from)
+        .or_else(|| env::var_os("HOME").map(|home| Path::new(&home).join(".local/state")))
+    else {
+        return false;
+    };
+    let remembered = state.join(file);
+    if fs::read_to_string(&remembered).is_ok_and(|told| told.trim() == mark) {
+        return false;
+    }
+    if let Some(folder) = remembered.parent() {
+        let _ = fs::create_dir_all(folder);
+    }
+    if let Err(error) = fs::write(&remembered, format!("{mark}\n")) {
+        eprintln!("notices: {file} wasn't remembered: {error}");
+    }
+    true
 }
