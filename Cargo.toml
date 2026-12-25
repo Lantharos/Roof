@@ -26,6 +26,7 @@ feeds = { path = "crates/system/feeds" }
 i18n = { path = "crates/system/i18n" }
 keyboard = { path = "crates/desktop/keyboard" }
 luft-daylight = { git = "https://github.com/Lantharos/Luft" }
+luft-dbus = { git = "https://github.com/Lantharos/Luft" }
 luft-i18n = { git = "https://github.com/Lantharos/Luft" }
 rustix = { version = "1.1", features = ["event", "fs", "pipe", "process"] }
 fluent-bundle = "0.16"

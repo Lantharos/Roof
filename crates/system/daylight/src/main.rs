@@ -42,6 +42,7 @@ struct Daylight {
 }
 
 fn main() -> Result<(), Error> {
+    luft_dbus::panics::report();
     let settings = Watcher::new()?;
     let config = Config::read(&settings.snapshot());
     let (messages, inbox) = inbox::channel()?;

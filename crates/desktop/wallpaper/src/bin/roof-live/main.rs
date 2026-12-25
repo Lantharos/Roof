@@ -392,6 +392,7 @@ fn largest(desk: &Desk) -> (u32, u32) {
 }
 
 fn main() -> ExitCode {
+    luft_dbus::panics::report();
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     if let Err(error) = gst::init() {
         eprintln!("roof-live: {error}");

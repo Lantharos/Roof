@@ -11,6 +11,7 @@ use service::{PATH, Service};
 const NAME: &str = "com.lantharos.Roof.Screencast";
 
 fn main() -> Result<(), Box<dyn Error>> {
+    luft_dbus::panics::report();
     let supported = recorder::pipelines::supported();
     let shell = env::current_exe()?
         .parent()

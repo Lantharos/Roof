@@ -18,6 +18,7 @@ gio = "0.22"
 serde = { workspace = true, features = ["derive"] }
 i18n.workspace = true
 kestrel-protocols.workspace = true
+luft-dbus.workspace = true
 luft-identity.workspace = true
 luft-shelter.workspace = true
 nix = { version = "0.32", features = ["user"] }

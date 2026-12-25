@@ -22,6 +22,7 @@ const LOGIN_SCREEN: &str = "monument";
 const GREETER: &str = "--greeter";
 
 fn main() -> io::Result<()> {
+    luft_dbus::panics::report();
     let here = env::current_exe()?
         .parent()
         .expect("an executable lives in a folder")
