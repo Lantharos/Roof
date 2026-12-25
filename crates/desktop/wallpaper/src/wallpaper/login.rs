@@ -14,6 +14,7 @@ use settings::{LockLook, Snapshot};
 use wallpaper::Mode;
 use zbus::Connection;
 use zbus::DynamicType;
+use zbus::fdo;
 
 const DELAY: Duration = Duration::from_millis(1500);
 const COPY_QUALITY: u8 = 95;
@@ -213,7 +214,7 @@ fn once(name: &str, identity: String, what: &str, send: impl FnOnce() -> zbus::R
         return;
     }
     if let Err(error) = send() {
-        if !matches!(&error, zbus::Error::MethodError(name, ..) if name.as_str() == "org.freedesktop.DBus.Error.ServiceUnknown")
+        if !matches!(&error, zbus::Error::FDO(error) if matches!(**error, fdo::Error::ServiceUnknown(_)))
         {
             eprintln!("wallpaper: the login screen {what} was not updated: {error}");
         }
