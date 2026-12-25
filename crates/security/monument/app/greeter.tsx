@@ -5,12 +5,12 @@ import { confirmStartup, startupLayout } from "../../../../app/startup.ts";
 import { followScheme } from "../../../../app/scheme.ts";
 import { conversation } from "../../../../app/sign-in/conversation.ts";
 import { Field } from "../../../../app/sign-in/field.tsx";
-import { Backdrop, Covers } from "./backdrop.tsx";
+import { Backdrop, clockInk, Covers } from "./backdrop.tsx";
 import { alignment } from "./faces/look.ts";
 import { Monument } from "./faces/monument.tsx";
 import { createWake } from "./faces/wake.ts";
 import { Controls } from "./controls/controls.tsx";
-import { backdrop, desktop } from "./feeds.ts";
+import { desktop } from "./feeds.ts";
 import { followScreenReader, powerEntries, preferredSession, sessionControl } from "./greeter/choices.tsx";
 import { greeter, remembered, typed as lookedUp, wake, type Person, type Session } from "./greeter/feeds.ts";
 import { Migration, migration } from "./greeter/migration.tsx";
@@ -36,7 +36,7 @@ const [typedPerson, setTypedPerson] = createSignal<Person | null>(null);
 const [session, setSession] = createSignal<Session | null>(null);
 const [leaving, setLeaving] = createSignal(false);
 const [powerAsked, setPowerAsked] = createSignal(0);
-const ready = createMemo(() => !!desktop() && !!backdrop());
+const ready = createMemo(() => !!desktop());
 const look = () => desktop()!.lockLook;
 
 confirmStartup(() => ready() && !!greeter()?.sessions.length && !leaving());
@@ -191,7 +191,7 @@ function Login() {
         ready() && (
           <Monument
             look={look}
-            ink={() => backdrop()!.clock}
+            ink={clockInk}
             format={() => ({ twelveHour: desktop()!.twelveHour, seconds: desktop()!.showSeconds })}
             progress={progress}
             reserved={panel.reserved}

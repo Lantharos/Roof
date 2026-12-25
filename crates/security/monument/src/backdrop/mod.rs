@@ -72,10 +72,10 @@ impl<'a> Picture<'a> {
         }
     }
 
-    fn modified(&self) -> Option<SystemTime> {
-        fs::metadata(self.path)
-            .and_then(|meta| meta.modified())
-            .ok()
+    /// Which picture is at the path, as system files all share one time.
+    fn version(&self) -> Option<(SystemTime, u64)> {
+        let meta = fs::metadata(self.path).ok()?;
+        Some((meta.modified().ok()?, meta.len()))
     }
 
     fn image(&self) -> Option<&Image> {
@@ -161,7 +161,7 @@ fn paint(received: &Receiver<Wanted>, outbox: &Outbox, tinting: bool) {
 fn frosted(picture: &Picture, wanted: &Wanted) -> Option<(PathBuf, String)> {
     let stored = stored(&(
         picture.path,
-        picture.modified(),
+        picture.version(),
         wanted.size,
         wanted.focus.map(f32::to_bits),
         &wanted.clock.material,
@@ -192,9 +192,13 @@ fn frosted(picture: &Picture, wanted: &Wanted) -> Option<(PathBuf, String)> {
 }
 
 fn stored(key: &impl Hash) -> Option<PathBuf> {
-    let folder = PathBuf::from(env::var_os("XDG_RUNTIME_DIR")?).join(FOLDER);
+    let folder = env::var_os("XDG_CACHE_HOME")
+        .map(PathBuf::from)
+        .or_else(|| env::var_os("HOME").map(|home| Path::new(&home).join(".cache")))?
+        .join(FOLDER);
     fs::create_dir_all(&folder).ok()?;
     let mut hasher = DefaultHasher::new();
+    env!("BACKDROP_CODE").hash(&mut hasher);
     key.hash(&mut hasher);
     Some(folder.join(format!("{:016x}.png", hasher.finish())))
 }
@@ -202,7 +206,7 @@ fn stored(key: &impl Hash) -> Option<PathBuf> {
 /// The colour the desktop would take its accent from, kept beside the
 /// frosted pictures so a wallpaper is sampled once.
 fn seed_of(picture: &Picture) -> Option<Tonal> {
-    let kept = stored(&(picture.path, picture.modified()))?.with_extension("seed");
+    let kept = stored(&(picture.path, picture.version()))?.with_extension("seed");
     let read = fs::read_to_string(&kept).ok().and_then(|text| {
         let (hue, chroma) = text.split_once(' ')?;
         Some(Tonal {

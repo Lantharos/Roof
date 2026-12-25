@@ -1,10 +1,10 @@
 import { after, post, createEffect, createMemo, outputs, quit, render } from "@lantharos/adler";
 
 import { followScheme } from "../../../../app/scheme.ts";
-import { Backdrop, Covers } from "./backdrop.tsx";
+import { Backdrop, clockInk, Covers } from "./backdrop.tsx";
 import { Controls } from "./controls/controls.tsx";
 import { powerEntries } from "./controls/power.ts";
-import { account, backdrop, desktop, powerMenu, session } from "./feeds.ts";
+import { account, desktop, powerMenu, session } from "./feeds.ts";
 import { alignment } from "./faces/look.ts";
 import { Monument } from "./faces/monument.tsx";
 import { createWake } from "./faces/wake.ts";
@@ -52,7 +52,7 @@ const pull = {
     if (!held) drag.end!(x, y);
   },
 };
-const ready = createMemo(() => !!desktop() && !!backdrop());
+const ready = createMemo(() => !!desktop());
 const look = () => desktop()!.lockLook;
 
 createEffect(() => {
@@ -82,7 +82,7 @@ render(() => (
           ready() && (
             <Monument
               look={look}
-              ink={() => backdrop()!.clock}
+              ink={clockInk}
               format={() => ({ twelveHour: desktop()!.twelveHour, seconds: desktop()!.showSeconds })}
               progress={progress}
               reserved={panel.reserved}
