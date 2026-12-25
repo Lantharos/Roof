@@ -47,7 +47,7 @@ pub(super) fn start(json: &str, notifier: Notifier) -> bool {
             if let Some(output) = task.output
                 && !added.is_empty()
             {
-                notifier.publish(
+                notifier.announce(
                     "desktop-added",
                     serde_json::json!({"output": output, "uris": added, "point": task.point})
                         .to_string(),

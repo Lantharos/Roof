@@ -72,26 +72,28 @@ async fn subscribe() -> zbus::Result<(Connection, Signals)> {
 
 async fn follow(outbox: Outbox, published: Sender<()>) -> zbus::Result<()> {
     let (connection, mut signals) = subscribe().await?;
+    let mut sent = None;
     loop {
-        signals.during(publish(&connection, &outbox)).await;
+        if let Some(colors) = signals.during(read(&connection)).await
+            && sent.as_ref() != Some(&colors)
+        {
+            outbox.send("appearance", colors.clone());
+            sent = Some(colors);
+        }
         let _ = published.send(());
         signals.changed().await?;
     }
 }
 
-async fn publish(connection: &Connection, outbox: &Outbox) {
-    let Ok(reply) = connection
+async fn read(connection: &Connection) -> Option<String> {
+    let reply = connection
         .call_method(Some(NAME), PATH, Some(PROPERTIES), "GetAll", &(NAME,))
         .await
-    else {
-        return;
-    };
-    let Ok(properties) = reply
+        .ok()?;
+    let properties = reply
         .body()
         .deserialize::<HashMap<String, zbus::OwnedVariant>>()
-    else {
-        return;
-    };
+        .ok()?;
     let text = |name: &str| {
         properties
             .get(name)
@@ -102,20 +104,12 @@ async fn publish(connection: &Connection, outbox: &Outbox) {
             .get(name)
             .and_then(|value| HashMap::<String, String>::try_from(value.clone()).ok())
     };
-    let (Some(accent), Some(wallpaper), Some(light), Some(dark)) = (
-        text("AccentColor"),
-        text("WallpaperAccentColor"),
-        colors("LightColors"),
-        colors("DarkColors"),
-    ) else {
-        return;
-    };
-    if accent.is_empty() {
-        return;
-    }
-    outbox.send(
-        "appearance",
+    let accent = text("AccentColor").filter(|accent| !accent.is_empty())?;
+    let wallpaper = text("WallpaperAccentColor")?;
+    let light = colors("LightColors")?;
+    let dark = colors("DarkColors")?;
+    Some(
         json!({ "accent": accent, "wallpaperAccent": wallpaper, "light": light, "dark": dark })
             .to_string(),
-    );
+    )
 }

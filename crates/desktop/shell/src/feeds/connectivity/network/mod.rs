@@ -8,7 +8,6 @@ use futures_lite::future;
 use serde_json::{Value, json};
 use zbus::{Connection, ObjectPath};
 
-use super::Topics;
 use super::objects::{Objects, Properties, Service, property};
 use vpn::Profiles;
 
@@ -56,15 +55,14 @@ pub(super) async fn follow(
 ) -> zbus::Result<()> {
     let mut objects =
         Objects::follow(connection.clone(), &MANAGER, Some((PROFILE, "Updated"))).await?;
-    let mut topics = Topics::new(notifier);
     let mut profiles = Profiles::default();
     let mut browsing = false;
     loop {
         profiles.refresh(&connection, &mut objects).await;
-        topics.publish("network", &status(&objects));
-        topics.publish("wired", &wired::shown(&objects));
-        topics.publish("wifi", &wifi::shown(&objects, browsing));
-        topics.publish("vpn", &profiles.shown(&objects));
+        notifier.publish("network", status(&objects).to_string());
+        notifier.publish("wired", wired::shown(&objects).to_string());
+        notifier.publish("wifi", wifi::shown(&objects, browsing).to_string());
+        notifier.publish("vpn", profiles.shown(&objects).to_string());
         let browse = async {
             match browsed.recv().await {
                 Ok(on) => Ok(Err(on)),

@@ -2,7 +2,6 @@ use feeds::Notifier;
 use serde_json::{Value, json};
 use zbus::{Connection, Variant};
 
-use super::Topics;
 use super::objects::{Objects, Service, property};
 
 const BLUEZ: Service = Service {
@@ -18,13 +17,12 @@ const DEVICE: &str = "org.bluez.Device1";
 
 pub(super) async fn follow(connection: Connection, notifier: Notifier) -> zbus::Result<()> {
     let mut objects = Objects::follow(connection, &BLUEZ, None).await?;
-    let mut topics = Topics::new(notifier);
     loop {
         let connected = objects
             .having(DEVICE)
             .any(|(_, device)| property(device, "Connected") == Some(true));
-        topics.publish("bluetooth", &connected.into());
-        topics.publish("bluez", &shown(&objects));
+        notifier.publish("bluetooth", connected.to_string());
+        notifier.publish("bluez", shown(&objects).to_string());
         objects.changed().await?;
     }
 }
