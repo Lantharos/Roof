@@ -7,6 +7,7 @@ import { open as openScreenshot, snapScreen, snapWindow, toggleRecording } from 
 import { focusBanner } from "./panels/notifications/queue.ts";
 import { center, quick } from "./panels/frame/status.ts";
 import { desktop, locked, type Keys } from "./feeds.ts";
+import { openSystemMonitor } from "./taskbar/menu.ts";
 import { toggleStart } from "./start/start.tsx";
 
 function bind(accelerators: string[], handlers: ShortcutHandlers, options?: ShortcutOptions) {
@@ -50,6 +51,7 @@ export function bindShortcuts() {
     bind(chosen.search, { pressed: toggleStart });
     bind(chosen.clipboard, { pressed: () => togglePicker("clipboard") });
     bind(chosen.emoji, { pressed: () => togglePicker("emoji") });
+    bind(chosen.systemMonitor, { pressed: openSystemMonitor });
     bind(chosen.screenshotUi, { pressed: () => openScreenshot() }, { lockScreen: true });
     bind(chosen.screenRecordingUi, { pressed: toggleRecording });
     bind(chosen.screenshotWindow, { pressed: snapWindow });

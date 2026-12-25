@@ -13,8 +13,15 @@ import { toggleDesktop } from "./hiding/peek.ts";
 const BAROMETER = "com.lantharos.barometer";
 
 function systemMonitor(): string | undefined {
-  if (app(BAROMETER).launchable) return BAROMETER;
-  return apps().find((entry) => entry.launchable && entry.categories.includes("System") && entry.categories.includes("Monitor"))?.id;
+  const monitor = app(BAROMETER).launchable
+    ? BAROMETER
+    : apps().find((entry) => entry.launchable && entry.categories.includes("System") && entry.categories.includes("Monitor"))?.id;
+  return monitor && allowed(monitor) ? monitor : undefined;
+}
+
+export function openSystemMonitor() {
+  const monitor = systemMonitor();
+  if (monitor) launch(monitor);
 }
 
 export function buttonMenu({ edge, metrics }: Slot, entries: () => MenuEntry[], prepare?: () => void) {
@@ -23,11 +30,10 @@ export function buttonMenu({ edge, metrics }: Slot, entries: () => MenuEntry[], 
 }
 
 export function taskbarMenu(output: number): MenuEntry[] {
-  const monitor = systemMonitor();
   return [
     { label: t("taskbar-show-desktop"), run: toggleDesktop },
     ...(unrestricted() && available() ? [{ label: t("widgets-add"), run: () => openWidgets(output) }] : []),
-    ...(monitor && allowed(monitor) ? [{ label: t("taskbar-system-monitor"), run: () => launch(monitor) }] : []),
+    ...(systemMonitor() ? [{ label: t("taskbar-system-monitor"), run: openSystemMonitor }] : []),
     ...(unrestricted() ? [{ label: t("taskbar-settings"), run: () => openSettings("appearance/taskbar") }] : []),
   ];
 }

@@ -52,6 +52,7 @@ impl Feed for DesktopFeed {
             "switchMonitor": settings.keys.switch_monitor,
             "switchPanels": settings.keys.switch_panels,
             "switchPanelsBackward": settings.keys.switch_panels_backward,
+            "systemMonitor": settings.keys.system_monitor,
             "screenshotUi": settings.keys.screenshot_ui,
             "screenRecordingUi": settings.keys.screen_recording_ui,
             "screenshotWindow": settings.keys.screenshot_window,
