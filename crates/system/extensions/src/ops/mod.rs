@@ -217,6 +217,10 @@ impl Ops {
                     .as_ref()
                     .is_some_and(|socket| socket.send(json.as_bytes()).is_ok()),
             ),
+            "appId" if self.buses.is_some() => {
+                let raw: String = parse(json)?;
+                serde_json::json!(adler_apps::find_app(&raw).and_then(|app| app.id))
+            }
             "symbol" if self.buses.is_some() => {
                 let name: String = parse(json)?;
                 let symbol = format!("{}-symbolic", name.trim_end_matches("-symbolic"));

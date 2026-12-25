@@ -2,7 +2,7 @@ import { placedPopup, type Placement } from "./popup-position.ts";
 import { observe, state, watch } from './state.ts';
 import type { Layer, LayerOptions, Rect } from '@luft/extension-api';
 import { samplers, shader } from './graphics/shader.ts';
-import type { DesktopPointerEvent, Disposable, PointerFollowOptions, Sprite, SpriteOptions, SpritePlace, SpriteSheet, Sprites, SurfaceDisplay, Wallpaper } from '@luft/extension-api';
+import type { DesktopPointerEvent, Disposable, EffectWindow, PointerFollowOptions, Sprite, SpriteOptions, SpritePlace, SpriteSheet, Sprites, SurfaceDisplay, Wallpaper } from '@luft/extension-api';
 import { confinedPath, reachableFolders } from '../api/v1/core/confined.ts';
 import type { ApiContext } from '../api/v1/core/context.ts';
 import { watchDconf } from '../platform/dconf.ts';
@@ -140,6 +140,24 @@ export function onDesktopCrash(listener: (owners: string[]) => void) {
   crashListeners.add(listener);
 }
 
+const appIds = new Map<string, string | null>();
+let appsKnown = 0;
+/** Kestrel names windows as their apps do, which isn't always how their desktop files do. */
+function nameApps() {
+  if (appsKnown !== state()?.apps.length) {
+    appsKnown = state()?.apps.length ?? 0;
+    appIds.clear();
+  }
+  for (const screen of screens) for (const window of screen.windows) {
+    const { info } = window as typeof window & { info: EffectWindow };
+    const raw = info.appId;
+    if (!raw) continue;
+    let id = appIds.get(raw);
+    if (id === undefined) appIds.set(raw, id = sync<string | null>('appId', raw));
+    info.appId = id;
+  }
+}
+
 let lastTaskbar = '';
 function taskbars() {
   if (!state()) return;
@@ -175,6 +193,7 @@ function update({ resting: idle, slow, popup, program, error, connected, screens
   }
   if (subscribers && layout?.length) {
     screens = layout;
+    nameApps();
     taskbars();
     ready.resolve();
     for (const change of [...changes]) change();

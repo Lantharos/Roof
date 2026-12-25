@@ -312,6 +312,9 @@ export function effects(context: ApiContext): ScreenEffects {
       setCaptured(value: boolean) {
         if ('passes' in options) { options.captured = value; updates.repaintOnce(); }
       },
+      setReach(value: number) {
+        if ('passes' in options && options.reach !== value) { options.reach = value; updates.repaintOnce(); }
+      },
       setPasses(passes: readonly FilterPass[]) {
         if (problem) return;
         const next = compile({ ...passes[passes.length - 1], kind: 'filter' }, passes);
