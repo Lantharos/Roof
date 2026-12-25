@@ -1,7 +1,8 @@
-import { after, createSignal, onKey, tw } from "@lantharos/adler";
+import { after, createSignal, tw } from "@lantharos/adler";
 
 import type { MenuAction, MenuEntry } from "../../../../../app/menu/entries.ts";
 import { Page } from "../../../../../app/menu/page.tsx";
+import { takeKeys } from "../keys.ts";
 
 const CLOSE_MS = 120;
 const shown = tw("absolute min-w-[176px] flex-col p-1.5 rounded-[18px] bg-bubble border border-ink/10 starting:opacity-0 starting:translate-y-1.5");
@@ -13,6 +14,7 @@ export function LockMenu(props: { entries: () => MenuEntry[]; onClose: () => voi
   const close = () => {
     if (leaving()) return;
     setLeaving(true);
+    release();
     after(CLOSE_MS, props.onClose);
   };
   const rows = () => props.entries().filter((entry): entry is MenuAction => entry !== "separator");
@@ -25,7 +27,7 @@ export function LockMenu(props: { entries: () => MenuEntry[]; onClose: () => voi
     close();
   };
 
-  onKey((key) => {
+  const release = takeKeys((key) => {
     if (key.key === "Escape") return close();
     if (key.key === "Up" || (key.key === "Tab" && key.shift) || key.key === "ISO_Left_Tab") return move(-1);
     if (key.key === "Down" || key.key === "Tab") return move(1);

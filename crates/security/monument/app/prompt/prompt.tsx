@@ -1,7 +1,8 @@
-import { createEffect, createMemo, createSignal, onCleanup, onKey, symbol, untrack, type Accessor, type Child, type Style } from "@lantharos/adler";
+import { createEffect, createMemo, createSignal, onCleanup, symbol, untrack, type Accessor, type Child, type Style } from "@lantharos/adler";
 
 import { palette } from "../../../../../app/palette.ts";
 import type { Conversation } from "../../../../../app/sign-in/conversation.ts";
+import { onFreeKey } from "../keys.ts";
 import { edit, followRecovery, RecoveryBox } from "./recovery.tsx";
 import type { SignInPanel } from "./panel.tsx";
 import { shaker } from "../../../../../app/sign-in/shake.ts";
@@ -129,7 +130,7 @@ function input(props: RecoveryProps & Partial<Pick<PromptProps, "typing" | "awak
   };
   onCleanup(props.panel.bind({ insert: type, erase, submit }));
 
-  onKey((key) => {
+  onFreeKey((key) => {
     if (MODIFIERS.includes(key.key)) return;
     if (props.awake && !props.awake()) {
       if (key.key === "Escape") return;
