@@ -11,8 +11,12 @@ pub struct DesktopFeed {
 
 impl DesktopFeed {
     pub fn new() -> Result<Self, adler::Error> {
+        let watcher = Watcher::new()?;
+        if let Err(error) = watcher.follow_layouts() {
+            eprintln!("settings: changes to own keyboard layouts won't show: {error}");
+        }
         Ok(Self {
-            watcher: Watcher::new()?,
+            watcher,
             shown: None,
         })
     }

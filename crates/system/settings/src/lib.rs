@@ -109,19 +109,25 @@ pub struct Watcher {
 
 impl Watcher {
     pub fn new() -> io::Result<Self> {
-        let no_home = || io::Error::other("there is no home folder");
-        let folder = databases::own_folder().ok_or_else(no_home)?;
+        let folder =
+            databases::own_folder().ok_or_else(|| io::Error::other("there is no home folder"))?;
         fs::create_dir_all(&folder)?;
-        let layouts = layouts::own_folder().ok_or_else(no_home)?;
-        fs::create_dir_all(&layouts)?;
         let inotify = inotify::init(CreateFlags::NONBLOCK | CreateFlags::CLOEXEC)?;
         inotify::add_watch(&inotify, &folder, WatchFlags::MOVED_TO)?;
-        inotify::add_watch(&inotify, &layouts, WatchFlags::MOVED_TO)?;
         match inotify::add_watch(&inotify, databases::POLICY_FOLDER, WatchFlags::MOVED_TO) {
             Ok(_) | Err(Errno::NOENT) => {}
             Err(error) => return Err(error.into()),
         }
         Ok(Self { inotify })
+    }
+
+    /// Also notices when a layout the person made gets another name.
+    pub fn follow_layouts(&self) -> io::Result<()> {
+        if let Some(folder) = layouts::own_folder() {
+            fs::create_dir_all(&folder)?;
+            inotify::add_watch(&self.inotify, &folder, WatchFlags::MOVED_TO)?;
+        }
+        Ok(())
     }
 
     pub fn fd(&self) -> BorrowedFd<'_> {
