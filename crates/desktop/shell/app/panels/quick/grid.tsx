@@ -1,4 +1,4 @@
-import { createMemo, createSignal, For, untrack, type Style } from "@lantharos/adler";
+import { createEffect, createMemo, createSignal, For, untrack, type Style } from "@lantharos/adler";
 
 import type { MenuEntry } from "../../../../../../app/menu/entries.ts";
 import { MenuAnchor, type MenuAt } from "../../../../../../app/menu/anchor.tsx";
@@ -41,6 +41,11 @@ export function Grid(props: GridProps) {
   const [menuAt, setMenuAt] = createSignal<(MenuAt & { id: string }) | null>(null);
 
   const order = () => preview() ?? props.tiles().map((tile) => tile.id);
+  const stored = createMemo(() => props.tiles().map((tile) => tile.id).join());
+  createEffect(() => {
+    stored();
+    if (!untrack(held)) setPreview(null);
+  });
   const byId = createMemo(() => new Map(props.tiles().map((tile) => [tile.id, tile])));
   const open = () => {
     const id = props.expanded();
@@ -94,10 +99,13 @@ export function Grid(props: GridProps) {
 
   const dragFor = (id: string) => {
     let origin: Slot | null = null;
-    const cancel = () => {
-      if (!origin) return;
+    const drop = () => {
       origin = null;
       setHeld(null);
+    };
+    const cancel = () => {
+      if (!origin) return;
+      drop();
       setPreview(null);
     };
     const lift = () => {
@@ -123,7 +131,7 @@ export function Grid(props: GridProps) {
         if (!origin) return;
         const ids = preview();
         if (ids) props.reorder(ids);
-        cancel();
+        drop();
       },
       cancel,
     };

@@ -9,7 +9,7 @@ import { activate, invoke, reply, type Notice } from "./store.ts";
 import { whenActive, type Swipe } from "./swipe.ts";
 
 const open = tw("grow flex-col gap-1.5 p-1.5 rounded-lg hover:bg-fill-13 active:squeeze");
-const dismissButton = tw("p-2 rounded-lg hover:bg-fill-13");
+const dismissButton = tw("p-2 mr-1 rounded-lg hover:bg-fill-13");
 const actionButton = tw("grow flex justify-center px-3 py-2.5 rounded-full bg-fill-8 hover:bg-fill-13 active:squeeze");
 const sendButton = tw("p-[9px] rounded-full bg-fill-10 hover:bg-fill-18");
 const cardStyle = tw("flex-col gap-0.5");

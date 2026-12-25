@@ -98,10 +98,11 @@ function hide(id: number) {
   looked.delete(id);
   setBanners(untrack(banners).map((banner) => (banner.id === id ? { ...banner, leaving: true } : banner)));
   after(LEAVE_MS, () => {
-    setBanners(untrack(banners).filter((banner) => banner.id !== id));
+    setBanners(untrack(banners).filter((banner) => banner.id !== id || !banner.leaving));
     if (!untrack(banners).length) hovered = false;
     const notice = noticeOf(id);
-    if (notice && (notice.transient || !notice.keep)) expire(id);
+    const replaced = waiting.includes(id) || showing().some((banner) => banner.id === id);
+    if (notice && !replaced && (notice.transient || !notice.keep)) expire(id);
     showWaiting();
   });
 }
@@ -111,7 +112,7 @@ function showWaiting() {
   while (waiting.length && showing().length < MAX_BANNERS) {
     const id = waiting.shift()!;
     if (!noticeOf(id)) continue;
-    setBanners([...untrack(banners), { id, leaving: false }]);
+    setBanners([...untrack(banners).filter((banner) => banner.id !== id), { id, leaving: false }]);
     see([id]);
     startTimer(id);
   }
