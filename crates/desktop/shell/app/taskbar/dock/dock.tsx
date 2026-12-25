@@ -1,8 +1,9 @@
-import { For, createMemo, controlToplevel, createSignal, launch, post, symbol, tw, type Files, type Style } from "@lantharos/adler";
+import { For, createMemo, controlToplevel, createSignal, launch, untrack, post, symbol, tw, type Files, type Style } from "@lantharos/adler";
 
 import { accent } from "../../../../../../app/accent.ts";
 import { palette } from "../../../../../../app/palette.ts";
 import type { Edge } from "../frame/model.ts";
+import { outward, vertical } from "../frame/place.ts";
 import type { Metrics } from "../frame/layout.ts";
 import { usePanelsOn } from "../frame/anchors.ts";
 import { Attention, Badge, launcherEntry, Progress, startsAttention } from "./indicators.tsx";
@@ -53,9 +54,6 @@ export interface Slot {
   dock?: ReturnType<typeof dockSize>;
   island?: boolean;
 }
-
-const vertical = (edge: Edge) => edge === "left" || edge === "right";
-const outward = (edge: Edge) => (edge === "bottom" || edge === "right" ? 1 : -1);
 
 function activate(group: Group, preview: () => void) {
   closeStart();
@@ -156,8 +154,10 @@ function AppButton(props: { group: () => Group; slot: Slot; index: number }) {
       {() => over() && <view style={rounded(dropping)} />}
       {() => {
         const attending = urgent();
-        const flash = startsAttention(group().key, attending) && desktop()?.taskbar.flash !== false;
-        return attending && <Attention flash={flash} radius={buttonRadius} />;
+        return untrack(() => {
+          const flash = startsAttention(`${slot.output}:${initial.key}`, attending) && desktop()?.taskbar.flash !== false;
+          return attending && <Attention flash={flash} radius={buttonRadius} />;
+        });
       }}
       {() => focused() && <view style={rounded(plate)} />}
       <view style={() => ({ ...centred, ...hop, ...(lifted().includes(group().key) ? lift : {}) })}>
@@ -211,13 +211,14 @@ export function Apps(props: { slot: Slot }) {
   });
   const divided = createMemo(() => split(listed(), slot));
   const buttons = () => divided().shown.map((group, index) => ({ group, index }));
+  const overflowing = createMemo(() => divided().hidden.length > 0);
   return (
     <view style={{ direction: vertical(slot.edge) ? "column" : "row", align: "center", gap: slot.metrics.gap }}
       onLayout={(width, height) => slot.dock!.measure(vertical(slot.edge) ? height : width)}>
       <For each={buttons} by={(item) => `${item.group.key}:${item.group.windows.map((w) => w.id).join(",")}:${item.index}`}>
         {(item) => <AppButton group={() => item().group} index={item().index} slot={slot} />}
       </For>
-      {() => divided().hidden.length > 0 && <MoreApps slot={slot} items={divided().hidden} />}
+      {() => overflowing() && <MoreApps slot={slot} items={() => divided().hidden} />}
     </view>
   );
 }

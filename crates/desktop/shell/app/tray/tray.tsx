@@ -87,16 +87,17 @@ function itemEntry(item: TrayItem): MenuEntry {
 export function Tray({ side, slot }: Pick<MenuProps, "side"> & { slot: Slot }) {
   const [open, setOpen] = createSignal(false);
   const items = createMemo(visibleItems);
+  const present = createMemo(() => items().length > 0);
   const close = () => {
     send({ action: "closeMenu" });
     setOpen(false);
   };
   return () =>
-    items().length > 0 && (
+    present() && (
       <view style={() => (open() ? openButton : button)} onClick={() => (open() ? close() : setOpen(true))} onMenu={() => setOpen(true)}>
         <KeyStop slot={slot} name="tray" order={() => [5]} activate={() => setOpen(true)} />
         <view class="group-active:squeeze">
-          <Preview icons={items().map((item) => item.icon)} />
+          <Preview icons={() => items().map((item) => item.icon)} />
         </view>
         {() => open() && <Menu side={side} entries={() => items().map(itemEntry)} onClose={close} />}
       </view>

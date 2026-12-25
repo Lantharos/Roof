@@ -4,7 +4,7 @@ import { accent } from "../../../../../../app/accent.ts";
 import { palette } from "../../../../../../app/palette.ts";
 import { bare } from "./groups.ts";
 import type { Edge } from "../frame/model.ts";
-import { vertical } from "../frame/place.ts";
+import { outward, vertical } from "../frame/place.ts";
 
 const PROGRESS_LENGTH = 28;
 const PROGRESS_INSET = 5;
@@ -38,8 +38,6 @@ export function startsAttention(key: string, urgent: boolean): boolean {
   attending.add(key);
   return true;
 }
-
-const outward = (edge: Edge) => (edge === "bottom" || edge === "right" ? 1 : -1);
 
 export function Badge(props: { count: number }) {
   const style: Style = {
