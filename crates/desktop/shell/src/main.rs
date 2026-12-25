@@ -1,4 +1,5 @@
 mod audio;
+mod awake;
 mod capture;
 mod connections;
 mod devices;

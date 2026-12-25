@@ -1,5 +1,4 @@
 mod audio;
-mod awake;
 mod bluetooth;
 mod night_light;
 mod power;
@@ -16,9 +15,11 @@ use std::thread;
 
 use adler::{Feed, Update};
 use async_channel::Sender;
+use i18n::t;
 use serde_json::Value;
 use zbus::Connection;
 
+use crate::awake;
 use crate::lanes::{self, Worker};
 use audio::Sound;
 use feeds::Notifier;
@@ -160,7 +161,7 @@ struct Changes {
     session: Connection,
     notifier: Notifier,
     browsing: Arc<AtomicBool>,
-    awake: Cell<Option<OwnedFd>>,
+    awake: Cell<Option<u32>>,
 }
 
 impl Changes {
@@ -172,6 +173,23 @@ impl Changes {
             browsing,
             awake: Cell::default(),
         })
+    }
+
+    async fn keep_awake(&self, on: bool) -> zbus::Result<()> {
+        match (on, self.awake.get()) {
+            (true, None) => {
+                let reason = t!(crate::L10N, "quick-settings-awake-reason");
+                let flags = awake::IDLE | awake::SUSPEND;
+                let cookie = awake::inhibit(&self.session, reason, flags).await?;
+                self.awake.set(Some(cookie));
+                Ok(())
+            }
+            (false, Some(cookie)) => {
+                self.awake.set(None);
+                awake::release(&self.session, cookie).await
+            }
+            _ => Ok(()),
+        }
     }
 }
 
@@ -228,12 +246,9 @@ impl Worker for Changes {
             Command::Profile(profile) => power::set_profile(system, &profile).await,
             Command::Backlight(level) => power::set_backlight(session, level).await,
             Command::Awake(on) => {
-                let held = if on {
-                    awake::inhibit(system).await
-                } else {
-                    None
-                };
-                self.awake.set(held);
+                if let Err(error) = self.keep_awake(on).await {
+                    eprintln!("shell: the computer isn't kept awake: {error}");
+                }
             }
             Command::PauseNightLight(paused) => night_light::pause(session, paused).await,
         }
