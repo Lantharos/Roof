@@ -17,6 +17,7 @@ import { confirmStartup } from "../../../../app/startup.ts";
 import { followRecent } from "../../../../app/windows.ts";
 import { desktop } from "./feeds.ts";
 import { Alerts } from "./overlays/alerts/alerts.tsx";
+import { DisplayChange } from "./overlays/displays/change.tsx";
 import { followOsd, OsdLayers } from "./overlays/osd/osd.tsx";
 import { ScreenshotUi } from "./overlays/screenshot/screenshot.tsx";
 import { followCapture } from "./overlays/screenshot/state.ts";
@@ -76,6 +77,7 @@ render(() => (
     <Cycler />
     <PanelSwitcher />
     <TaskView />
+    <DisplayChange />
     <SessionDialog />
     <ScreenshotUi />
     <Uncover />

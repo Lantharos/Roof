@@ -3,6 +3,7 @@ use kestrel_protocols::workspaces::client::kestrel_workspace_manager_v1::Kestrel
 mod input;
 mod login;
 mod service;
+mod trial;
 
 use kestrel_protocols::input_mode::client::kestrel_input_mode_v1::KestrelInputModeV1;
 use std::collections::{BTreeMap, BTreeSet};
@@ -29,6 +30,7 @@ pub(crate) struct Monitors {
     manager: Manager,
     layout: Layout,
     service: service::Service,
+    trial: trial::Trial,
     _input: KestrelInputModeV1,
     workspaces: KestrelWorkspaceManagerV1,
 }
@@ -39,6 +41,7 @@ struct Layout {
     hot_corner: Option<String>,
     direct: BTreeSet<String>,
     orientation_managed: bool,
+    question: Option<trial::Question>,
     heads: Vec<Head>,
     serial: u32,
     changed: bool,
@@ -159,7 +162,13 @@ impl Monitors {
         let manager: Manager = globals.bind(&queue.handle(), 4..=4, ())?;
         let input = input::listen(&globals, &queue.handle())?;
         let workspaces = globals.bind(&queue.handle(), 4..=4, ())?;
-        let service = service::Service::start(queue.handle(), manager.clone(), connection.clone())?;
+        let trial = trial::Trial::listen(&globals, queue.handle())?;
+        let service = service::Service::start(
+            queue.handle(),
+            manager.clone(),
+            connection.clone(),
+            trial.clone(),
+        )?;
         connection.flush()?;
         Ok(Self {
             connection,
@@ -167,6 +176,7 @@ impl Monitors {
             manager,
             layout: Layout::default(),
             service,
+            trial,
             _input: input,
             workspaces,
         })
@@ -244,6 +254,12 @@ impl Feed for Monitors {
                 json: self.layout.describe(),
             });
         }
+        if let Some(question) = self.layout.question.take() {
+            if matches!(question, trial::Question::Answered) {
+                self.service.share_with_login();
+            }
+            updates.push(question.update());
+        }
         if let Some(output) = self.layout.hot_corner.take() {
             updates.push(Update {
                 topic: "hot-corner",
@@ -257,6 +273,13 @@ impl Feed for Monitors {
         if topic == "board" {
             board::request(&self.workspaces, json);
             let _ = self.connection.flush();
+            return true;
+        }
+        if topic == "display-change" {
+            if let Ok(keep) = serde_json::from_str(json) {
+                self.trial.answer(&self.connection, keep);
+                let _ = self.connection.flush();
+            }
             return true;
         }
         if topic != "switch-monitor" {
@@ -396,7 +419,7 @@ impl Dispatch<Resolution, ()> for Layout {
 
 impl Dispatch<Configuration, service::Reply> for Layout {
     fn event(
-        _: &mut Self,
+        layout: &mut Self,
         config: &Configuration,
         event: config::Event,
         reply: &service::Reply,
@@ -404,7 +427,11 @@ impl Dispatch<Configuration, service::Reply> for Layout {
         _: &QueueHandle<Self>,
     ) {
         if let Some(reply) = reply {
-            let _ = reply.try_send(matches!(event, config::Event::Succeeded));
+            let applied = matches!(event, config::Event::Succeeded);
+            if applied && let Some(question) = &reply.question {
+                layout.question = Some(question.clone());
+            }
+            let _ = reply.applied.try_send(applied);
         } else if matches!(event, config::Event::Failed) {
             eprintln!("shell: display configuration failed");
         }
