@@ -1,8 +1,7 @@
 use adler::{Color, InkStyle, Sample, Stroke};
+use image::RgbaImage;
 use serde::Deserialize;
 use tiny_skia::{IntSize, Pixmap, Transform};
-
-use super::saving::Picture;
 
 #[derive(Deserialize)]
 pub(crate) struct Drawn {
@@ -33,8 +32,9 @@ impl Drawn {
     }
 }
 
-pub(crate) fn draw_on(picture: Picture, strokes: &[Drawn], transform: Transform) -> Picture {
-    let (width, height, mut rgba) = picture.into_parts();
+pub(crate) fn draw_on(picture: RgbaImage, strokes: &[Drawn], transform: Transform) -> RgbaImage {
+    let (width, height) = picture.dimensions();
+    let mut rgba = picture.into_raw();
     for pixel in rgba.as_chunks_mut::<4>().0 {
         let alpha = u16::from(pixel[3]);
         for channel in &mut pixel[..3] {
@@ -47,5 +47,5 @@ pub(crate) fn draw_on(picture: Picture, strokes: &[Drawn], transform: Transform)
     for drawn in strokes {
         drawn.stroke().paint(&mut target, transform);
     }
-    Picture::from_parts(width, height, pixmap.take_demultiplied())
+    RgbaImage::from_raw(width, height, pixmap.take_demultiplied()).expect("the size is the same")
 }

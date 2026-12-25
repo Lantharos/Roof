@@ -1,7 +1,7 @@
 import { batch, copyFile, createEffect, createMemo, createSignal, forgetImage, inputMode, measureToplevels, outputs, post, toplevels, untrack, type Output, type Toplevel } from "@lantharos/adler";
 
 import { locked } from "../../feeds.ts";
-import { outputPictures, recordingNow, refused, taken, windowPictures, type Picture } from "./feeds.ts";
+import { outputPictures, recordingNow, refused, taken, windowPictures, type Picture, type PointerPicture } from "./feeds.ts";
 import { markUp, stopMarkup, type Shot } from "./markup/state.ts";
 import { onActiveWorkspace } from "../switchers/switchable.ts";
 
@@ -41,11 +41,7 @@ export const mainOutput = () => outputs().find((output) => output.main) ?? outpu
 
 export const shownWindows = createMemo<Toplevel[]>(() => toplevels().filter((window) => !window.minimized && onActiveWorkspace(window)));
 
-export function picture(shots: Record<string, Picture> | null, key: string | undefined) {
-  const found = key === undefined ? undefined : shots?.[key];
-  if (!found) return undefined;
-  return pointer() && found.pointer ? found.pointer : found.plain;
-}
+export const pointerOn = (shot: Picture | undefined): PointerPicture | null => (pointer() ? (shot?.pointer ?? null) : null);
 
 export function setMode(next: Mode) {
   if (next === "window" && (cast() || locked())) return;
@@ -106,8 +102,8 @@ export function open(recording = false) {
 function forgetPictures() {
   for (const shots of [shotsOfOutputs(), shotsOfWindows()]) {
     for (const shot of Object.values(shots ?? {})) {
-      forgetImage(shot.plain);
-      if (shot.pointer) forgetImage(shot.pointer);
+      forgetImage(shot.picture);
+      if (shot.pointer) forgetImage(shot.pointer.picture);
     }
   }
 }
@@ -148,7 +144,7 @@ export function capture() {
   if (draw()) return markUp(chosen);
   const { x, y, width, height } = chosen.placement;
   const area = mode() === "area" ? { rect: [x, y, width, height], width: chosen.width } : undefined;
-  post("screenshot", { do: "take", quiet: locked() === true, serial: serial(), picture: chosen.picture, area });
+  post("screenshot", { do: "take", quiet: locked() === true, serial: serial(), picture: chosen.picture.picture, pointer: chosen.pointer, area });
   close();
 }
 
@@ -175,24 +171,23 @@ export function toggleRecording() {
 
 function windowShot(): Shot | undefined {
   const window = shownWindows().find((listed) => listed.id === chosenWindow());
-  const path = picture(shotsOfWindows(), window?.identifier);
   const taken = window && shotsOfWindows()?.[window.identifier];
   const output = outputNamed(window?.place?.output ?? null);
   const screen = output && shotsOfOutputs()?.[output.name];
-  if (!path || !taken || !window?.place || !output || !screen) return undefined;
+  if (!taken || !window?.place || !output || !screen) return undefined;
   const scale = screen.width / output.width;
   const placement = { x: window.place.x, y: window.place.y, width: taken.width / scale, height: taken.height / scale };
-  return { picture: path, output: output.id, placement, origin: [0, 0], width: placement.width, framed: true };
+  return { picture: taken, pointer: pointerOn(taken), output: output.id, placement, origin: [0, 0], width: placement.width, framed: true };
 }
 
 function capturedShot(): Shot | undefined {
   if (mode() === "window") return windowShot();
   const output = mode() === "screen" ? outputNamed(screenOutput()) : outputNamed(area()?.output ?? null);
-  const path = picture(shotsOfOutputs(), output?.name);
+  const taken = output && shotsOfOutputs()?.[output.name];
   const selected = mode() === "screen" && output ? { x: 0, y: 0, width: output.width, height: output.height } : area();
-  if (!output || !path || !selected) return undefined;
+  if (!output || !taken || !selected) return undefined;
   const placement = { x: selected.x, y: selected.y, width: selected.width, height: selected.height };
-  return { picture: path, output: output.id, placement, origin: [placement.x, placement.y], width: output.width, framed: false };
+  return { picture: taken, pointer: pointerOn(taken), output: output.id, placement, origin: [placement.x, placement.y], width: output.width, framed: false };
 }
 
 export function snapScreen() {

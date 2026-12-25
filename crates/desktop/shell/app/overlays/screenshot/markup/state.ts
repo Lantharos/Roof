@@ -1,6 +1,7 @@
 import { batch, createSignal, post, showInk, type AdlerNode, type InkSample, type InkTool } from "@lantharos/adler";
 
 import { locked } from "../../../feeds.ts";
+import type { Picture, PointerPicture } from "../feeds.ts";
 import { close, serial } from "../state.ts";
 
 export type Tool = "pen" | "highlighter" | "eraser" | "crop";
@@ -13,7 +14,8 @@ export interface Rect {
 }
 
 export interface Shot {
-  picture: string;
+  picture: Picture;
+  pointer: PointerPicture | null;
   output: number;
   placement: Rect;
   origin: [number, number];
@@ -138,7 +140,8 @@ export function save() {
     do: "take",
     quiet: locked() === true,
     serial: serial(),
-    picture: taken.picture,
+    picture: taken.picture.picture,
+    pointer: taken.pointer,
     area: { rect: [left + x, top + y, width, height], width: taken.width },
     strokes: ordered.map(({ tool: pen, samples }) => ({
       color: pen.color,

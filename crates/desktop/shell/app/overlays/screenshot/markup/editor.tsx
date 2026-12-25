@@ -1,5 +1,6 @@
 import { createSignal, cursor, onCleanup, onKey, type AdlerNode, type Output, type Style } from "@lantharos/adler";
 
+import { Shot } from "../shot.tsx";
 import { close } from "../state.ts";
 import { CropFrame } from "./crop.tsx";
 import { drawn, erased, ERASER_RADIUS, holdCanvas, inkTool, save, setTool, shot, undo, type Tool } from "./state.ts";
@@ -58,7 +59,7 @@ export function Markup(props: { output: () => Output }) {
     return [
       <Backdrop x={x} y={y} width={width} height={height} />,
       <view style={{ position: "absolute", inset: [y, null, null, x], width, height }}>
-        {taken.framed && <image style={{ position: "absolute", inset: [0, 0, 0, 0] }} src={taken.picture} fit="cover" />}
+        {taken.framed && <Shot of={() => taken.picture} place={() => ({ x: 0, y: 0, width, height })} />}
         {canvas}
         <CropFrame size={() => [width, height]} />
       </view>,

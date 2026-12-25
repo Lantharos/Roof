@@ -3,7 +3,8 @@ import { createMemo, For, type Output, type Style, type Toplevel } from "@lantha
 import { accent } from "../../../../../../app/accent.ts";
 import { Glyph } from "../../glyph.tsx";
 import { arrange } from "./grid.ts";
-import { chosenWindow, picture, screenOutput, setChosenWindow, setScreenOutput, shotsOfWindows, shownWindows } from "./state.ts";
+import { Shot } from "./shot.tsx";
+import { chosenWindow, screenOutput, setChosenWindow, setScreenOutput, shotsOfWindows, shownWindows } from "./state.ts";
 
 const WHITE = "#ffffff";
 const CLEAR = "#00000000";
@@ -43,11 +44,19 @@ function WindowCard(props: { window: () => Toplevel; place: () => { x: number; y
       borderColor: checked() ? accent.primary : CLEAR,
     };
   };
-  const src = () => picture(shotsOfWindows(), props.window().identifier) ?? "";
+  const shot = () => shotsOfWindows()?.[props.window().identifier];
+  const inside = () => {
+    const { width, height } = props.place();
+    const taken = shot();
+    if (!taken) return { x: 0, y: 0, width, height };
+    const scale = Math.min(width / taken.width, height / taken.height);
+    const [fitted, tall] = [taken.width * scale, taken.height * scale];
+    return { x: (width - fitted) / 2, y: (height - tall) / 2, width: fitted, height: tall };
+  };
   return (
     <view style={frame} onClick={() => setChosenWindow(props.window().id)}>
       <view class="w-full h-full relative items-center justify-center rounded-xl" style={{ clip: true }}>
-        <image style={{ position: "absolute", inset: [0, 0, 0, 0] }} src={src} fit="contain" />
+        <Shot of={shot} place={inside} />
         {() =>
           checked() && [
             <view style={{ position: "absolute", inset: [0, 0, 0, 0], background: accent.primary, opacity: 0.2 }} />,

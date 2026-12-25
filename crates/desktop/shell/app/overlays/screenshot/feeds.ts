@@ -1,8 +1,16 @@
 import { feed } from "@lantharos/adler";
 
+export interface PointerPicture {
+  picture: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 export interface Picture {
-  plain: string;
-  pointer: string | null;
+  picture: string;
+  pointer: PointerPicture | null;
   width: number;
   height: number;
 }

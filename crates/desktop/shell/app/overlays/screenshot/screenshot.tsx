@@ -7,7 +7,8 @@ import { followKeys } from "./keys.ts";
 import { Markup, MarkupKeys } from "./markup/editor.tsx";
 import { marking } from "./markup/state.ts";
 import { Panel } from "./panel.tsx";
-import { area, dragging, mainOutput, mode, picture, recorded, shotsOfOutputs, shown } from "./state.ts";
+import { Shot } from "./shot.tsx";
+import { area, dragging, mainOutput, mode, recorded, shotsOfOutputs, shown } from "./state.ts";
 
 const GAP = 16;
 const DOCKED_BOTTOM = 64;
@@ -54,10 +55,10 @@ function Docked(props: { output: () => Output }) {
 }
 
 function Surface(props: { output: () => Output }) {
-  const frozen = () => picture(shotsOfOutputs(), props.output().name) ?? "";
+  const size = () => ({ x: 0, y: 0, width: props.output().width, height: props.output().height });
   return (
     <layer class="w-full h-full relative starting:opacity-0" place={() => place(props.output())}>
-      <image style={{ position: "absolute", inset: [0, 0, 0, 0] }} src={frozen} fit="cover" />
+      <Shot of={() => shotsOfOutputs()?.[props.output().name]} place={size} />
       <view style={{ position: "absolute", inset: [0, 0, 0, 0] }}>
         {() => {
           if (marking()) return <Markup output={props.output} />;

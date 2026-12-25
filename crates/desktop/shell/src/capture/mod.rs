@@ -6,6 +6,7 @@ mod shots;
 
 use std::env;
 use std::fs;
+use std::io;
 use std::os::fd::BorrowedFd;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, Sender};
@@ -14,6 +15,7 @@ use std::thread;
 use adler::{Feed, Update};
 use feeds::outbox::{self, Inbox, Outbox};
 use i18n::t;
+use image::{RgbaImage, imageops};
 use serde::Deserialize;
 use serde_json::json;
 use status::policy::Policy;
@@ -23,7 +25,6 @@ use crate::L10N;
 use crate::osd::{Notice, Osd};
 use markup::Drawn;
 use notify::Notifications;
-use saving::Picture;
 use shots::Target;
 
 const REFUSED_ICON: &str = "camera-disabled-symbolic";
@@ -40,7 +41,8 @@ enum Asked {
         #[serde(default)]
         quiet: bool,
         serial: u64,
-        picture: String,
+        picture: PathBuf,
+        pointer: Option<Pointer>,
         area: Option<Area>,
         #[serde(default)]
         strokes: Vec<Drawn>,
@@ -65,6 +67,13 @@ enum Asked {
 struct Area {
     rect: [f64; 4],
     width: f64,
+}
+
+#[derive(Deserialize)]
+struct Pointer {
+    picture: PathBuf,
+    x: i64,
+    y: i64,
 }
 
 pub(crate) struct Capture {
@@ -191,13 +200,20 @@ fn work(
                 quiet,
                 serial,
                 picture,
+                pointer,
                 area,
                 strokes,
             } => {
-                let picture = Path::new(&picture);
-                if picture.starts_with(session_folder(serial)) {
+                let folder = session_folder(serial);
+                let pictures = [Some(&picture), pointer.as_ref().map(|found| &found.picture)];
+                if pictures
+                    .iter()
+                    .flatten()
+                    .all(|path| path.starts_with(&folder))
+                {
                     take(
-                        picture,
+                        &picture,
+                        pointer,
                         area,
                         &strokes,
                         outbox,
@@ -222,6 +238,7 @@ fn work(
                 if shots::single(window.as_deref().map(Target::Window), &picture) {
                     take(
                         &picture,
+                        None,
                         None,
                         &[],
                         outbox,
@@ -256,27 +273,46 @@ fn open(serial: u64, outputs: Vec<String>, windows: Vec<String>, outbox: Outbox)
     });
 }
 
+fn finish(
+    picture: &Path,
+    pointer: Option<Pointer>,
+    area: Option<Area>,
+    strokes: &[Drawn],
+) -> io::Result<RgbaImage> {
+    let mut picture = saving::open(picture)?;
+    if let Some(pointer) = pointer {
+        let above = saving::open(&pointer.picture)?;
+        imageops::overlay(&mut picture, &above, pointer.x, pointer.y);
+    }
+    let Some(Area { rect, width }) = area else {
+        return Ok(picture);
+    };
+    let scale = f64::from(picture.width()) / width;
+    let [x, y, width, height] = rect.map(|value| (value * scale).round().max(0.0) as u32);
+    let picture = saving::cropped(&picture, [x, y, width, height]);
+    if strokes.is_empty() {
+        return Ok(picture);
+    }
+    let transform =
+        Transform::from_scale(scale as f32, scale as f32).post_translate(-(x as f32), -(y as f32));
+    Ok(markup::draw_on(picture, strokes, transform))
+}
+
 fn take(
     picture: &Path,
+    pointer: Option<Pointer>,
     area: Option<Area>,
     strokes: &[Drawn],
     outbox: &Outbox,
     notifications: Option<&Notifications>,
 ) {
-    let Ok(mut opened) = Picture::open(picture) else {
-        return;
+    let finished = if pointer.is_none() && area.is_none() {
+        saving::keep(picture, &shots_folder())
+    } else {
+        finish(picture, pointer, area, strokes)
+            .and_then(|picture| saving::save(&picture, &shots_folder()))
     };
-    if let Some(Area { rect, width }) = area {
-        let scale = opened.width() as f64 / width;
-        let [x, y, w, h] = rect.map(|value| (value * scale).round().max(0.0) as u32);
-        opened = opened.cropped([x, y, w, h]);
-        if !strokes.is_empty() {
-            let transform = Transform::from_scale(scale as f32, scale as f32)
-                .post_translate(-(x as f32), -(y as f32));
-            opened = markup::draw_on(opened, strokes, transform);
-        }
-    }
-    let saved = match saving::save(&opened, &shots_folder()) {
+    let saved = match finished {
         Ok(saved) => saved,
         Err(error) => {
             eprintln!("shell: the screenshot can't be saved: {error}");
