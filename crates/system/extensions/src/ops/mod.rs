@@ -189,6 +189,9 @@ impl Ops {
                 .ok()
                 .and_then(|target| target.into_os_string().into_string().ok())
                 .map_or(Value::Null, Value::from),
+            "zone" if self.isolated() => {
+                return done(crate::sandbox::set_zone(&parse::<String>(json)?));
+            }
             "mime" => files::mime(&parse::<String>(json)?),
             "makeFolder" => return done(files::make_folder(&parse::<String>(json)?)),
             "remove" => return done(files::remove(&parse::<String>(json)?)),

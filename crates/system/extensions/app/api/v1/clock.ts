@@ -4,7 +4,7 @@ import { subscribe } from '../../platform/dbus.ts';
 import { watchFile } from '../../platform/files.ts';
 import { natives, stream } from '../../platform/native.ts';
 
-const ZONE_FILE = '/etc/localtime';
+export const ZONE_FILE = '/etc/localtime';
 const listeners = new Set<(cause: ClockChange) => void>();
 let started = false;
 

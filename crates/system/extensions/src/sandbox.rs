@@ -1,7 +1,8 @@
 use std::env;
-use std::fs::File;
+use std::fs::{File, read_link, remove_file};
 use std::io::{BufRead, Seek};
 use std::os::fd::{AsFd, AsRawFd};
+use std::os::unix::fs::symlink;
 use std::os::unix::process::CommandExt;
 use std::process::Command;
 use std::thread;
@@ -14,6 +15,8 @@ use crate::{
     Error,
     inbox::{Message, Outbox},
 };
+
+const ZONE_FILE: &str = "/etc/localtime";
 
 fn inherit(file: &impl AsFd) -> Result<String, Error> {
     fcntl_setfd(file, FdFlags::empty())?;
@@ -108,6 +111,9 @@ pub fn isolate() -> Result<(), Error> {
         "LUFT_EXTENSION_DIR",
         &folder,
     ]);
+    if let Ok(zone) = read_link(ZONE_FILE) {
+        command.arg("--symlink").arg(zone).arg(ZONE_FILE);
+    }
     if let Some(helper) = args.next() {
         command.arg("--").arg(helper).args(args);
     } else {
@@ -117,6 +123,12 @@ pub fn isolate() -> Result<(), Error> {
             .args(["/host", "--", "/host", "--host"]);
     }
     Err(command.exec().into())
+}
+
+pub fn set_zone(target: &str) -> Result<(), String> {
+    remove_file(ZONE_FILE)
+        .and_then(|()| symlink(target, ZONE_FILE))
+        .map_err(|error| error.to_string())
 }
 
 pub fn incoming(outbox: Outbox, id: u64) {

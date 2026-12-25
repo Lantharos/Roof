@@ -1,4 +1,4 @@
-import { command, stream } from '../../platform/native.ts';
+import { command, natives, stream, sync } from '../../platform/native.ts';
 
 import type { Disposable } from '@luft/extension-api';
 import type { FromHost, Init, ToHost } from '../protocol.ts';
@@ -38,7 +38,6 @@ export class Link {
 
   constructor(private readonly events: LinkEvents) {
     stream('incoming', null, message => this.received(message as ToHost));
-
   }
 
   mirror<Value>(area: string): Value {
@@ -168,6 +167,9 @@ export class Link {
         else waiting?.resolve(message.value);
         return;
       }
+      case 'zone':
+        sync('zone', message.file);
+        return natives.zoneChanged();
       case 'disable':
         return this.events.disable();
     }
