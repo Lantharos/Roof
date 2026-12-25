@@ -22,9 +22,8 @@ function files() {
       || names.compare(a.name, b.name)));
 }
 
-const geometry = createMemo(() => pref("desktop/icons") && JSON.stringify([
-  home()?.files, home()?.prefs, screens(), (controls() ?? []).filter(item => item.kind === "widget").map(item => item.box),
-]));
+const boxes = createMemo(() => JSON.stringify((controls() ?? []).filter(item => item.kind === "widget").map(item => item.box)));
+const geometry = createMemo(() => pref("desktop/icons") && JSON.stringify([home()?.files, home()?.prefs, screens(), boxes()]));
 const icons = createMemo(() => {
   geometry();
   return untrack(() => arrange(files()));

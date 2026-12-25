@@ -1,5 +1,5 @@
 import type { WidgetSize } from '@luft/extension-api';
-import { builtIn, refresh } from '../state.ts';
+import { builtIn } from '../state.ts';
 import { board, followBoard, newWidget, placements, save, type Placement } from '../widgets/board.ts';
 import { followNetwork, traffic, usage } from './meters.ts';
 import { current } from '../weather.ts';
@@ -13,7 +13,7 @@ const sizes: Record<string, WidgetSize[]> = {
   network: regular, sticky: tall, quick: tall,
 };
 
-function content(kind: string) {
+function content(kind: string, changed: () => void) {
   let data: unknown;
   let generation = 0;
   return {
@@ -29,7 +29,7 @@ function content(kind: string) {
       if (kind === 'storage' && result && size !== 'small') {
         if (!data) {
           data = result;
-          refresh();
+          changed();
         }
         const categories = await usage();
         if (id !== generation) return;
@@ -37,17 +37,18 @@ function content(kind: string) {
         if (JSON.stringify(details) === JSON.stringify(data)) return;
         data = details;
       } else data = result;
-      refresh();
+      changed();
     },
   };
 }
 
 export function catalog() {
   const active = new Map<string, () => void>();
+  const choices: { refresh(): void }[] = [];
   for (const [builtin, available] of Object.entries(sizes)) {
     let selected: Placement | undefined;
-    const preview = content(builtin);
-    builtIn('catalog', () => {
+    const preview = content(builtin, () => choice.refresh());
+    const choice = builtIn('catalog', () => {
       const screen = selected && board(selected.display);
       return {
         builtin, sizes: available,
@@ -65,9 +66,11 @@ export function catalog() {
         if (free) save(free);
       }
     });
+    choices.push(choice);
   }
 
   followBoard(() => {
+    for (const choice of choices) choice.refresh();
     const keep = new Set<string>();
     for (const [builtin, available] of Object.entries(sizes)) {
       for (const item of placements(builtin)) {
@@ -77,9 +80,9 @@ export function catalog() {
         const key = JSON.stringify([item.id, box, size, material, options]);
         keep.add(key);
         if (active.has(key)) continue;
-        const data = content(builtin);
+        const data = content(builtin, () => widget.refresh());
         let watching = false;
-        const remove = builtIn('widget', () => ({
+        const widget = builtIn('widget', () => ({
           builtin, box, size, sizes: available, plain: material === 'plain', options, data: data.get(),
         }), (action, value) => {
           if (action === 'remove') save(item, true);
@@ -103,7 +106,7 @@ export function catalog() {
         });
         active.set(key, () => {
           if (watching) followNetwork(false);
-          remove();
+          widget.dispose();
         });
       }
     }

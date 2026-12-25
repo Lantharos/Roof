@@ -81,7 +81,6 @@ export interface Control {
   plain?: boolean;
   fits?: boolean;
   kind: string;
-  request?: object;
   control: number;
   extension: string;
   keys: string[];
@@ -143,6 +142,3 @@ createEffect(() => {
   }
 });
 
-createEffect(() => {
-  for (const item of controls() ?? []) if (item.kind === "quickAction") post("quick", item.request);
-});

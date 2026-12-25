@@ -33,10 +33,13 @@ interface Event {
   control?: number;
   action?: string;
   value?: unknown;
+  whole?: boolean;
 }
 
-type Entry = { render(): object; act(action: string, value: unknown): void };
+type Entry = { owner: object; render(): object; act(action: string, value: unknown): void };
 const entries = new Map<number, Entry>();
+const dirty = new Set<number>();
+const sent = new Map<number, string>();
 const automaticActions = new Set(['search', 'close', 'hover', 'visible', 'preview']);
 const listeners = new Set<() => void>();
 let next = 0;
@@ -65,30 +68,74 @@ export function observe(context: ApiContext, read: (value: State) => unknown) {
   };
 }
 
-export function refresh() {
+function announce() {
   scheduled ||= after(0, () => {
     scheduled = 0;
     command('emit', 0, { signal: 'ViewsChanged' });
   });
 }
 
+function mark(owner: object) {
+  for (const [control, entry] of entries) if (entry.owner === owner) dirty.add(control);
+}
+
+export function refresh(owner: object) {
+  mark(owner);
+  announce();
+}
+
+function place(control: number, entry: Entry) {
+  entries.set(control, entry);
+  dirty.add(control);
+  announce();
+}
+
+function remove(control: number) {
+  entries.delete(control);
+  dirty.add(control);
+  announce();
+}
+
 export function register(context: ApiContext, kind: string, render: () => object, act: Entry['act']) {
   const control = ++next;
   const automatic = context.scope.guard(act);
   const person = context.fromPerson(act);
-  entries.set(control, {
+  place(control, {
+    owner: context,
     render: () => ({ control, kind, extension: context.manifest.id, ...context.scope.run(render) }),
     act: (action, value) => (automaticActions.has(action) ? automatic : person)(action, value),
   });
-  refresh();
-  return context.scope.disposable(() => {
-    entries.delete(control);
-    refresh();
-  });
+  return context.scope.disposable(() => remove(control));
 }
 
-export function event({ state, control, action, value }: Event) {
+function views(whole: boolean) {
+  if (whole) {
+    sent.clear();
+    for (const control of entries.keys()) dirty.add(control);
+  }
+  const changed: object[] = [];
+  const removed: number[] = [];
+  const marked = [...dirty].sort((a, b) => a - b);
+  dirty.clear();
+  for (const control of marked) {
+    const entry = entries.get(control);
+    if (!entry) {
+      if (sent.delete(control)) removed.push(control);
+      continue;
+    }
+    const view = entry.render();
+    const text = JSON.stringify(view);
+    if (sent.get(control) === text) continue;
+    sent.set(control, text);
+    changed.push(view);
+  }
+  if (!whole && !changed.length && !removed.length && !actions.length) return null;
+  return { whole, changed, removed, actions: actions.splice(0) };
+}
+
+export function event({ state, control, action, value, whole = false }: Event) {
   if (state) {
+    for (const shown of entries.keys()) dirty.add(shown);
     current = state;
     for (const { cover } of state.players) {
       if (!cover) continue;
@@ -99,22 +146,23 @@ export function event({ state, control, action, value }: Event) {
     ready.resolve();
     for (const listener of [...listeners]) if (listeners.has(listener)) listener();
   }
-  if (control && action && current.active) entries.get(control)?.act(action, value);
-  return [...entries.values()].map(entry => entry.render()).concat(actions.splice(0));
+  const entry = control && entries.get(control);
+  if (entry && action && current.active) {
+    entry.act(action, value);
+    mark(entry.owner);
+  }
+  return views(whole);
 }
 
 const actions: object[] = [];
 export function quickAction(action: string, details: object) {
-  actions.push({ kind: 'quickAction', control: ++next, request: { action, input: false, ...details } });
-  refresh();
+  actions.push({ action, input: false, ...details });
+  announce();
 }
 
 export function builtIn(kind: string, render: () => object, act: Entry['act']) {
   const control = ++next;
-  entries.set(control, { render: () => ({ control, kind, ...render() }), act });
-  refresh();
-  return () => {
-    entries.delete(control);
-    refresh();
-  };
+  const handle = { refresh: () => refresh(handle), dispose: () => remove(control) };
+  place(control, { owner: handle, render: () => ({ control, kind, ...render() }), act });
+  return handle;
 }

@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 
 use serde_json::{Value, json};
 use zbus::message::Header;
-use zbus::names::BusName;
+use zbus::names::{BusName, OwnedUniqueName};
 use zbus::object_server::SignalEmitter;
 use zbus::{Connection, fdo, interface};
 use zbus::{OwnedVariant as OwnedValue, Signature, Variant};
@@ -17,6 +17,8 @@ use crate::ops::dbus::convert;
 
 pub const NAME: &str = "com.lantharos.Roof.Extensions";
 pub const PATH: &str = "/com/lantharos/Roof/Extensions";
+const SHELL: &str = "com.lantharos.Roof.Shell";
+const KESTREL: &str = "com.lantharos.Kestrel";
 
 #[derive(Default)]
 pub struct Input {
@@ -47,6 +49,7 @@ pub struct Extensions {
     answers: Arc<Answers>,
     api_versions: Vec<u32>,
     leaves_out: Vec<String>,
+    shell: Arc<Mutex<Option<OwnedUniqueName>>>,
 }
 
 impl Extensions {
@@ -61,6 +64,7 @@ impl Extensions {
             answers,
             api_versions,
             leaves_out,
+            shell: Arc::default(),
         }
     }
 
@@ -72,11 +76,11 @@ impl Extensions {
         method: &str,
         args: Value,
     ) -> fdo::Result<Value> {
-        if sandboxed(connection, header).await {
-            return Err(fdo::Error::AccessDenied(format!(
-                "Sandboxed apps cannot {action}"
-            )));
-        }
+        refuse_sandboxed(connection, header, action).await?;
+        self.run(method, args).await
+    }
+
+    async fn run(&self, method: &str, args: Value) -> fdo::Result<Value> {
         let id = self.answers.next.fetch_add(1, Ordering::Relaxed);
         let (sender, receiver) = async_channel::bounded(1);
         self.answers
@@ -96,15 +100,28 @@ impl Extensions {
     }
 }
 
-async fn compositor(connection: &Connection, header: &Header<'_>) -> fdo::Result<()> {
-    let bus = fdo::DBusProxy::new(connection).await?;
-    let owner = bus
-        .get_name_owner(BusName::try_from("com.lantharos.Kestrel").expect("valid name"))
+impl Extensions {
+    async fn only_shell(&self, connection: &Connection, header: &Header<'_>) -> fdo::Result<()> {
+        let sender = header
+            .sender()
+            .map(|sender| OwnedUniqueName::from(sender.to_owned()));
+        if sender.is_some() && *self.shell.lock().expect("never poisoned") == sender {
+            return Ok(());
+        }
+        owned_by(connection, header, SHELL).await?;
+        refuse_sandboxed(connection, header, "send desktop events").await?;
+        *self.shell.lock().expect("never poisoned") = sender;
+        Ok(())
+    }
+}
+
+async fn owned_by(connection: &Connection, header: &Header<'_>, name: &str) -> fdo::Result<()> {
+    let owner = fdo::DBusProxy::new(connection)
+        .await?
+        .get_name_owner(BusName::try_from(name).expect("valid name"))
         .await?;
-    if header.sender().map(|s| s.as_str()) != Some(owner.as_str()) {
-        return Err(fdo::Error::AccessDenied(
-            "only the compositor can connect here".into(),
-        ));
+    if header.sender().map(|sender| sender.as_str()) != Some(owner.as_str()) {
+        return Err(fdo::Error::AccessDenied(format!("only {name} can do that")));
     }
     Ok(())
 }
@@ -117,7 +134,7 @@ impl Extensions {
         #[zbus(connection)] connection: &Connection,
         #[zbus(header)] header: Header<'_>,
     ) -> fdo::Result<()> {
-        compositor(connection, &header).await?;
+        owned_by(connection, &header, KESTREL).await?;
         let fd: std::os::fd::OwnedFd = socket.into();
         let socket = std::os::unix::net::UnixDatagram::from(fd);
         socket
@@ -132,7 +149,7 @@ impl Extensions {
         #[zbus(connection)] connection: &Connection,
         #[zbus(header)] header: Header<'_>,
     ) -> fdo::Result<(crate::ops::sound::Samples, f64, f64)> {
-        compositor(connection, &header).await?;
+        owned_by(connection, &header, KESTREL).await?;
         let input = self.answers.input.lock().expect("never poisoned");
         Ok((input.clips.clone(), input.keys, input.clicks))
     }
@@ -162,26 +179,10 @@ impl Extensions {
         #[zbus(header)] header: Header<'_>,
         event: &str,
     ) -> fdo::Result<String> {
-        let bus = fdo::DBusProxy::new(connection).await?;
-        let owner = bus
-            .get_name_owner(BusName::try_from("com.lantharos.Roof.Shell").expect("valid name"))
-            .await?;
-        if header.sender().map(|name| name.as_str()) != Some(owner.as_str()) {
-            return Err(fdo::Error::AccessDenied(
-                "only the desktop can send events".into(),
-            ));
-        }
+        self.only_shell(connection, &header).await?;
         let event: Value =
             serde_json::from_str(event).map_err(|e| fdo::Error::InvalidArgs(e.to_string()))?;
-        let views = self
-            .ask(
-                connection,
-                &header,
-                "send desktop events",
-                "desktop",
-                json!([event]),
-            )
-            .await?;
+        let views = self.run("desktop", json!([event])).await?;
         Ok(views.to_string())
     }
 
@@ -393,6 +394,19 @@ pub async fn emit(connection: &Connection, signal: &Value) -> zbus::Result<()> {
         }
         _ => Ok(()),
     }
+}
+
+async fn refuse_sandboxed(
+    connection: &Connection,
+    header: &Header<'_>,
+    action: &str,
+) -> fdo::Result<()> {
+    if sandboxed(connection, header).await {
+        return Err(fdo::Error::AccessDenied(format!(
+            "Sandboxed apps cannot {action}"
+        )));
+    }
+    Ok(())
 }
 
 async fn sandboxed(connection: &Connection, header: &Header<'_>) -> bool {

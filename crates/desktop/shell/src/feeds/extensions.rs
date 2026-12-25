@@ -8,6 +8,9 @@ use futures_lite::{StreamExt, future};
 use zbus::{Connection, proxy};
 
 const TOPIC: &str = "extensions";
+const WHOLE: &str = r#"{"whole":true}"#;
+const GONE: &str = r#"{"whole":true,"changed":[],"removed":[],"actions":[]}"#;
+const NOTHING: &str = "null";
 
 #[proxy(
     interface = "com.lantharos.Roof.Extensions",
@@ -69,7 +72,7 @@ async fn serve(updates: outbox::Outbox, events: Receiver<String>) -> zbus::Resul
     let mut owners = host.inner().receive_owner_changed().await?;
     let mut changed = host.receive_views_changed().await?;
     let mut state = None;
-    let mut previous = String::new();
+    let mut known = false;
     loop {
         let event = future::or(
             async { events.recv().await.map_or(Event::Closed, Event::FromShell) },
@@ -92,8 +95,8 @@ async fn serve(updates: outbox::Outbox, events: Receiver<String>) -> zbus::Resul
         let request = match event {
             Event::Closed => break,
             Event::Owner(false) => {
-                updates.send(TOPIC, "[]".into());
-                previous.clear();
+                updates.send(TOPIC, GONE.into());
+                known = false;
                 continue;
             }
             Event::Owner(true) => {
@@ -108,13 +111,20 @@ async fn serve(updates: outbox::Outbox, events: Receiver<String>) -> zbus::Resul
                 message
             }
         };
-        match host.desktop(&request).await {
-            Ok(views) if views != previous => {
-                updates.send(TOPIC, views.clone());
-                previous = views;
+        let whole = (!known).then_some(WHOLE);
+        for request in whole.into_iter().chain([request.as_str()]) {
+            match host.desktop(request).await {
+                Ok(views) => {
+                    known = true;
+                    if views != NOTHING {
+                        updates.send(TOPIC, views);
+                    }
+                }
+                Err(error) => {
+                    known = false;
+                    eprintln!("roof: extension controls: {error}");
+                }
             }
-            Ok(_) => (),
-            Err(error) => eprintln!("roof: extension controls: {error}"),
         }
     }
     Ok(())

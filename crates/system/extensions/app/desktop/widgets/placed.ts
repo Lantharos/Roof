@@ -80,6 +80,7 @@ export function widgets(context: ApiContext): Widgets {
         selected = undefined;
         show('preview', false);
       }
+      refresh(context);
     }
     const stop = followBoard(arrange);
     const handle = context.scope.disposable(() => {
@@ -91,8 +92,8 @@ export function widgets(context: ApiContext): Widgets {
     });
     return {
       ...handle,
-      refresh() { if (visible.size) refresh(); },
-      update(changes) { options = { ...options, ...changes }; refresh(); },
+      refresh() { if (visible.size) refresh(context); },
+      update(changes) { options = { ...options, ...changes }; refresh(context); },
     };
   } };
 }

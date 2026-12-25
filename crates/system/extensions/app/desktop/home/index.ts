@@ -1,7 +1,7 @@
 import { readKeys, watchDconf, writeKey } from '../../platform/dconf.ts';
 import { watchFile } from '../../platform/files.ts';
 import { after, request } from '../../platform/native.ts';
-import { builtIn, refresh, state } from '../state.ts';
+import { builtIn, state } from '../state.ts';
 import { catalog } from './widgets.ts';
 
 const root = '/com/lantharos/luft/';
@@ -36,7 +36,7 @@ export function startHome() {
         void list();
       });
     }));
-    refresh();
+    home.refresh();
   }
   void list();
 
@@ -44,7 +44,7 @@ export function startHome() {
     const icons = prefs['desktop/icons'];
     prefs = next;
     if (prefs['desktop/icons'] !== icons) void list();
-    refresh();
+    home.refresh();
   }
   function sync() {
     if (pending) return;
@@ -68,7 +68,7 @@ export function startHome() {
     });
   }
 
-  builtIn('home', () => ({ prefs, files, screens: state().screens }), (action, value) => {
+  const home = builtIn('home', () => ({ prefs, files, screens: state().screens }), (action, value) => {
     if (action === 'set') apply(value as Values);
   });
 }

@@ -9,8 +9,8 @@ const path = '/com/lantharos/Calendar1';
 const shared = new Map<string, { info: CalendarInfo; events: CalendarEvent[] }>();
 const listeners = new Set<() => void>();
 
-function changed() {
-  refresh();
+function changed(context: ApiContext) {
+  refresh(context);
   for (const notify of [...listeners]) notify();
 }
 
@@ -62,15 +62,15 @@ export function calendar(context: ApiContext): Calendar {
       const handle = context.scope.disposable(() => {
         control.dispose();
         shared.delete(calendarId);
-        changed();
+        changed(context);
       });
-      changed();
+      changed(context);
       return { ...handle, update(changes) {
         if (!shared.has(calendarId)) return;
         own = { ...own, ...changes };
         source = entries();
         shared.set(calendarId, source);
-        changed();
+        changed(context);
       } };
     },
   };
@@ -93,7 +93,7 @@ export function search(context: ApiContext): Search {
         results = [];
         if (!query) return;
         const found = await provider.search(query);
-        if (request === revision) { results = found.slice(0, 5); refresh(); }
+        if (request === revision) { results = found.slice(0, 5); refresh(context); }
       } else if (action === 'activate') results[Number(value)]?.activate();
     });
     return handle;
