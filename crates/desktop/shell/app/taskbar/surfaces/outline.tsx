@@ -1,4 +1,4 @@
-import { createMemo, outputs, windowsOver, type Area, type Style } from "@lantharos/adler";
+import { createMemo, highContrast, outputs, windowsOver, type Area, type Style } from "@lantharos/adler";
 
 import type { Edge } from "../frame/model.ts";
 import { toneOf } from "../ink/color.ts";
@@ -65,6 +65,7 @@ export function BarOutline(props: { output: number; current: TaskbarLayout }) {
     merged(touching().map(({ x, y, width, height }): Span => (across ? [Math.max(0, y), Math.min(length(), y + height)] : [Math.max(0, x), Math.min(length(), x + width)]))),
   );
   const shaded = (): Style => {
+    if (highContrast()) return neutral;
     const behind = taskbarInk().behind;
     return { glass: true, glassShade: 1 + (behind && toneOf(behind) > BRIGHT_TONE ? -DIM : LIFT) };
   };

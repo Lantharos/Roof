@@ -34,6 +34,7 @@ use std::io;
 use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
 use std::path::{Path, PathBuf};
 
+use accessibility::{HIGH_CONTRAST, TEXT_SCALE};
 use gvdb::read::File;
 use rustix::fs::inotify::{self, CreateFlags, WatchFlags};
 
@@ -80,6 +81,8 @@ pub struct Settings {
     pub board: bool,
     pub show_seconds: bool,
     pub dark: bool,
+    pub high_contrast: bool,
+    pub text_scale: f64,
     pub week_start: Option<String>,
     pub last_profile: String,
     pub lock_content: bool,
@@ -196,6 +199,8 @@ impl Watcher {
                 .unwrap_or(true),
             show_seconds: table.get::<bool>(CLOCK_SECONDS).unwrap_or(false),
             dark,
+            high_contrast: table.get::<bool>(HIGH_CONTRAST).unwrap_or(false),
+            text_scale: table.get::<f64>(TEXT_SCALE).unwrap_or(1.0),
             week_start: string(WEEK_START).filter(|start| start != "automatic"),
             last_profile: table
                 .get::<String>("/com/lantharos/luft/last-selected-power-profile")
@@ -256,6 +261,7 @@ impl Settings {
         let dark = defaults::text(COLOR_SCHEME).as_deref() == Some("prefer-dark");
         Self {
             dark,
+            text_scale: 1.0,
             wallpaper_focus: None,
             wallpaper: defaults::text(if dark { PICTURE_DARK } else { PICTURE })
                 .and_then(|picture| uri::to_path(&picture)),

@@ -1,5 +1,6 @@
 import { feed } from "@lantharos/adler";
 
+import type { Look } from "../../../../app/scheme.ts";
 import type { KeyringPrompt } from "./keyring/request.ts";
 import type { PrintDetails } from "./print/printers.ts";
 
@@ -204,9 +205,7 @@ export type Prompt =
   | LocationPrompt
   | FirewallPrompt;
 
-export interface Desktop {
-  dark: boolean;
-}
+export type Desktop = Look;
 
 export interface Person {
   user: string;

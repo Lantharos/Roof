@@ -2,6 +2,7 @@ import { feed } from "@lantharos/adler";
 
 import type { Battery } from "../../../../app/battery.ts";
 import type { LayoutName } from "../../../../app/layouts.ts";
+import type { Look } from "../../../../app/scheme.ts";
 
 export interface Folder {
   name: string;
@@ -13,7 +14,7 @@ export interface StartLayout {
   folders: Record<string, Folder>;
 }
 
-export interface Desktop {
+export interface Desktop extends Look {
   pinned: string[];
   wallpaper: string | null;
   start: StartLayout | null;
@@ -28,7 +29,6 @@ export interface Desktop {
   naturalScroll: boolean;
   board: boolean;
   twelveHour: boolean;
-  dark: boolean;
   weekStart: "monday" | "sunday" | null;
   lastProfile: string;
   lockContent: boolean;

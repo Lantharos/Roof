@@ -75,6 +75,8 @@ impl Feed for DesktopFeed {
                 "twelveHour": settings.twelve_hour,
                 "showSeconds": settings.show_seconds,
                 "dark": settings.dark,
+                "highContrast": settings.high_contrast,
+                "textScale": settings.text_scale,
                 "wallpaper": settings.wallpaper,
                 "wallpaperFocus": settings.wallpaper_focus,
                 "weekStart": settings.week_start,

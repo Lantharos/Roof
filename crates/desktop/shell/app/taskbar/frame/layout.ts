@@ -1,3 +1,5 @@
+import { highContrast } from "@lantharos/adler";
+
 import { BUILT_IN_ELEMENTS, completeArrangement, presentIn, isVerticalEdge, mainEdge, moveBar, parseArrangement, type Arrangement, type Edge } from "./model.ts";
 import { taskbarSize, type TaskbarSize } from "./size.ts";
 import type { TaskbarSettings } from "../../feeds.ts";
@@ -35,7 +37,7 @@ export interface TaskbarLayout {
 }
 
 export function extendsOverWallpaper(current: TaskbarLayout) {
-  return !current.touch && current.style === "bar" && current.settings.look === "gradient-blur";
+  return !current.touch && current.style === "bar" && current.settings.look === "gradient-blur" && !highContrast();
 }
 
 function metricsOf(settings: TaskbarSettings, touch: boolean, style: TaskbarSettings["style"]): Metrics {

@@ -1,5 +1,18 @@
-import { createEffect, setScheme, type Accessor } from "@lantharos/adler";
+import { batch, createEffect, setHighContrast, setScheme, setTextScale, type Accessor } from "@lantharos/adler";
 
-export function followScheme(desktop: Accessor<{ dark: boolean } | undefined>) {
-  createEffect(() => setScheme(desktop()?.dark ? "dark" : "light"));
+export interface Look {
+  dark: boolean;
+  highContrast: boolean;
+  textScale: number;
+}
+
+export function followScheme(desktop: Accessor<Look | undefined>) {
+  createEffect(() => {
+    const look = desktop();
+    batch(() => {
+      setScheme(look?.dark ? "dark" : "light");
+      setHighContrast(look?.highContrast ?? false);
+      setTextScale(look?.textScale ?? 1);
+    });
+  });
 }
