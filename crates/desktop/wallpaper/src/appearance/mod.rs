@@ -1,4 +1,5 @@
 mod cast;
+mod files;
 mod glyphs;
 mod icons;
 mod service;
@@ -9,6 +10,7 @@ use std::thread;
 
 use settings::Snapshot;
 
+use files::{Files, Look};
 use service::Service;
 use tones::GRID;
 use tones::color::{Tonal, from_hex, to_hex};
@@ -18,6 +20,7 @@ use tones::seeds::{NEUTRAL, accent_color, named_accent, seed_from_color, wallpap
 const ACCENT: &str = "/com/lantharos/luft/accent";
 const ACCENT_COLOR: &str = "/com/lantharos/luft/accent-color";
 const PURE_BLACK: &str = "/com/lantharos/luft/pure-black";
+const THEME_APPS: &str = "/com/lantharos/luft/theme-apps";
 const ICON_STYLE: &str = "/com/lantharos/luft/app-icon-style";
 const ICON_TINT: &str = "/com/lantharos/luft/app-icon-tint";
 const COLOR_SCHEME: &str = "/org/gnome/desktop/interface/color-scheme";
@@ -36,6 +39,7 @@ pub(crate) struct Published {
 
 pub(crate) struct Appearance {
     service: Service,
+    files: Files,
     wallpaper: Option<Tonal>,
     wallpaper_chroma: f64,
     published: Published,
@@ -46,6 +50,7 @@ impl Appearance {
         glyphs::follow();
         Ok(Self {
             service: Service::start()?,
+            files: Files::follow()?,
             wallpaper: None,
             wallpaper_chroma: 0.0,
             published: Published::default(),
@@ -97,11 +102,21 @@ impl Appearance {
             app_icons: icons::app_icons(&style, tint, dark),
             wallpaper_chroma: self.wallpaper_chroma,
         };
+        let name = named_accent(seed);
+        self.files.show(Look {
+            accent: published.accent.clone(),
+            accent_name: name,
+            dark,
+            pure_black,
+            light_scheme: published.light.clone(),
+            dark_scheme: published.dark.clone(),
+            theme_apps: settings.flag(THEME_APPS, false),
+        });
         if published == self.published {
             return;
         }
         if published.accent != self.published.accent {
-            name_accent(named_accent(seed));
+            name_accent(name);
         }
         self.published = published.clone();
         self.service.publish(published);
