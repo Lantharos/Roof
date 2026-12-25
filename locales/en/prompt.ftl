@@ -321,13 +321,24 @@ changes-approve = Change
 
 machines-review-stop = Let { $requester } stop { $machine }?
 machines-review-delete = Let { $requester } delete { $machine }?
-machines-review-run = Let { $requester } work inside { $machine }?
+machines-review-run = Let { $requester } run this in { $machine }?
+machines-review-read = Let { $requester } read this file in { $machine }?
+machines-review-write = Let { $requester } write this file in { $machine }?
+machines-review-open = Let { $requester } open this app in { $machine }?
+machines-review-copy = Let { $requester } copy { $machine }?
 machines-review-drive = Let { $requester } use { $machine }’s screen?
 machines-review-restore = Let { $requester } put { $machine } back to a snapshot?
 machines-review-change = Let { $requester } change { $machine }?
 # Stands in for { $requester } when it isn't known who asked
 machines-review-program = a program
 machines-review-once = This allows it once.
+machines-review-replaces = A file that’s already there is replaced.
+machines-review-copied = It can do anything in the copy.
+# Under a command, which account in the virtual machine runs it
+machines-review-administrator = Runs as the administrator
+machines-review-account = Runs as { $account }
+# Under a command, the folder it runs in
+machines-review-folder = In { $folder }
 machines-review-decline = Don’t allow
 machines-review-approve = Allow
 
