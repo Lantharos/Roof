@@ -1,4 +1,4 @@
-use super::{Desktop, NOTICES, glib, open};
+use super::{Desktop, NOTICES, follow_name, glib, open};
 use crate::L10N;
 use gio::prelude::*;
 use i18n::t;
@@ -7,7 +7,7 @@ use std::{cell::RefCell, rc::Rc};
 const NM: &str = "org.freedesktop.NetworkManager";
 const PATH: &str = "/org/freedesktop/NetworkManager";
 
-pub(super) fn watch(desk: &Desktop) -> Option<gio::SignalSubscription> {
+pub(super) fn watch(desk: &Desktop) -> Option<[gio::SignalSubscription; 3]> {
     let system = gio::bus_get_sync(gio::BusType::System, gio::Cancellable::NONE).ok()?;
     let desk = desk.clone();
     let previous = Rc::new(RefCell::new((String::new(), 0)));
@@ -77,23 +77,22 @@ pub(super) fn watch(desk: &Desktop) -> Option<gio::SignalSubscription> {
             }
         });
     });
-    let announced = refresh.clone();
-    gio::bus_watch_name_on_connection(
-        &session,
-        NOTICES,
-        gio::BusNameWatcherFlags::NONE,
-        move |_, _, _| announced(),
-        |_, _| (),
-    );
-    let started = refresh.clone();
-    gio::bus_watch_name_on_connection(
-        &system,
-        NM,
-        gio::BusNameWatcherFlags::NONE,
-        move |_, _, _| started(),
-        move |_, _| forget(),
-    );
-    Some(system.subscribe_to_signal(
+    refresh();
+    let announce = refresh.clone();
+    let notices = follow_name(&session, NOTICES, move |running| {
+        if running {
+            announce();
+        }
+    });
+    let start = refresh.clone();
+    let manager = follow_name(&system, NM, move |running| {
+        if running {
+            start();
+        } else {
+            forget();
+        }
+    });
+    let changes = system.subscribe_to_signal(
         Some(NM),
         Some("org.freedesktop.DBus.Properties"),
         Some("PropertiesChanged"),
@@ -106,7 +105,8 @@ pub(super) fn watch(desk: &Desktop) -> Option<gio::SignalSubscription> {
                 refresh();
             }
         },
-    ))
+    );
+    Some([notices, manager, changes])
 }
 
 async fn properties(bus: &gio::DBusConnection, path: &str, name: &str) -> Option<super::Fields> {

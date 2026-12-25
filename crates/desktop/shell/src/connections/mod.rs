@@ -146,6 +146,23 @@ impl Desktop {
     }
 }
 
+/// Tells whether a service is there each time it starts or goes.
+fn follow_name(
+    bus: &gio::DBusConnection,
+    name: &str,
+    changed: impl Fn(bool) + 'static,
+) -> gio::SignalSubscription {
+    bus.subscribe_to_signal(
+        Some("org.freedesktop.DBus"),
+        Some("org.freedesktop.DBus"),
+        Some("NameOwnerChanged"),
+        Some("/org/freedesktop/DBus"),
+        Some(name),
+        gio::DBusSignalFlags::NONE,
+        move |signal| changed(!signal.parameters.child_get::<String>(2).is_empty()),
+    )
+}
+
 fn open(uri: &str) {
     gio::AppInfo::launch_default_for_uri_async(
         uri,
