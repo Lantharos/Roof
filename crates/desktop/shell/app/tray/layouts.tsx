@@ -1,19 +1,18 @@
-import { app, createSignal, inputSources, launch, tw } from "@lantharos/adler";
+import { app, createSignal, inputSources, launch } from "@lantharos/adler";
 
 import { t } from "../../../../../app/i18n/index.ts";
 import { current, cycle, layoutEntries, listed, switchable } from "../../../../../app/layouts.ts";
 import type { LayoutName } from "../../../../../app/layouts.ts";
 import type { MenuEntry } from "../../../../../app/menu/entries.ts";
 import { Menu, type MenuProps } from "../../../../../app/menu/menu.tsx";
+import type { Slot } from "../taskbar/dock/dock.tsx";
 import { WHEEL_NOTCH, wheelSteps } from "../../../../../app/wheel.ts";
 import { openSettings } from "../panels/quick/state.ts";
-import { TrayButton } from "./button.tsx";
+import { TrayButton, trayStyle } from "./button.tsx";
 import { modeSymbol, propertyEntries } from "./properties.ts";
 import { desktop } from "../feeds.ts";
 
 const KEYBOARDS_APP = "com.lantharos.keyboards";
-const button = tw("group h-10 flex items-center px-2 rounded-xl hover:bg-hover active:bg-pressed");
-const openButton = tw("group h-10 flex items-center px-2 rounded-xl bg-pressed");
 
 function extras(layout: string | undefined): MenuEntry[] {
   const canShowLayout = layout && app(KEYBOARDS_APP).launchable;
@@ -38,7 +37,7 @@ function shownLayout(names: LayoutName[] | undefined): string | undefined {
   return active?.type === "xkb" ? active.id : listed(names, true)[0]?.id;
 }
 
-export function Layouts({ side }: Pick<MenuProps, "side">) {
+export function Layouts({ side, slot }: Pick<MenuProps, "side"> & { slot: Slot }) {
   const [open, setOpen] = createSignal(false);
   const names = () => desktop()?.layoutNames;
   const scrolled = wheelSteps(cycle, WHEEL_NOTCH);
@@ -46,7 +45,7 @@ export function Layouts({ side }: Pick<MenuProps, "side">) {
   const shown = () => switches() || (inputSources()?.properties.length ?? 0) > 0;
   return () =>
     shown() && (
-      <TrayButton label={() => current(names())?.name ?? t("taskbar-keyboard-settings")} side={side} style={() => (open() ? openButton : button)} open={open}
+      <TrayButton label={() => current(names())?.name ?? t("taskbar-keyboard-settings")} side={side} style={() => trayStyle(slot, open())} open={open}
         press={() => setOpen(!open())} onScroll={scrolled}>
         <view class="text-xs font-medium text-ink group-active:squeeze">{() => modeSymbol(inputSources()?.properties ?? []) ?? current(names())?.short ?? ""}</view>
         {() => open() && <Menu side={side} entries={() => entries(names())} onClose={() => setOpen(false)} />}
