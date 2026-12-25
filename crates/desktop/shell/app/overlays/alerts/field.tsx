@@ -1,44 +1,43 @@
-import { createSignal, tw, type Accessor, type Child, type Key } from "@lantharos/adler";
-import { Caret, textCursor } from "../../../../../../app/text-input.tsx";
+import { tw, type Child, type Key } from "@lantharos/adler";
 
-const box = tw("h-[39px] flex items-center px-4 rounded-full bg-field hover:bg-field-hover");
-const selection = tw("rounded-sm bg-focus");
+import { textCursor } from "../../../../../../app/text-input.tsx";
+import { textLine, type TextLine } from "../../text/line.ts";
+import { lineView } from "../../text/view.tsx";
 
-function typed(key: Key): string | null {
-  return key.text && key.text >= " " && !key.ctrl && !key.alt && !key.logo ? key.text : null;
-}
+const PADDING = 16;
+const box = tw("h-[39px] flex-col justify-center rounded-full bg-field hover:bg-field-hover");
 
 export interface AlertField {
-  text: Accessor<string>;
-  type(key: Key): boolean;
-  node: () => Child;
+  text: TextLine["text"];
+  type: (key: Key) => void;
+  node: (focused: () => boolean, focus: () => void) => Child;
 }
 
 export function alertField(initial: string, placeholder: string): AlertField {
-  const [text, setText] = createSignal(initial);
-  const [selected, setSelected] = createSignal(initial.length > 0);
-  const replace = (value: string) => {
-    setText(value);
-    setSelected(false);
-  };
+  const line = textLine();
+  line.set(initial, true);
   return {
-    text,
-    type(key) {
-      if (key.key === "BackSpace") {
-        replace(selected() ? "" : text().slice(0, -1));
-        return true;
-      }
-      const character = typed(key);
-      if (!character) return false;
-      replace((selected() ? "" : text()) + character);
-      return true;
+    text: line.text,
+    type: line.key,
+    node(focused, focus) {
+      const { view, placing } = lineView({ line, fontSize: 14, focused, placeholder: () => placeholder });
+      const drag = placing(PADDING);
+      return (
+        <view
+          style={{ ...box, padding: [0, PADDING, 0, PADDING] }}
+          onHover={textCursor()}
+          onClick={focus}
+          onDrag={{
+            ...drag,
+            start(...at) {
+              focus();
+              drag.start?.(...at);
+            },
+          }}
+        >
+          {view}
+        </view>
+      );
     },
-    node: () => (
-      <view style={box} onHover={textCursor()} onClick={() => setSelected(false)}>
-        {() => (text() ? <view style={selected() ? selection : {}}><view class="text-sm text-ink">{text()}</view></view> : null)}
-        {() => (selected() ? null : <Caret watch={text} />)}
-        {() => (text() ? null : <view class="text-sm text-ink-65 pl-px">{placeholder}</view>)}
-      </view>
-    ),
   };
 }

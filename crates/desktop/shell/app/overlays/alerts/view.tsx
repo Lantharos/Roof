@@ -8,6 +8,7 @@ import { alertField } from "./field.tsx";
 const STACKED_FROM = 4;
 const BACK = new Set(["ISO_Left_Tab", "Up", "Left"]);
 const FORWARD = new Set(["Tab", "Down", "Right"]);
+const LEAVES_FIELD = new Set(["Tab", "ISO_Left_Tab", "Up", "Down"]);
 
 const rows = { stacked: tw("flex-col gap-3"), side: tw("flex gap-3") };
 const shape = tw("h-[39px] items-center justify-center rounded-full border border-transparent");
@@ -46,9 +47,11 @@ export function AlertView(props: AlertViewProps) {
   const [focused, setFocused] = createSignal(field ? -1 : Math.max(defaultIndex, 0));
   const [keyboard, setKeyboard] = createSignal(false);
   const choose = (index: number | null) => props.answer(index, field?.text() ?? "");
+  const first = field ? -1 : 0;
+  const stops = roles.length - first;
   const move = (step: number) => {
     setKeyboard(true);
-    setFocused((Math.max(focused(), 0) + step + roles.length) % roles.length);
+    setFocused(((focused() - first + step + stops) % stops) + first);
   };
 
   props.take((key) => {
@@ -59,9 +62,9 @@ export function AlertView(props: AlertViewProps) {
       return;
     }
     if (key.key === "space" && focused() >= 0) return choose(focused());
+    if (focused() < 0 && !LEAVES_FIELD.has(key.key)) return field?.type(key);
     if (BACK.has(key.key) || (key.key === "Tab" && key.shift)) return move(-1);
     if (FORWARD.has(key.key)) return move(1);
-    if (focused() < 0) field?.type(key);
   });
 
   const button = (button: Button, index: number) => (
@@ -80,7 +83,7 @@ export function AlertView(props: AlertViewProps) {
         {props.header}
         {alert.title && <view class="text-[19px] font-semibold text-ink">{alert.title}</view>}
         {alert.message && <view class="text-sm text-muted">{alert.message}</view>}
-        {field && <view class="mt-1">{field.node()}</view>}
+        {field && <view class="mt-1">{field.node(() => focused() < 0, () => setFocused(-1))}</view>}
         {alert.details !== null && <Details text={alert.details} />}
       </view>
       <view style={stacked ? rows.stacked : rows.side}>{alert.buttons.map(button)}</view>
