@@ -4,6 +4,8 @@ import { t } from "../../../../../app/i18n/index.ts";
 import type { MenuEntry } from "../../../../../app/menu/entries.ts";
 import { Menu, type MenuProps } from "../../../../../app/menu/menu.tsx";
 import { tray, trayMenu, type TrayEntry, type TrayItem, type TraySource } from "../feeds.ts";
+import type { Slot } from "../taskbar/dock/dock.tsx";
+import { KeyStop } from "../taskbar/keyboard/stop.tsx";
 import { Preview } from "./preview.tsx";
 
 const button = tw("group h-10 flex items-center px-[7px] rounded-xl hover:bg-hover active:bg-pressed");
@@ -82,7 +84,7 @@ function itemEntry(item: TrayItem): MenuEntry {
   };
 }
 
-export function Tray({ side }: Pick<MenuProps, "side">) {
+export function Tray({ side, slot }: Pick<MenuProps, "side"> & { slot: Slot }) {
   const [open, setOpen] = createSignal(false);
   const items = createMemo(visibleItems);
   const close = () => {
@@ -92,6 +94,7 @@ export function Tray({ side }: Pick<MenuProps, "side">) {
   return () =>
     items().length > 0 && (
       <view style={() => (open() ? openButton : button)} onClick={() => (open() ? close() : setOpen(true))} onMenu={() => setOpen(true)}>
+        <KeyStop slot={slot} name="tray" order={() => [5]} activate={() => setOpen(true)} />
         <view class="group-active:squeeze">
           <Preview icons={items().map((item) => item.icon)} />
         </view>

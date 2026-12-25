@@ -7,6 +7,8 @@ import type { MenuEntry } from "../../../../../app/menu/entries.ts";
 import { Menu, type MenuProps } from "../../../../../app/menu/menu.tsx";
 import { WHEEL_NOTCH, wheelSteps } from "../../../../../app/wheel.ts";
 import { openSettings } from "../panels/quick/state.ts";
+import type { Slot } from "../taskbar/dock/dock.tsx";
+import { KeyStop } from "../taskbar/keyboard/stop.tsx";
 import { modeSymbol, propertyEntries } from "./properties.ts";
 import { desktop } from "../feeds.ts";
 
@@ -37,7 +39,7 @@ function shownLayout(names: LayoutName[] | undefined): string | undefined {
   return active?.type === "xkb" ? active.id : listed(names, true)[0]?.id;
 }
 
-export function Layouts({ side }: Pick<MenuProps, "side">) {
+export function Layouts({ side, slot }: Pick<MenuProps, "side"> & { slot: Slot }) {
   const [open, setOpen] = createSignal(false);
   const names = () => desktop()?.layoutNames;
   const scrolled = wheelSteps(cycle, WHEEL_NOTCH);
@@ -46,6 +48,7 @@ export function Layouts({ side }: Pick<MenuProps, "side">) {
   return () =>
     shown() && (
       <view style={() => (open() ? openButton : button)} onClick={() => setOpen(!open())} onScroll={scrolled}>
+        <KeyStop slot={slot} name="layouts" order={() => [4]} activate={() => setOpen(true)} />
         <view class="text-xs font-medium text-ink group-active:squeeze">{() => modeSymbol(inputSources()?.properties ?? []) ?? current(names())?.short ?? ""}</view>
         {() => open() && <Menu side={side} entries={() => entries(names())} onClose={() => setOpen(false)} />}
       </view>

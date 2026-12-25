@@ -32,11 +32,11 @@ function TrayElement(props: { vertical: boolean; slot: Slot }) {
   return (
     <view style={() => ({ direction: props.vertical ? "column" : "row", align: "center", ...statusHalo() })}>
       <Elements slot={props.slot} vertical={props.vertical} />
-      <Privacy />
-      <PrintIndicator side={side} />
-      <Recording side={side} />
-      <Layouts side={side} />
-      <Tray side={side} />
+      <Privacy slot={props.slot} />
+      <PrintIndicator side={side} slot={props.slot} />
+      <Recording side={side} slot={props.slot} />
+      <Layouts side={side} slot={props.slot} />
+      <Tray side={side} slot={props.slot} />
     </view>
   );
 }
