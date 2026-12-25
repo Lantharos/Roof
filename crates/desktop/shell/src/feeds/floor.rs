@@ -1,14 +1,20 @@
 mod context;
 mod transfer;
 
+use std::io::Cursor;
 use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::thread;
+use std::{fs, io};
 
 use adler::{Feed, Image, Update};
 use feeds::Notifier;
+use image::{ImageBuffer, ImageFormat, Rgba, RgbaImage, imageops};
 use rustix::event::{PollFd, PollFlags, poll};
+use serde_json::json;
 use settings::Watcher;
+
+use super::picture;
 
 const GRID: u32 = 48;
 const SVG_SIZE: u32 = 512;
@@ -57,18 +63,10 @@ fn follow(watcher: &Watcher, notifier: &Notifier) -> rustix::io::Result<()> {
     loop {
         let wanted = watcher.settings().wallpaper;
         if shown.as_ref() != Some(&wanted) {
-            let image = wanted
-                .as_ref()
-                .and_then(|path| Image::open(path, SVG_SIZE).ok());
-            notifier.publish("floor", samples(image.as_ref()));
-            let preview = image.as_ref().and_then(thumbnail);
-            notifier.publish(
-                "workspace-picture",
-                serde_json::json!({
-                    "source": wanted, "preview": preview,
-                })
-                .to_string(),
-            );
+            let (kept, preview) = wanted.as_deref().and_then(preview).unzip();
+            notifier.publish("floor", samples(preview.as_ref()));
+            let picture = json!({ "source": wanted, "preview": kept });
+            notifier.publish("workspace-picture", picture.to_string());
             shown = Some(wanted);
         }
         poll(&mut [PollFd::new(&watcher.fd(), PollFlags::IN)], None)?;
@@ -76,35 +74,50 @@ fn follow(watcher: &Watcher, notifier: &Notifier) -> rustix::io::Result<()> {
     }
 }
 
-fn samples(image: Option<&Image>) -> String {
-    let Some(image) = image else {
+fn samples(preview: Option<&RgbaImage>) -> String {
+    let Some(preview) = preview else {
         return "[]".into();
     };
-    let (width, height) = (image.width as usize, image.height as usize);
-    let cells = GRID as usize;
-    let mut channels = Vec::with_capacity(cells * cells * 3);
-    for row in 0..cells {
-        let y = (2 * row + 1) * height / (2 * cells);
-        for column in 0..cells {
-            let x = (2 * column + 1) * width / (2 * cells);
-            let at = (y * width + x) * 4;
-            channels.extend_from_slice(&image.pixels[at..at + 3]);
-        }
-    }
+    let at = |cell: u32, length: u32| (2 * cell + 1) * length / (2 * GRID);
+    let channels: Vec<u8> = (0..GRID)
+        .flat_map(|row| (0..GRID).map(move |column| (column, row)))
+        .flat_map(|(column, row)| {
+            let (x, y) = (at(column, preview.width()), at(row, preview.height()));
+            let [red, green, blue, _] = preview.get_pixel(x, y).0;
+            [red, green, blue]
+        })
+        .collect();
     serde_json::to_string(&channels).expect("numbers serialize")
 }
 
-fn thumbnail(image: &Image) -> Option<PathBuf> {
-    let pixels = image::ImageBuffer::<image::Rgba<u8>, _>::from_raw(
-        image.width,
-        image.height,
-        &*image.pixels,
-    )?;
+/// A small copy of the wallpaper, which is kept until the wallpaper changes.
+fn preview(wallpaper: &Path) -> Option<(PathBuf, RgbaImage)> {
+    let file = fs::metadata(wallpaper).ok()?;
+    let name = picture::name(&(wallpaper, file.modified().ok()?, file.len()));
+    let kept = glib::user_cache_dir().join("roof/wallpaper").join(name);
+    if let Ok(preview) = image::open(&kept) {
+        let _ = picture::refresh(&kept);
+        return Some((kept, preview.into_rgba8()));
+    }
+    let preview = thumbnail(&Image::open(wallpaper, SVG_SIZE).ok()?)?;
+    let mut png = Cursor::new(Vec::new());
+    let written = preview
+        .write_to(&mut png, ImageFormat::Png)
+        .map_err(io::Error::other)
+        .and_then(|()| picture::keep(&kept, png.get_ref()));
+    if let Err(error) = written {
+        eprintln!("roof: the wallpaper's preview can't be kept: {error}");
+    }
+    Some((kept, preview))
+}
+
+fn thumbnail(image: &Image) -> Option<RgbaImage> {
+    let pixels = ImageBuffer::<Rgba<u8>, _>::from_raw(image.width, image.height, &*image.pixels)?;
     let scale = (image.height as f64 / 252.0)
         .max(image.width as f64 / 672.0)
         .max(1.0);
     let size = |n: u32| (n as f64 / scale).round().max(1.0) as u32;
-    let mut preview = image::imageops::thumbnail(&pixels, size(image.width), size(image.height));
+    let mut preview = imageops::thumbnail(&pixels, size(image.width), size(image.height));
     for pixel in preview.pixels_mut() {
         let a = u16::from(pixel[3]);
         if a > 0 && a < 255 {
@@ -113,5 +126,5 @@ fn thumbnail(image: &Image) -> Option<PathBuf> {
             }
         }
     }
-    super::picture::store_rgba(preview.width(), preview.height(), &preview)
+    Some(preview)
 }
