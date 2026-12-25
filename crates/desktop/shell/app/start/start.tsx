@@ -9,6 +9,7 @@ import { createMemo, tw, untrack } from "@lantharos/adler";
 
 import type { PanelPlace } from "../panels/frame/placement.ts";
 import { pinnedIds } from "./apps.ts";
+import { bare } from "../taskbar/dock/groups.ts";
 import { Footer } from "./footer.tsx";
 import { Grid } from "./grid.tsx";
 import { Header } from "./header.tsx";
@@ -59,7 +60,7 @@ function Body() {
             {current.startsWith("pinned:") ? (
               <Grid />
             ) : (
-              <List pinned={(id) => pinnedIds().has(id)} />
+              <List pinned={(id) => pinnedIds().has(bare(id))} />
             )}
           </view>
         ));
