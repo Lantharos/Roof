@@ -1,3 +1,5 @@
+mod artwork;
+
 use std::collections::HashMap;
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
@@ -11,6 +13,7 @@ use zbus::message::Type;
 use zbus::{Connection, MatchRule};
 
 use super::Command;
+pub(super) use artwork::{Artwork, Event};
 use feeds::Notifier;
 use status::signals::Signals;
 
@@ -33,6 +36,7 @@ pub(super) async fn follow(
     connection: Connection,
     notifier: Notifier,
     shown: Shown,
+    mut artwork: Artwork,
 ) -> zbus::Result<()> {
     let owners = MatchRule::builder()
         .msg_type(Type::Signal)
@@ -49,7 +53,7 @@ pub(super) async fn follow(
     let mut last_players = String::new();
     let mut last_media = String::new();
     loop {
-        let players = signals.during(available(&connection)).await;
+        let players = signals.during(available(&connection, &mut artwork)).await;
         let player = players
             .iter()
             .find(|player| player["playing"] == true)
@@ -74,7 +78,12 @@ pub(super) async fn follow(
             last_media.clone_from(&player);
             notifier.publish("media", player);
         }
-        signals.changed().await?;
+        let changed = async { signals.changed().await.map(drop) };
+        let covered = async {
+            artwork.changed().await;
+            Ok(())
+        };
+        future::or(changed, covered).await?;
     }
 }
 
@@ -85,7 +94,7 @@ pub(super) async fn control(connection: &Connection, bus: &str, method: &str) {
         .await;
 }
 
-async fn available(connection: &Connection) -> Vec<Value> {
+async fn available(connection: &Connection, artwork: &mut Artwork) -> Vec<Value> {
     let Ok(reply) = connection
         .call_method(
             Some(BUS),
@@ -105,14 +114,14 @@ async fn available(connection: &Connection) -> Vec<Value> {
             Timer::after(REPLY_TIMEOUT).await;
             None
         };
-        if let Some(player) = future::or(player(connection, name), hung).await {
+        if let Some(player) = future::or(player(connection, artwork, name), hung).await {
             players.push(player);
         }
     }
     players
 }
 
-async fn player(connection: &Connection, bus: &str) -> Option<Value> {
+async fn player(connection: &Connection, artwork: &mut Artwork, bus: &str) -> Option<Value> {
     let root = all(connection, bus, ROOT).await?;
     let player = all(connection, bus, PLAYER).await?;
     if !flag(&player, "CanPlay") {
@@ -132,7 +141,6 @@ async fn player(connection: &Connection, bus: &str) -> Option<Value> {
         .get("xesam:artist")
         .and_then(|value| value.try_clone().ok()?.try_into().ok())
         .unwrap_or_default();
-    let cover = field("mpris:artUrl");
     let text = |properties: &Properties, key: &str| {
         properties
             .get(key)
@@ -147,13 +155,7 @@ async fn player(connection: &Connection, bus: &str) -> Option<Value> {
         "seek": flag(&player, "CanSeek"),
         "title": field("xesam:title"),
         "artists": artists.join(", "),
-        "cover": if cover.starts_with("file://") {
-            glib::filename_from_uri(&cover)
-                .ok()
-                .and_then(|(path, host)| host.is_none().then(|| path.to_string_lossy().into_owned()))
-        } else {
-            None
-        },
+        "cover": artwork.file(&field("mpris:artUrl")).map(|path| path.to_string_lossy().into_owned()),
         "app": text(&root, "DesktopEntry"),
         "identity": text(&root, "Identity"),
         "raisable": flag(&root, "CanRaise"),

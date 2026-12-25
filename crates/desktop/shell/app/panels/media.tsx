@@ -1,7 +1,10 @@
-import { app, createEffect, createMemo, feed, forgetImage, launch, onCleanup, post, symbol, tw } from "@lantharos/adler";
+import { app, createEffect, createMemo, displaysOn, feed, forgetImage, launch, onCleanup, post, symbol, tw } from "@lantharos/adler";
 
 import { palette } from "../../../../../app/palette.ts";
+import { controls } from "../extensions/catalog.ts";
+import { locked } from "../feeds.ts";
 import { Glyph } from "../glyph.tsx";
+import { center } from "./frame/status.ts";
 
 interface Player {
   bus: string;
@@ -22,6 +25,11 @@ const open = tw("grow flex items-center gap-3 rounded-[10px] active:squeeze");
 const cover = tw("size-12 shrink-0 flex items-center justify-center rounded-[10px] bg-fill-10 overflow-hidden");
 const controlButton = tw("p-[9px] rounded-[10px] hover:bg-fill-10 active:bg-fill-24");
 const disabledButton = tw("p-[9px] rounded-[10px]");
+
+const artworkShown = createMemo(() =>
+  displaysOn() && (center.shown() || locked() === true || !!controls()?.some((item) => item.kind === "media")),
+);
+createEffect(() => post("artwork", artworkShown()));
 
 function command(current: Player, action: string) {
   post("media", { bus: current.bus, action });

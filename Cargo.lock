@@ -1985,6 +1985,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "internet"
+version = "0.1.0"
+dependencies = [
+ "reqwest",
+ "tokio",
+ "url",
+]
+
+[[package]]
 name = "intl-memoizer"
 version = "0.5.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3266,6 +3275,7 @@ dependencies = [
  "gvdb",
  "i18n",
  "image",
+ "internet",
  "libc",
  "libpulse-binding",
  "libpulse-simple-binding",
@@ -3580,6 +3590,7 @@ dependencies = [
  "gstreamer-app",
  "i18n",
  "image",
+ "internet",
  "kbvm",
  "kestrel-protocols 0.1.0",
  "libpulse-binding",
@@ -3588,6 +3599,7 @@ dependencies = [
  "luft-identity",
  "pipewire",
  "png",
+ "reqwest",
  "rustix 1.1.6",
  "serde",
  "serde_json",
@@ -3597,6 +3609,7 @@ dependencies = [
  "swash",
  "tempfile",
  "tiny-skia",
+ "tokio",
  "wayland-client",
  "wayland-protocols",
  "wayland-protocols-misc",

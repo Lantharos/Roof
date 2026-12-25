@@ -45,6 +45,7 @@ pub(crate) struct Center {
     notifier: Notifier,
     woken: OwnedFd,
     commands: Sender<Command>,
+    artwork: async_channel::Sender<media::Event>,
 }
 
 impl Center {
@@ -74,11 +75,13 @@ impl Center {
                 }
             })?;
         calendar::watch(notifier.clone());
+        let covers = media::Artwork::new();
+        let artwork = covers.events();
         watch_on(
             Bus::Session,
             "media",
             notifier.clone(),
-            move |bus, notifier| media::follow(bus, notifier, shown),
+            move |bus, notifier| media::follow(bus, notifier, shown, covers),
         );
         watch_on(
             Bus::Session,
@@ -90,6 +93,7 @@ impl Center {
             notifier,
             woken,
             commands,
+            artwork,
         })
     }
 }
@@ -109,15 +113,14 @@ impl Feed for Center {
         json: &str,
         token: &mut dyn FnMut() -> Option<String>,
     ) -> bool {
-        if topic != "notifications" && topic != "media" {
-            return false;
-        }
-        let Ok(request) = serde_json::from_str::<Value>(json) else {
-            return false;
-        };
+        let request = || serde_json::from_str::<Value>(json).ok();
         let command = match topic {
-            "notifications" => notification_command(&request, token),
-            "media" => media_command(&request),
+            "notifications" => request().and_then(|asked| notification_command(&asked, token)),
+            "media" => request().and_then(|asked| media_command(&asked)),
+            "artwork" => {
+                return serde_json::from_str(json)
+                    .is_ok_and(|shown| self.artwork.try_send(media::Event::Shown(shown)).is_ok());
+            }
             _ => None,
         };
         command.is_some_and(|command| self.commands.send(command).is_ok())

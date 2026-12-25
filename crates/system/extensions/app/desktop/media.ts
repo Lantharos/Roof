@@ -1,7 +1,7 @@
 import type { Media, MediaPlayer } from '@luft/extension-api';
 import type { ApiContext } from '../api/v1/core/context.ts';
 import { call, property } from '../platform/dbus.ts';
-import { observe, state, quickAction } from './state.ts';
+import { observe, register, state, quickAction } from './state.ts';
 
 const path = '/org/mpris/MediaPlayer2';
 const root = 'org.mpris.MediaPlayer2';
@@ -27,6 +27,7 @@ function remote(info: Playing): MediaPlayer {
 }
 
 export function media(context: ApiContext): Media {
+  register(context, 'media', () => ({}), () => {});
   const sink = () => state().audio?.outputs.find(item => item.name === state().audio?.output);
   return {
     get players() { return state().players.map(remote); },

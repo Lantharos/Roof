@@ -1,7 +1,7 @@
 use std::env;
 use std::fs;
 use std::hash::{DefaultHasher, Hash, Hasher};
-use std::io::BufWriter;
+use std::io::{self, BufWriter};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
@@ -35,16 +35,22 @@ pub(crate) fn store_rgba(width: u32, height: u32, rgba: &[u8]) -> Option<PathBuf
 pub(crate) fn store_png(bytes: &[u8]) -> Option<PathBuf> {
     let path = stored(&bytes, "png")?;
     if !path.exists() {
-        let temp = temp_path(&path);
-        if fs::write(&temp, bytes).is_err() || fs::rename(&temp, &path).is_err() {
-            let _ = fs::remove_file(&temp);
-            return None;
-        }
-        if let Some(folder) = path.parent() {
-            prune(folder);
-        }
+        keep(&path, bytes).ok()?;
     }
     Some(path)
+}
+
+/// Writes a picture that takes the place of the oldest in a full folder.
+pub(crate) fn keep(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    let folder = path.parent().expect("a picture in a folder");
+    fs::create_dir_all(folder)?;
+    let temp = temp_path(path);
+    if let Err(error) = fs::write(&temp, bytes).and_then(|()| fs::rename(&temp, path)) {
+        let _ = fs::remove_file(&temp);
+        return Err(error);
+    }
+    prune(folder);
+    Ok(())
 }
 
 fn temp_path(path: &Path) -> PathBuf {
