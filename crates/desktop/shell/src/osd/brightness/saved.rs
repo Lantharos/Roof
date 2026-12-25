@@ -14,12 +14,11 @@ pub(super) struct Identity {
     vendor: String,
     product: String,
     serial: String,
-    pub(super) color_mode: String,
     connector: String,
 }
 
 impl Identity {
-    pub(super) fn of(connector: &str, color_mode: &str) -> Self {
+    pub(super) fn of(connector: &str) -> Self {
         let edid = fs::read_dir(DRM)
             .into_iter()
             .flatten()
@@ -36,7 +35,6 @@ impl Identity {
             .unwrap_or_default();
         let mut identity = parse(&edid);
         identity.connector = connector.to_owned();
-        identity.color_mode = color_mode.to_owned();
         identity
     }
 
@@ -45,10 +43,7 @@ impl Identity {
     }
 
     fn same_monitor(&self, other: &Self) -> bool {
-        self.vendor == other.vendor
-            && self.product == other.product
-            && self.serial == other.serial
-            && self.color_mode == other.color_mode
+        self.vendor == other.vendor && self.product == other.product && self.serial == other.serial
     }
 }
 
@@ -78,7 +73,6 @@ fn parse(edid: &[u8]) -> Identity {
         vendor,
         product: descriptor(NAME_DESCRIPTOR).unwrap_or_default(),
         serial: descriptor(SERIAL_DESCRIPTOR).unwrap_or_default(),
-        color_mode: String::new(),
         connector: String::new(),
     }
 }
@@ -105,7 +99,6 @@ fn load() -> Vec<(Identity, f64)> {
                 vendor: text("vendor"),
                 product: text("product"),
                 serial: text("serial"),
-                color_mode: text("colorMode"),
                 connector: text("connector"),
             };
             Some((identity, entry["brightness"].as_f64()?))
@@ -136,7 +129,6 @@ pub(super) fn save(current: &[(Identity, f64)]) {
                 "vendor": identity.vendor,
                 "product": identity.product,
                 "serial": identity.serial,
-                "colorMode": identity.color_mode,
                 "connector": identity.connector,
                 "brightness": brightness,
             })
