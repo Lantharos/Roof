@@ -6,28 +6,39 @@ import { accent } from "../../../../../app/accent.ts";
 import { formats, t } from "../../../../../app/i18n/index.ts";
 import { Reply } from "../panels/notifications/card.tsx";
 import { IconButton } from "../button.tsx";
+import { desktop } from "../feeds.ts";
 import { panelGap, panelSide } from "../panels/frame/placement.ts";
 import { blurBanner, focused, banners, closeBanner, editBanner, editing, hoverBanner, hoverStack } from "../panels/notifications/queue.ts";
 import { activate, CRITICAL, dismiss, invoke, notices, sourceOf, type Notice } from "../panels/notifications/store.ts";
 import { createSwipe } from "../panels/notifications/swipe.ts";
+import { clockNow } from "../taskbar/widgets/clock.tsx";
 
 const shown = tw("w-[380px] flex-col p-3 rounded-[20px] glass bg-glass border border-ink/10 ease-arrive starting:opacity-0 starting:translate-y-12");
 const leaving = tw("w-[380px] flex-col p-3 rounded-[20px] glass bg-glass border border-ink/10 opacity-0 translate-x-12");
 const close = tw("p-[5px] rounded-lg hover:bg-fill-14");
 const button = tw("grow flex justify-center px-3 py-[9px] rounded-full bg-fill-10 hover:bg-fill-18 active:squeeze");
 
-function since(time: number): string {
-  const minutes = Math.floor((Date.now() - time) / 60_000);
-  if (minutes < 1) return t("date-just-now");
-  return new Date(time).toLocaleTimeString(formats(), { hour: "numeric", minute: "2-digit" });
+function since(time: number, now: Date): string {
+  if (now.getTime() - time < 60_000) return t("date-just-now");
+  return new Date(time).toLocaleTimeString(formats(), { hour: "numeric", minute: "2-digit", hour12: desktop()?.twelveHour ?? false });
+}
+
+const LINK = /(\b(?:https?:\/\/|www\.)[^\s<>"']*[^\s.,!?)\]>"'])/i;
+
+function Word({ text }: { text: string }) {
+  return <view class="mr-1">
+    {text.split(LINK).map((part, index) => index % 2
+      ? <view style={{ color: accent.primary }} class="hover:bg-fill-10" onClick={() => open(/^www\./i.test(part) ? "https://" + part : part)}>{part}</view>
+      : part && <view>{part}</view>)}
+  </view>;
 }
 
 function Body({ text }: { text: string }) {
-  const parts = text.split(/(\b(?:https?:\/\/|www\.)[^\s<>"']*[^\s.,!?)\]>"'])/ig);
+  if (!LINK.test(text)) return <view class="text-[13px] text-ink-78">{text}</view>;
   return <view class="flex-col text-[13px] text-ink-78">
-    {parts.map((part, index) => index % 2
-      ? <view style={{ color: accent.primary }} class="hover:bg-fill-10" onClick={() => open(/^www\./i.test(part) ? "https://" + part : part)}>{part}</view>
-      : part.trim() && <view>{part.trim()}</view>)}
+    {text.split("\n").map(line => <view class="flex-wrap min-h-4">
+      {line.split(/\s+/).map(word => word && <Word text={word} />)}
+    </view>)}
   </view>;
 }
 
@@ -61,6 +72,7 @@ function Banner(props: { id: number; leaving: () => boolean }) {
   let last = first;
   const notice = () => (last = found() ?? last);
   const active = () => focused() === props.id;
+  const now = clockNow();
   const [choice, select] = createSignal(0);
   const selection = () => active() ? choice() : -1;
   onKey(key => {
@@ -97,7 +109,7 @@ function Banner(props: { id: number; leaving: () => boolean }) {
       <view class="flex items-center gap-1.5 h-4 mb-2">
         {() => source().icon && <image class="size-4" src={source().icon!} fit="contain" />}
         <view class="text-xs font-medium text-ink-72 truncate">{() => source().title}</view>
-        <view class="grow text-xs text-ink-50">{since(notice().time)}</view>
+        <view class="grow text-xs text-ink-50">{() => since(notice().time, now())}</view>
         <IconButton icon="window-close" label={t("notifications-dismiss")} style={close} run={() => closeBanner(props.id)} />
       </view>
       <view class="text-sm font-semibold text-ink">{() => notice().title}</view>
