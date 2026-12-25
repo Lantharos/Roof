@@ -62,7 +62,6 @@ impl Guard {
             crate::login::follow(requests)?;
         }
         let usb = UsbProtection::follow()?;
-        usb.set(false);
         let settings = Watcher::new()?;
         let locking = settings.locking();
         let mut desk = Desk::connect(shared.focus.clone())?;
@@ -106,6 +105,9 @@ impl Guard {
             if let Some(visitor) = &self.visitor {
                 visitor.update(heard.windows, heard.admin, heard.reset);
             }
+            if let Some(locked) = heard.locked {
+                self.usb.set(locked);
+            }
             if heard.abandoned {
                 self.locker.lock(false)?;
             }
@@ -147,7 +149,6 @@ impl Guard {
             self.locker.respawn_if_due()?;
             if self.locker.engaged() != engaged {
                 screensaver::announce(&self.bus, &self.shield, self.locker.engaged());
-                self.usb.set(self.locker.engaged());
                 self.watch_blank();
             }
         }

@@ -62,7 +62,7 @@ async fn tell(states: Receiver<bool>) -> zbus::Result<()> {
         None,
     )
     .await?;
-    let mut locked = false;
+    let mut known = None;
     let mut told: Option<u32> = None;
     loop {
         let heard = future::or(
@@ -89,7 +89,7 @@ async fn tell(states: Receiver<bool>) -> zbus::Result<()> {
         )
         .await;
         match heard {
-            Heard::Locked(now) => locked = now,
+            Heard::Locked(now) => known = Some(now),
             Heard::Restarted => {}
             Heard::Settings => {
                 let _ = Command::new("gio")
@@ -100,6 +100,9 @@ async fn tell(states: Receiver<bool>) -> zbus::Result<()> {
             }
             Heard::Gone => return Ok(()),
         }
+        let Some(locked) = known else {
+            continue;
+        };
         let refused = system
             .call_method(
                 Some(USB_PROTECTION),

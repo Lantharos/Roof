@@ -1,6 +1,6 @@
-mod abandoned;
 mod idle;
 mod inhibit;
+mod lock;
 mod power;
 mod recordings;
 mod windows;
@@ -52,6 +52,7 @@ pub(crate) struct Heard {
     pub(crate) admin: bool,
     pub(crate) reset: bool,
     pub(crate) idled: Vec<(Watch, bool)>,
+    pub(crate) locked: Option<bool>,
     pub(crate) abandoned: bool,
     pub(crate) asked: Vec<Asked>,
     pub(crate) cancelled: Vec<KestrelShortcutInhibitRequestV1>,
@@ -91,7 +92,7 @@ impl Desk {
             notifier: globals.bind(&handle, 1..=2, ())?,
             seat: globals.bind(&handle, 1..=9, ())?,
             _prompter: globals.bind(&handle, 1..=1, ()).ok(),
-            _lock: globals.bind(&handle, 4..=4, ())?,
+            _lock: globals.bind(&handle, 5..=5, ())?,
             _windows: windows,
             _recordings: globals.bind(&handle, 1..=1, ()).ok(),
             queue,
