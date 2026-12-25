@@ -9,6 +9,7 @@ use pw::client::{Client, ClientListener};
 use pw::registry::{GlobalObject, RegistryRc};
 use pw::spa::utils::dict::DictRef;
 use pw::types::ObjectType;
+use rustix::io::Errno;
 use status::{folders, socket};
 
 use super::apps::{self, Props, SEC_PID, Who};
@@ -172,8 +173,9 @@ fn follow(board: &Board, stopped: &mut Option<Receiver<u32>>) -> Result<(), pw::
                 }
             }
         })
-        .error(move |id, _, _, message| {
-            if id == pw::core::PW_ID_CORE {
+        .error(move |id, _, code, message| {
+            let already_gone = code == -Errno::NOENT.raw_os_error();
+            if id == pw::core::PW_ID_CORE && !already_gone {
                 eprintln!("shell: PipeWire went away: {message}");
                 if let Some(mainloop) = quitting.upgrade() {
                     mainloop.quit();
