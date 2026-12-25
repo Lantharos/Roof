@@ -25,10 +25,13 @@ export interface Step {
   title: string;
   detail: string;
   amount?: number;
+  names?: string;
   main?: Action;
   other?: Action;
   /** What is under way once they went on. */
   busy?: string;
+  /** How much of that is done, in percent. */
+  done?: number;
   /** There is nothing to do but wait. */
   waiting?: boolean;
 }
@@ -150,13 +153,13 @@ export function Steps({ steps, talk, panel, back }: Props) {
         }}</view>
         <view class="mt-2 mb-6 max-w-[560px] text-[15px] text-center font-medium text-ink-80">{() => {
           const shown = step();
-          return shown ? t(shown.detail) : "";
+          return shown ? t(shown.detail, { names: shown.names ?? "" }) : "";
         }}</view>
         {() => !working() && reading() && <Words words={words} />}
         {() => {
           if (working()) {
-            const busy = step()?.busy;
-            return <view class="h-11 items-center justify-center text-[15px] font-medium text-ink">{busy ? t(busy) : ""}</view>;
+            const shown = step();
+            return <view class="h-11 items-center justify-center text-[15px] font-medium text-ink">{shown?.busy ? t(shown.busy, { percent: shown.done ?? 0 }) : ""}</view>;
           }
           if (typing()) return <RecoveryPrompt panel={panel} conversation={talk} />;
           const main = step()?.main;

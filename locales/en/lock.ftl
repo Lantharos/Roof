@@ -47,7 +47,8 @@ step-back = Back to sign-in
 ## Upgrading to encrypted homes
 
 migration-waiting-title = Your key is ready
-migration-waiting-detail = Everyone needs to sign in and save their own key before the upgrade.
+# $names lists the people who still need a key, such as "Mira, Ada"
+migration-waiting-detail = Everyone needs a key before the upgrade. Still missing: { $names }.
 migration-encrypt-title = Encrypt this computer
 migration-encrypt-detail = The upgrade can take several hours and can’t be undone. After the restart, everyone needs their new recovery key.
 migration-personal-key-detail = Use the 12 words you saved earlier.
@@ -72,7 +73,13 @@ migration-restart-title = Restarting for the upgrade
 migration-restart-detail = Have your recovery key ready.
 # Shown when the computer refused to restart by itself for the upgrade
 migration-finish-title = Restart to finish
+migration-older-key-title = Replace your recovery key first
+migration-older-key-detail = Upgrade later and make a new one in Settings, under Privacy and security.
+migration-unsupported-title = This computer can’t be upgraded
+migration-unsupported-detail = Its drive or one of its accounts isn’t set up the way the upgrade needs.
 migration-retry = Try again
 migration-later = Upgrade later
 migration-preparing = Preparing the upgrade…
+# $percent is a whole number
+migration-downloading = Downloading Luft, { $percent }%
 migration-restarting = Restarting…
