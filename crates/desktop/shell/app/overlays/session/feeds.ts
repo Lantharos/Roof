@@ -33,7 +33,6 @@ export interface Session {
   kind: Kind;
   seconds: number;
   user: string | null;
-  update: StagedUpdate | null;
   apps: BusyApp[];
   people: Person[];
   batteryLow: boolean;
@@ -42,3 +41,4 @@ export interface Session {
 }
 
 export const session = feed<Session>("session");
+export const stagedUpdate = feed<StagedUpdate>("session-update");

@@ -1,4 +1,3 @@
-use i18n::t;
 use zbus::Proxy;
 use zbus::proxy::MethodFlags;
 
@@ -6,44 +5,9 @@ use super::Choice;
 use super::gather::{
     Buses, LOGIN, LOGIN_MANAGER, LOGIN_PATH, SESSION_MANAGER, SESSION_MANAGER_PATH, call,
 };
+use super::update::{UPDATER, UPDATER_PATH};
 
-const UPDATER: &str = "com.lantharos.Updater1";
-const UPDATER_PATH: &str = "/com/lantharos/Updater1";
-const INHIBIT_IDLE: u32 = 8;
 const BOOT_MENU_TIMEOUT: u64 = 60_000_000;
-
-pub(super) async fn keep_awake(buses: &Buses) -> Option<u32> {
-    let bus = buses.session.as_ref()?;
-    let (cookie,): (u32,) = call(
-        bus,
-        SESSION_MANAGER,
-        SESSION_MANAGER_PATH,
-        SESSION_MANAGER,
-        "Inhibit",
-        &(
-            "com.lantharos.Roof",
-            0u32,
-            t!(crate::L10N, "end-session-awake-reason"),
-            INHIBIT_IDLE,
-        ),
-    )
-    .await?;
-    Some(cookie)
-}
-
-pub(super) async fn let_sleep(buses: &Buses, cookie: u32) {
-    if let Some(bus) = &buses.session {
-        let _: Option<()> = call(
-            bus,
-            SESSION_MANAGER,
-            SESSION_MANAGER_PATH,
-            SESSION_MANAGER,
-            "Uninhibit",
-            &(cookie,),
-        )
-        .await;
-    }
-}
 
 pub(super) async fn carry_out(buses: &Buses, choice: Choice) -> String {
     match choice {

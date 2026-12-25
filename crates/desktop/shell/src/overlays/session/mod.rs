@@ -1,6 +1,7 @@
 mod act;
 mod dialog;
 mod gather;
+mod update;
 
 use std::os::fd::BorrowedFd;
 use std::thread;
