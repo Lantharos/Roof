@@ -16,6 +16,9 @@ pub(super) struct Callbacks {
     pub(super) fire: Option<v8::Global<v8::Function>>,
 }
 
+const WORKER_PER_CORE: u32 = 0;
+const ONE_WORKER: u32 = 1;
+
 pub struct Engine {
     isolate: v8::OwnedIsolate,
     context: v8::Global<v8::Context>,
@@ -24,8 +27,11 @@ pub struct Engine {
 impl Engine {
     pub fn new(runtime: &'static str, ops: Ops) -> Result<Self, Error> {
         static PLATFORM: Once = Once::new();
-        // A sandbox runs one extension, which one worker serves; 0 is one per core.
-        let workers = u32::from(ops.isolated());
+        let workers = if ops.isolated() {
+            ONE_WORKER
+        } else {
+            WORKER_PER_CORE
+        };
         PLATFORM.call_once(|| {
             v8::V8::initialize_platform(v8::new_default_platform(workers, false).make_shared());
             v8::V8::initialize();

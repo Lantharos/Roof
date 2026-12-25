@@ -141,4 +141,3 @@ createEffect(() => {
     for (const key of binding.keys) onCleanup(shortcut(key, { pressed: () => act(binding.control) }));
   }
 });
-
