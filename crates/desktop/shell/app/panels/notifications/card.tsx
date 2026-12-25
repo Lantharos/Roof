@@ -104,7 +104,7 @@ export function Card(props: { notice: () => Notice; swipe: () => Swipe; moves: (
       <view class="flex items-start">
         <Stop style={open} label={() => props.notice().title} press={openNotice} menu={show} remove={dismiss}>
           <view class="text-[13px] font-semibold text-ink">{() => props.notice().title}</view>
-          {() => props.notice().body && <view class="text-xs text-ink-65">{props.notice().body}</view>}
+          {() => !!props.notice().body && <view class="text-xs text-ink-65">{props.notice().body}</view>}
         </Stop>
         <IconButton icon="window-close" label={t("notifications-dismiss")} style={dismissButton} run={dismiss} remove={dismiss} />
       </view>

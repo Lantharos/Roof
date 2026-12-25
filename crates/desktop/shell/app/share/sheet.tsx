@@ -82,7 +82,7 @@ function Dialog(props: { sheet: Sheet }) {
           <Glyph name={entry().icon || "application-x-executable"} size={24} />}
         <view class="grow flex-col">
           <view class="text-sm text-ink truncate">{() => entry().title}</view>
-          {() => entry().detail && <view class="text-xs text-quiet truncate">{entry().detail}</view>}
+          {() => !!entry().detail && <view class="text-xs text-quiet truncate">{entry().detail}</view>}
         </view>
       </view>
     )}</For>;

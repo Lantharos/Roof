@@ -1,17 +1,17 @@
-import { onKey, open, createMemo, createSignal, For, tw, untrack } from "@lantharos/adler";
+import { onKey, open, createEffect, createMemo, createSignal, For, tw, untrack } from "@lantharos/adler";
 
-import { moveFocus } from "../../../../../app/focus/focus.ts";
+import { leaveFocus, moveFocus } from "../../../../../app/focus/focus.ts";
 import { palette } from "../../../../../app/palette.ts";
 import { accent } from "../../../../../app/accent.ts";
 import { formats, t } from "../../../../../app/i18n/index.ts";
 import { Reply } from "../panels/notifications/card.tsx";
 import { IconButton } from "../button.tsx";
 import { desktop } from "../feeds.ts";
+import { clock } from "../home/widgets/model.ts";
 import { panelGap, panelSide } from "../panels/frame/placement.ts";
 import { blurBanner, focused, banners, closeBanner, editBanner, editing, hoverBanner, hoverStack } from "../panels/notifications/queue.ts";
 import { activate, CRITICAL, dismiss, invoke, notices, sourceOf, type Notice } from "../panels/notifications/store.ts";
 import { createSwipe } from "../panels/notifications/swipe.ts";
-import { clockNow } from "../taskbar/widgets/clock.tsx";
 
 const shown = tw("w-[380px] flex-col p-3 rounded-[20px] glass bg-glass border border-ink/10 ease-arrive starting:opacity-0 starting:translate-y-12");
 const leaving = tw("w-[380px] flex-col p-3 rounded-[20px] glass bg-glass border border-ink/10 opacity-0 translate-x-12");
@@ -72,7 +72,7 @@ function Banner(props: { id: number; leaving: () => boolean }) {
   let last = first;
   const notice = () => (last = found() ?? last);
   const active = () => focused() === props.id;
-  const now = clockNow();
+  const now = clock();
   const [choice, select] = createSignal(0);
   const selection = () => active() ? choice() : -1;
   onKey(key => {
@@ -113,7 +113,7 @@ function Banner(props: { id: number; leaving: () => boolean }) {
         <IconButton icon="window-close" label={t("notifications-dismiss")} style={close} run={() => closeBanner(props.id)} />
       </view>
       <view class="text-sm font-semibold text-ink">{() => notice().title}</view>
-      {() => notice().body && <Body text={notice().body} />}
+      {() => !!notice().body && <Body text={notice().body} />}
       {() =>
         replying() ? (
           <view class="flex-col pt-2.5">
@@ -127,6 +127,9 @@ function Banner(props: { id: number; leaving: () => boolean }) {
 
 export function Banners() {
   const any = createMemo(() => banners().length > 0);
+  createEffect(() => {
+    if (editing() === null) leaveFocus();
+  });
   onKey((key) => {
     if (editing() !== null && !moveFocus(key) && key.key === "Escape") editBanner(null);
   });
