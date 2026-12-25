@@ -44,7 +44,8 @@ let screens: SurfaceDisplay[] = [];
 let resting = false;
 const effects = new Set<() => void>();
 const slowPrograms = new Map<number, () => void>();
-const tried = new Set<number>();
+const tried = new Map<number, string>();
+const proven = new Set<string>();
 const crashListeners = new Set<(owners: string[]) => void>();
 let connections = 0;
 let unproven = 0;
@@ -111,7 +112,10 @@ function waitForNext(time: number) {
 function advance(time: number) {
   pending = false;
   cancel(alarm);
-  if (unproven && !--unproven) finishTrial();
+  if (unproven && !--unproven) {
+    for (const source of tried.values()) proven.add(source);
+    finishTrial();
+  }
   for (const [step, due] of [...frames]) {
     if (due > time + 0.0005 || !frames.has(step)) continue;
     frames.set(step, Infinity);
@@ -121,9 +125,10 @@ function advance(time: number) {
   waitForNext(time);
 }
 
-function tryProgram(id: number) {
+function tryProgram(id: number, source: string) {
   if (tried.has(id)) return;
-  tried.add(id);
+  tried.set(id, source);
+  if (proven.has(source)) return;
   if (!unproven) startTrial();
   unproven = PROVEN_AFTER;
   requestFrame();
@@ -181,6 +186,7 @@ function update({ resting: idle, slow, popup, program, error, connected, screens
   if (connected) {
     pending = false;
     tried.clear();
+    proven.clear();
     if (connections++) {
       const owners = [...new Set(Array.from(programs.values(), program => program.owner))];
       for (const crashed of crashListeners) crashed(owners);
@@ -519,7 +525,7 @@ export function graphicsProgram(context: ApiContext, source: string, ready: (err
   return {
     id,
     draw(parts: object[], previous?: number) {
-      if (parts.length) tryProgram(id);
+      if (parts.length) tryProgram(id, source);
       const layers = [[id, parts]];
       if (previous !== undefined) layers.push([previous, []]);
       send({ layers });
