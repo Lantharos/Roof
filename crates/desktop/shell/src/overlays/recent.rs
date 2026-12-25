@@ -19,7 +19,9 @@ impl RecentFeed {
                 let remembered = zbus::block_on(async {
                     let connection = Connection::session().await?;
                     while let Ok(sources) = received.recv().await {
-                        remember_sources(&connection, &sources).await?;
+                        if let Err(error) = remember_sources(&connection, &sources).await {
+                            eprintln!("shell: recent input sources aren't remembered: {error}");
+                        }
                     }
                     zbus::Result::Ok(())
                 });
