@@ -3,7 +3,7 @@ import { createMemo, createSignal, post, type Accessor } from "@lantharos/adler"
 import type { Conversation } from "./conversation.ts";
 import { reading } from "./fingerprint.ts";
 import { pickWay, usableWays } from "./ways.ts";
-import { fieldHint, type Way } from "./words.ts";
+import type { Way } from "./words.ts";
 
 /**
  * Confirms it's someone who's signed in, in the way they pick. The
@@ -24,7 +24,6 @@ export function confirming(talk: Conversation, ways: Accessor<Way[]>, last: Acce
     running = next;
     if (!next) return talk.stop();
     talk.restart();
-    talk.showHint(fieldHint(next));
   };
   const use = (picked: Way) => {
     setWay(picked);

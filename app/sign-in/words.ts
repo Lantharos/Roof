@@ -14,7 +14,10 @@ const RECOVERY_QUESTIONS = new Set([
   "Check the disk recovery key: ",
 ]);
 export const isRecoveryQuestion = (text: string) => RECOVERY_QUESTIONS.has(text);
-const QUESTIONS: Record<string, string> = {
+const UPGRADE_QUESTION = /^luft-(migration|managed):/;
+export const isUpgradeQuestion = (text: string) => UPGRADE_QUESTION.test(text);
+const PASSWORD_FIELD = "auth-prompt-password";
+const QUESTION_FIELDS: Record<string, string> = {
   "Security key PIN: ": "auth-prompt-key-pin",
   "Smart card PIN: ": "auth-prompt-card-pin",
   [RECOVERY_QUESTION]: "auth-prompt-recovery-key",
@@ -41,7 +44,7 @@ const WAITING: Record<string, string> = {
   "Touch your security key": "security-key",
   "Insert your smart card": "id-card",
 };
-const FIELD_HINTS: Partial<Record<Way, string>> = {
+const WAY_FIELDS: Record<string, string> = {
   "security-key": "auth-prompt-key-pin",
   "smart-card": "auth-prompt-card-pin",
   "recovery-key": "auth-prompt-recovery-key",
@@ -66,7 +69,11 @@ export function messageText(text: string) {
   return text in MESSAGES ? t(MESSAGES[text]!) : text;
 }
 export const waitingIcon = (text: string): string | undefined => WAITING[text];
-export const fieldHint = (way: Way) => t(FIELD_HINTS[way] ?? "auth-prompt-password");
+const OWN_FIELDS = new Set([PASSWORD_FIELD, ...Object.values(QUESTION_FIELDS)]);
+/** The field a way asks with first, as the message that names it. */
+export const fieldFor = (way: string) => WAY_FIELDS[way] ?? PASSWORD_FIELD;
+/** What a field asks for, in the language shown. */
+export const fieldHint = (field: string) => (OWN_FIELDS.has(field) ? t(field) : field);
 export const switchIcon = (way: Way) => SWITCH_ICONS[way];
 export const isWrongAnswer = (text: string) => WRONG_ANSWERS.includes(text);
 export const needsStartupRecovery = (text: string) =>
@@ -74,8 +81,6 @@ export const needsStartupRecovery = (text: string) =>
 export const bringsPasswordBack = (text: string) =>
   MESSAGES[text] === "auth-prompt-password-back";
 
-export function questionHint(question: string): string {
-  if (isPasswordQuestion(question)) return t("auth-prompt-password");
-  const known = QUESTIONS[question];
-  return known ? t(known) : question.replace(/[:：] *$/, "").trim();
-}
+/** The field a question is answered in: one of Luft's own, or the question itself when another module asks it. */
+export const questionField = (question: string): string =>
+  isPasswordQuestion(question) ? PASSWORD_FIELD : (QUESTION_FIELDS[question] ?? question.replace(/[:：] *$/, "").trim());

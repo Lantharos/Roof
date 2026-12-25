@@ -3,7 +3,7 @@ import { createEffect, createMemo, createSignal, post, untrack, type Accessor } 
 import type { Conversation, Reply } from "../../../../../app/sign-in/conversation.ts";
 import type { Reading } from "../../../../../app/sign-in/fingerprint.ts";
 import { knownWays, pickWay, usableWays } from "../../../../../app/sign-in/ways.ts";
-import { bringsPasswordBack, fieldHint, isPasswordQuestion, isWay, needsStartupRecovery, type Way } from "../../../../../app/sign-in/words.ts";
+import { bringsPasswordBack, isPasswordQuestion, isWay, needsStartupRecovery, type Way } from "../../../../../app/sign-in/words.ts";
 import { scans, ways as freshWays, type Person } from "./feeds.ts";
 
 const REMEMBERED: Way[] = ["security-key", "smart-card", "fingerprint", "password"];
@@ -41,14 +41,12 @@ export function signing(talk: Conversation, person: Accessor<Person | null>, wan
   const converse = (chosen: Way) => {
     running = chosen;
     talk.restart();
-    talk.showHint(fieldHint(chosen));
   };
   const use = (chosen: Way) => {
     if (chosen === "fingerprint" && lidClosed()) return;
     if (chosen === "password" && running === "fingerprint") {
       setWay("password");
       setFinger("idle");
-      talk.showHint(fieldHint("password"));
       post("greeter", { do: "way", way: "password" });
       return;
     }

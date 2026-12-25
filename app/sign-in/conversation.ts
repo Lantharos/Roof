@@ -1,9 +1,8 @@
-import { after, createEffect, createSignal, feed, post, untrack } from "@lantharos/adler";
+import { createEffect, createSignal, feed, post, untrack } from "@lantharos/adler";
 
 import { t } from "../i18n/index.ts";
-import { isRecoveryQuestion, isKnownMessage, isWrongAnswer, messageText, needsStartupRecovery, questionHint, waitingIcon } from "./words.ts";
+import { fieldFor, fieldHint, isKnownMessage, isRecoveryQuestion, isUpgradeQuestion, isWrongAnswer, messageText, needsStartupRecovery, questionField, waitingIcon } from "./words.ts";
 
-const SUCCESS_HOLD = 320;
 const PATIENT = 10_000;
 
 export interface Told {
@@ -34,14 +33,14 @@ export function conversation(topic: string, confirmed: () => void, starting: () 
   const failures = new Set<() => void>();
   const listeners = new Set<(said: Reply) => void>();
   const [busy, setBusy] = createSignal(false);
-  const [hint, setHint] = createSignal("Password");
+  const [field, setField] = createSignal(fieldFor("password"));
   const [recovery, setRecovery] = createSignal(false);
   const [secret, setSecret] = createSignal(true);
   const [told, setTold] = createSignal<Told | null>(null);
   const [waiting, setWaiting] = createSignal<Waiting | null>(null);
   const [done, setDone] = createSignal(false);
   let question: string | null = null;
-  let early: { text: string; hint: string } | null = null;
+  let early: { text: string; field: string } | null = null;
   let explained: string | null = null;
   let answered = false;
   let round = 0;
@@ -49,8 +48,14 @@ export function conversation(topic: string, confirmed: () => void, starting: () 
   let retrying = false;
   let begun = 0;
 
+  const clearField = () => {
+    setField(fieldFor(starting().way ?? "password"));
+    setSecret(true);
+  };
+
   const begin = () => {
     question = null;
+    clearField();
     answered = false;
     explained = null;
     round++;
@@ -82,11 +87,13 @@ export function conversation(topic: string, confirmed: () => void, starting: () 
         explained = null;
         setWaiting(null);
         setRecovery(isRecoveryQuestion(said.text));
-        setHint(questionHint(said.text));
-        setSecret(said.secret);
+        if (!isUpgradeQuestion(said.text)) {
+          setField(questionField(said.text));
+          setSecret(said.secret);
+        }
         const pending = early;
         early = null;
-        if (pending && said.secret && !recovery() && pending.hint === hint()) {
+        if (pending && said.secret && !recovery() && pending.field === field()) {
           answer(pending.text);
           return;
         }
@@ -110,6 +117,7 @@ export function conversation(topic: string, confirmed: () => void, starting: () 
         question = null;
         early = null;
         running = false;
+        clearField();
         setBusy(false);
         failures.forEach((failed) => failed());
         if (again) {
@@ -122,14 +130,14 @@ export function conversation(topic: string, confirmed: () => void, starting: () 
         question = null;
         setBusy(true);
         setDone(true);
-        after(SUCCESS_HOLD, confirmed);
+        confirmed();
     }
   }
 
   return {
     busy,
     recovery,
-    hint,
+    hint: () => fieldHint(field()),
     secret,
     told,
     waiting,
@@ -152,6 +160,7 @@ export function conversation(topic: string, confirmed: () => void, starting: () 
     stop() {
       if (done()) return;
       setRecovery(false);
+      clearField();
       if (!running) return;
       round++;
       running = false;
@@ -167,12 +176,9 @@ export function conversation(topic: string, confirmed: () => void, starting: () 
       setTold(null);
       if (question !== null) answer(text);
       else {
-        early = { text, hint: hint() };
+        early = { text, field: field() };
         if (!running) begin();
       }
-    },
-    showHint(text: string) {
-      if (question === null) setHint(text);
     },
     quiet() {
       setTold(null);

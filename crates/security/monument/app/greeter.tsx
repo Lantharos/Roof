@@ -24,6 +24,7 @@ import { Shade, shade } from "./shade.tsx";
 
 const PEOPLE_BOTTOM = 24 + 40 + 28;
 const LEAVE_MS = 300;
+const TICK_MS = 320;
 const KEY_KEPT_MS = 900_000;
 
 followScheme(desktop);
@@ -49,12 +50,16 @@ const leave = (step: "faded" | "remembered" | "started") => {
   gone.add(step);
   if (gone.size === 3) quit();
 };
+const fade = () => {
+  setLeaving(true);
+  after(LEAVE_MS, () => leave("faded"));
+};
 const finish = () => {
   const { id, command, environment } = session()!;
   const language = greeter()!.language || person()?.language;
   gone = new Set();
-  setLeaving(true);
-  after(LEAVE_MS, () => leave("faded"));
+  if (sign.running() === "fingerprint") after(TICK_MS, () => talk.done() && fade());
+  else fade();
   post("sign-in", { do: "start", command, environment: [...environment, ...(language ? [`LANG=${language}`] : [])] });
   post("greeter", { do: "remember", user: user(), session: id, method: sign.method() });
 };
