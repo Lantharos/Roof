@@ -11,9 +11,8 @@ const WAITING = ["idle", "preparing"];
 
 /**
  * Signs someone in through greetd in one conversation: in the way they used
- * last or the best one they have, letting the fingerprint reader give way to
- * the password as soon as they type, and taking the password over when the
- * reader gives up.
+ * last or the best one they have, giving way to the password as soon as they
+ * type, and taking the password over when the reader gives up.
  */
 export function signing(talk: Conversation, person: Accessor<Person | null>, wanted: Accessor<boolean>) {
   const [way, setWay] = createSignal<Way>("password");
@@ -54,10 +53,12 @@ export function signing(talk: Conversation, person: Accessor<Person | null>, wan
     setFinger(chosen === "fingerprint" ? "preparing" : "idle");
     converse(chosen);
   };
-  const begin = () => {
+  /** Asks anew, for the password when something is typed already and it's allowed. */
+  const begin = (typed = false) => {
     running = null;
     setRecovering(false);
     setRestored(false);
+    if (typed && allowsPassword()) return use("password");
     const last = person()?.method;
     use(pickWay(usable(), lidClosed(), last && isWay(last) ? last : null));
   };
@@ -145,13 +146,14 @@ export function signing(talk: Conversation, person: Accessor<Person | null>, wan
     use,
     begin,
     stop,
+    /** Asks again after a conversation gave up. */
+    resume: () => (running ? talk.start() : begin()),
     running: () => running,
     method: (): Way => (running && REMEMBERED.includes(running) ? running : "password"),
-    /** Whether typing goes to the field, moving off the reader if it must. */
+    /** Whether typing goes to the field, moving to the password unless something else asks for text. */
     typing() {
-      if (talk.waiting()) return false;
-      if (way() !== "fingerprint") return true;
-      if (!allowsPassword()) return false;
+      if (recovering() || way() === "password" || (way() !== "fingerprint" && talk.asking())) return true;
+      if (!allowsPassword()) return way() !== "fingerprint" && !talk.waiting();
       use("password");
       return true;
     },

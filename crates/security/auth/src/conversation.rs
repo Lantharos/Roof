@@ -26,9 +26,10 @@ enum Command {
 /// `{do: "cancel"}` under `topic`, and hears back questions, messages and the
 /// outcome under the same topic, each with the `round` that began it, so what
 /// an earlier conversation said on its way out can be told apart. Cancelling
-/// ends a conversation even while it waits on the system. On the login screen `{do: "start", command, environment}`
-/// then starts the session of whoever signed in, and `{kind: "started"}` says
-/// it will begin once the interface quits.
+/// ends a conversation even while it waits on the system. On the login screen
+/// `{do: "start", command, environment}` then starts the session of whoever
+/// signed in, and `{kind: "started"}` says it will begin once the interface
+/// quits.
 pub struct Conversation {
     topic: &'static str,
     inbox: Inbox,
