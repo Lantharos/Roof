@@ -182,12 +182,12 @@ impl Engine {
         let mut stopped = Watchdog::stopped(scope);
         if stopped.is_some() {
             scope.reset();
-            scope.set_continuation_preserved_embedder_data(receiver);
         }
         Watchdog::began(scope);
         scope.perform_microtask_checkpoint();
         stopped = stopped.or(Watchdog::stopped(scope));
         if let Some(owner) = stopped {
+            scope.set_continuation_preserved_embedder_data(receiver);
             let ops = scope.get_slot_mut::<Ops>().expect("set at startup");
             ops.stopped(owner);
             return Err("a call took too long and was stopped".into());
