@@ -32,9 +32,9 @@ export function NightLightMenu() {
   const enabled = createMemo(() => nightLight()?.enabled ?? false);
   return (
     <ToggleMenu icon="night-light" title={t("night-light-title")} on={nightLightOn}>
-      {() => enabled() && <MenuItem ornament label={() => t("night-light-pause")} checked={() => nightLight()?.paused ?? false} run={() => act("night-light-pause", { on: !nightLight()?.paused })} />}
+      {() => enabled() && <MenuItem label={() => t("night-light-pause")} checked={() => nightLight()?.paused ?? false} run={() => act("night-light-pause", { on: !nightLight()?.paused })} />}
       {() => enabled() && <MenuSeparator />}
-      <MenuItem ornament label={() => t("night-light-settings")} run={() => openSettings("display")} />
+      <MenuItem label={() => t("night-light-settings")} run={() => openSettings("display")} />
     </ToggleMenu>
   );
 }

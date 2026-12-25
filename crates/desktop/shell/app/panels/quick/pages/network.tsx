@@ -12,7 +12,7 @@ export function signal(strength: number): string {
 
 function join(point: Network) {
   if (point.active) return act("disconnect");
-  if (point.enterprise) return openSettings("wifi");
+  if (point.enterprise) return openSettings("network/wifi");
   act("join", { path: point.path, ssid: point.ssid });
   quick.close();
 }
@@ -28,7 +28,7 @@ export function WifiMenu() {
         {(point) => <MenuItem icon={() => signal(point().strength)} label={() => point().ssid} checked={() => point().active} run={() => join(point())} />}
       </For>
       <MenuSeparator />
-      <MenuItem label={() => t("quick-settings-wifi-settings")} run={() => openSettings("wifi")} />
+      <MenuItem label={() => t("quick-settings-wifi-settings")} run={() => openSettings("network/wifi")} />
     </ToggleMenu>
   );
 }
