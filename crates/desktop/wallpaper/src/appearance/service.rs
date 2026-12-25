@@ -1,9 +1,12 @@
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::mpsc;
 use std::thread;
 
+use zbus::fdo::Properties;
+use zbus::names::InterfaceName;
 use zbus::object_server::SignalEmitter;
-use zbus::{Connection, interface};
+use zbus::{Connection, Variant, interface};
 
 use super::Published;
 
@@ -62,6 +65,41 @@ impl Appearance {
     }
 }
 
+fn changes(before: &Published, now: &Published) -> HashMap<&'static str, Variant<'static>> {
+    let map =
+        |name, before: &Map, now: &Map| (before != now).then(|| (name, Variant::from(now.clone())));
+    let text = |name, before: &String, now: &String| {
+        (before != now).then(|| (name, Variant::from(now.clone())))
+    };
+    [
+        text("AccentColor", &before.accent, &now.accent),
+        text(
+            "WallpaperAccentColor",
+            &before.wallpaper_accent,
+            &now.wallpaper_accent,
+        ),
+        (before.pure_black != now.pure_black).then(|| ("PureBlack", Variant::from(now.pure_black))),
+        map("LightColors", &before.light.colors, &now.light.colors),
+        map("DarkColors", &before.dark.colors, &now.dark.colors),
+        map(
+            "LightTerminalColors",
+            &before.light.terminal,
+            &now.light.terminal,
+        ),
+        map(
+            "DarkTerminalColors",
+            &before.dark.terminal,
+            &now.dark.terminal,
+        ),
+        map("AppIcons", &before.app_icons, &now.app_icons),
+        (before.wallpaper_chroma != now.wallpaper_chroma)
+            .then(|| ("WallpaperChroma", Variant::from(now.wallpaper_chroma))),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
+}
+
 pub(super) struct Service {
     connection: Connection,
 }
@@ -99,18 +137,15 @@ impl Service {
                 .object_server()
                 .interface::<_, Appearance>(PATH)
                 .await?;
-            appearance.get_mut().await.0 = published;
-            let appearance = appearance.get().await;
-            let emitter = SignalEmitter::new(&self.connection, PATH)?;
-            appearance.accent_color_changed(&emitter).await?;
-            appearance.wallpaper_accent_color_changed(&emitter).await?;
-            appearance.pure_black_changed(&emitter).await?;
-            appearance.light_colors_changed(&emitter).await?;
-            appearance.dark_colors_changed(&emitter).await?;
-            appearance.light_terminal_colors_changed(&emitter).await?;
-            appearance.dark_terminal_colors_changed(&emitter).await?;
-            appearance.app_icons_changed(&emitter).await?;
-            appearance.wallpaper_chroma_changed(&emitter).await
+            let before = std::mem::replace(&mut appearance.get_mut().await.0, published);
+            let changed = changes(&before, &appearance.get().await.0);
+            Properties::properties_changed(
+                &SignalEmitter::new(&self.connection, PATH)?,
+                InterfaceName::from_static_str_unchecked(NAME),
+                changed,
+                Cow::Borrowed(&[]),
+            )
+            .await
         });
         if let Err(error) = announced {
             eprintln!("wallpaper: the colours weren't announced: {error}");

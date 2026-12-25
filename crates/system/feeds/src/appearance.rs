@@ -22,10 +22,11 @@ impl AppearanceFeed {
     pub fn start() -> Result<Self, adler::Error> {
         let (outbox, inbox) = outbox::channel()?;
         let (connection, changes) = zbus::block_on(subscribe())?;
-        zbus::block_on(publish(&connection, &outbox));
+        let mut sent = String::new();
+        zbus::block_on(publish(&connection, &outbox, &mut sent));
         thread::Builder::new()
             .name("roof-appearance".into())
-            .spawn(move || zbus::block_on(follow(connection, changes, outbox)))?;
+            .spawn(move || zbus::block_on(follow(connection, changes, outbox, sent)))?;
         Ok(Self { inbox })
     }
 }
@@ -64,13 +65,13 @@ async fn subscribe() -> zbus::Result<(Connection, Changes)> {
     Ok((connection, changes))
 }
 
-async fn follow(connection: Connection, mut changes: Changes, outbox: Outbox) {
+async fn follow(connection: Connection, mut changes: Changes, outbox: Outbox, mut sent: String) {
     while changes.next().await.is_some() {
-        publish(&connection, &outbox).await;
+        publish(&connection, &outbox, &mut sent).await;
     }
 }
 
-async fn publish(connection: &Connection, outbox: &Outbox) {
+async fn publish(connection: &Connection, outbox: &Outbox, sent: &mut String) {
     let Ok(reply) = connection
         .call_method(Some(NAME), PATH, Some(PROPERTIES), "GetAll", &(NAME,))
         .await
@@ -104,9 +105,11 @@ async fn publish(connection: &Connection, outbox: &Outbox) {
     if accent.is_empty() {
         return;
     }
-    outbox.send(
-        "appearance",
+    let appearance =
         json!({ "accent": accent, "wallpaperAccent": wallpaper, "light": light, "dark": dark })
-            .to_string(),
-    );
+            .to_string();
+    if appearance != *sent {
+        sent.clone_from(&appearance);
+        outbox.send("appearance", appearance);
+    }
 }
