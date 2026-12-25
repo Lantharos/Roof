@@ -26,8 +26,12 @@ impl Databases {
 }
 
 pub(crate) fn own_folder() -> Option<PathBuf> {
+    Some(config_folder()?.join("dconf"))
+}
+
+pub(crate) fn config_folder() -> Option<PathBuf> {
     let config = env::var_os("XDG_CONFIG_HOME")
         .map(PathBuf::from)
         .or_else(|| env::var_os("HOME").map(|home| Path::new(&home).join(".config")))?;
-    Some(config.join("dconf"))
+    Some(config)
 }
