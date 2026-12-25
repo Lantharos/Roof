@@ -24,8 +24,10 @@ pub struct Engine {
 impl Engine {
     pub fn new(runtime: &'static str, ops: Ops) -> Result<Self, Error> {
         static PLATFORM: Once = Once::new();
+        // A sandbox runs one extension, which one worker serves; 0 is one per core.
+        let workers = u32::from(ops.isolated());
         PLATFORM.call_once(|| {
-            v8::V8::initialize_platform(v8::new_default_platform(0, false).make_shared());
+            v8::V8::initialize_platform(v8::new_default_platform(workers, false).make_shared());
             v8::V8::initialize();
         });
         let (heap_limit, code_limit) = if ops.isolated() {
@@ -101,7 +103,9 @@ impl Engine {
     pub fn receive(&mut self, message: Message) -> Result<(), Error> {
         let (kind, id, json) = match message {
             Message::Graphics(socket) => {
-                self.ops().graphics = Some(socket);
+                let ops = self.ops();
+                ops.graphics = Some(socket);
+                ops.undrawn.clear();
                 ("event", self.ops().visuals, r#"{"connected":true}"#.into())
             }
             Message::Reply(id, json) => ("reply", id, json),
