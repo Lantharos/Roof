@@ -30,6 +30,7 @@ use wayland_protocols::ext::data_control::v1::client::{
 use wayland_protocols_misc::zwp_input_method_v2::client::zwp_input_method_v2::ZwpInputMethodV2;
 use wayland_protocols_misc::zwp_virtual_keyboard_v1::client::zwp_virtual_keyboard_manager_v1::ZwpVirtualKeyboardManagerV1;
 
+use crate::share::Texts;
 use history::{Contents, Entry, Files, History, Payload};
 
 pub(crate) struct Pickers {
@@ -48,6 +49,10 @@ enum Command {
     Restore {
         generation: u64,
     },
+    #[serde(skip)]
+    Outlive {
+        generation: u64,
+    },
     Catalog {
         language: String,
     },
@@ -58,6 +63,9 @@ enum Command {
         id: u64,
         paste: bool,
         terminal: bool,
+    },
+    Send {
+        id: u64,
     },
     Remove {
         id: Option<u64>,
@@ -107,7 +115,7 @@ impl Pickers {
         Copier(self.tx.clone())
     }
 
-    pub(crate) fn start() -> Result<Self, Error> {
+    pub(crate) fn start(texts: Texts) -> Result<Self, Error> {
         let (out, woken) = Notifier::new()?;
         let (tx, rx) = async_channel::unbounded();
         let feed = Self {
@@ -120,7 +128,7 @@ impl Pickers {
             .spawn(move || {
                 let executor = Arc::new(Executor::new());
                 if let Err(error) =
-                    async_io::block_on(executor.run(serve(executor.clone(), out, tx, rx)))
+                    async_io::block_on(executor.run(serve(executor.clone(), out, texts, tx, rx)))
                 {
                     eprintln!("roof: pickers stopped: {error}");
                 }
@@ -151,6 +159,7 @@ struct Seat {
     exec: Arc<Executor<'static>>,
     tx: Sender<Command>,
     out: Notifier,
+    texts: Texts,
     manager: ExtDataControlManagerV1,
     device: ExtDataControlDeviceV1,
     seat: WlSeat,
@@ -208,6 +217,17 @@ impl Seat {
                     }
                 }
             }
+            Command::Outlive { generation } => {
+                if self.selection == generation && self.owned.is_none() {
+                    match self.last.clone().filter(history::lasting) {
+                        Some(contents) => self.replace(contents, handle),
+                        None => {
+                            self.remember(None);
+                            self.files(None);
+                        }
+                    }
+                }
+            }
             Command::Locate { picker } => {
                 self.locating = picker;
                 self.mode.locate();
@@ -231,6 +251,11 @@ impl Seat {
                 if let Some(contents) = self.history.select(id) {
                     self.publish();
                     self.select(contents, None, paste, terminal, handle);
+                }
+            }
+            Command::Send { id } => {
+                if let Some(text) = self.history.text(id) {
+                    self.texts.send(text);
                 }
             }
             Command::Remove { id } => {
@@ -389,6 +414,7 @@ fn catalog(language: &str) -> Result<String, Error> {
 async fn serve(
     exec: Arc<Executor<'static>>,
     out: Notifier,
+    texts: Texts,
     tx: Sender<Command>,
     rx: Receiver<Command>,
 ) -> Result<(), Error> {
@@ -410,6 +436,7 @@ async fn serve(
         exec,
         tx,
         out,
+        texts,
         manager,
         device,
         seat,

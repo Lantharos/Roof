@@ -34,7 +34,8 @@ static L10N: Localizer = localizer!(
 fn main() -> Result<(), adler::Error> {
     i18n::share_with_apps();
     let (outbox, inbox) = outbox::channel()?;
-    let pickers = pickers::Pickers::start()?;
+    let share = share::SendSheet::start()?;
+    let pickers = pickers::Pickers::start(share.texts())?;
     connections::watch(pickers.copier())?;
     let dim = overlays::Dim::start()?;
     let notices = osd::Osd::start(outbox.clone())?;
@@ -86,7 +87,7 @@ fn main() -> Result<(), adler::Error> {
             Box::new(feeds::Start::new()?),
             Box::new(feeds::Focus::start()?),
             Box::new(pickers),
-            Box::new(share::SendSheet::start()?),
+            Box::new(share),
             Box::new(keys),
             Box::new(osd::pens::Pens::connect()?),
             Box::new(actions),

@@ -201,6 +201,15 @@ impl Dialog<'_> {
     }
 }
 
+/// Asks for a device and sends it a text.
+pub(crate) struct Texts(Sender<Payload>);
+
+impl Texts {
+    pub(crate) fn send(&self, text: String) {
+        let _ = self.0.try_send(Payload::Text(text));
+    }
+}
+
 pub(crate) struct SendSheet {
     state: Arc<State>,
     woken: OwnedFd,
@@ -208,6 +217,10 @@ pub(crate) struct SendSheet {
 }
 
 impl SendSheet {
+    pub(crate) fn texts(&self) -> Texts {
+        Texts(self.drops.clone())
+    }
+
     pub(crate) fn start() -> Result<Self, adler::Error> {
         let (out, woken) = Notifier::new()?;
         let state = Arc::new(State {
@@ -244,11 +257,6 @@ impl Feed for SendSheet {
         match topic {
             "send-focus" => {
                 *self.state.admission.focus.lock().expect("focus") = serde_json::from_str(json).ok()
-            }
-            "send-text" => {
-                if let Ok(text) = serde_json::from_str(json) {
-                    let _ = self.drops.try_send(Payload::Text(text));
-                }
             }
             "send-drop" => {
                 if let Ok(uris) = serde_json::from_str(json) {
