@@ -7,7 +7,7 @@ import { accessibility } from "../feeds.ts";
 import { blackout } from "../shade.tsx";
 import type { Greeter, Person, Session } from "./feeds.ts";
 
-const PREFERRED = "kestrel";
+const PREFERRED = "luft";
 
 interface PowerChoices {
   suspend: boolean;
