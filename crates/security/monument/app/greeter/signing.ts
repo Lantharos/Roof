@@ -130,7 +130,7 @@ export function signing(talk: Conversation, person: Accessor<Person | null>, wan
   });
   createEffect(() => {
     lidClosed();
-    untrack(() => wanted() && running && begin());
+    untrack(() => wanted() && running && !recovering() && begin());
   });
 
   const reading = (): Reading => ({

@@ -25,6 +25,8 @@ const MESSAGES: Record<string, string> = {
   "Everyone must save a recovery key before trusted startup can be enabled.": "auth-prompt-waiting-for-recovery",
   "An administrator must sign in to enable trusted startup.": "auth-prompt-startup-admin",
   "Trusted startup is unavailable. Check Secure Boot and the TPM.": "auth-prompt-startup-unavailable",
+  "That isn't your password": "auth-prompt-wrong-password",
+  "Something went wrong. Try again.": "auth-prompt-failed",
   "Startup could not be verified": "auth-prompt-startup-recovery",
   "Plug in your security key": "auth-prompt-plug-in-key",
   "Touch your security key": "auth-prompt-touch-key",
