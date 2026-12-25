@@ -4,7 +4,7 @@ import { Caret, textCursor } from "../../../../../app/text-input.tsx";
 import { t } from "../../../../../app/i18n/index.ts";
 import { revealOffset, scrollFade } from "../../../../../app/scroller.tsx";
 import { palette } from "../../../../../app/palette.ts";
-import { WHEEL_NOTCH, wheelSteps } from "../../../../../app/wheel.ts";
+import { wheelSteps } from "../../../../../app/wheel.ts";
 import { Glyph } from "../glyph.tsx";
 import { writeSetting } from "../panels/quick/state.ts";
 import { describe, SKIN_TONES, withTone, type Item, type Tab } from "./catalog/catalog.ts";
@@ -75,7 +75,7 @@ export function Emoji(): Panel {
   const selected = () => visible()[0]?.tab;
   const current = () => layout().cells[choice()]?.item;
   const toneOpen = () => zone() === "tones";
-  const scrollTabs = wheelSteps((steps) => start(Math.max(0, Math.min(tabs().length - TABS, firstTab() + steps))), WHEEL_NOTCH);
+  const scrollTabs = wheelSteps((steps) => start(Math.max(0, Math.min(tabs().length - TABS, firstTab() + steps))));
   const showTab = (index: number) => {
     if (index < firstTab()) start(index);
     else if (index >= firstTab() + TABS) start(index - TABS + 1);

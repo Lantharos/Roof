@@ -1,7 +1,7 @@
 import { after, controlToplevel, createEffect, createMemo, createSignal, For, onCleanup, onKey, onKeyRelease, onModifiers, onScroll, screen, shortcut, toplevels, tw, type LayerPlace, type Toplevel } from "@lantharos/adler";
 
 import { hasModifiers, holdsAny, modifiersOf } from "../../../../../../../app/held.ts";
-import { WHEEL_NOTCH, wheelSteps } from "../../../../../../../app/wheel.ts";
+import { wheelSteps } from "../../../../../../../app/wheel.ts";
 import { switchableWindows } from "../switchable.ts";
 import { Card, type Size } from "./card.tsx";
 import { desktop } from "./feeds.ts";
@@ -156,7 +156,7 @@ export function followWindowSwitcher() {
   const wheel = wheelSteps((steps) => {
     settleHover();
     select(selected() + steps);
-  }, WHEEL_NOTCH);
+  });
   onScroll((delta) => {
     if (open) wheel(delta);
   });

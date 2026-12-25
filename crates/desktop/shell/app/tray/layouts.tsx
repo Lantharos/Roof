@@ -5,7 +5,7 @@ import { current, cycle, layoutEntries, listed, switchable } from "../../../../.
 import type { LayoutName } from "../../../../../app/layouts.ts";
 import type { MenuEntry } from "../../../../../app/menu/entries.ts";
 import { Menu, type MenuProps } from "../../../../../app/menu/menu.tsx";
-import { WHEEL_NOTCH, wheelSteps } from "../../../../../app/wheel.ts";
+import { wheelSteps } from "../../../../../app/wheel.ts";
 import { openSettings } from "../panels/quick/state.ts";
 import type { Slot } from "../taskbar/dock/dock.tsx";
 import { KeyStop } from "../taskbar/keyboard/stop.tsx";
@@ -42,7 +42,7 @@ function shownLayout(names: LayoutName[] | undefined): string | undefined {
 export function Layouts({ side, slot }: Pick<MenuProps, "side"> & { slot: Slot }) {
   const [open, setOpen] = createSignal(false);
   const names = () => desktop()?.layoutNames;
-  const scrolled = wheelSteps(cycle, WHEEL_NOTCH);
+  const scrolled = wheelSteps(cycle);
   const switches = switchable(names);
   const shown = () => switches() || (inputSources()?.properties.length ?? 0) > 0;
   return () =>
