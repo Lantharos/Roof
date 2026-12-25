@@ -22,6 +22,8 @@ const [following, setFollowing] = createSignal(false);
 export const [focused, setFocused] = createSignal(0);
 let stopClosing = () => {};
 
+export const closing = createMemo(() => progress() === 0 && !following());
+
 export { opened, progress, following };
 
 const shownWindows = createMemo(() => toplevels().filter((window) => onActiveWorkspace(window) && window.place));

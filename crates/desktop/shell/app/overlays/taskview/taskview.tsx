@@ -3,7 +3,7 @@ import { For, type LayerPlace } from "@lantharos/adler";
 import { palette } from "../../../../../../app/palette.ts";
 import { Card } from "./card.tsx";
 import { screenOutput } from "./screen.ts";
-import { closeTaskView, opened, placed, progress, following } from "./state.ts";
+import { closeTaskView, closing, opened, placed, progress, following } from "./state.ts";
 import { Strip } from "./strip.tsx";
 
 export { followTaskViewKeys as followTaskView } from "./keys.ts";
@@ -16,7 +16,8 @@ export function TaskView() {
     width: 0,
     height: 0,
     exclusiveZone: -1,
-    keyboard: "exclusive",
+    keyboard: closing() ? "none" : "exclusive",
+    input: !closing(),
   });
   return () =>
     opened() && (

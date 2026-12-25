@@ -19,8 +19,6 @@ const FADE_MS = 150;
 const list = tw("flex gap-1 p-2 rounded-[22px] glass bg-glass-deep border border-ink/10");
 const fading = tw("flex gap-1 p-2 rounded-[22px] glass bg-glass-deep border border-ink/10 opacity-0");
 
-const PLACE: LayerPlace = { level: "overlay", anchor: ["left", "right"], width: 0, height: HEIGHT, keyboard: "exclusive" };
-
 const [ids, setIds] = createSignal<number[]>([]);
 const windows = createMemo<Toplevel[]>(() => {
   const open = toplevels();
@@ -32,6 +30,7 @@ let chosenIndex = 0;
 const [shown, setShown] = createSignal(false);
 const [opened, setOpened] = createSignal(false);
 const [leaving, setLeaving] = createSignal(false);
+const place = (): LayerPlace => ({ level: "overlay", anchor: ["left", "right"], width: 0, height: HEIGHT, keyboard: leaving() ? "none" : "exclusive", input: !leaving() });
 let open = false;
 let hovering = false;
 let mask = modifiersOf("");
@@ -180,7 +179,7 @@ export function followWindowSwitcher() {
 export function WindowSwitcher() {
   return () =>
     opened() && (
-      <layer class="w-full h-full items-center justify-center" place={PLACE}>
+      <layer class="w-full h-full items-center justify-center" place={place}>
         <view class="w-full h-full items-center justify-center" onClick={close}>
           {() =>
             shown() && (
