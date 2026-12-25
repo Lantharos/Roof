@@ -7,7 +7,7 @@ import { followKeys } from "./keys.ts";
 import { Markup, MarkupKeys } from "./markup/editor.tsx";
 import { marking } from "./markup/state.ts";
 import { Panel } from "./panel.tsx";
-import { area, dragging, mainOutput, mode, picture, recorded, shotsOfOutputs, shown } from "./state.ts";
+import { area, dragging, mainOutput, mode, picture, recorded, recording, shotsOfOutputs, shown } from "./state.ts";
 
 const GAP = 16;
 const DOCKED_BOTTOM = 64;
@@ -93,7 +93,7 @@ const shadePlace = (output: number): LayerPlace => ({
 function RecordingShade() {
   return () => {
     const shown = recorded();
-    if (!shown?.rect) return null;
+    if (!recording() || !shown?.rect) return null;
     const [x, y, width, height] = shown.rect;
     const shade = (inset: [number | null, number | null, number | null, number | null], size: Style = {}): Style => ({ position: "absolute", inset, background: RECORDING_SHADE, ...size });
     return (

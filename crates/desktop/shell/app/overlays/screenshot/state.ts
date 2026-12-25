@@ -62,7 +62,7 @@ export function setCast(recording: boolean) {
   });
 }
 
-export function defaultArea(output: Output): Area {
+function defaultArea(output: Output): Area {
   return {
     output: output.id,
     x: Math.round(output.width * DEFAULT_START),
@@ -125,11 +125,6 @@ export function close() {
 
 function outputNamed(id: number | null) {
   return outputs().find((output) => output.id === id);
-}
-
-export function toggle() {
-  if (opening()) close();
-  else open();
 }
 
 export interface Recorded {
@@ -218,9 +213,6 @@ export function followCapture() {
   });
   createEffect(() => {
     if (refused() === serial()) setOpening(false);
-  });
-  createEffect(() => {
-    if (!recording()) setRecorded(null);
   });
 }
 

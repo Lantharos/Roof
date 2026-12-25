@@ -12,7 +12,7 @@ const RECORD = "#e01b24";
 export const bar = tw("flex items-center gap-2 p-2 rounded-full glass bg-glass-deep");
 export const group = tw("flex items-center gap-[3px] p-[3px] rounded-full bg-fill-10");
 export const separator = tw("w-px h-6 bg-fill-15");
-const tip = tw("px-3 py-1.5 rounded-full glass bg-glass-deep text-[13px] text-ink");
+const tip = tw("px-3 py-1.5 rounded-full glass bg-bubble text-[13px] text-ink");
 
 const CLEAR = "#00000000";
 
