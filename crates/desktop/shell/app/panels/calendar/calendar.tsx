@@ -1,11 +1,13 @@
-import { after, createMemo, createSignal, For, onCleanup, tw, untrack } from "@lantharos/adler";
+import { after, createMemo, createSignal, For, onCleanup, tw, untrack, type AdlerNode } from "@lantharos/adler";
 
 import { accent } from "../../../../../../app/accent.ts";
+import { addViewport } from "../../../../../../app/focus/focus.ts";
+import { Stop } from "../../../../../../app/focus/stop.tsx";
 import { formats, t } from "../../../../../../app/i18n/index.ts";
 import { palette } from "../../../../../../app/palette.ts";
 import { wheelSteps } from "../../../../../../app/wheel.ts";
 import { desktop } from "../../feeds.ts";
-import { Glyph } from "../../glyph.tsx";
+import { IconButton } from "../../button.tsx";
 import { Agenda } from "./agenda.tsx";
 import { dateOf, dayNumber, firstOfMonth, isoWeek, localWeekStart, monthIndex, Weeks } from "./days.ts";
 import { marks } from "./events.ts";
@@ -44,10 +46,10 @@ function Day(props: DayProps) {
     chosen() ? accent.onButton : monthIndex(date) !== props.month() ? palette["ink-30"] : props.day === props.today ? accent.primary : palette.ink;
   return (
     <view class="grow flex justify-center">
-      <view style={() => (chosen() ? cellSelected : cellRest)} onClick={() => props.pick(props.day)}>
+      <Stop style={() => (chosen() ? cellSelected : cellRest)} label={() => date.toLocaleDateString(formats(), { dateStyle: "full" })} press={() => props.pick(props.day)}>
         <view style={() => ({ ...number, color: color(), fontWeight: chosen() || props.day === props.today ? 600 : 400 })}>{date.getDate()}</view>
         <view style={() => ({ ...dot, opacity: props.mark() ? 1 : 0, background: chosen() ? accent.onButton : (props.mark() ?? palette.dot) })} />
-      </view>
+      </Stop>
     </view>
   );
 }
@@ -107,20 +109,34 @@ export function Calendar(props: { close: () => void }) {
       new Date(2023, 0, 1 + ((weekStart() + column) % 7)).toLocaleDateString(formats(), { weekday: "short" }).slice(0, 2),
     );
 
+  const month = (
+    <view placed style={viewport}>
+      <view style={() => ({ position: "absolute", inset: [0, 0, null, 0], y: -(target() - base) * PITCH })}>
+        <For each={visibleWeeks} by={(week) => `${weekStart()}:${week}`}>
+          {(week) => (
+            <view style={{ position: "absolute", inset: [(week() - base) * PITCH, 0, null, 0], display: "flex" }}>
+              {Array.from({ length: 7 }, (_, column) => {
+                const day = weeks().firstDay(week()) + column;
+                return <Day day={day} today={today} month={shown} selected={selected} mark={() => dayMarks().get(day)} pick={pick} />;
+              })}
+            </view>
+          )}
+        </For>
+      </view>
+    </view>
+  );
+  addViewport(month as AdlerNode, null);
+
   return (
     <view class="flex-col gap-2.5" onScroll={scrolled}>
       <view class="flex items-center gap-0.5">
         <view class="grow flex">
-          <view style={monthButton} onClick={showToday}>
+          <Stop style={monthButton} press={showToday}>
             <view class="text-[13px] font-semibold text-ink">{title}</view>
-          </view>
+          </Stop>
         </view>
-        <view style={pageButton} onClick={() => show(shown() - 1)}>
-          <Glyph name="go-previous" />
-        </view>
-        <view style={pageButton} onClick={() => show(shown() + 1)}>
-          <Glyph name="go-next" />
-        </view>
+        <IconButton icon="go-previous" label={t("calendar-previous-month")} style={pageButton} run={() => show(shown() - 1)} />
+        <IconButton icon="go-next" label={t("calendar-next-month")} style={pageButton} run={() => show(shown() + 1)} />
       </view>
       <view class="flex-col gap-0.5">
         <view class="flex">
@@ -128,20 +144,7 @@ export function Calendar(props: { close: () => void }) {
             {(name) => <view style={heading}>{name()}</view>}
           </For>
         </view>
-        <view style={viewport}>
-          <view style={() => ({ position: "absolute", inset: [0, 0, null, 0], y: -(target() - base) * PITCH })}>
-            <For each={visibleWeeks} by={(week) => `${weekStart()}:${week}`}>
-              {(week) => (
-                <view style={{ position: "absolute", inset: [(week() - base) * PITCH, 0, null, 0], display: "flex" }}>
-                  {Array.from({ length: 7 }, (_, column) => {
-                    const day = weeks().firstDay(week()) + column;
-                    return <Day day={day} today={today} month={shown} selected={selected} mark={() => dayMarks().get(day)} pick={pick} />;
-                  })}
-                </view>
-              )}
-            </For>
-          </view>
-        </view>
+        {month}
       </view>
       <Agenda day={() => dateOf(selected())} close={props.close} />
     </view>

@@ -1,5 +1,7 @@
 import { after, createSignal, symbol, tw, type Style } from "@lantharos/adler";
 
+import { Stop } from "../../../../../app/focus/stop.tsx";
+import { IconButton } from "../button.tsx";
 import { t } from "../../../../../app/i18n/index.ts";
 import { palette } from "../../../../../app/palette.ts";
 import { context } from "./pins/menu.tsx";
@@ -29,7 +31,7 @@ const actionButton = tw("h-[34px] min-w-[72px] flex items-center justify-center 
 function Account(props: { style: Style }) {
   const menu = context(-3, () => [{ label: t("gust-account-settings"), run: () => { closeStart(); openSettings("accounts"); } }]);
   return (
-    <view style={props.style} onMenu={menu.show}>
+    <Stop style={props.style} label={() => account()?.name ?? ""} menu={menu.show}>
       {menu.view}
       {() => {
         const icon = account()?.icon;
@@ -40,7 +42,7 @@ function Account(props: { style: Style }) {
         );
       }}
       <view class="text-[13px] text-ink">{() => account()?.name ?? ""}</view>
-    </view>
+    </Stop>
   );
 }
 
@@ -48,10 +50,10 @@ function Actions(props: { style: Style }) {
   return (
     <view style={props.style}>
       {ACTIONS.map(({ action, icon, label }) => (
-        <view style={actionButton} onClick={() => run(action)}>
+        <Stop style={actionButton} press={() => run(action)}>
           <image class="size-4" src={symbol(icon)} fit="contain" tint={palette.ink} />
           <view class="text-xs font-medium text-ink">{() => t(label)}</view>
-        </view>
+        </Stop>
       ))}
     </view>
   );
@@ -84,14 +86,8 @@ export function Footer() {
         if (leavingRow === "account") return <Account style={rows.account.leaving} />;
         return null;
       }}
-      <view style={() => (powerOpen() ? checkedPower : powerButton)} onClick={() => setPower(!powerOpen())}>
-        <image
-          class="size-[18px]"
-          src={() => symbol(powerOpen() ? "window-close" : "system-shutdown")}
-          fit="contain"
-          tint={palette.ink}
-        />
-      </view>
+      <IconButton icon={() => (powerOpen() ? "window-close" : "system-shutdown")} size={18} label={() => t(powerOpen() ? "gust-power-close" : "gust-power")}
+        style={() => (powerOpen() ? checkedPower : powerButton)} run={() => setPower(!powerOpen())} />
     </view>
   );
 }

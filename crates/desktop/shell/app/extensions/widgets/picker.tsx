@@ -2,16 +2,17 @@ import { Builtin } from "../../home/widgets/widget.tsx";
 import { title } from "../../home/widgets/model.ts";
 import { Entry, editor } from "../views/text.tsx";
 import { sizeName } from "./size.ts";
-import { createEffect, createMemo, createSignal, displaysOn, For, onCleanup, outputs, untrack } from "@lantharos/adler";
+import { createEffect, createMemo, createSignal, displaysOn, For, onCleanup, outputs, tw, untrack } from "@lantharos/adler";
 import { accent } from "../../../../../../app/accent.ts";
 import { t } from "../../../../../../app/i18n/index.ts";
 import { palette } from "../../../../../../app/palette.ts";
 import { Scroller } from "../../../../../../app/scroller.tsx";
 import { locked } from "../../feeds.ts";
-import { Glyph } from "../../glyph.tsx";
+import { IconButton } from "../../button.tsx";
 import { act, controls } from "../state.ts";
 import { Tree } from "../views/tree.tsx";
 
+const closeButton = tw("size-7 items-center justify-center rounded-full hover:bg-fill-12");
 const [target, setTarget] = createSignal<number | undefined>(undefined);
 const close = () => setTarget(undefined);
 const catalog = () => controls()?.filter(item => item.kind === "catalog") ?? [];
@@ -57,9 +58,7 @@ export function WidgetPicker() {
         style={{ maxHeight: output.height - 48, maxWidth: output.width - 48 }}>
         <view class="flex items-center gap-4">
           <view class="grow font-semibold text-lg text-ink">{t("widgets-title")}</view>
-          <view class="size-7 items-center justify-center rounded-full hover:bg-fill-12" onClick={close}>
-            <Glyph name="window-close" size={14} />
-          </view>
+          <IconButton icon="window-close" size={14} label={t("notifications-dismiss")} style={closeButton} run={close} />
         </view>
         <view class="flex gap-5 min-h-0">
           <view class="flex-col w-[180px] gap-2" style={{ height: Math.min(422, output.height - 170) }}>

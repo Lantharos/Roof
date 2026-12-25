@@ -109,7 +109,7 @@ export function KeyboardMenu() {
     <ToggleMenu icon="keyboard-brightness" title={t("backlight-title")} on={() => level() > 0}>
       {() => steps() > 3 ? (
         <view class="flex px-2.5">
-          <Slider value={() => level() / 100} set={(value) => set(Math.round(value * 100))} />
+          <Slider label={() => t("backlight-title")} value={() => level() / 100} set={(value) => set(Math.round(value * 100))} />
         </view>
       ) : (
         <view class="flex-col">

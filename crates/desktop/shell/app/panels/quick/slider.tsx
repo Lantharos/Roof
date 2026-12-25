@@ -1,11 +1,16 @@
 import { after, createMemo, createSignal, motion, onCleanup, tw, type Style } from "@lantharos/adler";
 
 import { accent } from "../../../../../../app/accent.ts";
+import { Stop } from "../../../../../../app/focus/stop.tsx";
+import { t } from "../../../../../../app/i18n/index.ts";
+import { IconButton } from "../../button.tsx";
 import { Glyph } from "../../glyph.tsx";
 
 const BUBBLE_MS = 900;
+const KEY_STEP = 0.1;
 const KNOB = 16;
 const BUBBLE_WIDTH = 44;
+const track = tw("grow p-2 rounded-[10px]");
 const iconButton = tw("size-9 flex items-center justify-center rounded-[10px] hover:bg-fill-12");
 const chevron = tw("size-3.5 flex rotate-0");
 const chevronOpen = tw("size-3.5 flex -rotate-90");
@@ -13,10 +18,11 @@ const rail = tw("absolute inset-x-0 top-2 h-1.5 rounded-full overflow-hidden bg-
 const bubble = tw("w-full py-1 rounded-full bg-bubble text-xs font-semibold tabular-nums text-center text-ink starting:opacity-0");
 
 export interface SliderProps {
+  label: () => string;
   icon?: () => string;
   value: () => number;
   set: (value: number) => void;
-  toggle?: () => void;
+  toggle?: { label: () => string; run: () => void };
   menu?: { open: () => boolean; toggle: () => void };
 }
 
@@ -58,13 +64,22 @@ export function Slider(props: SliderProps) {
     setDragged(clamped);
     props.set(clamped);
   };
+  const step = (direction: number) => {
+    hide();
+    place(shown() + direction * KEY_STEP);
+    setShowing(true);
+    hide = after(BUBBLE_MS, () => {
+      setShowing(false);
+      setDragged(null);
+    });
+  };
   const iconName = props.icon ? createMemo(props.icon) : undefined;
   return (
     <view class="flex grow items-center">
-      {iconName && <view style={iconButton} onClick={props.toggle}>
-        {() => <Glyph name={iconName()} />}
-      </view>}
-      <view class="grow p-2">
+      {iconName && (props.toggle
+        ? <IconButton icon={iconName} label={props.toggle.label} style={iconButton} run={props.toggle.run} />
+        : <view class="size-9 flex items-center justify-center">{() => <Glyph name={iconName()} />}</view>)}
+      <Stop role="slider" style={track} label={() => `${props.label()}, ${Math.round(shown() * 100)}%`} step={step}>
         <view
           class="relative w-full h-[22px]"
           onLayout={(measured) => setWidth(Math.max(1, measured))}
@@ -94,13 +109,13 @@ export function Slider(props: SliderProps) {
             </view>
           )}
         </view>
-      </view>
+      </Stop>
       {props.menu ? (
-        <view style={iconButton} onClick={props.menu.toggle}>
+        <IconButton icon="go-next" label={t("quick-settings-show-options")} style={iconButton} run={props.menu.toggle}>
           <view style={() => (props.menu!.open() ? chevronOpen : chevron)}>
             <Glyph name="go-next" size={14} />
           </view>
-        </view>
+        </IconButton>
       ) : (
         props.icon && <view class="size-9" />
       )}

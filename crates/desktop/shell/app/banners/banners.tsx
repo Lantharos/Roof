@@ -1,10 +1,11 @@
 import { onKey, open, createMemo, createSignal, For, tw, untrack } from "@lantharos/adler";
 
+import { moveFocus } from "../../../../../app/focus/focus.ts";
 import { palette } from "../../../../../app/palette.ts";
 import { accent } from "../../../../../app/accent.ts";
 import { formats, t } from "../../../../../app/i18n/index.ts";
 import { Reply } from "../panels/notifications/card.tsx";
-import { Glyph } from "../glyph.tsx";
+import { IconButton } from "../button.tsx";
 import { panelGap, panelSide } from "../panels/frame/placement.ts";
 import { blurBanner, focused, banners, closeBanner, editBanner, editing, hoverBanner, hoverStack } from "../panels/notifications/queue.ts";
 import { activate, CRITICAL, dismiss, invoke, notices, sourceOf, type Notice } from "../panels/notifications/store.ts";
@@ -97,9 +98,7 @@ function Banner(props: { id: number; leaving: () => boolean }) {
         {() => source().icon && <image class="size-4" src={source().icon!} fit="contain" />}
         <view class="text-xs font-medium text-ink-72 truncate">{() => source().title}</view>
         <view class="grow text-xs text-ink-50">{since(notice().time)}</view>
-        <view style={close} onClick={() => closeBanner(props.id)}>
-          <Glyph name="window-close" />
-        </view>
+        <IconButton icon="window-close" label={t("notifications-dismiss")} style={close} run={() => closeBanner(props.id)} />
       </view>
       <view class="text-sm font-semibold text-ink">{() => notice().title}</view>
       {() => notice().body && <Body text={notice().body} />}
@@ -116,6 +115,9 @@ function Banner(props: { id: number; leaving: () => boolean }) {
 
 export function Banners() {
   const any = createMemo(() => banners().length > 0);
+  onKey((key) => {
+    if (editing() !== null && !moveFocus(key) && key.key === "Escape") editBanner(null);
+  });
   return () =>
     any() && (
       <popup side={panelSide()} align="end" gap={panelGap()} grab={editing() !== null || focused() !== null} onClose={() => { blurBanner(); editBanner(null); }}>

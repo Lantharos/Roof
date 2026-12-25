@@ -1,9 +1,10 @@
-import { For, after, createSignal, onCleanup, type Style } from "@lantharos/adler";
+import { For, createSignal, onCleanup, type Style } from "@lantharos/adler";
 import type { MenuEntry } from "../../../../../app/menu/entries.ts";
 import { Menu } from "../../../../../app/menu/menu.tsx";
 import { t } from "../../../../../app/i18n/index.ts";
 import { palette } from "../../../../../app/palette.ts";
 import type { Slot } from "../taskbar/dock/dock.tsx";
+import { tooltip } from "../../../../../app/focus/tooltip.tsx";
 import { Glyph } from "../glyph.tsx";
 import { panelSide } from "../panels/frame/placement.ts";
 import { usePanelsOn } from "../taskbar/frame/anchors.ts";
@@ -26,25 +27,23 @@ export function Elements({ slot, vertical, id }: { slot: Slot; vertical: boolean
       const control = current().control;
       const [menu, showMenu] = createSignal(false);
       const [over, setOver] = createSignal(false);
-      const [tip, setTip] = createSignal(false);
-      let cancel = () => {};
+      const label = () => current().label;
+      const tip = tooltip(label, panelSide(slot.edge));
       let hovered = false;
       const hover = (inside: boolean) => {
         if (hovered === inside) return;
         hovered = inside;
         if (current().expandable) act(control, "hover", inside);
-        if (!id) {
-          cancel();
-          if (inside) cancel = after(550, () => setTip(true));
-          else setTip(false);
-        }
+        if (!id) tip.hover(inside);
       };
       onCleanup(() => hover(false));
       const open = () => {
+        tip.hide();
         usePanelsOn(slot.output);
         if (current().menu?.length) showMenu(true);
       };
       const click = () => {
+        tip.hide();
         usePanelsOn(slot.output);
         if (!id && !current().clickable) open();
         else act(control);
@@ -56,10 +55,10 @@ export function Elements({ slot, vertical, id }: { slot: Slot; vertical: boolean
       };
       return <view class="flex items-center justify-center hover:bg-hover active:bg-pressed"
         style={() => ({ ...frame, radius: buttonRadius, background: over() ? palette.plate : undefined })}
-        onHover={hover} onClick={click} onMenu={open} onFiles={current().drops ? { hover: setOver, drop } : undefined}>
+        accessibility={() => ({ role: "button", label: label() })} onHover={hover} onClick={click} onMenu={open} onFiles={current().drops ? { hover: setOver, drop } : undefined}>
         {id ? <Tree current={current} /> : () => <Glyph name={current().icon} />}
         {() => menu() ? <Menu side={panelSide(slot.edge)} entries={() => actions(current())} onClose={() => showMenu(false)} /> :
-          tip() && <popup side="top" grab={false} gap={8} class="rounded-xl px-3 py-2 glass bg-glass text-ink text-sm">{() => current().label}</popup>}
+          tip.view()}
       </view>;
     }}
   </For>;

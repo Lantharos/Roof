@@ -150,7 +150,6 @@ export function Grid(props: GridProps) {
           <view
             style={() => placed(tile().id)}
             onDrag={dragFor(tile().id)}
-            onMenu={(x, y) => setMenuAt({ id: tile().id, x, y, entries: () => props.tileMenu(tile()) })}
             onLayout={(_, measured) => setRowHeight(measured)}
           >
             <Tile
@@ -160,9 +159,10 @@ export function Grid(props: GridProps) {
               checked={tile().checked}
               lifted={() => held()?.id === tile().id}
               open={() => open() === tile().id}
-              hasMenu={!!tile().menu}
+              hasMenu={() => !!tile().menu}
               press={tile().press}
               more={() => props.setExpanded(open() === tile().id ? null : tile().id)}
+              menu={(x, y) => setMenuAt({ id: tile().id, x, y, entries: () => props.tileMenu(tile()) })}
             />
             {() => {
               const at = menuAt();

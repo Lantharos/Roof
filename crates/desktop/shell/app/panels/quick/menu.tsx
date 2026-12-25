@@ -1,5 +1,6 @@
 import { tw, type Child } from "@lantharos/adler";
 
+import { Stop } from "../../../../../../app/focus/stop.tsx";
 import { Glyph } from "../../glyph.tsx";
 
 const box = tw("w-full flex-col p-3.5 rounded-[14px] bg-fill-6 starting:opacity-0 starting:-translate-y-2");
@@ -28,14 +29,14 @@ export function PlainMenu(props: { children: Child }) {
 
 export function MenuItem(props: { icon?: () => string | null; label: () => string; checked?: () => boolean; ornament?: boolean; run: () => void }) {
   return (
-    <view style={props.ornament ? ornamented : item} onClick={props.run}>
+    <Stop role="menuitem" style={props.ornament ? ornamented : item} label={props.label} checked={props.checked} press={props.run}>
       {() => {
         const icon = props.icon?.();
         return icon && <Glyph name={icon} />;
       }}
       <view class="text-sm text-ink truncate">{props.label}</view>
       {() => props.checked?.() && <Glyph name="object-select" />}
-    </view>
+    </Stop>
   );
 }
 

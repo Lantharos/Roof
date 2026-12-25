@@ -4,6 +4,11 @@
 gust-search-placeholder = Search apps, files and more
 # Button that leads from an app folder back to the pinned apps, and screen-reader label of the button that leads from all apps back to them
 gust-pinned = Pinned
+# Tooltip of the button that lists every app
+gust-all-apps = All apps
+# Tooltip of the button that shows Lock, Sleep, Sign out, Restart and Power off
+gust-power = Power and session
+gust-power-close = Close power options
 # Shown in place of the pinned apps when none are pinned
 gust-no-pins = No pinned apps
 gust-search-best-match = Best match

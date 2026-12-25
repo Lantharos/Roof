@@ -1,4 +1,5 @@
 import { onKey, onScroll, type Key } from "@lantharos/adler";
+import { focusing, leaveFocus, moveFocus } from "../../../../../app/focus/focus.ts";
 import { cells } from "./apps.ts";
 import { setPower } from "./footer.tsx";
 import { activateCell } from "./grid.tsx";
@@ -84,10 +85,19 @@ export function listenToStartKeys() {
   onKey(key => {
     if (menuOpen()) return;
     if (renaming() !== null) return editFolder(key);
+    const tab = key.key === "Tab" || key.key === "ISO_Left_Tab";
+    if (tab && !paletteMode()) {
+      if (!focusing() && highlighted() < 0 && !key.shift && key.key === "Tab") return move(1);
+      setHighlighted(-1);
+      moveFocus(key);
+      return;
+    }
+    if (focusing() && !["Escape", "Up", "Down"].includes(key.key) && moveFocus(key)) return;
+    leaveFocus();
     if (key.key === "Menu" || (key.shift && key.key === "F10")) return openMenu();
     if (key.key === "Escape") return back();
     if (key.key === "Return" || key.key === "KP_Enter") return activate(key.ctrl);
-    if (paletteMode() && !query() && (key.key === "Tab" || key.key === "ISO_Left_Tab")) {
+    if (tab && !query()) {
       const names = choices();
       const at = names.indexOf(category());
       return choose(names[(at + (key.shift ? -1 : 1) + names.length) % names.length]!);

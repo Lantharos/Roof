@@ -1,7 +1,8 @@
 import { createMemo, createSignal, For, tw, untrack } from "@lantharos/adler";
 
 import { t } from "../../../../../../app/i18n/index.ts";
-import { Glyph } from "../../glyph.tsx";
+import { Stop } from "../../../../../../app/focus/stop.tsx";
+import { IconButton } from "../../button.tsx";
 import { Card } from "./card.tsx";
 import { dismiss, type Group as GroupData, type Notice } from "./store.ts";
 import { createSwipe, whenActive, type Swipe } from "./swipe.ts";
@@ -38,14 +39,12 @@ export function Group(props: { group: () => GroupData; close: () => void }) {
         <view class="grow text-xs text-ink-65 truncate">{() => props.group().title}</view>
         {() =>
           hidden() > 0 && (
-            <view style={moreButton} onClick={() => setExpanded(!expanded())}>
+            <Stop style={moreButton} press={() => setExpanded(!expanded())}>
               <view class="text-xs text-ink">{() => (expanded() ? t("notifications-show-less") : t("notifications-more", { count: hidden() }))}</view>
-            </view>
+            </Stop>
           )
         }
-        <view style={clearButton} onClick={() => groupSwipe.dismiss()}>
-          <Glyph name="edit-clear-all" />
-        </view>
+        <IconButton icon="edit-clear-all" label={() => t("notifications-clear-app", { app: props.group().title })} style={clearButton} run={groupSwipe.dismiss} />
       </view>
       <view class="flex-col gap-1">
         <For each={visible} by={(notice) => notice.id}>

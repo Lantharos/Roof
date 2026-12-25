@@ -6,6 +6,7 @@ import { suppliedPanel } from "../frame/panel.ts";
 import type { PanelPlace } from "../frame/placement.ts";
 import { privacy } from "../privacy/privacy.tsx";
 import { statusPanel } from "../frame/status.ts";
+import { IconButton } from "../../button.tsx";
 import { Glyph } from "../../glyph.tsx";
 import { startShown } from "../../start/state.ts";
 import { InkBar, ProgressBar } from "./bars.tsx";
@@ -35,9 +36,7 @@ function Header(props: { view: () => View }) {
         <view class="text-sm font-semibold text-ink truncate">{() => props.view().title}</view>
         <view class="text-xs text-ink-62 truncate">{() => props.view().subtitle}</view>
       </view>
-      <view style={iconButton} onClick={dismiss}>
-        <Glyph name="window-close" />
-      </view>
+      <IconButton icon="window-close" label={t("notifications-dismiss")} style={iconButton} run={dismiss} />
     </view>
   );
 }
@@ -83,9 +82,7 @@ function Queue(props: { jobs: Pick<Job, "id" | "printer" | "name">[] }) {
             <view class="text-[13px] font-semibold text-ink truncate">{titleOf(job)}</view>
             <view class="text-[11px] text-ink-65 truncate">{printerName(job.printer)}</view>
           </view>
-          <view style={iconButton} onClick={() => cancel(job)}>
-            <Glyph name="window-close" />
-          </view>
+          <IconButton icon="window-close" label={t("printing-cancel")} style={iconButton} run={() => cancel(job)} />
         </view>
       ))}
     </view>

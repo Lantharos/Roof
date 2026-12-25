@@ -1,7 +1,8 @@
-import { createEffect, createMemo, createSignal, For, onKey, outputs, post, type Drag, type Key, type LayerPlace } from "@lantharos/adler";
+import { createEffect, createMemo, createSignal, For, onKey, outputs, post, tw, type Drag, type Key, type LayerPlace } from "@lantharos/adler";
 import { Scroller } from "../../../../../../app/scroller.tsx";
+import { t } from "../../../../../../app/i18n/index.ts";
 import { desktop } from "../../feeds.ts";
-import { Glyph } from "../../glyph.tsx";
+import { IconButton } from "../../button.tsx";
 import { suppliedPanel } from "../../panels/frame/panel.ts";
 import { panelRoom, type PanelPlace } from "../../panels/frame/placement.ts";
 import { alongOf } from "../../taskbar/frame/model.ts";
@@ -14,15 +15,14 @@ import { Tree } from "../views/tree.tsx";
 
 const popups = () => controls()?.filter(item => item.kind === "popup") ?? [];
 const margin = 12;
+const closeButton = tw("size-7 items-center justify-center rounded-full hover:bg-fill-12");
 const dismiss = (item: Control) => act(item.control, "close");
 
 function body(current: () => Control, edit: ReturnType<typeof editor>, drag?: Drag) {
   return <>
     {drag && <view class="flex items-center justify-between gap-2" onDrag={drag}>
       <view class="text-sm font-semibold grow text-ink truncate">{() => current().title}</view>
-      <view class="size-7 items-center justify-center rounded-full hover:bg-fill-12" onClick={() => dismiss(current())}>
-        <Glyph name="window-close" size={14} />
-      </view>
+      <IconButton icon="window-close" size={14} label={t("notifications-dismiss")} style={closeButton} run={() => dismiss(current())} />
     </view>}
     <Scroller><Tree current={current} edit={edit} /></Scroller>
   </>;

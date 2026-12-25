@@ -73,6 +73,15 @@ volume-input-title = Sound input
 # Header of the sound output menu
 volume-output-title = Sound output
 volume-sound-settings = Sound settings
+volume-mute = Mute
+volume-unmute = Unmute
+# Name of the volume slider for screen readers
+volume-output-slider = Volume
+# Name of the microphone volume slider for screen readers
+volume-input-slider = Microphone
+brightness-title = Brightness
+# Tooltip of the arrow on a tile or slider
+quick-settings-show-options = Show options
 
 ## Tile and menu states
 

@@ -7,6 +7,7 @@ import type { MenuEntry } from "../../../../../app/menu/entries.ts";
 import { Menu, type MenuProps } from "../../../../../app/menu/menu.tsx";
 import { WHEEL_NOTCH, wheelSteps } from "../../../../../app/wheel.ts";
 import { openSettings } from "../panels/quick/state.ts";
+import { TrayButton } from "./button.tsx";
 import { modeSymbol, propertyEntries } from "./properties.ts";
 import { desktop } from "../feeds.ts";
 
@@ -45,9 +46,10 @@ export function Layouts({ side }: Pick<MenuProps, "side">) {
   const shown = () => switches() || (inputSources()?.properties.length ?? 0) > 0;
   return () =>
     shown() && (
-      <view style={() => (open() ? openButton : button)} onClick={() => setOpen(!open())} onScroll={scrolled}>
+      <TrayButton label={() => current(names())?.name ?? t("taskbar-keyboard-settings")} side={side} style={() => (open() ? openButton : button)} open={open}
+        press={() => setOpen(!open())} onScroll={scrolled}>
         <view class="text-xs font-medium text-ink group-active:squeeze">{() => modeSymbol(inputSources()?.properties ?? []) ?? current(names())?.short ?? ""}</view>
         {() => open() && <Menu side={side} entries={() => entries(names())} onClose={() => setOpen(false)} />}
-      </view>
+      </TrayButton>
     );
 }

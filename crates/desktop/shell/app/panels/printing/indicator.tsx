@@ -3,6 +3,7 @@ import { createSignal, tw } from "@lantharos/adler";
 
 import { Menu, type MenuProps } from "../../../../../../app/menu/menu.tsx";
 import { Glyph } from "../../glyph.tsx";
+import { TrayButton } from "../../tray/button.tsx";
 import { openSettings } from "../quick/state.ts";
 import { busy, reopen } from "./state.ts";
 
@@ -12,11 +13,11 @@ export function PrintIndicator({ side }: Pick<MenuProps, "side">) {
   const [menu, setMenu] = createSignal(false);
   return () =>
     busy() && (
-      <view style={button} onClick={reopen} onMenu={() => setMenu(true)}>
+      <TrayButton label={() => t("printing-printing")} side={side} style={() => button} open={menu} press={reopen} menu={() => setMenu(true)}>
         <view class="group-active:squeeze">
           <Glyph name="printer" />
         </view>
         {() => menu() && <Menu side={side} entries={() => [{ label: t("printing-settings"), run: () => openSettings("printers") }]} onClose={() => setMenu(false)} />}
-      </view>
+      </TrayButton>
     );
 }

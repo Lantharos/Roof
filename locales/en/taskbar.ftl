@@ -22,6 +22,10 @@ taskbar-show-keyboard-layout = Show keyboard layout
 taskbar-keyboard-settings = Keyboard settings
 # First item in a tray app's menu. $appName is the app's name. "Open" is a verb.
 tray-open-app = Open { $appName }
+# Tooltip of the button that lists the apps running in the background
+tray-apps = Tray apps
+# Tooltip of the button shown while the screen is being recorded
+tray-recording = Recording the screen
 # Window menu item for older apps that shows them at twice the size
 title-bar-menu-enlarge = Enlarge
 title-bar-menu-screenshot = Take screenshot

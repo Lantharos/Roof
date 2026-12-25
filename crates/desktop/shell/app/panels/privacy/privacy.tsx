@@ -1,6 +1,7 @@
 import { controls } from "../../extensions/catalog.ts";
 import { app, createEffect, createMemo, createSignal, For, post, tw } from "@lantharos/adler";
 
+import { Stop } from "../../../../../../app/focus/stop.tsx";
 import { formats, t } from "../../../../../../app/i18n/index.ts";
 import { palette } from "../../../../../../app/palette.ts";
 import { privacy as services, type PrivacyEntry, type PrivacyUse } from "../../feeds.ts";
@@ -35,6 +36,8 @@ const LABELS: Record<PrivacyUse, string> = {
   tandem: "privacy-tandem",
   typing: "privacy-typing",
 };
+
+export const usesText = (uses: PrivacyUse[]) => [...new Set(uses)].map((use) => t(LABELS[use])).join(", ");
 
 export const privacy = createPanel();
 
@@ -99,9 +102,9 @@ function Row(props: { entry: () => PrivacyEntry }) {
         <view class="text-sm font-semibold text-ink truncate">{() => name(props.entry())}</view>
         <view class="text-xs text-ink-62 truncate">{uses}</view>
       </view>
-      <view style={() => (busy() ? stoppingButton : stopButton)} onClick={() => busy() || stop(props.entry())}>
+      <Stop style={() => (busy() ? stoppingButton : stopButton)} press={() => busy() || stop(props.entry())}>
         <view class="text-xs text-ink">{() => props.entry().extensionControl ? t("privacy-typing-settings") : t("privacy-stop")}</view>
-      </view>
+      </Stop>
     </view>
   );
 }

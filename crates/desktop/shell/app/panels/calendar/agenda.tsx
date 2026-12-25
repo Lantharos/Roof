@@ -1,5 +1,6 @@
 import { For, spawn, tw } from "@lantharos/adler";
 
+import { Stop } from "../../../../../../app/focus/stop.tsx";
 import { t } from "../../../../../../app/i18n/index.ts";
 import { desktop } from "../../feeds.ts";
 import { between, hoursOf } from "./events.ts";
@@ -29,15 +30,15 @@ export function Agenda(props: { day: () => Date; close: () => void }) {
               </view>
               {() =>
                 event().joinUrl && (
-                  <view
+                  <Stop
                     style={join}
-                    onClick={() => {
+                    press={() => {
                       props.close();
                       spawn("xdg-open", event().joinUrl!);
                     }}
                   >
                     <view class="text-xs font-semibold text-ink">{t("calendar-join")}</view>
-                  </view>
+                  </Stop>
                 )
               }
             </view>
