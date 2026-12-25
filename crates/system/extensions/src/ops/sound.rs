@@ -143,14 +143,16 @@ fn play(options: Play, changes: Receiver<Volume>) -> Result<(), crate::Error> {
         paused: options.paused,
     };
     let mut track = Track::open(options.path, options.repeat)?;
-    let mut sink = None;
+    let mut sink: Option<Simple> = None;
     let mut bytes = [0u8; BLOCK];
     loop {
         for change in changes.try_iter() {
             gain.transition(change);
         }
         while gain.paused && gain.left == 0 && !gain.stopping {
-            sink = None;
+            if let Some(sink) = sink.take() {
+                sink.drain()?;
+            }
             gain.value = 0.;
             let Ok(change) = changes.recv() else {
                 return Ok(());
