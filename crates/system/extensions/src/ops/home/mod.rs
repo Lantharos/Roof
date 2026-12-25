@@ -1,3 +1,4 @@
+mod look;
 mod meters;
 
 use std::env;
@@ -74,7 +75,12 @@ fn files(home: &Path, enabled: bool) -> Value {
                         .to_string_lossy()
                         .to_lowercase()
                 };
-                entries.push(json!({"uri":uri(&item),"name":name.to_string_lossy(),"group":group,"modified":meta.mtime(),"kind":kind}));
+                let look = if meta.is_file() {
+                    look::of(&item)
+                } else {
+                    Default::default()
+                };
+                entries.push(json!({"uri":uri(&item),"name":name.to_string_lossy(),"group":group,"modified":meta.mtime(),"kind":kind,"symbols":look.symbols,"thumbnail":look.thumbnail}));
             }
         }
     }

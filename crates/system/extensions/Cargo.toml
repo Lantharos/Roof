@@ -23,6 +23,7 @@ fluent-syntax = "0.12"
 futures-lite.workspace = true
 unic-langid = "0.9"
 gvdb.workspace = true
+gio = "0.22"
 gstreamer.workspace = true
 image = { workspace = true, features = ["gif"] }
 resvg = { version = "0.51", default-features = false }
