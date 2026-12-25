@@ -200,6 +200,12 @@ impl Feed for Actions {
     }
 
     fn receive(&mut self, topic: &str, json: &str) -> bool {
+        if !matches!(
+            topic,
+            "key" | "brightness" | "lockKeys" | "displays" | "chime" | "outputs"
+        ) {
+            return false;
+        }
         let Ok(value) = serde_json::from_str::<Value>(json) else {
             return false;
         };
@@ -254,7 +260,7 @@ impl Feed for Actions {
                 };
                 let _ = self.sound.send(sound);
             }
-            "outputs" => {
+            _ => {
                 let shown = value
                     .as_array()
                     .into_iter()
@@ -268,7 +274,6 @@ impl Feed for Actions {
                     .collect();
                 let _ = self.brightness.send(Brightness::Outputs(shown));
             }
-            _ => return false,
         }
         true
     }

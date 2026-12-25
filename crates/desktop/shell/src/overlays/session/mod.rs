@@ -97,6 +97,9 @@ impl Feed for Session {
     }
 
     fn receive(&mut self, topic: &str, json: &str) -> bool {
+        if !matches!(topic, "suspend" | "answer") {
+            return false;
+        }
         let Ok(said) = serde_json::from_str::<Value>(json) else {
             return false;
         };
