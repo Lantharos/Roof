@@ -7,8 +7,8 @@ use zbus::{Connection, OwnedFd, interface};
 
 use super::callers::refuse_all_but_pinentry;
 use super::channel::Channel;
-use super::prompter::{key, remembered};
-use super::queue::{Queue, Secret};
+use super::prompter::remembered;
+use super::queue::{Caller, Queue, Secret, key};
 use super::request::{Kind, Options, prompt};
 
 pub(super) const PATH: &str = "/com/lantharos/Roof/Pinentry";
@@ -34,7 +34,7 @@ impl Pinentry {
         let (response, remember) = self
             .0
             .ask(
-                key(&header, &handle),
+                Caller::of(&header, connection, &handle),
                 Kind::Password,
                 shown,
                 Some(Secret::Channel(Arc::new(channel))),
@@ -54,7 +54,12 @@ impl Pinentry {
         let shown = prompt(Kind::Access, &request, Some(ICON));
         let (response, _) = self
             .0
-            .ask(key(&header, &handle), Kind::Access, shown, None)
+            .ask(
+                Caller::of(&header, connection, &handle),
+                Kind::Access,
+                shown,
+                None,
+            )
             .await;
         Ok(response)
     }

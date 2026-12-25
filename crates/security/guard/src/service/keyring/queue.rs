@@ -2,15 +2,20 @@ use std::collections::{HashSet, VecDeque};
 use std::fs::File;
 use std::io::Write;
 use std::path::PathBuf;
+use std::pin::Pin;
 use std::sync::Arc;
+use std::task::{Context, Poll};
 
 use async_channel::{Receiver, Sender};
 use futures_lite::future;
 use serde_json::{Value, json};
+use zbus::Connection;
+use zbus::message::Header;
 
 use super::channel::Channel;
 use super::dialog::Dialog;
 use super::request::{ALLOWED, ALTERNATIVE, DENIED, DISMISSED, Kind};
+use crate::permissions::left_bus;
 use crate::screensaver::Shield;
 use crate::service::OnScreen;
 
@@ -21,8 +26,52 @@ pub(super) enum Secret {
     Channel(Arc<Channel>),
 }
 
-struct Call {
+/// Who asks for a prompt, and for which of theirs.
+pub(super) struct Caller {
     key: String,
+    left: Left,
+}
+
+impl Caller {
+    pub(super) fn of(header: &Header<'_>, bus: &Connection, handle: &str) -> Self {
+        let bus = bus.clone();
+        let sender = sender(header).to_owned();
+        Self {
+            key: key(header, handle),
+            left: Left(Some(Box::pin(async move { left_bus(&bus, &sender).await }))),
+        }
+    }
+}
+
+pub(super) fn key(header: &Header<'_>, handle: &str) -> String {
+    format!("{} {handle}", sender(header))
+}
+
+fn sender<'a>(header: &'a Header<'_>) -> &'a str {
+    header
+        .sender()
+        .map(|sender| sender.as_str())
+        .unwrap_or_default()
+}
+
+/// Says once that a caller has left the bus.
+struct Left(Option<Pin<Box<dyn Future<Output = ()> + Send>>>);
+
+impl Left {
+    fn poll(&mut self, context: &mut Context<'_>) -> bool {
+        let gone = self
+            .0
+            .as_mut()
+            .is_some_and(|left| left.as_mut().poll(context).is_ready());
+        if gone {
+            self.0 = None;
+        }
+        gone
+    }
+}
+
+struct Call {
+    caller: Caller,
     kind: Kind,
     prompt: Value,
     secret: Option<Secret>,
@@ -83,7 +132,7 @@ impl Queue {
     /// Asks the person, and gives back their answer and whether to remember it.
     pub(super) async fn ask(
         &self,
-        key: String,
+        caller: Caller,
         kind: Kind,
         prompt: Value,
         secret: Option<Secret>,
@@ -93,7 +142,7 @@ impl Queue {
         }
         let (answer, answered) = async_channel::bounded(1);
         let call = Call {
-            key,
+            caller,
             kind,
             prompt,
             secret,
@@ -111,7 +160,7 @@ impl Queue {
 }
 
 struct Active {
-    key: String,
+    caller: Caller,
     kind: Kind,
     pending: Option<Call>,
     closing: bool,
@@ -151,32 +200,47 @@ impl Prompts {
             waiting,
             ..
         } = self;
+        let held = !waiting.is_empty() && shield.locked();
+        let (dialog, asking) = match active {
+            Some(active) => (Some(&mut active.dialog), Some(&mut active.caller)),
+            None => (None, None),
+        };
+        let mut callers: Vec<&mut Caller> = asking
+            .into_iter()
+            .chain(waiting.iter_mut().map(|call| &mut call.caller))
+            .collect();
         let called = async { inbox.recv().await.ok() };
         let said = async {
-            match active {
-                Some(active) => Some(match active.dialog.hear().await {
+            match dialog {
+                Some(dialog) => Some(match dialog.hear().await {
                     Some(said) => Event::Said(said),
                     None => Event::Ended,
                 }),
                 None => future::pending().await,
             }
         };
+        let left = future::poll_fn(|context| {
+            callers
+                .iter_mut()
+                .find_map(|caller| caller.left.poll(context).then(|| caller.key.clone()))
+                .map_or(Poll::Pending, |key| Poll::Ready(Some(Event::Close(key))))
+        });
         let unlocked = async {
-            if waiting.is_empty() || !shield.locked() {
+            if !held {
                 return future::pending().await;
             }
             shield.unlocked().await;
             Some(Event::Unlocked)
         };
-        future::or(called, future::or(said, unlocked)).await
+        future::or(called, future::or(said, future::or(left, unlocked))).await
     }
 
     async fn receive(&mut self, call: Call) {
-        if call.kind == Kind::Password && self.refused.remove(&call.key) {
+        if call.kind == Kind::Password && self.refused.remove(&call.caller.key) {
             return call.answer(DENIED, false);
         }
         match &mut self.active {
-            Some(active) if active.key == call.key && !active.closing => {
+            Some(active) if active.caller.key == call.caller.key && !active.closing => {
                 if call.kind == Kind::Password && active.kind == Kind::Password {
                     if let Some(earlier) = active.pending.take() {
                         earlier.answer(DISMISSED, false);
@@ -197,10 +261,17 @@ impl Prompts {
 
     async fn close(&mut self, key: &str) {
         self.refused.remove(key);
-        if self.active.as_ref().is_some_and(|active| active.key == key) {
+        if self
+            .active
+            .as_ref()
+            .is_some_and(|active| active.caller.key == key)
+        {
             self.respond(DISMISSED, false).await;
         }
-        let (closed, kept) = self.waiting.drain(..).partition(|call| call.key == key);
+        let (closed, kept) = self
+            .waiting
+            .drain(..)
+            .partition(|call| call.caller.key == key);
         self.waiting = kept;
         for call in closed {
             call.answer(DISMISSED, false);
@@ -209,13 +280,16 @@ impl Prompts {
 
     async fn show_next(&mut self) {
         while self.active.is_none() && !self.shield.locked() {
-            let Some(call) = self.waiting.pop_front() else {
+            let Some(mut call) = self.waiting.pop_front() else {
                 return;
             };
             match Dialog::open(&self.program, &call.shown(), self.on_screen.show()).await {
                 Ok(dialog) => {
                     self.active = Some(Active {
-                        key: call.key.clone(),
+                        caller: Caller {
+                            key: call.caller.key.clone(),
+                            left: Left(call.caller.left.0.take()),
+                        },
                         kind: call.kind,
                         pending: Some(call),
                         closing: false,
@@ -243,7 +317,7 @@ impl Prompts {
                 if self.refused.len() >= 64 {
                     self.refused.clear();
                 }
-                self.refused.insert(active.key.clone());
+                self.refused.insert(active.caller.key.clone());
             }
             self.respond(DENIED, remember).await;
         } else if said["alternative"] == true {
