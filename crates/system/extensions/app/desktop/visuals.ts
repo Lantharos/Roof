@@ -7,6 +7,7 @@ import { confinedPath, reachableFolders } from '../api/v1/core/confined.ts';
 import type { ApiContext } from '../api/v1/core/context.ts';
 import { watchDconf } from '../platform/dconf.ts';
 import { motionEnabled } from './appearance.ts';
+import { notifications } from './notices.ts';
 import { after, command, stream, sync } from '../platform/native.ts';
 
 interface Graphic {
@@ -299,6 +300,7 @@ function addLayer(context: ApiContext, options: LayerOptions): Layer {
   let active = false;
   let compiled = false;
   let requested = false;
+  let slow = false;
   let previous: number | undefined;
   let started: number | undefined;
   const above = options.depth !== 'below-windows';
@@ -353,7 +355,7 @@ function addLayer(context: ApiContext, options: LayerOptions): Layer {
     if (!active) return;
     const pictures = names.map(name => atlases.get(name)?.id);
     const crop = throughBar ? program.offset('roof_bar') : undefined;
-    const parts = displays.map(({ index, rect, data, bars }) => ({ display: index, atlases: pictures, above, rect, data, bars, crop }));
+    const parts = displays.map(({ index, rect, data, bars }) => ({ display: index, atlases: pictures, above, rect, data, bars, crop, watch: true }));
     send({ layers: [[id, parts]] });
   });
   let animation = motionEnabled();
@@ -367,7 +369,7 @@ function addLayer(context: ApiContext, options: LayerOptions): Layer {
   const drawingChanged = options.drawingChanged && context.scope.guard(options.drawingChanged);
   function syncLayer() {
     const wasDrawing = frames.delete(draw);
-    if (!active || !displays.length || !animation || state().saving || !state().active || (!above && !state().wallpaperVisible)) {
+    if (slow || !active || !displays.length || !animation || state().saving || !state().active || (!above && !state().wallpaperVisible)) {
       previous = undefined;
       send({ layers: [[id, []]] });
     } else if (compiled) {
@@ -392,12 +394,20 @@ function addLayer(context: ApiContext, options: LayerOptions): Layer {
     reconnect() { compiled = requested = false; syncLayer(); },
   });
   changes.add(resize);
+  const notices = notifications(context);
+  slowPrograms.set(id, context.scope.guard(() => {
+    slow = true;
+    syncLayer();
+    const [title, body] = sync<[string, string]>('effectOff', [context.name, context.name, true]);
+    notices.send({ title, body });
+  }));
   const layer: Layer = {
     ...context.scope.disposable(() => {
       active = false;
       if (frames.delete(draw)) drawingChanged?.(false);
       changes.delete(resize);
       programs.delete(id);
+      slowPrograms.delete(id);
       visible.dispose();
       movement();
       for (const name of atlases.keys()) forget(name);
