@@ -19,5 +19,8 @@ settings.workspace = true
 wayland-client.workspace = true
 wayland-protocols-misc = { version = "0.3", features = ["client"] }
 
+[build-dependencies]
+serde_json.workspace = true
+
 [lints]
 workspace = true

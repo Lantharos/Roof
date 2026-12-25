@@ -13,10 +13,7 @@ fn main() {
     println!("cargo::rerun-if-changed=../../../app");
     println!("cargo::rerun-if-changed=../../../../adler/packages/adler/src");
     println!("cargo::rerun-if-changed=../../../../adler/packages/adler/tailwind");
-    write_layouts(
-        Path::new(&here).join("layouts"),
-        Path::new(&out).join("layouts.rs"),
-    );
+    write_layouts(Path::new(&here).join("layouts"), Path::new(&out));
     let status = Command::new("bun")
         .args(["run", "../../../interface.ts", &here, &out])
         .status()
@@ -24,7 +21,8 @@ fn main() {
     assert!(status.success(), "the interface failed to build");
 }
 
-fn write_layouts(folder: impl AsRef<Path>, target: impl AsRef<Path>) {
+/// The layouts are built in without their indentation.
+fn write_layouts(folder: impl AsRef<Path>, out: &Path) {
     let mut names: Vec<String> = fs::read_dir(&folder)
         .expect("the layouts folder is there")
         .map(|entry| {
@@ -41,13 +39,18 @@ fn write_layouts(folder: impl AsRef<Path>, target: impl AsRef<Path>) {
         "pub(crate) fn named(name: &str) -> Option<&'static str> {\n    match name {\n",
     );
     for name in names {
-        let path = format!("/layouts/{name}.json");
+        let layout =
+            fs::read(folder.as_ref().join(format!("{name}.json"))).expect("the layout can be read");
+        let layout: serde_json::Value = serde_json::from_slice(&layout).expect("layouts are JSON");
+        let path = format!("/{name}.json");
+        fs::write(out.join(format!("{name}.json")), layout.to_string())
+            .expect("the build folder is writable");
         writeln!(
             code,
-            r#"        {name:?} => Some(include_str!(concat!(env!("CARGO_MANIFEST_DIR"), {path:?}))),"#
+            r#"        {name:?} => Some(include_str!(concat!(env!("OUT_DIR"), {path:?}))),"#
         )
         .expect("writing to a string");
     }
     code.push_str("        _ => None,\n    }\n}\n");
-    fs::write(target, code).expect("the build folder is writable");
+    fs::write(out.join("layouts.rs"), code).expect("the build folder is writable");
 }
