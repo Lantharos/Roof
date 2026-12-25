@@ -54,7 +54,7 @@ export function Form(props: { draft: Draft; keys: (listener: (key: Key) => void)
   const apply = (what: "save" | "delete", scope: Scope) => (what === "save" ? save(draft, scope) : remove(event!, scope));
   const press = (what: "save" | "delete") => {
     if (what === "save" && !draft.ready()) return;
-    if (repeats || what === "delete") ask(what);
+    if (what === "delete" || (repeats && draft.repeat() === event.repeat)) ask(what);
     else apply(what, "all");
   };
   const scopes = (what: "save" | "delete", align: "start" | "end") => () =>

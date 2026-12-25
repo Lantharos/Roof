@@ -9,6 +9,8 @@ export type Draft = ReturnType<typeof createDraft>;
 
 const DEFAULT_REMINDER = 10;
 
+const typed = (text: string, was?: string) => (text === was ? text : text.trim());
+
 export function createDraft(day: number, event?: CalendarEvent) {
   const [title, setTitle] = createSignal(event?.title ?? "");
   const [allDay, setAllDay] = createSignal(event?.allDay ?? false);
@@ -50,16 +52,16 @@ export function createDraft(day: number, event?: CalendarEvent) {
       if (allDay() && end() - start() < HOUR) setEnd(start() + HOUR);
       setAllDay(!allDay());
     }),
-    ready: () => title().trim() !== "" && calendar() !== "",
+    ready: () => (title().trim() !== "" || event?.title === title()) && calendar() !== "",
     written: () => ({
       calendarId: calendar(),
-      title: title().trim(),
+      title: typed(title(), event?.title),
       start: allDay() ? timeOn(dayAt(start()), 0) : start(),
       end: allDay() ? timeOn(dayAt(end()) + 1, 0) : end(),
       allDay: allDay(),
       repeat: repeat(),
       reminder: reminder(),
-      location: location().trim() || null,
+      location: typed(location(), event?.location) || null,
     }),
   };
 }
