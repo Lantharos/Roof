@@ -57,7 +57,7 @@ export class HostConnection {
   private started: { resolve(): void; reject(error: Error): void; timer: number } | null = null;
 
   constructor(private readonly api: Api, private readonly context: ApiContext, private readonly granted: ReadonlySet<Capability>, private readonly failed: (error: Error) => void) {
-    this.process = spawnHost(context, text => this.received(text, new TextEncoder().encode(text).length), code => {
+    this.process = spawnHost(context, (text, bytes) => this.received(text, bytes), code => {
       this.fail(new StoppedOutside(`sandbox exited with status ${code}`));
     });
   }

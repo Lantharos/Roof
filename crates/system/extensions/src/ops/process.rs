@@ -1,11 +1,13 @@
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read, Write};
+use std::os::fd::OwnedFd;
 use std::os::unix::process::ExitStatusExt;
 use std::process::{Command, Stdio};
 use std::sync::mpsc;
 use std::thread;
 
-use rustix::process::{Pid, Signal, kill_process};
+use rustix::event::{PollFd, PollFlags, Timespec, poll};
+use rustix::process::{Pid, PidfdFlags, Signal, pidfd_open, pidfd_send_signal};
 use serde::Deserialize;
 use serde_json::json;
 
@@ -25,8 +27,13 @@ impl Spawn {
     }
 }
 
+const STOP_GRACE: Timespec = Timespec {
+    tv_sec: 2,
+    tv_nsec: 0,
+};
+
 struct Running {
-    pid: Pid,
+    process: OwnedFd,
     input: Option<mpsc::SyncSender<String>>,
 }
 
@@ -55,6 +62,14 @@ impl Processes {
             Err(error) => return outbox.answer(id, Err(error.to_string())),
         };
         let pid = Pid::from_child(&child);
+        let process = match pidfd_open(pid, PidfdFlags::empty()) {
+            Ok(process) => process,
+            Err(error) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return outbox.answer(id, Err(error.to_string()));
+            }
+        };
         let (sender, lines) = mpsc::sync_channel::<String>(512);
         let mut stdin = child.stdin.take().expect("piped");
         thread::spawn(move || {
@@ -73,12 +88,17 @@ impl Processes {
         thread::spawn(move || {
             let mut reader = BufReader::new(stdout);
             loop {
-                let mut line = String::new();
-                match reader.by_ref().take((8 << 20) + 1).read_line(&mut line) {
+                let mut read = Vec::new();
+                match reader
+                    .by_ref()
+                    .take((8 << 20) + 1)
+                    .read_until(b'\n', &mut read)
+                {
                     Ok(0) => break,
                     Ok(n) if n <= 8 << 20 => {
-                        let event =
-                            json!({ "line": line.trim_end_matches(['\r', '\n']) }).to_string();
+                        let line = String::from_utf8_lossy(&read);
+                        let line = line.trim_end_matches(['\r', '\n']);
+                        let event = json!({ "line": line, "bytes": line.len() }).to_string();
                         if events.process_line(id, event) {
                             continue;
                         }
@@ -98,7 +118,7 @@ impl Processes {
         self.running.insert(
             id,
             Running {
-                pid,
+                process,
                 input: Some(sender),
             },
         );
@@ -124,7 +144,13 @@ impl Processes {
 
     pub fn stop(&mut self, id: u64) {
         if let Some(running) = self.running.remove(&id) {
-            let _ = kill_process(running.pid, Signal::TERM);
+            let _ = pidfd_send_signal(&running.process, Signal::TERM);
+            thread::spawn(move || {
+                let mut ended = [PollFd::new(&running.process, PollFlags::IN)];
+                if poll(&mut ended, Some(&STOP_GRACE)) == Ok(0) {
+                    let _ = pidfd_send_signal(&running.process, Signal::KILL);
+                }
+            });
         }
     }
 
