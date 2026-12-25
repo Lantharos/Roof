@@ -113,11 +113,7 @@ impl Watcher {
             databases::own_folder().ok_or_else(|| io::Error::other("there is no home folder"))?;
         fs::create_dir_all(&folder)?;
         let inotify = inotify::init(CreateFlags::NONBLOCK | CreateFlags::CLOEXEC)?;
-        inotify::add_watch(
-            &inotify,
-            &folder,
-            WatchFlags::CLOSE_WRITE | WatchFlags::MOVED_TO | WatchFlags::CREATE,
-        )?;
+        inotify::add_watch(&inotify, &folder, WatchFlags::MOVED_TO)?;
         match inotify::add_watch(&inotify, databases::POLICY_FOLDER, WatchFlags::MOVED_TO) {
             Ok(_) | Err(Errno::NOENT) => {}
             Err(error) => return Err(error.into()),
