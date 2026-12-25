@@ -4,9 +4,9 @@ import { accent } from "../../../../../app/accent.ts";
 import { t } from "../../../../../app/i18n/index.ts";
 import { palette } from "../../../../../app/palette.ts";
 import type { Conversation } from "../../../../../app/sign-in/conversation.ts";
-import type { SignInPanel } from "../panel.tsx";
+import type { SignInPanel } from "../prompt/panel.tsx";
 import { blackout } from "../shade.tsx";
-import { RecoveryPrompt } from "../prompt.tsx";
+import { RecoveryPrompt } from "../prompt/prompt.tsx";
 
 const save = "luft-migration:save:";
 const screens = {

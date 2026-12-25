@@ -7,6 +7,7 @@ mod photos;
 mod power;
 mod recovery;
 mod session;
+mod ways;
 
 use std::env;
 

@@ -134,7 +134,6 @@ export function signing(talk: Conversation, person: Accessor<Person | null>, wan
   });
 
   const reading = (): Reading => ({
-    enrolled: true,
     state: finger(),
     password: allowsPassword(),
     confirmed: false,

@@ -30,6 +30,7 @@ export const desktop = feed<Desktop>("desktop");
 export const battery = feed<Battery>("battery");
 export const account = feed<Account>("account");
 export const backdrop = feed<Backdrop>("backdrop");
+export const ways = feed<{ ways: string[]; last: string | null }>("ways");
 export const session = feed<{ unlocked: boolean }>("session");
 export const notice = feed<Notice>("osd");
 export const powerMenu = feed<number>("powerMenu");

@@ -1,8 +1,10 @@
 import { after, createEffect, createSignal, feed, post, untrack } from "@lantharos/adler";
 
+import { t } from "../i18n/index.ts";
 import { isRecoveryQuestion, isKnownMessage, isWrongAnswer, messageText, needsStartupRecovery, questionHint, waitingIcon } from "./words.ts";
 
 const SUCCESS_HOLD = 320;
+const PATIENT = 10_000;
 
 export interface Told {
   text: string;
@@ -19,7 +21,8 @@ export type Reply =
   | { kind: "message"; text: string; error: boolean }
   | { kind: "listening" }
   | { kind: "failed"; refused: boolean; why: string }
-  | { kind: "success" };
+  | { kind: "success" }
+  | { kind: "started" };
 
 export interface Begin {
   user?: string;
@@ -27,7 +30,7 @@ export interface Begin {
 }
 
 export function conversation(topic: string, confirmed: () => void, starting: () => Begin = () => ({})) {
-  const reply = feed<Reply>(topic);
+  const reply = feed<Reply & { round: number }>(topic);
   const failures = new Set<() => void>();
   const listeners = new Set<(said: Reply) => void>();
   const [busy, setBusy] = createSignal(false);
@@ -36,25 +39,35 @@ export function conversation(topic: string, confirmed: () => void, starting: () 
   const [secret, setSecret] = createSignal(true);
   const [told, setTold] = createSignal<Told | null>(null);
   const [waiting, setWaiting] = createSignal<Waiting | null>(null);
+  const [done, setDone] = createSignal(false);
   let question: string | null = null;
   let early: { text: string; hint: string } | null = null;
   let explained: string | null = null;
   let answered = false;
+  let round = 0;
   let running = false;
   let retrying = false;
+  let begun = 0;
 
   const begin = () => {
     question = null;
     answered = false;
     explained = null;
+    round++;
     running = true;
+    begun = Date.now();
     setWaiting(null);
-    post(topic, { do: "begin", ...starting() });
+    post(topic, { do: "begin", round, ...starting() });
+  };
+
+  const answer = (text: string) => {
+    question = null;
+    post(topic, { do: "answer", answer: text });
   };
 
   createEffect(() => {
     const said = reply();
-    if (!said) return;
+    if (said?.round !== round) return;
     untrack(() => {
       react(said);
       listeners.forEach((heard) => heard(said));
@@ -74,7 +87,7 @@ export function conversation(topic: string, confirmed: () => void, starting: () 
         const pending = early;
         early = null;
         if (pending && said.secret && !recovery() && pending.hint === hint()) {
-          post(topic, { do: "answer", answer: pending.text });
+          answer(pending.text);
           return;
         }
         setBusy(false);
@@ -89,14 +102,17 @@ export function conversation(topic: string, confirmed: () => void, starting: () 
       }
       case "failed": {
         if (!said.refused) console.log(`Authentication did not complete: ${said.why}`);
+        if (done()) explained = t("auth-prompt-session-failed");
+        const again = done() || answered || (!!waiting() && explained === null && Date.now() - begun > PATIENT);
         setTold(explained === null ? null : { text: explained, warning: true });
         setWaiting(null);
+        setDone(false);
         question = null;
         early = null;
         running = false;
         setBusy(false);
         failures.forEach((failed) => failed());
-        if (answered) {
+        if (again) {
           retrying = true;
           begin();
         }
@@ -104,6 +120,8 @@ export function conversation(topic: string, confirmed: () => void, starting: () 
       }
       case "success":
         question = null;
+        setBusy(true);
+        setDone(true);
         after(SUCCESS_HOLD, confirmed);
     }
   }
@@ -115,10 +133,15 @@ export function conversation(topic: string, confirmed: () => void, starting: () 
     secret,
     told,
     waiting,
+    /** Whether someone confirmed and what follows is under way. */
+    done,
+    /** Whether a question waits for an answer. */
+    asking: () => question !== null,
     start() {
       if (!running) begin();
     },
     restart() {
+      if (done()) return;
       setRecovery(false);
       if (running) post(topic, { do: "cancel" });
       early = null;
@@ -127,8 +150,10 @@ export function conversation(topic: string, confirmed: () => void, starting: () 
       begin();
     },
     stop() {
+      if (done()) return;
       setRecovery(false);
       if (!running) return;
+      round++;
       running = false;
       early = null;
       setBusy(false);
@@ -140,7 +165,7 @@ export function conversation(topic: string, confirmed: () => void, starting: () 
       setBusy(true);
       answered = true;
       setTold(null);
-      if (question !== null) post(topic, { do: "answer", answer: text });
+      if (question !== null) answer(text);
       else {
         early = { text, hint: hint() };
         if (!running) begin();

@@ -1,12 +1,10 @@
 import { after, createEffect, createMemo, createSignal, onKey, post, quit, render, untrack, type Style } from "@lantharos/adler";
 
 import { t } from "../../../../app/i18n/index.ts";
-import { palette } from "../../../../app/palette.ts";
 import { confirmStartup, startupLayout } from "../../../../app/startup.ts";
 import { followScheme } from "../../../../app/scheme.ts";
 import { conversation } from "../../../../app/sign-in/conversation.ts";
 import { Field } from "../../../../app/sign-in/field.tsx";
-import { Method } from "../../../../app/sign-in/method.tsx";
 import { Backdrop, Covers } from "./backdrop.tsx";
 import { alignment } from "./faces/look.ts";
 import { Monument } from "./faces/monument.tsx";
@@ -18,9 +16,10 @@ import { greeter, remembered, signIn, typed as lookedUp, wake, type Person, type
 import { Migration, migration } from "./greeter/migration.tsx";
 import { People } from "./greeter/people.tsx";
 import { signing } from "./greeter/signing.ts";
-import { signInPanel, SignInKeyboard } from "./panel.tsx";
-import { Prompt, type Entry, type Talk } from "./prompt.tsx";
-import { RecoveryBox } from "./recovery.tsx";
+import { MethodEntry } from "./prompt/entry.tsx";
+import { signInPanel, SignInKeyboard } from "./prompt/panel.tsx";
+import { Prompt, type Entry, type Talk } from "./prompt/prompt.tsx";
+import { RecoveryBox } from "./prompt/recovery.tsx";
 import { Shade, shade } from "./shade.tsx";
 
 const PEOPLE_BOTTOM = 24 + 40 + 28;
@@ -155,24 +154,15 @@ function SignInEntry(entry: Entry) {
     asksName() ? (
       <Field focus={entry.focus} text={entry.text} hint={prompt.hint} secret={() => false} revealed={entry.revealed} waiting={() => false} offset={entry.offset} reveal={entry.reveal} submit={entry.submit} />
     ) : (
-      <view class="w-[360px]">
-        <Method
-          conversation={talk}
-          custom={() => prompt.recovery() && <RecoveryBox talk={prompt} entry={entry} />}
-          ways={sign.usable}
-          way={sign.way}
-          reading={sign.reading}
-          focus={entry.focus}
-          text={entry.text}
-          revealed={entry.revealed}
-          offset={entry.offset}
-          warning={palette.ink}
-          waitingIcon={36}
-          use={sign.use}
-          reveal={entry.reveal}
-          submit={entry.submit}
-        />
-      </view>
+      <MethodEntry
+        entry={entry}
+        conversation={talk}
+        custom={() => prompt.recovery() && <RecoveryBox talk={prompt} entry={entry} />}
+        ways={sign.usable}
+        way={sign.way}
+        reading={sign.reading}
+        use={sign.use}
+      />
     );
 }
 
@@ -204,8 +194,8 @@ function Login() {
                 align={() => alignment(look().places.signIn)}
                 wake={wakeUp}
                 sleep={sleep}
-                confirmed={finish}
                 entry={SignInEntry}
+                subject={() => `${user()} ${sign.way()}`}
                 typing={() => asksName() || sign.typing()}
               />
             }
