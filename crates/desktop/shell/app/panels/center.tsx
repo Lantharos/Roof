@@ -1,4 +1,4 @@
-import { createEffect, For, tw, type Style } from "@lantharos/adler";
+import { createEffect, createMemo, For, tw, type Style } from "@lantharos/adler";
 
 import { writeSetting } from "./quick/state.ts";
 import { contextMenu } from "../../../../../app/menu/anchor.tsx";
@@ -25,8 +25,9 @@ createEffect(() => {
 });
 
 function Notifications() {
+  const any = createMemo(() => groups().length > 0);
   return () =>
-    groups().length > 0 && [
+    any() && [
       <view style={header}>
         <view class="text-[13px] font-semibold text-ink">{t("notifications-title")}</view>
         <view style={clearAll} onClick={() => dismiss(shownNotices().map((notice) => notice.id))}>
