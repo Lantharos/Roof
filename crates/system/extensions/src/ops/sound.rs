@@ -1,4 +1,5 @@
-use crate::decoder::decode;
+mod track;
+
 use std::collections::HashMap;
 use std::io::{self, Read};
 use std::sync::mpsc::{self, Receiver, Sender};
@@ -6,13 +7,16 @@ use std::thread;
 
 use libpulse_binding::{
     def::BufferAttr,
+    error::PAErr,
     sample::{Format, Spec},
     stream::Direction,
 };
 use libpulse_simple_binding::Simple;
 use serde::Deserialize;
 
+use crate::decoder::Decoder;
 use crate::inbox::{Message, Outbox};
+use track::Track;
 
 const FRAME_BYTES: usize = 4;
 const RATE: u32 = 48000;
@@ -23,20 +27,15 @@ pub type Samples = HashMap<String, Vec<Vec<u8>>>;
 pub type Files = HashMap<String, Vec<String>>;
 
 fn clip(path: &str) -> io::Result<Vec<u8>> {
-    let mut child = decode(path)?;
+    let mut decoder = Decoder::start(path)?;
     let mut bytes = Vec::new();
-    let result = child
-        .stdout
-        .take()
-        .expect("piped")
+    (&mut decoder)
         .take(MAX_CLIP as u64 + 1)
-        .read_to_end(&mut bytes);
-    if result.is_err() || bytes.len() > MAX_CLIP {
-        let _ = child.kill();
-    }
-    let ok = child.wait()?.success();
-    result?;
-    if !ok || bytes.is_empty() || bytes.len() > MAX_CLIP || !bytes.len().is_multiple_of(FRAME_BYTES)
+        .read_to_end(&mut bytes)?;
+    if bytes.is_empty()
+        || bytes.len() > MAX_CLIP
+        || !bytes.len().is_multiple_of(FRAME_BYTES)
+        || !decoder.finish()?
     {
         return Err(io::ErrorKind::InvalidData.into());
     }
@@ -65,6 +64,7 @@ pub struct Play {
     repeat: bool,
     level: f32,
     fade: u32,
+    paused: bool,
 }
 
 #[derive(Deserialize)]
@@ -72,6 +72,7 @@ pub struct Volume {
     level: f32,
     fade: u32,
     stop: bool,
+    paused: bool,
 }
 
 struct Gain {
@@ -79,6 +80,7 @@ struct Gain {
     target: f32,
     left: u64,
     stopping: bool,
+    paused: bool,
 }
 
 impl Gain {
@@ -89,6 +91,7 @@ impl Gain {
         self.target = change.level.clamp(0., 1.);
         self.left = u64::from(change.fade) * u64::from(RATE) / 1000;
         self.stopping = change.stop;
+        self.paused = change.paused;
     }
     fn apply(&mut self, bytes: &mut [u8]) {
         for frame in bytes.as_chunks_mut::<FRAME_BYTES>().0 {
@@ -106,7 +109,7 @@ impl Gain {
     }
 }
 
-fn play(options: Play, changes: Receiver<Volume>) -> Result<(), crate::Error> {
+fn output(name: &str) -> Result<Simple, PAErr> {
     let spec = Spec {
         format: Format::S16le,
         rate: RATE,
@@ -119,60 +122,58 @@ fn play(options: Play, changes: Receiver<Volume>) -> Result<(), crate::Error> {
         minreq: BLOCK as u32,
         fragsize: u32::MAX,
     };
-    let sink = Simple::new(
+    Simple::new(
         None,
         "Roof",
         Direction::Playback,
         None,
-        &options.name,
+        name,
         &spec,
         None,
         Some(&attr),
-    )?;
+    )
+}
+
+fn play(options: Play, changes: Receiver<Volume>) -> Result<(), crate::Error> {
     let mut gain = Gain {
         value: 0.,
         target: options.level,
         left: u64::from(options.fade) * 48,
         stopping: false,
+        paused: options.paused,
     };
+    let mut track = Track::open(options.path, options.repeat)?;
+    let mut sink = None;
     let mut bytes = [0u8; BLOCK];
     loop {
-        let mut child = decode(&options.path)?;
-        let mut input = child.stdout.take().expect("piped");
-        let streamed = (|| -> Result<bool, crate::Error> {
-            let mut sent = false;
-            loop {
-                for change in changes.try_iter() {
-                    gain.transition(change);
-                }
-                if gain.stopping && gain.left == 0 {
-                    return Ok(false);
-                }
-                let mut filled = 0;
-                while filled < BLOCK {
-                    let n = input.read(&mut bytes[filled..])?;
-                    if n == 0 {
-                        break;
-                    }
-                    filled += n;
-                }
-                if filled == 0 {
-                    return Ok(sent);
-                }
-                gain.apply(&mut bytes[..filled]);
-                sink.write(&bytes[..filled])?;
-                sent = true;
-            }
-        })();
-        if !matches!(streamed, Ok(true)) {
-            let _ = child.kill();
+        for change in changes.try_iter() {
+            gain.transition(change);
         }
-        let ok = child.wait()?.success();
-        if !streamed? || !ok || !options.repeat {
+        while gain.paused && gain.left == 0 && !gain.stopping {
+            sink = None;
+            gain.value = 0.;
+            let Ok(change) = changes.recv() else {
+                return Ok(());
+            };
+            gain.transition(change);
+        }
+        if gain.stopping && (gain.left == 0 || sink.is_none()) {
             break;
         }
+        let filled = track.fill(&mut bytes)?;
+        if filled == 0 {
+            break;
+        }
+        gain.apply(&mut bytes[..filled]);
+        let sink = match &sink {
+            Some(sink) => sink,
+            None => sink.insert(output(&options.name)?),
+        };
+        sink.write(&bytes[..filled])?;
     }
-    sink.drain()?;
+    if let Some(sink) = sink {
+        sink.drain()?;
+    }
     Ok(())
 }
 

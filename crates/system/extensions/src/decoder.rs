@@ -1,13 +1,80 @@
 use std::fs::File;
-use std::io;
-use std::process::{Child, Command, Stdio};
+use std::io::{self, Read};
+use std::process::{Child, ChildStdout, Command, Stdio};
 
 use gstreamer::{self as gst, prelude::*};
 use libseccomp::{ScmpAction, ScmpArgCompare, ScmpCompareOp, ScmpSyscall};
+use rustix::event::{PollFd, PollFlags, Timespec, poll};
+use rustix::io::retry_on_intr;
 
 use crate::{Error, sandbox};
 
-pub fn decode(path: &str) -> io::Result<Child> {
+const PLUGINS: &str = "/usr/lib64/gstreamer-1.0";
+const NEEDED: [&str; 15] = [
+    "coreelements",
+    "typefindfunctions",
+    "playback",
+    "audioconvert",
+    "audioresample",
+    "audioparsers",
+    "id3demux",
+    "ogg",
+    "vorbis",
+    "opus",
+    "flac",
+    "wavparse",
+    "mpg123",
+    "isomp4",
+    "fdkaac",
+];
+const LONGEST_SILENCE: Timespec = Timespec {
+    tv_sec: 10,
+    tv_nsec: 0,
+};
+
+pub struct Decoder {
+    child: Child,
+    output: ChildStdout,
+}
+
+impl Decoder {
+    pub fn start(path: &str) -> io::Result<Self> {
+        let mut child = spawn(path)?;
+        let output = child.stdout.take().expect("piped");
+        Ok(Self { child, output })
+    }
+
+    pub fn ready(&self) -> io::Result<bool> {
+        self.wait(&Timespec::default())
+    }
+
+    pub fn finish(mut self) -> io::Result<bool> {
+        Ok(self.child.wait()?.success())
+    }
+
+    fn wait(&self, timeout: &Timespec) -> io::Result<bool> {
+        let mut output = [PollFd::new(&self.output, PollFlags::IN)];
+        Ok(retry_on_intr(|| poll(&mut output, Some(timeout)))? > 0)
+    }
+}
+
+impl Read for Decoder {
+    fn read(&mut self, bytes: &mut [u8]) -> io::Result<usize> {
+        if !self.wait(&LONGEST_SILENCE)? {
+            return Err(io::ErrorKind::TimedOut.into());
+        }
+        self.output.read(bytes)
+    }
+}
+
+impl Drop for Decoder {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+fn spawn(path: &str) -> io::Result<Child> {
     let input = File::open(path)?;
     if !input.metadata()?.is_file() {
         return Err(io::ErrorKind::InvalidInput.into());
@@ -50,25 +117,10 @@ pub fn decode(path: &str) -> io::Result<Child> {
         "--setenv",
         "GST_REGISTRY",
         "/tmp/registry",
+        "--setenv",
+        "GST_PLUGIN_SYSTEM_PATH",
+        "",
     ]);
-    if let Some(cache) = std::env::var_os("XDG_CACHE_HOME")
-        .map(std::path::PathBuf::from)
-        .or_else(|| {
-            std::env::var_os("HOME").map(|home| std::path::PathBuf::from(home).join(".cache"))
-        })
-    {
-        let registry = cache
-            .join("gstreamer-1.0")
-            .join(format!("registry.{}.bin", std::env::consts::ARCH));
-        if registry.is_file() {
-            decoder.arg("--ro-bind").arg(registry).args([
-                "/tmp/registry",
-                "--setenv",
-                "GST_REGISTRY_UPDATE",
-                "no",
-            ]);
-        }
-    }
     decoder
         .arg("--ro-bind")
         .arg(std::env::current_exe()?)
@@ -107,6 +159,9 @@ fn confine() -> Result<(), Error> {
 
 pub fn run() -> Result<(), Error> {
     gst::init()?;
+    for name in NEEDED {
+        gst::Plugin::load_file(format!("{PLUGINS}/libgst{name}.so"))?;
+    }
     let pipeline = gst::parse::launch(
         "filesrc location=/proc/self/fd/0 ! decodebin ! audioconvert ! audioresample ! audio/x-raw,format=S16LE,layout=interleaved,rate=48000,channels=2 ! fdsink fd=1 sync=false",
     )?;
