@@ -215,6 +215,14 @@ export class ExtensionManager {
     this.notice(id, 'error');
   }
 
+  desktopCrashed(drawing: string[]): void {
+    for (const id of this.crashes.desktopCrashed(drawing)) {
+      this.instances.get(id)?.stop();
+      this.keepOff(id, { kind: 'crash', detail: '' });
+      this.notice(id, 'crash');
+    }
+  }
+
   private keepOff(id: string, problem: Problem): void {
     this.store.setProblem(id, problem);
     this.store.setDisabled(id, true);

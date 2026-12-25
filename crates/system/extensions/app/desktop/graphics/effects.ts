@@ -13,6 +13,7 @@ import { appColor } from './colors.ts';
 import { panelsOn } from './panels.ts';
 import { graphicUpdates, graphicsProgram } from '../visuals.ts';
 import { samplers, shader } from './shader.ts';
+import { offKey, stayOff, wasInterrupted } from './trial.ts';
 
 const overlay = `
 uniform vec2 outline_size;
@@ -86,24 +87,33 @@ function cursorWarp({ scope, warps, shownAt }: DesktopFilterOptions) {
   return { Desktop: grid };
 }
 
-const key = '/com/lantharos/luft/screen-effects-off';
 const linesKey = '/com/lantharos/luft/app-lines';
 const shortcutKey = '/com/lantharos/luft/keybindings/screen-effects-off';
 
 const filters: (() => void)[] = [];
+let stayingOff = false;
 
 export function effects(context: ApiContext): ScreenEffects {
   const { scope } = context;
-  const readOff = () => readKeys([key])[key] === true;
+  const readOff = () => wasInterrupted() || readKeys([offKey])[offKey] === true;
   let motion = motionEnabled();
   let off = readOff();
   const notices = notifications(context);
-  const turnBackOn = () => void writeKey(key, false);
+  const turnBackOn = () => void writeKey(offKey, false);
   let lines: AppLines = 'none';
   const keys = (readKeys([shortcutKey])[shortcutKey] ?? ['<Control><Alt>Escape']) as string[];
   const listeners = new Set<() => void>();
   const writeLines = () => void writeKey(linesKey, off ? 'none' : lines);
-  register(context, 'shortcut', () => ({ keys }), () => void writeKey(key, true));
+  function tellOff() {
+    const [title, body, label] = sync<[string, string, string]>('effectsOff');
+    notices.send({ title, body, urgent: true, actions: [{ label, onActivate: turnBackOn }] });
+  }
+  if (wasInterrupted() && !stayingOff) {
+    stayingOff = true;
+    tellOff();
+    void stayOff();
+  }
+  register(context, 'shortcut', () => ({ keys }), () => void writeKey(offKey, true));
   scope.disposable(watchDconf(() => {
     const value = readOff();
     const enabled = motionEnabled();
@@ -112,10 +122,7 @@ export function effects(context: ApiContext): ScreenEffects {
     if (off !== value) {
       off = value;
       writeLines();
-      if (off) {
-        const [title, body, label] = sync<[string, string, string]>('effectsOff');
-        notices.send({ title, body, urgent: true, actions: [{ label, onActivate: turnBackOn }] });
-      }
+      if (off) tellOff();
     }
     for (const changed of listeners) changed();
   }));
@@ -192,7 +199,7 @@ export function effects(context: ApiContext): ScreenEffects {
       if (play) { duration = play; started = time; play = 0; }
       const moving = !resting();
       if (!moving || time >= started + duration) duration = 0;
-      if (group === current && moving && (options.animated || duration) && time - previous + 0.0005 < 1 / pace) return;
+      if (group === current && moving && (options.animated || duration) && time - previous + 0.0005 < 1 / pace) return previous + 1 / pace;
       previous = time;
       const progress = duration ? (time - started) / duration : 0;
       const parts: object[] = [];
@@ -271,6 +278,7 @@ export function effects(context: ApiContext): ScreenEffects {
         pending = undefined;
       } else program.draw(parts);
       if (!moving || !parts.length || !(options.animated || duration)) updates.pause();
+      return time + 1 / pace;
     }
     listeners.add(updates.repaintOnce);
     return {

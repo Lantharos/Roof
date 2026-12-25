@@ -5,15 +5,18 @@ import { afterCrash, type Record } from './count.ts';
 const CRASHES_BEFORE_OFF = 2;
 const restartedAfterCrash = getenv('ROOF_EXTENSIONS_RESTARTED') !== null;
 
+const culprits = ({ crashes }: Record) => Object.keys(crashes).filter(id => crashes[id]! >= CRASHES_BEFORE_OFF);
+
 export class CrashGuard {
   private readonly file = join(stateDir, 'roof', 'extensions-running.json');
   private readonly record: Record;
+  private desktop: Record = { started: -Infinity, running: [], crashes: {}, turnedOff: [] };
   readonly culprits: string[];
 
   constructor() {
     const now = monotonicMs() * 1000;
     this.record = restartedAfterCrash ? this.afterCrash(now) : { started: now, running: [], crashes: {}, turnedOff: [] };
-    this.culprits = Object.entries(this.record.crashes).filter(([, crashes]) => crashes >= CRASHES_BEFORE_OFF).map(([id]) => id);
+    this.culprits = culprits(this.record);
     for (const id of this.culprits) delete this.record.crashes[id];
     this.record.turnedOff = [...new Set([...this.record.turnedOff, ...this.culprits])];
   }
@@ -28,6 +31,11 @@ export class CrashGuard {
     } catch {
       return { started: now, running: [], crashes: {}, turnedOff: [] };
     }
+  }
+
+  desktopCrashed(drawing: string[]): string[] {
+    this.desktop = afterCrash({ ...this.desktop, running: drawing }, monotonicMs() * 1000);
+    return culprits(this.desktop);
   }
 
   running(ids: string[]): void {
