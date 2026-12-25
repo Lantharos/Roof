@@ -1,5 +1,7 @@
 import { after, controlToplevel, peek, toplevels } from "@lantharos/adler";
 
+import { recentWindows } from "../../../../../../app/windows.ts";
+import { onActiveWorkspace } from "../../overlays/switchers/switchable.ts";
 import { closePanels } from "../../panels/frame/close.ts";
 
 const PEEK_DELAY = 450;
@@ -16,14 +18,14 @@ function setPeeking(on: boolean) {
 
 export function toggleDesktop() {
   closePanels();
-  const shown = toplevels().filter((window) => !window.minimized);
+  const shown = recentWindows().filter((window) => !window.minimized && onActiveWorkspace(window));
   if (shown.length > 0) {
     hidden = shown.map((window) => window.id);
     hidden.forEach((id) => controlToplevel(id, "minimize"));
     return;
   }
-  const open = new Set(toplevels().map((window) => window.id));
-  hidden.filter((id) => open.has(id)).forEach((id) => controlToplevel(id, "activate"));
+  const here = new Set(toplevels().filter(onActiveWorkspace).map((window) => window.id));
+  hidden.filter((id) => here.has(id)).reverse().forEach((id) => controlToplevel(id, "activate"));
   hidden = [];
 }
 
