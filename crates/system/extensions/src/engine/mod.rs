@@ -4,7 +4,7 @@ mod watchdog;
 
 use std::time::{Duration, Instant};
 
-use adler_engine::{Interface, Tasks};
+use adler_engine::{Interface, Tasks, Workers};
 pub use timers::Timers;
 
 use crate::Error;
@@ -30,12 +30,12 @@ impl Engine {
         ops: Ops,
         longest_call: Option<Duration>,
     ) -> Result<Self, Error> {
-        let tasks = adler_engine::start();
-        let (heap_limit, code_limit) = if ops.isolated() {
-            (192 << 20, 64 << 20)
+        let (workers, heap_limit, code_limit) = if ops.isolated() {
+            (Workers::One, 192 << 20, 64 << 20)
         } else {
-            (512 << 20, 128 << 20)
+            (Workers::PerCore, 512 << 20, 128 << 20)
         };
+        let tasks = adler_engine::start(workers);
         let params = v8::CreateParams::default()
             .heap_limits(0, heap_limit)
             .set_code_range_size_in_bytes(code_limit);
