@@ -15,7 +15,7 @@ quick-settings-battery-level = { $percent }
 quick-settings-battery-charging = Charging
 quick-settings-battery-discharging = On battery
 quick-settings-settings = Settings
-# Session actions, shown as buttons in Gust and as search results; "Lock" is a verb
+# Session actions, shown as buttons in Start and as search results; "Lock" is a verb
 quick-settings-lock = Lock
 # Menu header of the Wi-Fi tile
 network-menu-wifi = Wi-Fi
