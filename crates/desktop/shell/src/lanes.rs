@@ -24,8 +24,8 @@ struct Queues<W: Worker> {
     waiting: RefCell<HashMap<W::Lane, VecDeque<W::Job>>>,
 }
 
-/// Runs the jobs of a lane on the bus thread in order and the lanes next to each other, so a service that answers
-/// late holds up only the jobs that need it.
+/// Runs the jobs of a lane on the bus thread in order and the lanes next to each other, so a
+/// service that answers late holds up only the jobs that need it.
 pub(crate) struct Lanes<W: Worker>(Rc<Queues<W>>);
 
 impl<W: Worker> Lanes<W> {
