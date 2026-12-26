@@ -11,16 +11,16 @@ fast_image_resize = { version = "6.2", features = ["image"] }
 futures-lite.workspace = true
 gstreamer = { workspace = true, features = ["v1_26"] }
 gstreamer-allocators = { version = "0.25", features = ["v1_26"] }
-gstreamer-app = { version = "0.25", features = ["v1_26"] }
+gstreamer-app = { workspace = true, features = ["v1_26"] }
 gstreamer-video = { version = "0.25", features = ["v1_26"] }
 libc.workspace = true
 luft-dbus.workspace = true
-resvg = { version = "0.51", default-features = false }
+resvg.workspace = true
 status.workspace = true
 sha1 = "0.11"
 wayland-client.workspace = true
 wayland-protocols = { workspace = true, features = ["unstable"] }
-wayland-protocols-wlr = { version = "0.3", features = ["client"] }
+wayland-protocols-wlr.workspace = true
 adler-apps.workspace = true
 adler-scene.workspace = true
 image.workspace = true

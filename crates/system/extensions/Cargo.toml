@@ -13,7 +13,7 @@ luft-identity.workspace = true
 wayland-client.workspace = true
 wayland-protocols.workspace = true
 url.workspace = true
-blocking = "1"
+blocking.workspace = true
 adler-apps.workspace = true
 adler-engine.workspace = true
 async-channel.workspace = true
@@ -24,12 +24,12 @@ fluent-syntax = "0.12"
 futures-lite.workspace = true
 unic-langid = "0.9"
 gvdb.workspace = true
-gio = "0.22"
+gio.workspace = true
 gstreamer.workspace = true
 image = { workspace = true, features = ["gif"] }
-resvg = { version = "0.51", default-features = false }
+resvg.workspace = true
 tones.workspace = true
-tempfile = "3"
+tempfile.workspace = true
 libpulse-binding.workspace = true
 rustfft = "6.4.1"
 internet.workspace = true
@@ -50,7 +50,6 @@ v8.workspace = true
 uuid = { version = "1", features = ["v4"] }
 zbus.workspace = true
 zgvariant.workspace = true
-zvariant = { version = "5.9", default-features = false, features = ["gvariant"] }
 
 [build-dependencies]
 adler-engine.workspace = true

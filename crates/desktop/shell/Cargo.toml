@@ -15,16 +15,16 @@ async-executor.workspace = true
 async-io.workspace = true
 async-lock.workspace = true
 feeds.workspace = true
-blocking = "1.7"
+blocking.workspace = true
 gstreamer.workspace = true
-gstreamer-app = "0.25"
+gstreamer-app.workspace = true
 futures-lite.workspace = true
-gio = { version = "0.22", features = ["v2_76"] }
+gio = { workspace = true, features = ["v2_76"] }
 glib = { workspace = true, features = ["v2_76"] }
 i18n.workspace = true
 image.workspace = true
 internet.workspace = true
-kbvm = "0.2"
+kbvm.workspace = true
 kestrel-protocols.workspace = true
 libpulse-binding.workspace = true
 libpulse-sys = { version = "1.23", features = ["pa_v14"] }
@@ -41,13 +41,13 @@ shell-words = "1.1"
 status.workspace = true
 swash = "0.2"
 tiny-skia.workspace = true
-tempfile = "3"
+tempfile.workspace = true
 tokio.workspace = true
 udev = "0.9"
 wayland-client.workspace = true
 wayland-protocols.workspace = true
-wayland-protocols-wlr = { version = "0.3", features = ["client"] }
-wayland-protocols-misc = { version = "0.3", features = ["client"] }
+wayland-protocols-wlr.workspace = true
+wayland-protocols-misc.workspace = true
 zbus.workspace = true
 zgvariant.workspace = true
 

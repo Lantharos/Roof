@@ -9,7 +9,7 @@ repository.workspace = true
 [dependencies]
 adler-scene.workspace = true
 futures-lite.workspace = true
-gio = "0.22"
+gio.workspace = true
 glycin = "4.0.5"
 image.workspace = true
 png.workspace = true

@@ -92,11 +92,9 @@ impl Agent {
 /// Serves polkit's agent on a system bus connection of its own, so changes
 /// that need an administrator ask through Roof.
 pub(crate) async fn serve(showing: Arc<Showing>) -> zbus::Result<Connection> {
-    let authority_uid = nix::unistd::User::from_name("polkitd")
-        .map_err(std::io::Error::from)?
+    let authority_uid = settings::Person::named("polkitd")
         .ok_or_else(|| std::io::Error::from(std::io::ErrorKind::NotFound))?
-        .uid
-        .as_raw();
+        .uid;
     connection::Builder::system()
         .serve_at(
             PATH,

@@ -184,10 +184,8 @@ impl Agent {
         #[zbus(header)] header: Header<'_>,
         #[zbus(connection)] connection: &Connection,
     ) -> fdo::Result<(bool, u32)> {
-        let geoclue_uid = nix::unistd::User::from_name("geoclue")
-            .ok()
-            .flatten()
-            .map(|user| user.uid.as_raw())
+        let geoclue_uid = settings::Person::named("geoclue")
+            .map(|person| person.uid)
             .ok_or_else(|| fdo::Error::AccessDenied(GEOCLUE.into()))?;
         crate::service::require_owner(GEOCLUE, geoclue_uid, &header, connection).await?;
         let Some(file) = desktop_file(&desktop_id) else {

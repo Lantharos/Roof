@@ -5,6 +5,7 @@ const ICONS: &str = "/var/lib/AccountsService/icons";
 const BUFFER: usize = 4096;
 
 pub struct Person {
+    pub uid: u32,
     pub user: String,
     pub name: String,
     pub icon: Option<PathBuf>,
@@ -64,6 +65,7 @@ impl Person {
             .to_owned();
         let icon = Path::new(ICONS).join(&user);
         Self {
+            uid: entry.pw_uid,
             name: if name.is_empty() { user.clone() } else { name },
             icon: icon.is_file().then_some(icon),
             user,

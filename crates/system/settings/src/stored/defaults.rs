@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::sync::LazyLock;
 
 use gvdb::read::{File, HashTable};
-use zvariant::Value;
+use zgvariant::Variant;
 
 const DEFAULT_DATA_FOLDERS: &str = "/usr/local/share:/usr/share";
 const BACKGROUND: &str = "org.gnome.desktop.background";
@@ -68,11 +68,11 @@ impl Defaults {
     }
 }
 
-pub(crate) fn value<T: for<'a> TryFrom<Value<'a>>>(
+pub(crate) fn value<T: for<'a> TryFrom<Variant<'a>>>(
     keys: &HashTable<'_, '_>,
     key: &str,
 ) -> Option<T> {
-    let Value::Structure(entry) = keys.get_value(key).ok()? else {
+    let Variant::Structure(entry) = keys.get_value(key).ok()? else {
         return None;
     };
     entry.into_fields().into_iter().next()?.try_into().ok()

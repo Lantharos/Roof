@@ -8,7 +8,6 @@ use gvdb::read::File;
 use serde_json::{Map, Number, Value};
 use zgvariant::serialized::Context;
 use zgvariant::{Endian, Variant, to_bytes};
-use zvariant::Value as Stored;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 struct Stamp {
@@ -73,22 +72,22 @@ impl Dconf {
     }
 }
 
-fn json(value: &Stored) -> Value {
+fn json(value: &Variant) -> Value {
     match value {
-        Stored::U8(value) => Value::from(*value),
-        Stored::Bool(value) => Value::from(*value),
-        Stored::I16(value) => Value::from(*value),
-        Stored::U16(value) => Value::from(*value),
-        Stored::I32(value) => Value::from(*value),
-        Stored::U32(value) => Value::from(*value),
-        Stored::I64(value) => Value::from(*value),
-        Stored::U64(value) => Value::from(*value),
-        Stored::F64(value) => Number::from_f64(*value).map_or(Value::Null, Value::Number),
-        Stored::Str(value) => Value::from(value.as_str()),
-        Stored::ObjectPath(value) => Value::from(value.as_str()),
-        Stored::Value(inner) => json(inner),
-        Stored::Array(array) => Value::Array(array.inner().iter().map(json).collect()),
-        Stored::Dict(dict) => Value::Object(
+        Variant::U8(value) => Value::from(*value),
+        Variant::Bool(value) => Value::from(*value),
+        Variant::I16(value) => Value::from(*value),
+        Variant::U16(value) => Value::from(*value),
+        Variant::I32(value) => Value::from(*value),
+        Variant::U32(value) => Value::from(*value),
+        Variant::I64(value) => Value::from(*value),
+        Variant::U64(value) => Value::from(*value),
+        Variant::F64(value) => Number::from_f64(*value).map_or(Value::Null, Value::Number),
+        Variant::Str(value) => Value::from(value.as_str()),
+        Variant::ObjectPath(value) => Value::from(value.as_str()),
+        Variant::Variant(inner) => json(inner),
+        Variant::Array(array) => Value::Array(array.inner().iter().map(json).collect()),
+        Variant::Dict(dict) => Value::Object(
             dict.iter()
                 .map(|(key, value)| {
                     let key = match json(key) {
@@ -99,7 +98,7 @@ fn json(value: &Stored) -> Value {
                 })
                 .collect::<Map<_, _>>(),
         ),
-        Stored::Structure(structure) => Value::Array(structure.fields().iter().map(json).collect()),
+        Variant::Structure(structure) => Value::Array(structure.fields().iter().map(json).collect()),
         _ => Value::Null,
     }
 }

@@ -12,9 +12,10 @@ repository = "https://github.com/Lantharos/Roof"
 [workspace.dependencies]
 async-channel = "2.5"
 async-executor = "1.14"
-async-io = "2.6"
+async-io = "2.7"
 async-lock = "3.5"
 async-process = "2.6"
+blocking = "1.7"
 auth = { path = "crates/security/auth" }
 event-listener = "5.4"
 adler = { path = "../adler/crates/adler" }
@@ -22,22 +23,26 @@ adler-apps = { path = "../adler/crates/adler-apps" }
 adler-engine = { path = "../adler/crates/adler-engine" }
 adler-scene = { path = "../adler/crates/adler-scene" }
 adler-scopes = { path = "../adler/crates/adler-scopes" }
+gio = "0.22"
 glib = "0.22"
-gvdb = "0.10"
+gvdb = { git = "https://github.com/felinira/gvdb-rs" }
 feeds = { path = "crates/system/feeds" }
 i18n = { path = "crates/system/i18n" }
 internet = { path = "crates/system/internet" }
+kbvm = "0.2"
 keyboard = { path = "crates/desktop/keyboard" }
 luft-daylight = { path = "../luft/packages/daylight" }
 luft-dbus = { path = "../luft/packages/dbus" }
 luft-dbus-macros = { path = "../luft/packages/dbus/macros" }
 luft-i18n = { path = "../luft/packages/i18n" }
 reqwest = { version = "0.13", default-features = false, features = ["native-tls", "gzip", "http2"] }
+resvg = { version = "0.51", default-features = false }
 rustix = { version = "1.1", features = ["event", "fs", "pipe", "process"] }
 fluent-bundle = "0.16"
 futures-lite = "2"
 futures-util = { version = "0.3", default-features = false, features = ["alloc"] }
 gstreamer = "0.25"
+gstreamer-app = "0.25"
 luft-identity = { path = "../luft/packages/identity" }
 luft-recovery-key = { path = "../luft/packages/system/recovery-key" }
 luft-sessions = { path = "../luft/packages/system/sessions" }
@@ -51,11 +56,12 @@ serde_json = "1"
 settings = { path = "crates/system/settings" }
 status = { path = "crates/system/status" }
 tones = { path = "crates/system/tones" }
+tempfile = "3"
 tokio = { version = "1", features = ["rt-multi-thread", "time"] }
 toml = "1.2"
 url = "2"
 v8 = "158.1"
-zbus = { version = "6.6", default-features = false, features = ["default-rt", "proxy", "service"] }
+zbus = { version = "6.9", default-features = false, features = ["default-rt", "proxy", "service"] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
 pictures = { path = "crates/system/pictures" }
 png = "0.18"
@@ -63,8 +69,9 @@ tiny-skia = "0.12"
 roxmltree = "0.21"
 wayland-client = "0.31"
 wayland-protocols = { version = "0.32", features = ["client", "staging"] }
+wayland-protocols-misc = { version = "0.3", features = ["client"] }
+wayland-protocols-wlr = { version = "0.3", features = ["client"] }
 zgvariant = "2.0"
-zvariant = "5.15"
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
