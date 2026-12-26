@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use crate::databases::Databases;
+use super::databases::Databases;
 
 #[derive(Default)]
 pub struct Snapshot {
@@ -40,7 +40,7 @@ impl Snapshot {
     }
 
     pub fn text(&self, key: &str) -> Option<String> {
-        read!(self, key, String).or_else(|| crate::defaults::text(key))
+        read!(self, key, String).or_else(|| super::defaults::text(key))
     }
 
     pub fn list(&self, key: &str) -> Option<Vec<String>> {

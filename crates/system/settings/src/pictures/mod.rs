@@ -1,10 +1,14 @@
+mod uri;
+
 use std::fs;
 use std::io::Read;
 use std::path::Path;
 
 use url::Url;
 
-use crate::{Snapshot, to_path};
+use crate::Snapshot;
+
+pub use uri::to_path;
 
 const CHOSEN: &str = "/com/lantharos/luft/wallpaper-focus-chosen";
 const STILL: &[&str] = &["jpg", "jpeg", "png", "webp", "avif", "jxl", "heic", "heif"];

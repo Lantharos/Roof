@@ -5,7 +5,7 @@ use std::sync::OnceLock;
 
 use roxmltree::{Document, Node, ParsingOptions};
 
-use crate::databases;
+use crate::stored::databases;
 
 const RULES: [&str; 2] = [
     "/usr/share/X11/xkb/rules/evdev.xml",

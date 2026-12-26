@@ -1,7 +1,7 @@
 use gvdb::read::File;
 
 use crate::Snapshot;
-use crate::defaults::{schema_folders, value};
+use crate::stored::defaults::{schema_folders, value};
 
 /// Everything these schemas bind keys to, as chosen or by default.
 pub fn bound(schemas: &[&str]) -> Vec<String> {
