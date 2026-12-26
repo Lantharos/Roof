@@ -49,6 +49,7 @@ impl Feed for DesktopFeed {
             "cycleWindowsBackward": settings.keys.cycle_windows_backward,
             "cycleGroup": settings.keys.cycle_group,
             "cycleGroupBackward": settings.keys.cycle_group_backward,
+            "showDesktop": settings.keys.show_desktop,
             "switchMonitor": settings.keys.switch_monitor,
             "switchPanels": settings.keys.switch_panels,
             "switchPanelsBackward": settings.keys.switch_panels_backward,

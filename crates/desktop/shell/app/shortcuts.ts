@@ -8,6 +8,7 @@ import { focusBanner } from "./panels/notifications/queue.ts";
 import { center, quick } from "./panels/frame/status.ts";
 import { desktop, locked, type Keys } from "./feeds.ts";
 import { toggleStart } from "./start/start.tsx";
+import { toggleDesktop } from "./taskbar/hiding/peek.ts";
 
 function bind(accelerators: string[], handlers: ShortcutHandlers, options?: ShortcutOptions) {
   for (const accelerator of accelerators) onCleanup(shortcut(accelerator, handlers, options));
@@ -48,6 +49,7 @@ export function bindShortcuts() {
     bind(chosen.notifications, { pressed: center.toggle });
     bind(chosen.quick, { pressed: quick.toggle });
     bind(chosen.search, { pressed: toggleStart });
+    bind(chosen.showDesktop, { pressed: toggleDesktop });
     bind(chosen.clipboard, { pressed: () => togglePicker("clipboard") });
     bind(chosen.emoji, { pressed: () => togglePicker("emoji") });
     bind(chosen.screenshotUi, { pressed: () => openScreenshot() }, { lockScreen: true });
