@@ -35,6 +35,7 @@ fn token_from_kestrel(pid: u32) -> Result<Option<String>, Error> {
 
 pub(crate) struct Activation;
 
+#[cfg_attr(test, luft_dbus_macros::introspect)]
 #[interface(name = "com.lantharos.Roof.Activation")]
 impl Activation {
     async fn token(

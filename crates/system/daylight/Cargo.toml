@@ -19,5 +19,8 @@ wayland-client.workspace = true
 zbus.workspace = true
 zgvariant.workspace = true
 
+[dev-dependencies]
+luft-dbus-macros.workspace = true
+
 [lints]
 workspace = true

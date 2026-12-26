@@ -20,6 +20,7 @@ struct NightLight {
     messages: Messages,
 }
 
+#[cfg_attr(test, luft_dbus_macros::introspect)]
 #[interface(name = "com.lantharos.Settings.NightLight")]
 impl NightLight {
     #[zbus(property)]

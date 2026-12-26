@@ -126,6 +126,7 @@ async fn owned_by(connection: &Connection, header: &Header<'_>, name: &str) -> f
     Ok(())
 }
 
+#[cfg_attr(test, luft_dbus_macros::introspect)]
 #[interface(name = "com.lantharos.Roof.Extensions")]
 impl Extensions {
     async fn connect_graphics(

@@ -8,6 +8,7 @@ use status::policy::Policy as Organization;
 use zbus::fdo::DBusProxy;
 use zbus::message::Header;
 use zbus::names::BusName;
+use zbus::object_server::SignalEmitter;
 use zbus::{Connection, OwnedFd as PassedFd, interface};
 
 use crate::L10N;
@@ -31,6 +32,7 @@ pub(crate) struct Service {
 mod session;
 use session::mouse_button;
 
+#[cfg_attr(test, luft_dbus_macros::introspect)]
 #[interface(name = "com.lantharos.Roof.Tandem")]
 impl Service {
     async fn enabled(&self) -> Result<bool, TandemError> {
@@ -42,6 +44,7 @@ impl Service {
         enabled: bool,
         #[zbus(header)] header: Header<'_>,
         #[zbus(connection)] connection: &Connection,
+        #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
     ) -> Result<(), TandemError> {
         const SETTINGS: &str = "/usr/lib/sabine/com.lantharos.settings/settings";
         const KESTREL: &str = "/usr/bin/kestrel";
@@ -57,17 +60,12 @@ impl Service {
             return Err(TandemError::Denied(t!(L10N, "tandem-settings-only")));
         }
         self.desktop()?.configure(enabled, connection)?;
-        connection
-            .emit_signal(
-                None::<&str>,
-                PATH,
-                crate::NAME,
-                "EnabledChanged",
-                &(enabled,),
-            )
-            .await?;
+        Self::enabled_changed(&emitter, enabled).await?;
         Ok(())
     }
+
+    #[zbus(signal)]
+    async fn enabled_changed(emitter: &SignalEmitter<'_>, enabled: bool) -> zbus::Result<()>;
 
     async fn request_desktop(
         &self,
