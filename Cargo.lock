@@ -3009,7 +3009,6 @@ dependencies = [
  "luft-dbus",
  "luft-recovery-key",
  "pictures",
- "png",
  "rustix 1.1.7",
  "serde_json",
  "settings",
@@ -3506,6 +3505,7 @@ dependencies = [
  "gio",
  "glycin",
  "image",
+ "png",
 ]
 
 [[package]]

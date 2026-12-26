@@ -1,6 +1,8 @@
 //! Opens the pictures people choose, whatever their format. PNG, JPEG and WebP
 //! are read here, everything else by glycin's sandboxed loaders.
 
+pub mod kept;
+
 use std::fs::File;
 use std::io::{BufReader, Read};
 use std::path::Path;

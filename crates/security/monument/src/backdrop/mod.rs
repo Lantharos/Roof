@@ -17,12 +17,14 @@ use adler::{Feed, Image, Update};
 use serde_json::{Value, json};
 
 use feeds::outbox::{self, Inbox, Outbox};
+use pictures::kept;
 use tones::color::{Tonal, to_hex};
 use tones::palette::scheme;
 use tones::seeds::{NEUTRAL, accent_color, wallpaper_seeds};
 
 const FOLDER: &str = "roof-monument";
 const SVG_SIZE: u32 = 2048;
+const MOST_KEPT: usize = 24;
 
 #[derive(Clone, PartialEq)]
 struct Wanted {
@@ -183,11 +185,9 @@ fn frosted(picture: &Picture, wanted: &Wanted) -> Option<(PathBuf, String)> {
     let samples = pixels.samples();
     let color = tint::clock_color(&wanted.clock, &samples);
     let (width, height, rgba) = frost::frosted(pixels, &glass, wanted.clock.dark);
-    write_png(&stored, width, height, &rgba)?;
-    write_atomic(&grid, samples.as_flattened())?;
-    if let Some(folder) = stored.parent() {
-        prune_cache(folder, 24);
-    }
+    kept::write_rgba(&stored, (width, height), &rgba).ok()?;
+    kept::write(&grid, samples.as_flattened()).ok()?;
+    kept::prune(stored.parent()?, MOST_KEPT);
     Some((stored, color))
 }
 
@@ -206,8 +206,8 @@ fn stored(key: &impl Hash) -> Option<PathBuf> {
 /// The colour the desktop would take its accent from, kept beside the
 /// frosted pictures so a wallpaper is sampled once.
 fn seed_of(picture: &Picture) -> Option<Tonal> {
-    let kept = stored(&(picture.path, picture.version()))?.with_extension("seed");
-    let read = fs::read_to_string(&kept).ok().and_then(|text| {
+    let seed_file = stored(&(picture.path, picture.version()))?.with_extension("seed");
+    let read = fs::read_to_string(&seed_file).ok().and_then(|text| {
         let (hue, chroma) = text.split_once(' ')?;
         Some(Tonal {
             hue: hue.parse().ok()?,
@@ -223,7 +223,10 @@ fn seed_of(picture: &Picture) -> Option<Tonal> {
         .first()
         .copied()
         .unwrap_or(NEUTRAL);
-    let _ = write_atomic(&kept, format!("{} {}", seed.hue, seed.chroma).as_bytes());
+    let _ = kept::write(
+        &seed_file,
+        format!("{} {}", seed.hue, seed.chroma).as_bytes(),
+    );
     Some(seed)
 }
 
@@ -233,55 +236,4 @@ fn appearance(seed: Tonal) -> Value {
         "light": scheme(seed, false, false).colors,
         "dark": scheme(seed, true, false).colors,
     })
-}
-
-fn temp_path(path: &Path) -> PathBuf {
-    let name = path.file_name().unwrap_or_default().to_string_lossy();
-    path.with_file_name(format!(".{name}.{}.tmp", std::process::id()))
-}
-
-fn write_atomic(path: &Path, bytes: &[u8]) -> Option<()> {
-    let temp = temp_path(path);
-    if fs::write(&temp, bytes).is_err() || fs::rename(&temp, path).is_err() {
-        let _ = fs::remove_file(&temp);
-        return None;
-    }
-    Some(())
-}
-
-fn write_png(path: &Path, width: u32, height: u32, rgba: &[u8]) -> Option<()> {
-    let temp = temp_path(path);
-    let written = (|| -> Option<()> {
-        let file = fs::File::create(&temp).ok()?;
-        let mut encoder = png::Encoder::new(std::io::BufWriter::new(file), width, height);
-        encoder.set_color(png::ColorType::Rgba);
-        encoder.set_depth(png::BitDepth::Eight);
-        encoder.write_header().ok()?.write_image_data(rgba).ok()?;
-        fs::rename(&temp, path).ok()
-    })();
-    if written.is_none() {
-        let _ = fs::remove_file(&temp);
-    }
-    written
-}
-
-fn prune_cache(folder: &Path, keep: usize) {
-    let Ok(entries) = fs::read_dir(folder) else {
-        return;
-    };
-    let mut files: Vec<(SystemTime, PathBuf)> = entries
-        .flatten()
-        .filter_map(|entry| {
-            let path = entry.path();
-            let modified = entry.metadata().ok()?.modified().ok()?;
-            Some((modified, path))
-        })
-        .collect();
-    if files.len() <= keep {
-        return;
-    }
-    files.sort_by_key(|(modified, _)| *modified);
-    for (_, path) in files.iter().take(files.len() - keep) {
-        let _ = fs::remove_file(path);
-    }
 }
