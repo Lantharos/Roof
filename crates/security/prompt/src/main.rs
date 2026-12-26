@@ -16,6 +16,7 @@ static L10N: Localizer = localizer!("../../../locales", ["prompt", "tandem", "si
 
 fn main() -> Result<(), adler::Error> {
     luft_dbus::panics::report();
+    auth::never_dump();
     let (prompt, companions) =
         prompt::Prompt::from_args().ok_or("prompt needs a kind and its details")?;
     let mut feeds: Vec<Box<dyn Feed>> = vec![

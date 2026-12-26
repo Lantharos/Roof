@@ -6,6 +6,10 @@ import { LockNotice } from "./osd.tsx";
 import { Shade } from "./shade.tsx";
 
 const CROSS_FADE_MS = 1000;
+const PLAIN_INK = { light: "#1b1b1f", dark: "#ffffff" };
+
+/** The clock's colour over the picture, or over the plain backdrop until there is one. */
+export const clockInk = () => backdrop()?.clock ?? PLAIN_INK[desktop()?.dark ? "dark" : "light"];
 
 /** The frosted pictures shown, the last one fading in over the one before. */
 function shownPictures() {

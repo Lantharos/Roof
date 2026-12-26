@@ -84,7 +84,6 @@ export function Credentials(props: { prompt: CredentialsPrompt }) {
       title={method === "post" ? t("post-pin-title", {device: props.prompt.network}) : method === "vpn" ? t("network-agent-vpn-title") : fields[0]?.name === "pin" ? t("network-agent-pin-title") : t("network-agent-auth-required")}
       description={description(props.prompt)}
       size="roomy"
-      preferred={certificate ? 0 : 1}
       choices={[
         { label: t("network-agent-cancel"), pick: () => post("answer", {}) },
         { label: method === "post" ? t("post-send") : certificate ? t("vpn-certificate-connect") : t("network-agent-connect"), suggested: !certificate, enabled, pick: submit },

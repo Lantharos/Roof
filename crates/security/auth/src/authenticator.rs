@@ -51,6 +51,7 @@ pub struct Authenticator {
     stream: Option<UnixStream>,
     open: bool,
     listening: bool,
+    notice: Option<String>,
     held: Option<Secret>,
     cut: Arc<AtomicBool>,
     halt: Halt,
@@ -79,6 +80,7 @@ impl Authenticator {
             stream: None,
             open: false,
             listening: false,
+            notice: None,
             held: None,
             cut: Arc::default(),
             halt: Halt::default(),
@@ -144,10 +146,15 @@ impl Authenticator {
 
     /// On the login screen nobody tells greetd's sign-in rules the way in
     /// advance, so they ask, and the way picked answers. While the reader
-    /// listens they ask again every moment, and the first time says so.
+    /// listens they ask again every moment, and the first time says so. What
+    /// they say while waiting for a key or card is passed on once.
     fn converse(&mut self, mut payload: Secret) -> io::Result<Reply> {
         loop {
             let reply = self.exchange(payload)?;
+            if self.repeats(&reply) {
+                payload = acknowledged()?;
+                continue;
+            }
             let Some((answer, listens)) = self.automatic(&reply) else {
                 return Ok(reply);
             };
@@ -157,6 +164,16 @@ impl Authenticator {
                 return Ok(Reply::Listening);
             }
         }
+    }
+
+    fn repeats(&mut self, reply: &Reply) -> bool {
+        let Reply::Message { text, .. } = reply else {
+            self.notice = None;
+            return false;
+        };
+        let again = self.notice.as_ref() == Some(text);
+        self.notice = Some(text.clone());
+        again
     }
 
     fn automatic(&self, reply: &Reply) -> Option<(String, bool)> {
@@ -225,6 +242,7 @@ impl Exchange for Authenticator {
         self.cancel()?;
         self.open = true;
         self.listening = false;
+        self.notice = None;
         self.picked.pick(way.unwrap_or(PASSWORD));
         let mode = way.filter(|way| *way != PASSWORD).or(self.mode);
         let begin = json!({ "type": "create_session", "username": user, "mode": mode });
@@ -239,9 +257,7 @@ impl Exchange for Authenticator {
         if let Some(held) = self.held.take() {
             return self.converse(held);
         }
-        self.converse(Secret::new(serde_json::to_vec(
-            &json!({ "type": "post_auth_message_response" }),
-        )?))
+        self.converse(acknowledged()?)
     }
 
     fn cancel(&mut self) -> io::Result<()> {
@@ -265,6 +281,12 @@ impl Exchange for Authenticator {
     fn halt(&self) -> Halt {
         self.halt.clone()
     }
+}
+
+fn acknowledged() -> io::Result<Secret> {
+    Ok(Secret::new(serde_json::to_vec(
+        &json!({ "type": "post_auth_message_response" }),
+    )?))
 }
 
 fn answered(mut answer: Vec<u8>) -> io::Result<Secret> {

@@ -130,7 +130,8 @@ impl Showing {
     }
 
     /// Shows a prompt once the screen is unlocked and gives back what it
-    /// answered. `asked` goes to it as its first update, for what other
+    /// answered, nothing if it was cancelled, or an error if it ended before
+    /// anyone answered. `asked` goes to it as its first update, for what other
     /// programs shouldn't see in its arguments.
     pub(crate) async fn show(
         &self,
@@ -195,13 +196,9 @@ impl Showing {
         }
         let _shown = self.on_screen.show();
         let mut output = child.output().await.map_err(failed)?;
-        let parsed = if output.status.success() {
-            serde_json::from_slice(&output.stdout).unwrap_or(Value::Null)
-        } else {
-            Value::Null
-        };
+        let answered = serde_json::from_slice(&output.stdout);
         forget(&mut output.stdout);
-        Ok(parsed)
+        answered.map_err(|_| fdo::Error::Failed("the prompt ended without an answer".into()))
     }
 
     pub(crate) fn update(&self, request: &str, update: &Value) {

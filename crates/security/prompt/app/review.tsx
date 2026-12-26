@@ -106,7 +106,6 @@ export function Review({ prompt }: { prompt: ReviewPrompt }) {
         size="roomy"
         title={t(questions[prompt.action], { requester: requester || t("machines-review-program"), machine: prompt.machine })}
         description={once(prompt.action)}
-        preferred={0}
         choices={choices}
       >
         {prompt.detail && <List><MachineDetail request={prompt} /></List>}
@@ -121,7 +120,6 @@ export function Review({ prompt }: { prompt: ReviewPrompt }) {
       size="roomy"
       title={t("changes-title", { count })}
       description={prompt.administrator ? request + " " + t("changes-administrator") : request}
-      preferred={0}
       choices={choices}
     >
       <List>{prompt.rows.map((change) => <Setting change={change} />)}</List>

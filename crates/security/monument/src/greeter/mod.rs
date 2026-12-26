@@ -19,6 +19,7 @@ use feeds::battery::BatteryFeed;
 use feeds::outbox::{self, Inbox, Outbox};
 use feeds::{AccessibilityFeed, DesktopFeed};
 use futures_lite::{StreamExt, future};
+use futures_util::future::join_all;
 use serde_json::{Value, json};
 use zbus::Connection;
 
@@ -32,6 +33,7 @@ const GREETD_SOCKET: &str = "GREETD_SOCK";
 const GREETER: &str = "com.lantharos.Greeter1";
 const GREETER_PATH: &str = "/com/lantharos/Greeter1";
 const ASLEEP_AFTER_MS: u64 = 120_000;
+const ANSWERED_WITHIN: Duration = Duration::from_secs(25);
 
 /// The login screen: the lock screen's look and sign-in, for whoever picks
 /// their account, starting their session through greetd.
@@ -93,13 +95,19 @@ impl Greeter {
             "shade",
             json!({ "dark": false, "awake": true, "idle": ASLEEP_AFTER_MS }).to_string(),
         );
-        let state = State::open();
-        let system = zbus::block_on(Connection::system())?;
-        zbus::block_on(announce(&system, &state, &outbox));
         thread::Builder::new()
             .name("monument-greeter".into())
             .spawn(move || {
-                if let Err(error) = zbus::block_on(serve(&system, &state, &outbox, &received)) {
+                let system = zbus::block_on(reach_system()).unwrap_or_else(|error| {
+                    eprintln!("monument: the login screen can't reach the system: {error}");
+                    std::process::exit(1)
+                });
+                let state = State::open();
+                let served = zbus::block_on(async {
+                    announce(&system, &state, &outbox).await;
+                    serve(&system, &state, &outbox, &received).await
+                });
+                if let Err(error) = served {
                     eprintln!("monument: the login screen stopped following the system: {error}");
                 }
             })?;
@@ -151,6 +159,14 @@ impl Feed for Greeter {
     }
 }
 
+/// The system bus, where a service that never answers can't hold up the login screen.
+async fn reach_system() -> zbus::Result<Connection> {
+    zbus::connection::Builder::system()
+        .method_timeout(ANSWERED_WITHIN)
+        .build()
+        .await
+}
+
 async fn announce(system: &Connection, state: &State, outbox: &Outbox) {
     let config = state.config();
     let policy = Policy::read();
@@ -159,10 +175,13 @@ async fn announce(system: &Connection, state: &State, outbox: &Outbox) {
         .inspect_err(|error| eprintln!("monument: the accounts can't be listed: {error}"))
         .unwrap_or_default();
     let listed = people::listed(&people, &config, &policy);
-    let mut shown = Vec::with_capacity(listed.people.len());
-    for person in &listed.people {
-        shown.push(described(system, state, person).await);
-    }
+    let shown = join_all(
+        listed
+            .people
+            .iter()
+            .map(|person| described(system, state, person)),
+    )
+    .await;
     let announced = json!({
         "people": shown,
         "chosen": listed.last,
@@ -264,7 +283,7 @@ async fn serve(
                     if let Err(error) = remembered {
                         eprintln!("monument: the session choice wasn't remembered: {error}");
                     }
-                    outbox.send("remembered", json!(user).to_string());
+                    outbox.send("remembered", json!({ "user": user }).to_string());
                     continue;
                 }
                 Heard::Accounts => {

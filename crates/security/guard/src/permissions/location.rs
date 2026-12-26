@@ -1,20 +1,19 @@
 use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::pin::pin;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use futures_lite::StreamExt;
 use luft_identity::permissions;
 use serde_json::json;
 use settings::Snapshot;
-use zbus::fdo::{self, DBusProxy};
+use zbus::fdo;
 use zbus::message::Header;
 use zbus::{Connection, interface, proxy};
 
 use super::asking::Asking;
 use super::sharing::now;
+use crate::service::Owners;
 
 pub(crate) const PATH: &str = "/org/freedesktop/GeoClue2/Agent";
 const GEOCLUE: &str = "org.freedesktop.GeoClue2";
@@ -152,12 +151,27 @@ impl Agent {
         Some(level_of(apps.get(app)?.first()?))
     }
 
-    async fn ask(&self, app: &str, reason: String, wanted: u32) -> u32 {
+    /// Asks whether an app may know the location up to the accuracy it
+    /// wants, and keeps the answer.
+    async fn ask(&self, app: &str, reason: String, wanted: u32) -> fdo::Result<u32> {
         let asked = json!({ "kind": "location", "appId": app, "reason": reason });
-        match self.asking.show(&asked).await {
-            Ok(said) if said["allow"] == true => wanted,
-            _ => 0,
+        let said = self.asking.show(&asked).await?;
+        let level = if said["allow"] == true { wanted } else { 0 };
+        let since = now().to_string();
+        let kept = permissions::set_values(
+            &self.session,
+            &permissions::Permission {
+                table: TABLE,
+                id: TABLE,
+            },
+            app,
+            &[name_of(level), &since],
+        )
+        .await;
+        if let Err(error) = kept {
+            eprintln!("guard: the location answer for {app} wasn't kept: {error}");
         }
+        Ok(level)
     }
 }
 
@@ -179,33 +193,14 @@ impl Agent {
         let Some(file) = desktop_file(&desktop_id) else {
             return Ok((false, 0));
         };
-        let saved = self.saved(&desktop_id).await;
-        let mut level = match saved {
+        let level = match self.saved(&desktop_id).await {
             Some(level) => level,
             None => {
                 self.ask(&desktop_id, reason(&file), req_accuracy_level)
-                    .await
-            }
-        };
-        if level != 0 {
-            level = level.min(allowed_level());
-        }
-        if saved.is_none() {
-            let since = now().to_string();
-            let kept = permissions::set_values(
-                &self.session,
-                &permissions::Permission {
-                    table: TABLE,
-                    id: TABLE,
-                },
-                &desktop_id,
-                &[name_of(level), &since],
-            )
-            .await;
-            if let Err(error) = kept {
-                eprintln!("guard: the location answer for {desktop_id} wasn't kept: {error}");
+                    .await?
             }
         }
+        .min(allowed_level());
         Ok((level != 0, level))
     }
 
@@ -218,24 +213,13 @@ impl Agent {
 /// Tells Geoclue the guard is its agent, again whenever Geoclue restarts.
 pub(crate) async fn register(system: Connection) {
     let registered = async {
-        let mut owners = pin!(
-            DBusProxy::new(&system)
-                .await?
-                .receive_name_owner_changed_with_args(&[(0, GEOCLUE)])
-                .await?
-        );
+        let mut owners = Owners::follow(&system, GEOCLUE).await?;
         loop {
             if let Err(error) = ManagerProxy::new(&system).await?.add_agent(AGENT_ID).await {
                 eprintln!("guard: Geoclue doesn't take the guard as its agent: {error}");
             }
-            loop {
-                match owners.next().await {
-                    None => return zbus::Result::Ok(()),
-                    Some(change) if change.args().is_ok_and(|args| args.new_owner.is_some()) => {
-                        break;
-                    }
-                    Some(_) => {}
-                }
+            if owners.next().await.is_none() {
+                return zbus::Result::Ok(());
             }
         }
     };

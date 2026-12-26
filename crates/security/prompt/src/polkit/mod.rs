@@ -3,6 +3,7 @@ pub(crate) mod subject;
 
 use adler::Feed;
 use auth::{Conversation, Fingerprint, PolkitHelper};
+use futures_util::future::join_all;
 use serde_json::{Value, json};
 use zbus::Connection;
 
@@ -25,21 +26,20 @@ pub(crate) fn read() -> Option<Read> {
         .filter_map(|uid| u32::try_from(uid.as_u64()?).ok())
         .collect();
     let me = rustix::process::getuid().as_raw();
-    let administrators = people::administrators(&uids);
+    let own = uids.contains(&me);
+    let administrators = if own {
+        vec![me]
+    } else {
+        people::administrators(&uids)
+    };
     let people: Vec<Value> = zbus::block_on(async {
         let system = Connection::system().await.ok()?;
-        let mut people = Vec::new();
-        for &uid in &administrators {
-            people.extend(people::describe(&system, uid).await);
-        }
-        Some(people)
+        let described = administrators
+            .iter()
+            .map(|&uid| people::describe(&system, uid));
+        Some(join_all(described).await.into_iter().flatten().collect())
     })?;
-    let chosen = if uids.contains(&me) {
-        people.iter().find(|person| person["uid"] == me).cloned()
-    } else {
-        people.first().cloned()
-    }
-    .or_else(|| people.first().cloned())?;
+    let chosen = people.first()?;
     let user = chosen["user"].as_str()?.to_owned();
     let uid = chosen["uid"].as_u64()? as u32;
     let shown = json!({
@@ -47,9 +47,9 @@ pub(crate) fn read() -> Option<Read> {
         "message": asked["message"],
         "icon": asked["icon"],
         "launchers": asked["subject"].as_u64().map(|pid| subject::launchers(pid as u32)).unwrap_or_default(),
-        "people": if uids.contains(&me) { vec![chosen.clone()] } else { people },
+        "people": people,
         "chosen": uid,
-        "choosing": !uids.contains(&me),
+        "choosing": !own,
     });
     let reader_cookie = cookie.clone();
     let fingerprint = Fingerprint::start(Some((user.clone(), uid)), move || {

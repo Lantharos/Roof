@@ -13,8 +13,8 @@ export function WindowCapture(props: { prompt: WindowCapturePrompt }) {
       title={t("window-capture-request", { app: appName(props.prompt.appId) })}
       description={t("window-capture-description")}
       choices={[
-        { label: t("portal-deny"), pick: () => answer(false) },
-        { label: t("portal-allow"), pick: () => answer(true), suggested: true },
+        { label: t("portal-deny"), pick: () => answer(false), suggested: true },
+        { label: t("portal-allow"), pick: () => answer(true) },
       ]}
     />
   );

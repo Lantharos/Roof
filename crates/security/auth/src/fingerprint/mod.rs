@@ -5,6 +5,7 @@ mod signals;
 use std::os::fd::BorrowedFd;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
+use std::time::{Duration, Instant};
 
 use adler::{Feed, Update};
 use serde_json::json;
@@ -58,12 +59,14 @@ enum Event {
     },
     Verified(Verified),
     Ended(bool),
+    Listen,
     Sleeping(bool),
     Lid(bool),
     Stop,
 }
 
 const MAX_RETRIES: u8 = 3;
+const STEADY: Duration = Duration::from_secs(5);
 
 #[derive(Clone, Copy, PartialEq)]
 enum State {
@@ -75,8 +78,8 @@ enum State {
 /// Listens to the fingerprint reader beside another way of signing in, while
 /// the account signing in has a fingerprint enrolled, and tells the interface
 /// what it reads under `fingerprint`. The interface names a new account by
-/// posting `{user, uid}` there. `start` begins one conversation in the
-/// fingerprint way.
+/// posting `{user, uid}` there, and `{do: "listen"}` starts a reader that
+/// gave up again. `start` begins one conversation in the fingerprint way.
 pub struct Fingerprint {
     inbox: Inbox,
     events: Sender<Event>,
@@ -152,6 +155,10 @@ impl Feed for Fingerprint {
         let Ok(named) = serde_json::from_str::<serde_json::Value>(json) else {
             return false;
         };
+        if named["do"] == "listen" {
+            let _ = self.events.send(Event::Listen);
+            return false;
+        }
         let (Some(user), Some(uid)) = (named["user"].as_str(), named["uid"].as_u64()) else {
             return false;
         };
@@ -186,6 +193,7 @@ struct Watcher {
     attempted: bool,
     confirmed: bool,
     retries: u8,
+    begun: Instant,
     state: State,
 }
 
@@ -205,6 +213,7 @@ impl Watcher {
             attempted: false,
             confirmed: false,
             retries: 0,
+            begun: Instant::now(),
             state: State::Idle,
         }
     }
@@ -221,9 +230,7 @@ impl Watcher {
                     self.user = enrolled.then_some(user);
                     self.password = password;
                     self.confirmed = false;
-                    self.attempted = false;
                     self.retries = 0;
-                    self.state = State::Idle;
                     self.restart();
                 }
                 Event::Message { error } if !error && self.state == State::Idle && self.running => {
@@ -231,8 +238,7 @@ impl Watcher {
                 }
                 Event::Message { .. } => {}
                 Event::Verified(verified) if self.running && self.state != State::Idle => {
-                    self.attempted = true;
-                    self.retries = 0;
+                    self.attempted |= verified == Verified::NoMatch;
                     self.show(State::Shown(verified));
                 }
                 Event::Verified(_) => {}
@@ -243,6 +249,11 @@ impl Watcher {
                     self.show(State::Shown(Verified::Match));
                 }
                 Event::Ended(false) => self.stopped(),
+                Event::Listen if self.running || self.confirmed => {}
+                Event::Listen => {
+                    self.retries = 0;
+                    self.begin();
+                }
                 Event::Sleeping(sleeping) => {
                     if self.asleep != sleeping {
                         self.asleep = sleeping;
@@ -270,16 +281,20 @@ impl Watcher {
     }
 
     fn begin(&mut self) {
-        let Some(user) = self.user.clone() else {
-            return self.announce();
-        };
-        if self.running || self.asleep || self.lid_closed {
-            return self.announce();
-        }
-        self.attempted = false;
         self.state = State::Idle;
-        self.running = self.reader.begin(user, &self.start, &self.begins);
+        if !self.asleep && !self.lid_closed {
+            self.listen();
+        }
         self.announce();
+    }
+
+    fn listen(&mut self) {
+        let Some(user) = self.user.clone() else {
+            return;
+        };
+        self.attempted = false;
+        self.begun = Instant::now();
+        self.running = self.reader.begin(user, &self.start, &self.begins);
     }
 
     fn restart(&mut self) {
@@ -291,22 +306,22 @@ impl Watcher {
         self.begin();
     }
 
+    /// A reader nobody touched stops by itself after a while and listens
+    /// again, unless it keeps stopping right away.
     fn stopped(&mut self) {
-        let listened = self.state != State::Idle;
-        let restarting = std::mem::take(&mut self.restarting);
         self.running = false;
         self.reader = Reader::idle();
-        if restarting {
+        if std::mem::take(&mut self.restarting) {
             return self.begin();
         }
-        if listened && !self.attempted && self.retries < MAX_RETRIES {
+        if self.begun.elapsed() >= STEADY {
+            self.retries = 0;
+        }
+        if !self.attempted && self.retries < MAX_RETRIES {
             self.retries += 1;
-            return self.begin();
+            return self.listen();
         }
-        if listened {
-            self.state = State::Shown(Verified::Unavailable);
-        }
-        self.announce();
+        self.show(State::Shown(Verified::Unavailable));
     }
 
     fn show(&mut self, state: State) {
@@ -325,7 +340,6 @@ impl Watcher {
         self.outbox.send(
             "fingerprint",
             json!({
-                "enrolled": self.user.is_some(),
                 "state": state,
                 "password": self.password,
                 "confirmed": self.confirmed,
@@ -333,5 +347,73 @@ impl Watcher {
             })
             .to_string(),
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::exchange::{Halt, Reply};
+    use std::io;
+
+    struct Broken;
+
+    impl Exchange for Broken {
+        fn begin(&mut self, _: &str, _: Option<&str>) -> io::Result<Reply> {
+            Err(io::Error::other("no reader"))
+        }
+
+        fn respond(&mut self, _: Vec<u8>) -> io::Result<Reply> {
+            unreachable!()
+        }
+
+        fn acknowledge(&mut self) -> io::Result<Reply> {
+            unreachable!()
+        }
+
+        fn cancel(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+
+        fn start_session(&mut self, _: &[String], _: &[String]) -> io::Result<()> {
+            unreachable!()
+        }
+
+        fn halt(&self) -> Halt {
+            Halt::default()
+        }
+    }
+
+    fn rounds(begins: &Receiver<Begin>, events: &Sender<Event>) -> usize {
+        let mut rounds = 0;
+        while begins.recv_timeout(Duration::from_millis(200)).is_ok() {
+            rounds += 1;
+            events.send(Event::Ended(false)).unwrap();
+        }
+        rounds
+    }
+
+    #[test]
+    fn a_reader_that_keeps_failing_rests_until_asked_to_listen() {
+        let (outbox, inbox) = outbox::channel().unwrap();
+        let (events, heard) = mpsc::channel();
+        let (begins, begun) = mpsc::channel();
+        let start: Start = Box::new(|| Box::new(Broken));
+        let watcher = Watcher::new(outbox, start, begins, false);
+        let watching = thread::spawn(move || watcher.run(&heard));
+        events
+            .send(Event::Account {
+                user: "mara".into(),
+                enrolled: true,
+                password: true,
+            })
+            .unwrap();
+        let tries = usize::from(MAX_RETRIES) + 1;
+        assert_eq!(rounds(&begun, &events), tries);
+        assert!(inbox.drain().last().unwrap().json.contains("unavailable"));
+        events.send(Event::Listen).unwrap();
+        assert_eq!(rounds(&begun, &events), tries);
+        events.send(Event::Stop).unwrap();
+        watching.join().unwrap();
     }
 }

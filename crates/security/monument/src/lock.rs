@@ -16,10 +16,12 @@ use crate::notices::Notices;
 use crate::osd::Osd;
 use crate::power::Power;
 use crate::session::{self, Session};
+use crate::ways::OwnWays;
 
 pub(crate) fn run() -> Result<(), adler::Error> {
     crate::photos::advance();
     let person = Person::current().ok_or("this account has no name")?;
+    let uid = rustix::process::getuid().as_raw();
     let edit = Arc::new(AtomicBool::new(false));
     run_script(
         AppOptions {
@@ -39,16 +41,17 @@ pub(crate) fn run() -> Result<(), adler::Error> {
             Box::new(AccessibilityFeed::new()?),
             Box::new(Backdrop::start()?),
             Box::new(Fingerprint::start(
-                Some((person.user.clone(), rustix::process::getuid().as_raw())),
+                Some((person.user.clone(), uid)),
                 || Authenticator::signed_in("fingerprint"),
             )?),
+            Box::new(OwnWays::start(uid)?),
             Box::new(Conversation::start(
                 "unlock",
                 Some(person.user),
                 Authenticator::signed_in("lock-screen"),
             )?),
             Box::new(Session::start(edit.clone())?),
-            Box::new(Power::start()),
+            Box::new(Power::start()?),
             Box::new(Notices::start()?),
             Box::new(BatteryFeed::start()?),
             Box::new(Osd::start()?),

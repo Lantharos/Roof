@@ -39,7 +39,7 @@ export function Mount({ prompt }: { prompt: MountPrompt }) {
     ...!anonymous() && Object.fromEntries(fields.map(f => [f.name, f.name === "pim" ? Number(f.value()) : f.value()])) });
   return (
     <Dialog title={title || t("mount-title")} description={[...body, ...(prompt.apps ?? [])].join("\n")} icon="drive-harddisk" size="roomy" dismiss={cancel}
-      choices={prompt.choices?.map((label, choice) => ({label, pick: () => post("answer", { choice })})) ?? [
+      choices={prompt.choices?.map((label, choice, { length }) => ({label, pick: () => post("answer", { choice }), suggested: choice === length - 1})) ?? [
         {label: t("portal-cancel"),pick: cancel}, {label: t("mount-unlock"),suggested: true,pick: submit},
       ]}
       takesKey={key => {

@@ -13,6 +13,7 @@ impl Dispatch<KestrelLockManagerV1, ()> for Heard {
         _: &QueueHandle<Self>,
     ) {
         match event {
+            kestrel_lock_manager_v1::Event::Locked { locked } => heard.locked = Some(locked != 0),
             kestrel_lock_manager_v1::Event::Abandoned => heard.abandoned = true,
             kestrel_lock_manager_v1::Event::AdministratorRequested => heard.admin = true,
             kestrel_lock_manager_v1::Event::KioskIdle => heard.reset = true,

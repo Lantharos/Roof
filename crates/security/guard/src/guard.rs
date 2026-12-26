@@ -34,6 +34,7 @@ pub(crate) struct Guard {
     locking: Locking,
     desk: Desk,
     locker: Locker,
+    locked: bool,
     dimmed: bool,
     prompts: Prompts,
     lock_at: Option<Instant>,
@@ -41,10 +42,11 @@ pub(crate) struct Guard {
     recordings: Recordings,
 }
 
+#[derive(Default)]
 struct Woke {
     requests: bool,
     settings: bool,
-    ready: bool,
+    progress: bool,
     exited: bool,
     prompted: bool,
 }
@@ -62,7 +64,6 @@ impl Guard {
             crate::login::follow(requests)?;
         }
         let usb = UsbProtection::follow()?;
-        usb.set(false);
         let settings = Watcher::new()?;
         let locking = settings.locking();
         let mut desk = Desk::connect(shared.focus.clone())?;
@@ -87,6 +88,7 @@ impl Guard {
             locking,
             desk,
             locker: Locker::new(here.join(LOCKER)),
+            locked: false,
             dimmed: false,
             lock_at: None,
             recordings: Recordings::new(shared.sharing.clone()),
@@ -95,9 +97,9 @@ impl Guard {
     }
 
     pub(crate) fn run(mut self) -> Result<(), Error> {
+        let mut woke = Woke::default();
         loop {
-            let woke = self.wait()?;
-            let engaged = self.locker.engaged();
+            let engaged = self.engaged();
             self.follow_locker(&woke)?;
             if woke.settings {
                 self.reread_settings();
@@ -106,12 +108,16 @@ impl Guard {
             if let Some(visitor) = &self.visitor {
                 visitor.update(heard.windows, heard.admin, heard.reset);
             }
+            if let Some(locked) = heard.locked {
+                self.locked = locked;
+                self.usb.set(locked);
+            }
             if heard.abandoned {
                 self.locker.lock(false)?;
             }
             for (watch, idled) in heard.idled {
                 match (watch, idled) {
-                    (Watch::Dim, true) if !self.locker.engaged() => self.dim(),
+                    (Watch::Dim, true) if !self.engaged() => self.dim(),
                     (Watch::Blank, true) => self.blank(),
                     (_, false) => self.brighten(),
                     _ => {}
@@ -139,18 +145,31 @@ impl Guard {
             }
             if self.lock_at.is_some_and(|at| at <= Instant::now()) {
                 self.lock_at = None;
-                self.locker.lock(true)?;
+                self.lock(true)?;
             }
             if woke.requests {
                 self.answer_requests()?;
             }
             self.locker.respawn_if_due()?;
-            if self.locker.engaged() != engaged {
-                screensaver::announce(&self.bus, &self.shield, self.locker.engaged());
-                self.usb.set(self.locker.engaged());
+            if self.engaged() != engaged {
+                screensaver::announce(&self.bus, &self.shield, self.engaged());
                 self.watch_blank();
             }
+            woke = self.wait()?;
         }
+    }
+
+    fn engaged(&self) -> bool {
+        self.locked || self.locker.engaged()
+    }
+
+    /// Locks the screen, unless a lock screen this guard didn't start holds
+    /// it already.
+    fn lock(&mut self, dark: bool) -> Result<(), Error> {
+        if !self.locked || self.locker.engaged() {
+            self.locker.lock(dark)?;
+        }
+        Ok(())
     }
 
     fn wait(&mut self) -> Result<Woke, Error> {
@@ -159,7 +178,7 @@ impl Guard {
             Some(wayland.connection_fd()),
             Some(self.inbox.fd()),
             Some(self.settings.fd()),
-            self.locker.ready_fd(),
+            self.locker.progress_fd(),
             self.locker.exited_fd(),
         ];
         let mut fds: Vec<PollFd> = watched
@@ -179,7 +198,7 @@ impl Guard {
             .map(|wait| Timespec::try_from(wait).expect("a short wait"));
         poll(&mut fds, timeout.as_ref())?;
         let mut fired = fds.iter().map(|fd| !fd.revents().is_empty());
-        let [wayland_woke, requests, settings, ready, exited] =
+        let [wayland_woke, requests, settings, progress, exited] =
             watched.map(|fd| fd.is_some() && fired.next() == Some(true));
         let prompted = fired.any(|woke| woke);
         if wayland_woke {
@@ -193,14 +212,14 @@ impl Guard {
         Ok(Woke {
             requests,
             settings,
-            ready,
+            progress,
             exited,
             prompted,
         })
     }
 
     fn follow_locker(&mut self, woke: &Woke) -> Result<(), Error> {
-        if woke.ready && self.locker.hear_ready() {
+        if woke.progress && self.locker.hear_progress() {
             self.undim();
         }
         if woke.exited && matches!(self.locker.reap()?, Ended::Crashed) {
@@ -223,7 +242,7 @@ impl Guard {
     }
 
     fn watch_blank(&mut self) {
-        let after = if self.locker.engaged() {
+        let after = if self.engaged() {
             Some(BLANK_WHILE_LOCKED)
         } else {
             self.locking.idle
@@ -235,9 +254,9 @@ impl Guard {
         for request in self.inbox.drain() {
             match request {
                 Request::Lock if self.kiosk => {}
-                Request::Lock => self.locker.lock(false)?,
+                Request::Lock => self.lock(false)?,
                 Request::Sleeping(inhibitor) if self.locking.enabled => {
-                    self.locker.lock(false)?;
+                    self.lock(false)?;
                     if let Some(inhibitor) = inhibitor {
                         self.locker.hold_sleep_until_locked(inhibitor);
                     }
@@ -259,14 +278,14 @@ impl Guard {
 
     fn blank(&mut self) {
         self.desk.set_displays(false);
-        if self.locking.enabled && !self.locker.engaged() {
+        if self.locking.enabled && !self.engaged() {
             self.lock_at = Some(Instant::now() + self.locking.grace);
         }
     }
 
     fn brighten(&mut self) {
         self.lock_at = None;
-        if !self.locker.engaged() {
+        if !self.engaged() {
             self.undim();
         }
     }

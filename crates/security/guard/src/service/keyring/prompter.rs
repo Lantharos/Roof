@@ -5,20 +5,12 @@ use zbus::message::Header;
 use zbus::{Connection, OwnedFd, interface};
 
 use super::callers::refuse_all_but_keyring;
-use super::queue::{Queue, Secret};
+use super::queue::{Caller, Queue, Secret, key};
 use super::request::{Kind, Options, prompt};
 
 pub(super) const PATH: &str = "/com/lantharos/Roof/KeyringPrompter";
 
 pub(super) struct Prompter(pub(super) Queue);
-
-pub(super) fn key(header: &Header<'_>, handle: &str) -> String {
-    let sender = header
-        .sender()
-        .map(|sender| sender.as_str())
-        .unwrap_or_default();
-    format!("{sender} {handle}")
-}
 
 #[interface(name = "com.lantharos.Roof.KeyringPrompter")]
 impl Prompter {
@@ -33,7 +25,12 @@ impl Prompter {
         let shown = prompt(Kind::Access, &request, None);
         let (response, remember) = self
             .0
-            .ask(key(&header, &handle), Kind::Access, shown, None)
+            .ask(
+                Caller::of(&header, connection, &handle),
+                Kind::Access,
+                shown,
+                None,
+            )
             .await;
         Ok((response, remembered(remember)))
     }
@@ -51,7 +48,12 @@ impl Prompter {
         let shown = prompt(Kind::Password, &request, None);
         let (response, _) = self
             .0
-            .ask(key(&header, &handle), Kind::Password, shown, Some(pipe))
+            .ask(
+                Caller::of(&header, connection, &handle),
+                Kind::Password,
+                shown,
+                Some(pipe),
+            )
             .await;
         Ok(response)
     }

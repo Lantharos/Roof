@@ -9,6 +9,7 @@ repository.workspace = true
 [dependencies]
 adler.workspace = true
 feeds.workspace = true
+futures-util.workspace = true
 image.workspace = true
 luft-dbus.workspace = true
 luft-identity.workspace = true

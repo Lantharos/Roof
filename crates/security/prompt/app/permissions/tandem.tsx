@@ -18,8 +18,8 @@ export function Tandem(props: { prompt: TandemPrompt }) {
   const [details, showDetails] = createSignal(false);
   const app = props.prompt.app;
   const choices = [
-    { label: t("tandem-deny"), pick: () => answer("deny") },
-    { label: t("tandem-until-quit"), pick: () => answer("until-quit"), suggested: true },
+    { label: t("tandem-deny"), pick: () => answer("deny"), suggested: true },
+    { label: t("tandem-until-quit"), pick: () => answer("until-quit") },
     ...(app && !props.prompt.window ? [{ label: t("tandem-always"), pick: () => answer("always") }] : []),
   ];
   const back = [{ label: t("context-menu-back"), pick: () => showDetails(false) }];
@@ -40,12 +40,6 @@ export function Tandem(props: { prompt: TandemPrompt }) {
       title={app ? t("tandem-request", { app: app.split("/").at(-1)! }) : t(copy.title)}
       options={<view class="text-sm text-muted">{() => details() ? app : props.prompt.window ? t("tandem-window-description", { window: props.prompt.window }) : t(copy.description)}</view>}
       size="report"
-      preferred={1}
-      takesKey={(key) => {
-        if (!details() || (key.key !== "Return" && key.key !== "KP_Enter")) return false;
-        showDetails(false);
-        return true;
-      }}
       choices={() => details() ? back : choices}
     />
   );

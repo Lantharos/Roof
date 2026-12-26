@@ -71,6 +71,7 @@ type Stopping = Box<dyn FnMut() + Send>;
 #[derive(Default)]
 struct Halted {
     stopped: bool,
+    cancelled: u64,
     stopping: Option<Stopping>,
 }
 
@@ -88,8 +89,21 @@ impl Halt {
         }
     }
 
-    pub(crate) fn resume(&self) {
-        self.halted().stopped = false;
+    /// Ends the conversation `round` began, and keeps it from beginning when
+    /// it hasn't yet.
+    pub(crate) fn cancel(&self, round: u64) {
+        self.halted().cancelled = round;
+        self.stop();
+    }
+
+    /// Whether the conversation of `round` may begin.
+    pub(crate) fn resume(&self, round: u64) -> bool {
+        let mut halted = self.halted();
+        let wanted = round > halted.cancelled;
+        if wanted {
+            halted.stopped = false;
+        }
+        wanted
     }
 
     pub(crate) fn release(&self) {

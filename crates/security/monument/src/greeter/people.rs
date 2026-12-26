@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 use std::path::Path;
 
+use futures_util::future::join_all;
 use serde_json::{Value, json};
 use zbus::{Connection, MatchRule, MessageStream, message::Type};
 use zbus::{OwnedObjectPath, OwnedVariant};
@@ -82,11 +83,14 @@ pub(super) async fn list(bus: &Connection) -> zbus::Result<Vec<Person>> {
         .await?
         .body()
         .deserialize()?;
-    let mut people = Vec::with_capacity(paths.len());
-    for path in paths {
-        people.extend(read(bus, &path).await?);
-    }
-    Ok(people)
+    let people = join_all(paths.iter().map(|path| async move {
+        read(bus, path)
+            .await
+            .inspect_err(|error| eprintln!("monument: {path} can't be read: {error}"))
+            .ok()
+            .flatten()
+    }));
+    Ok(people.await.into_iter().flatten().collect())
 }
 
 /// Someone whose name was typed, unless nobody or a system account has it.
