@@ -100,6 +100,7 @@ export function conversation(topic: string, confirmed: () => void, starting: () 
         setBusy(false);
         return;
       case "message": {
+        if (isStep(said.text)) return;
         const icon = waitingIcon(said.text);
         if (!said.error && icon) return setWaiting({ icon, text: messageText(said.text) });
         if (said.error && isWrongAnswer(said.text)) return;
