@@ -1,5 +1,5 @@
-import { watchDconf } from '../platform/dconf.ts';
-import { sync } from '../platform/native.ts';
+import { watchDconf } from '../../platform/dconf.ts';
+import { sync } from '../../platform/native.ts';
 
 const SCHEMAS = [
   'org.gnome.desktop.wm.keybindings',

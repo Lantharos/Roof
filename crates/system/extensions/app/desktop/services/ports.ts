@@ -1,5 +1,5 @@
-import { call, subscribe } from '../platform/dbus.ts';
-import type { ExtensionManager } from '../runtime/manager.ts';
+import { call, subscribe } from '../../platform/dbus.ts';
+import type { ExtensionManager } from '../../runtime/manager.ts';
 
 const firewall = 'com.lantharos.Firewall1';
 const dbus = 'org.freedesktop.DBus';

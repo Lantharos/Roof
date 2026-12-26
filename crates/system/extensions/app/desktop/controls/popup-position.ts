@@ -1,5 +1,5 @@
 import type { Point, Rect } from '@luft/extension-api';
-import { command } from '../platform/native.ts';
+import { command } from '../../platform/native.ts';
 
 export interface Placement extends Point { display: string; id: number; work: Rect }
 const waiting = new Map<number, (location: Placement) => void>();

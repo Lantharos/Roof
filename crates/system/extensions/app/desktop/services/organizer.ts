@@ -1,8 +1,8 @@
 import type { Calendar, CalendarEvent, CalendarInfo, Search, SearchResult } from '@luft/extension-api';
-import type { ApiContext } from '../api/v1/core/context.ts';
-import { call, subscribe } from '../platform/dbus.ts';
-import { resolveIcon } from './icon.ts';
-import { register, refresh } from './state.ts';
+import type { ApiContext } from '../../api/v1/core/context.ts';
+import { call, subscribe } from '../../platform/dbus.ts';
+import { resolveIcon } from '../controls/icon.ts';
+import { register, refresh } from '../state.ts';
 
 const name = 'com.lantharos.Calendar1';
 const path = '/com/lantharos/Calendar1';

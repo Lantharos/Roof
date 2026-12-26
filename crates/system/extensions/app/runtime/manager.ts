@@ -4,7 +4,7 @@ import type { SettingValue } from '@luft/extension-api';
 import { runTurnedOffHelper } from '../api/v1/core/helper.ts';
 import { forgetSecrets } from '../api/v1/services/secrets.ts';
 import type { Desktop } from '../desktop/desktop.ts';
-import { watchReserved } from '../desktop/accelerators.ts';
+import { watchReserved } from '../desktop/controls/accelerators.ts';
 import { kindOf, removeTree } from '../platform/files.ts';
 import { whenStopped } from '../platform/native.ts';
 import { openSettings } from '../platform/open.ts';

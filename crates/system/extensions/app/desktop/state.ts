@@ -1,5 +1,5 @@
 import type { ElementLayout, Surface, TaskbarOutline } from "@luft/extension-api";
-import type { Playing } from "./media.ts";
+import type { Playing } from "./services/media.ts";
 import { after, command } from '../platform/native.ts';
 import type { ApiContext } from '../api/v1/core/context.ts';
 

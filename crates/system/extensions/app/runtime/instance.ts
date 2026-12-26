@@ -1,4 +1,4 @@
-import { graphics } from '../desktop/visuals.ts';
+import { graphics } from '../desktop/visuals/screens.ts';
 import type { Manifest } from '@luft/extension-api';
 
 import { API_VERSIONS } from '../api/versions.ts';

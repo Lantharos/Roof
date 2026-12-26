@@ -1,9 +1,9 @@
 import type { Coordinates, Location } from '@luft/extension-api';
-import type { ApiContext } from '../api/v1/core/context.ts';
-import { call, property, subscribe, typed } from '../platform/dbus.ts';
-import { readKeys, watchDconf } from '../platform/dconf.ts';
-import { after, cancel } from '../platform/native.ts';
-import { monotonicMs } from '../platform/system.ts';
+import type { ApiContext } from '../../api/v1/core/context.ts';
+import { call, property, subscribe, typed } from '../../platform/dbus.ts';
+import { readKeys, watchDconf } from '../../platform/dconf.ts';
+import { after, cancel } from '../../platform/native.ts';
+import { monotonicMs } from '../../platform/system.ts';
 
 const geoclue = 'org.freedesktop.GeoClue2';
 const client = geoclue + '.Client';

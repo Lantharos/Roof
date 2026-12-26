@@ -1,9 +1,9 @@
 import type { Clipboard, Typing } from '@luft/extension-api';
-import { confinedPath, reachableFolders } from '../api/v1/core/confined.ts';
-import type { ApiContext } from '../api/v1/core/context.ts';
-import { after, cancel, command, request, sync } from '../platform/native.ts';
+import { confinedPath, reachableFolders } from '../../api/v1/core/confined.ts';
+import type { ApiContext } from '../../api/v1/core/context.ts';
+import { after, cancel, command, request, sync } from '../../platform/native.ts';
 import { closePanels } from './controls.ts';
-import { register, state } from './state.ts';
+import { register, state } from '../state.ts';
 
 export function clipboard(context: ApiContext): Clipboard {
   function reachable(path: string) {

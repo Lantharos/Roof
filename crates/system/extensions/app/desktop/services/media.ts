@@ -1,7 +1,7 @@
 import type { Media, MediaPlayer } from '@luft/extension-api';
-import type { ApiContext } from '../api/v1/core/context.ts';
-import { call, property } from '../platform/dbus.ts';
-import { observe, register, state, quickAction } from './state.ts';
+import type { ApiContext } from '../../api/v1/core/context.ts';
+import { call, property } from '../../platform/dbus.ts';
+import { observe, register, state, quickAction } from '../state.ts';
 
 const path = '/org/mpris/MediaPlayer2';
 const root = 'org.mpris.MediaPlayer2';

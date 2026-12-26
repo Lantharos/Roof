@@ -1,7 +1,7 @@
 import type { Network, RequestOptions, Response } from '@luft/extension-api';
 
-import type { ApiContext } from '../api/v1/core/context.ts';
-import { command, endStream, stream } from '../platform/native.ts';
+import type { ApiContext } from '../../api/v1/core/context.ts';
+import { command, endStream, stream } from '../../platform/native.ts';
 
 type Reply = Omit<Response, 'json'>;
 

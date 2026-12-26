@@ -1,8 +1,8 @@
 import type { AudioLevels, AudioReading, InputSoundFiles, InputSounds, LockedSounds, Sounds } from '@luft/extension-api';
-import { confinedPath, reachableFolders } from '../api/v1/core/confined.ts';
-import type { ApiContext } from '../api/v1/core/context.ts';
-import { command, endStream, request, stream } from '../platform/native.ts';
-import { observe, state, watch } from './state.ts';
+import { confinedPath, reachableFolders } from '../../api/v1/core/confined.ts';
+import type { ApiContext } from '../../api/v1/core/context.ts';
+import { command, endStream, request, stream } from '../../platform/native.ts';
+import { observe, state, watch } from '../state.ts';
 
 const unit = (value: number) => Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0;
 const ms = (value = 0) => Math.round(Math.max(0, Math.min(60000, value)));

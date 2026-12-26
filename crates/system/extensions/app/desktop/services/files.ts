@@ -1,9 +1,9 @@
 import type { Basics, ChooseOptions, PickOptions, SaveOptions } from '@luft/extension-api';
-import { realPath } from '../api/v1/core/confined.ts';
-import type { ApiContext } from '../api/v1/core/context.ts';
-import { call, subscribe, typed, type Typed } from '../platform/dbus.ts';
-import { request, sync } from '../platform/native.ts';
-import { writeText } from '../platform/files.ts';
+import { realPath } from '../../api/v1/core/confined.ts';
+import type { ApiContext } from '../../api/v1/core/context.ts';
+import { call, subscribe, typed, type Typed } from '../../platform/dbus.ts';
+import { request, sync } from '../../platform/native.ts';
+import { writeText } from '../../platform/files.ts';
 
 const portal = 'org.freedesktop.portal.Desktop';
 const root = '/org/freedesktop/portal/desktop';

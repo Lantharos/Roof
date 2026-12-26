@@ -1,7 +1,7 @@
 import type { DoNotDisturb, Notifications } from '@luft/extension-api';
-import type { ApiContext } from '../api/v1/core/context.ts';
-import { call, subscribe, typed } from '../platform/dbus.ts';
-import { observe, register, state } from './state.ts';
+import type { ApiContext } from '../../api/v1/core/context.ts';
+import { call, subscribe, typed } from '../../platform/dbus.ts';
+import { observe, register, state } from '../state.ts';
 
 const service = 'org.freedesktop.Notifications';
 const path = '/org/freedesktop/Notifications';

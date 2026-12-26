@@ -1,11 +1,11 @@
 import type { ActionItem, Popups, QuickSettings, Taskbar, View, Shortcuts } from '@luft/extension-api';
-import type { ApiContext } from '../api/v1/core/context.ts';
-import { confinedPath, reachableFolders } from '../api/v1/core/confined.ts';
-import { chosenShortcuts } from '../runtime/shortcuts.ts';
+import type { ApiContext } from '../../api/v1/core/context.ts';
+import { confinedPath, reachableFolders } from '../../api/v1/core/confined.ts';
+import { chosenShortcuts } from '../../runtime/shortcuts.ts';
 import { resolveIcon as icon } from './icon.ts';
 import { label } from './accelerators.ts';
 import { placePopup, type Placement } from './popup-position.ts';
-import { register, refresh, state, watch, playerArtwork } from './state.ts';
+import { register, refresh, state, watch, playerArtwork } from '../state.ts';
 
 export function quickSettings(context: ApiContext): QuickSettings {
   return { addToggle(options) {

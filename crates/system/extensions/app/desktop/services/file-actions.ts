@@ -1,9 +1,9 @@
 import type { FileActionItem, FileActions } from '@luft/extension-api';
 
-import type { ApiContext } from '../api/v1/core/context.ts';
-import { resolveIcon } from './icon.ts';
-import { typed, type Typed } from '../platform/dbus.ts';
-import { after, command, sync } from '../platform/native.ts';
+import type { ApiContext } from '../../api/v1/core/context.ts';
+import { resolveIcon } from '../controls/icon.ts';
+import { typed, type Typed } from '../../platform/dbus.ts';
+import { after, command, sync } from '../../platform/native.ts';
 
 type Fields = Record<string, Typed>;
 interface Action {

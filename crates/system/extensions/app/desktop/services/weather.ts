@@ -1,10 +1,10 @@
 import type { Season, Weather, WeatherCondition, WeatherDay, WeatherHour, WeatherReport } from '@luft/extension-api';
-import type { ApiContext } from '../api/v1/core/context.ts';
+import type { ApiContext } from '../../api/v1/core/context.ts';
 import { locationAllowed, whereabouts } from './location.ts';
 import { weatherRequest } from './network.ts';
-import { readKeys, watchDconf } from '../platform/dconf.ts';
-import { after, cancel } from '../platform/native.ts';
-import { monotonicMs } from '../platform/system.ts';
+import { readKeys, watchDconf } from '../../platform/dconf.ts';
+import { after, cancel } from '../../platform/native.ts';
+import { monotonicMs } from '../../platform/system.ts';
 
 const preference = '/com/lantharos/luft/online-lookups';
 const interval = 30 * 60 * 1000;
