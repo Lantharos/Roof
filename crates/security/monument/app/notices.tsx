@@ -33,9 +33,9 @@ const critical = tw("flex gap-2.5 p-3 rounded-[20px] bg-fill-12 border border-da
 const control = tw("p-[9px] rounded-[10px] hover:bg-fill-10 active:bg-fill-24");
 const idle = tw("p-[9px] rounded-[10px]");
 
-function Icon(props: { src: () => string | null; top?: boolean }) {
+function Icon(props: { src: () => string | null }) {
   return (
-    <view class={props.top ? "size-6 shrink-0 self-start" : "size-6 shrink-0"}>
+    <view class="size-6 shrink-0">
       {() => <image class="size-6" src={props.src() ?? symbol("application-x-executable")} fit="contain" tint={props.src() ? undefined : palette["ink-85"]} />}
     </view>
   );
@@ -56,7 +56,7 @@ function Summary(props: { source: Accessor<Source> }) {
 function Details(props: { source: Accessor<Source> }) {
   return (
     <view style={() => (props.source().critical ? critical : box)}>
-      <Icon src={() => props.source().icon} top />
+      <Icon src={() => props.source().icon} />
       <view class="grow flex-col">
         <view class="text-[13px] font-medium text-ink-72 truncate">{() => props.source().title}</view>
         <For each={() => props.source().previews} by={(preview) => `${preview.title}\n${preview.body}`}>

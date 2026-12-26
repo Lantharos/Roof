@@ -1,7 +1,7 @@
 import { onKey, open, createEffect, createMemo, createSignal, For, tw, untrack } from "@lantharos/adler";
 
 import { leaveFocus, moveFocus } from "../../../../../app/focus/focus.ts";
-import { palette } from "../../../../../app/palette.ts";
+import { palette, symbolicInk } from "../../../../../app/palette.ts";
 import { accent } from "../../../../../app/accent.ts";
 import { formats, t } from "../../../../../app/i18n/index.ts";
 import { Reply } from "../panels/notifications/card.tsx";
@@ -107,7 +107,7 @@ function Banner(props: { id: number; leaving: () => boolean }) {
       }}
     >
       <view class="flex items-center gap-1.5 h-4 mb-2">
-        {() => source().icon && <image class={source().icon!.endsWith("-symbolic.svg") ? "size-4 tint-ink" : "size-4"} src={source().icon!} fit="contain" />}
+        {() => source().icon && <image class="size-4" src={source().icon!} fit="contain" tint={symbolicInk(source().icon!)} />}
         <view class="text-xs font-medium text-ink-72 truncate">{() => source().title}</view>
         <view class="grow text-xs text-ink-50">{() => since(notice().time, now())}</view>
         <IconButton icon="window-close" label={t("notifications-dismiss")} style={close} run={() => closeBanner(props.id)} />

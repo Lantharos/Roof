@@ -103,3 +103,5 @@ export const palette = {
   "bar-close": "#fa726b",
   "bar-close-ink": "#221716",
 } satisfies Record<string, Color>;
+
+export const symbolicInk = (icon: string) => (icon.endsWith("-symbolic.svg") ? palette.ink : undefined);
