@@ -1,7 +1,6 @@
 mod keyboard;
 mod look;
 mod people;
-mod sessions;
 mod state;
 
 use std::env;
@@ -20,6 +19,7 @@ use feeds::outbox::{self, Inbox, Outbox};
 use feeds::{AccessibilityFeed, Clock, DesktopFeed};
 use futures_lite::{StreamExt, future};
 use futures_util::future::join_all;
+use luft_sessions::Session;
 use serde_json::{Value, json};
 use zbus::Connection;
 
@@ -183,15 +183,29 @@ async fn announce(system: &Connection, state: &State, outbox: &Outbox) {
             .map(|person| described(system, state, person)),
     )
     .await;
+    let mut sessions = luft_sessions::discover();
+    let default_session = luft_sessions::preferred(&sessions, &config.default_session)
+        .map(|session| session.id.clone());
+    sessions.sort_by(|a, b| a.name.cmp(&b.name));
     let announced = json!({
         "people": shown,
         "chosen": listed.last,
         "others": listed.others,
-        "sessions": sessions::installed(),
-        "defaultSession": config.default_session,
+        "sessions": sessions.iter().map(started).collect::<Vec<_>>(),
+        "defaultSession": default_session,
         "language": policy.language,
     });
     outbox.send("greeter", announced.to_string());
+}
+
+/// A session with the command and environment greetd starts it with.
+fn started(session: &Session) -> Value {
+    json!({
+        "id": session.id,
+        "name": session.name,
+        "command": ["systemd-cat", format!("--identifier={}", session.id), session.command()],
+        "environment": session.environment(),
+    })
 }
 
 async fn described(system: &Connection, state: &State, person: &people::Person) -> Value {
