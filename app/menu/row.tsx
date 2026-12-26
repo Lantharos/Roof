@@ -1,6 +1,6 @@
 import { symbol, tw, type Child } from "@lantharos/adler";
 
-import { palette } from "../palette.ts";
+import { palette } from "../look/palette.ts";
 import type { MenuIcon } from "./entries.ts";
 
 const idle = tw("flex items-center gap-2.5 px-2.5 py-[9px] rounded-xl hover:bg-menu-hover active:bg-menu-pressed");

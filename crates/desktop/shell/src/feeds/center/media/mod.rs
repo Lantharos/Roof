@@ -1,13 +1,12 @@
 mod artwork;
 mod players;
 
-use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
 
+use async_channel::Sender;
 use futures_lite::future;
 use serde_json::Value;
-use status::bus::tell;
-use status::signals::Signals;
+use status::bus::{Signals, tell};
 use zbus::message::Type;
 use zbus::{Connection, MatchRule, Message};
 
@@ -42,8 +41,8 @@ pub(super) async fn follow(
         .arg0ns(ROOT)
         .build()?;
     let rules = [owners, changes(ROOT)?, changes(PLAYER)?];
-    let mut signals = Signals::follow(&connection, rules).await?;
-    signals.during(find(&connection, &players)).await?;
+    let signals = Signals::follow(&connection, rules).await?;
+    find(&connection, &players).await?;
     let mut last_players = String::new();
     let mut last_media = String::new();
     loop {
@@ -61,7 +60,7 @@ pub(super) async fn follow(
                 .lock()
                 .expect("never poisoned")
                 .clone_from(&player);
-            let _ = shown.commands.send(Command::Changed);
+            let _ = shown.commands.try_send(Command::Changed);
             notifier.publish("media", player);
         }
         let changed = signals.changed();
@@ -70,7 +69,7 @@ pub(super) async fn follow(
             Ok(Vec::new())
         };
         for signal in future::or(changed, covered).await? {
-            signals.during(hear(&connection, &players, &signal)).await;
+            hear(&connection, &players, &signal).await;
         }
     }
 }

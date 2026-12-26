@@ -1,7 +1,7 @@
 import { app, symbol, type Child } from "@lantharos/adler";
 
 import { t } from "../../../../../../app/i18n/index.ts";
-import { palette } from "../../../../../../app/palette.ts";
+import { palette } from "../../../../../../app/look/palette.ts";
 import type { BusyApp, Person } from "./feeds.ts";
 
 type Picture = { kind: "app" | "avatar"; src: string } | { kind: "glyph"; name: string };

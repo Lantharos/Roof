@@ -1,9 +1,9 @@
 import { createEffect, createSignal, symbol, tw, untrack, type Accessor, type Child } from "@lantharos/adler";
 
-import { batterySvg, BATTERY_WIDTH } from "../../../../../app/battery.ts";
-import { layoutEntries } from "../../../../../app/layouts.ts";
+import { batterySvg, BATTERY_WIDTH } from "../../../../../app/session/battery.ts";
+import { layoutEntries } from "../../../../../app/input/layouts.ts";
 import type { MenuEntry } from "../../../../../app/menu/entries.ts";
-import { palette } from "../../../../../app/palette.ts";
+import { palette } from "../../../../../app/look/palette.ts";
 import { battery } from "../feeds.ts";
 import { accessibilityEntries } from "./accessibility.ts";
 import { bindLayoutKeys, hasLayouts, LayoutLabel, layoutNames } from "./layouts.tsx";

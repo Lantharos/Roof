@@ -1,40 +1,38 @@
-mod ambient;
 mod backlight;
 mod ddc;
+mod detection;
 mod light;
 mod ramp;
 mod saved;
 mod scale;
 mod service;
-mod session;
 
 use std::collections::HashMap;
-use std::sync::mpsc::{self, RecvTimeoutError, Sender};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::thread;
 use std::time::{Duration, Instant};
 
 use feeds::outbox::Outbox;
 use settings::Snapshot;
+use status::bus;
 use zbus::Connection;
 
 use crate::osd::notice::{Notice, Osd};
-use ambient::Ambient;
 use ddc::DdcDisplay;
+use detection::{Detection, Reading};
+use light::Ambient;
 pub(crate) use light::Light;
 use ramp::Ramp;
 use saved::Identity;
 pub(crate) use scale::Step;
 use scale::{Control, MOST_STEPS, Scale, stepped};
+use service::Service;
 
-const DETECT_DELAY: Duration = Duration::from_millis(1500);
-const DETECT_RETRIES: [u64; 3] = [10, 60, 300];
 const SAVE_DELAY: Duration = Duration::from_millis(300);
 const IDLE_DIM: &str = "/com/lantharos/luft/power/idle-dim";
 const IDLE_BRIGHTNESS: &str = "/com/lantharos/luft/power/idle-brightness";
 const DEFAULT_IDLE_BRIGHTNESS: i32 = 30;
 const SCALING_FLOOR: f64 = 0.01;
-
-type Reading = (String, u32, Result<(u32, u32), String>);
 
 pub(crate) enum Brightness {
     Outputs(Vec<String>),
@@ -54,15 +52,8 @@ pub(crate) enum Brightness {
     },
 }
 
-#[derive(Default)]
-struct Detection {
-    generation: u64,
-    due: Option<Instant>,
-    retry: usize,
-}
-
 struct Displays {
-    service: service::Service,
+    service: Service,
     unsupported: Vec<String>,
     unresponsive: Vec<String>,
     osd: Osd,
@@ -82,53 +73,68 @@ struct Displays {
 
 pub(crate) fn start(osd: Osd, outbox: Outbox) -> Result<Sender<Brightness>, adler::Error> {
     let (sender, received) = mpsc::channel();
-    let system = zbus::block_on(Connection::system())?;
-    let mut displays = Displays {
-        service: service::Service::start(sender.clone())?,
-        unresponsive: Vec::new(),
-        unsupported: Vec::new(),
-        osd,
-        outbox,
-        system,
-        sender: sender.clone(),
-        outputs: Vec::new(),
-        scales: Vec::new(),
-        global: None,
-        ddc: HashMap::new(),
-        detection: Detection::default(),
-        dimmed: false,
-        dim_applied: false,
-        save_due: None,
-        ambient: Ambient::new(),
-    };
+    let service = Service::start(sender.clone());
+    let answers = sender.clone();
     light::follow(sender.clone());
     thread::Builder::new()
         .name("osd-brightness".into())
-        .spawn(move || {
-            loop {
-                let asked = match displays.deadline() {
-                    Some(at) => {
-                        match received.recv_timeout(at.saturating_duration_since(Instant::now())) {
-                            Ok(asked) => Some(asked),
-                            Err(RecvTimeoutError::Timeout) => None,
-                            Err(RecvTimeoutError::Disconnected) => return,
-                        }
-                    }
-                    None => match received.recv() {
-                        Ok(asked) => Some(asked),
-                        Err(_) => return,
-                    },
-                };
-                if let Some(asked) = asked {
-                    displays.handle(asked);
-                }
-                displays.run_due();
-            }
+        .spawn(move || match zbus::block_on(bus::system()) {
+            Ok(system) => Displays::new(service, osd, outbox, system, answers).run(&received),
+            Err(error) => eprintln!("shell: the brightness can't be changed: {error}"),
         })?;
     Ok(sender)
 }
 
 impl Displays {
+    fn new(
+        service: Service,
+        osd: Osd,
+        outbox: Outbox,
+        system: Connection,
+        sender: Sender<Brightness>,
+    ) -> Self {
+        Self {
+            service,
+            unresponsive: Vec::new(),
+            unsupported: Vec::new(),
+            osd,
+            outbox,
+            system,
+            sender,
+            outputs: Vec::new(),
+            scales: Vec::new(),
+            global: None,
+            ddc: HashMap::new(),
+            detection: Detection::default(),
+            dimmed: false,
+            dim_applied: false,
+            save_due: None,
+            ambient: Ambient::new(),
+        }
+    }
+
+    fn run(&mut self, received: &Receiver<Brightness>) {
+        loop {
+            let asked = match self.deadline() {
+                Some(at) => {
+                    match received.recv_timeout(at.saturating_duration_since(Instant::now())) {
+                        Ok(asked) => Some(asked),
+                        Err(RecvTimeoutError::Timeout) => None,
+                        Err(RecvTimeoutError::Disconnected) => return,
+                    }
+                }
+                None => match received.recv() {
+                    Ok(asked) => Some(asked),
+                    Err(_) => return,
+                },
+            };
+            if let Some(asked) = asked {
+                self.handle(asked);
+            }
+            self.run_due();
+        }
+    }
+
     fn deadline(&self) -> Option<Instant> {
         let ramps = self
             .scales
@@ -221,128 +227,6 @@ impl Displays {
                 .map(|scale| (scale.identity.clone(), scale.value))
                 .collect();
             saved::save(&current);
-        }
-    }
-
-    fn without_backlight(&self) -> Vec<String> {
-        self.outputs
-            .iter()
-            .filter(|output| {
-                !self.scales.iter().any(|scale| {
-                    &scale.output == *output && matches!(scale.control, Control::Backlight(_))
-                })
-            })
-            .filter(|output| !backlight::internal(output) || backlight::find(output).is_none())
-            .cloned()
-            .collect()
-    }
-
-    fn detect_later(&mut self, retry: usize) {
-        self.detection.generation += 1;
-        self.detection.retry = retry;
-        let wanted = !self.without_backlight().is_empty() && ddc::available();
-        self.detection.due = wanted.then(|| {
-            let delay = match retry {
-                0 => DETECT_DELAY,
-                _ => Duration::from_secs(DETECT_RETRIES[retry - 1]),
-            };
-            Instant::now() + delay
-        });
-        if !wanted && !self.ddc.is_empty() {
-            self.ddc.clear();
-            self.rebuild();
-        }
-    }
-
-    fn run_detection(&self) {
-        let wanted: Vec<(String, String)> = self
-            .without_backlight()
-            .into_iter()
-            .map(|output| {
-                let monitor = Identity::of(&output).ddc_name();
-                (output, monitor)
-            })
-            .collect();
-        let known: HashMap<String, u32> = self
-            .ddc
-            .iter()
-            .map(|(output, display)| (output.clone(), display.bus))
-            .collect();
-        let (generation, sender) = (self.detection.generation, self.sender.clone());
-        thread::spawn(move || {
-            let detected = match ddc::detect() {
-                Ok(detected) => detected,
-                Err(error) => {
-                    eprintln!("shell: ddcutil couldn't look for displays: {error}");
-                    Vec::new()
-                }
-            };
-            let mut found = Vec::new();
-            let mut unanswered = false;
-            let mut unsupported = Vec::new();
-            for (output, monitor) in wanted {
-                let matched = detected
-                    .iter()
-                    .find(|display| display.usable && display.connector.as_deref() == Some(&output))
-                    .or_else(|| {
-                        detected.iter().find(|display| {
-                            display.usable && display.monitor.as_deref() == Some(&monitor)
-                        })
-                    });
-                let Some(matched) = matched else {
-                    if detected.iter().any(|d| {
-                        d.connector.as_deref() == Some(&output)
-                            || d.monitor.as_deref() == Some(&monitor)
-                    }) {
-                        unsupported.push(output);
-                    }
-                    continue;
-                };
-                let reading = if known.get(&output) == Some(&matched.bus) {
-                    Ok((0, 0))
-                } else {
-                    ddc::read(matched.bus)
-                };
-                unanswered |= reading.is_err();
-                found.push((output, matched.bus, reading));
-            }
-            let _ = sender.send(Brightness::Detected {
-                generation,
-                found,
-                unanswered,
-                unsupported,
-            });
-        });
-    }
-
-    fn detected(
-        &mut self,
-        generation: u64,
-        found: Vec<Reading>,
-        unanswered: bool,
-        unsupported: Vec<String>,
-    ) {
-        if generation != self.detection.generation {
-            return;
-        }
-        self.unsupported = unsupported;
-        self.unresponsive.clear();
-        let mut known = std::mem::take(&mut self.ddc);
-        for (output, bus, reading) in found {
-            match (known.remove(&output), reading) {
-                (Some(display), _) if display.bus == bus => {
-                    self.ddc.insert(output, display);
-                }
-                (_, Ok(reading)) if reading.1 > 0 => {
-                    self.ddc.insert(output, DdcDisplay::new(bus, reading));
-                }
-                _ => self.unresponsive.push(output),
-            }
-        }
-        self.rebuild();
-        let retry = self.detection.retry;
-        if unanswered && retry < DETECT_RETRIES.len() {
-            self.detect_later(retry + 1);
         }
     }
 

@@ -1,7 +1,7 @@
 import type { Widgets, WidgetSize } from '@luft/extension-api';
 
 import type { ApiContext } from '../../api/v1/core/context.ts';
-import { content, menuAction, menuEntries } from '../controls.ts';
+import { content, menuAction, menuEntries } from '../controls/controls.ts';
 import { register, refresh } from '../state.ts';
 import { board, followBoard, newWidget, placements, save, type Placement } from './board.ts';
 

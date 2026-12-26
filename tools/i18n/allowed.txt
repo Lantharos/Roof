@@ -91,17 +91,17 @@ crates/desktop/shell/app/start/search/providers/web.ts	Brave Search
 crates/desktop/shell/app/start/search/providers/web.ts	Ecosia
 crates/desktop/shell/app/start/search/providers/web.ts	Startpage
 crates/desktop/shell/app/start/search/providers/web.ts	Kagi
-crates/system/extensions/app/desktop/accelerators.ts	Super
-crates/system/extensions/app/desktop/accelerators.ts	Ctrl
-crates/system/extensions/app/desktop/accelerators.ts	Alt
-crates/system/extensions/app/desktop/accelerators.ts	Shift
-crates/system/extensions/app/desktop/accelerators.ts	Meta
-crates/system/extensions/app/desktop/accelerators.ts	Hyper
+crates/system/extensions/app/desktop/controls/accelerators.ts	Super
+crates/system/extensions/app/desktop/controls/accelerators.ts	Ctrl
+crates/system/extensions/app/desktop/controls/accelerators.ts	Alt
+crates/system/extensions/app/desktop/controls/accelerators.ts	Shift
+crates/system/extensions/app/desktop/controls/accelerators.ts	Meta
+crates/system/extensions/app/desktop/controls/accelerators.ts	Hyper
 crates/system/extensions/app/api/v1/services/secrets.ts	Completed
 crates/system/extensions/app/main.ts	Extension discovery is read-only
 crates/system/extensions/src/service.rs	Sandboxed apps cannot {action}
-crates/system/extensions/app/desktop/files.ts	Response
-crates/system/extensions/app/desktop/organizer.ts	Changed
+crates/system/extensions/app/desktop/services/files.ts	Response
+crates/system/extensions/app/desktop/services/organizer.ts	Changed
 crates/system/extensions/app/desktop/appearance.ts	Open Runde
 crates/desktop/shell/src/connections/drives.rs	No key available
 crates/desktop/shell/src/connections/drives.rs	Incorrect passphrase

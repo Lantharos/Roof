@@ -2,7 +2,7 @@ import { measureText, type Measured } from "@lantharos/adler";
 
 import { anchored, clearOf, largestFitting, type Rect } from "./arrangement.ts";
 import { faceStyle, type Face } from "./faces.ts";
-import type { Part, Places } from "../../../../../app/lock.ts";
+import type { Part, Places } from "../../../../../app/session/lock.ts";
 import { shares } from "./look.ts";
 
 export const AWAKE_SCALE = 0.5;

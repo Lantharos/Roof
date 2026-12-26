@@ -1,7 +1,7 @@
 import { tw, type Style } from "@lantharos/adler";
 
 import { t } from "../../../../../../../app/i18n/index.ts";
-import { palette } from "../../../../../../../app/palette.ts";
+import { palette } from "../../../../../../../app/look/palette.ts";
 import { Glyph } from "../../../glyph.tsx";
 import { bar, Close, group, separator, Toggle, Tool } from "../panel.tsx";
 import { color, paintWith, save, setTool, tool, undo, undoable, type Tool as Kind } from "./state.ts";

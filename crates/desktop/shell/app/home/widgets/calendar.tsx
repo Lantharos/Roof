@@ -1,7 +1,7 @@
 import { createMemo, For, open } from "@lantharos/adler";
-import { accent } from "../../../../../../app/accent.ts";
+import { accent } from "../../../../../../app/look/accent.ts";
 import { formats, t } from "../../../../../../app/i18n/index.ts";
-import { MINUTE, wallClock } from "../../../../../../app/time.ts";
+import { MINUTE, wallClock } from "../../../../../../app/session/time.ts";
 import { desktop } from "../../feeds.ts";
 import { dateOf, dayNumber, localWeekStart } from "../../panels/calendar/days.ts";
 import { events, marks, type CalendarEvent } from "../../panels/calendar/events.ts";

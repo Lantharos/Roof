@@ -1,8 +1,8 @@
 import { createSignal, symbol } from "@lantharos/adler";
 
 import { t } from "../../../../../../app/i18n/index.ts";
-import { palette } from "../../../../../../app/palette.ts";
-import { Scroller } from "../../../../../../app/scroller.tsx";
+import { palette } from "../../../../../../app/look/palette.ts";
+import { Scroller } from "../../../../../../app/controls/scroller.tsx";
 
 export function Details(props: { text: string }) {
   const [open, setOpen] = createSignal(false);

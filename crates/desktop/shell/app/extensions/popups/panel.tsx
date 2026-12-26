@@ -1,5 +1,5 @@
 import { createEffect, createMemo, createSignal, For, onKey, outputs, post, tw, type Drag, type Key, type LayerPlace } from "@lantharos/adler";
-import { Scroller } from "../../../../../../app/scroller.tsx";
+import { Scroller } from "../../../../../../app/controls/scroller.tsx";
 import { t } from "../../../../../../app/i18n/index.ts";
 import { desktop } from "../../feeds.ts";
 import { IconButton } from "../../button.tsx";

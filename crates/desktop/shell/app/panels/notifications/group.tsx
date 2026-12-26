@@ -2,7 +2,7 @@ import { createMemo, createSignal, For, tw, untrack } from "@lantharos/adler";
 
 import { t } from "../../../../../../app/i18n/index.ts";
 import { Stop } from "../../../../../../app/focus/stop.tsx";
-import { symbolicInk } from "../../../../../../app/palette.ts";
+import { symbolicInk } from "../../../../../../app/look/palette.ts";
 import { IconButton } from "../../button.tsx";
 import { Card } from "./card.tsx";
 import { dismiss, type Group as GroupData, type Notice } from "./store.ts";

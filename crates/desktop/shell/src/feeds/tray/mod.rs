@@ -7,15 +7,12 @@ mod watcher;
 
 use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
 use std::rc::Rc;
-use std::thread;
 use std::time::Duration;
 
 use adler::{Feed, Update};
 use async_channel::{Receiver, Sender};
-use async_executor::LocalExecutor;
 use serde_json::Value;
-use status::bus;
-use status::signals::Signals;
+use status::bus::{self, Signals};
 use zbus::message::Type;
 use zbus::{Connection, MatchRule, connection};
 
@@ -43,15 +40,9 @@ impl Tray {
         let items = Items::new(notifier.clone());
         let menus = notifier.clone();
         let registered = commands.clone();
-        thread::Builder::new()
-            .name("roof-tray".into())
-            .spawn(move || {
-                let executor = Rc::new(LocalExecutor::new());
-                let hosted = host(executor.clone(), items, menus, registered, received);
-                if let Err(error) = zbus::block_on(executor.run(hosted)) {
-                    eprintln!("roof: the tray stopped: {error}");
-                }
-            })?;
+        bus::run("the tray stopped", move || {
+            host(items, menus, registered, received)
+        });
         Ok(Self {
             notifier,
             woken,
@@ -92,13 +83,12 @@ impl Feed for Tray {
 }
 
 async fn host(
-    executor: Rc<LocalExecutor<'static>>,
     items: Items,
     menus: Notifier,
     registered: Sender<Command>,
     commands: Receiver<Command>,
 ) -> zbus::Result<()> {
-    let connection = bus::session().await?;
+    let connection = bus::exposed().await?;
     let watcher = Watcher {
         items: items.clone(),
         commands: registered,
@@ -118,18 +108,22 @@ async fn host(
         connection: connection.clone(),
         items: items.clone(),
     };
-    let refreshes = Rc::new(Lanes::new(executor.clone(), refresher));
-    executor
-        .spawn(commands::serve(
-            executor.clone(),
-            connection.clone(),
-            items.clone(),
-            menus,
-            refreshes.clone(),
-            commands,
-        ))
-        .detach();
-    executor.spawn(discover(refreshes.clone())).detach();
+    let refreshes = Rc::new(Lanes::new(refresher));
+    bus::spawn(commands::serve(
+        connection.clone(),
+        items.clone(),
+        menus,
+        refreshes.clone(),
+        commands,
+    ))
+    .detach();
+    let discovering = refreshes.clone();
+    bus::spawn(async {
+        if let Err(error) = discover(discovering).await {
+            eprintln!("roof: tray items from before aren't shown: {error}");
+        }
+    })
+    .detach();
     follow(&connection, &items, &refreshes).await
 }
 
@@ -179,7 +173,7 @@ async fn follow(
         .member("PropertiesChanged")
         .arg(0, ITEM)
         .build()?;
-    let mut messages = Signals::follow(connection, [signals, changes, bus::departures()?]).await?;
+    let messages = Signals::follow(connection, [signals, changes, bus::departures()?]).await?;
     loop {
         let message = messages.next().await?;
         let header = message.header();

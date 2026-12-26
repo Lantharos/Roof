@@ -1,6 +1,6 @@
 import { createMemo, For, type Output, type Style, type Toplevel } from "@lantharos/adler";
 
-import { accent } from "../../../../../../app/accent.ts";
+import { accent } from "../../../../../../app/look/accent.ts";
 import { Glyph } from "../../glyph.tsx";
 import { arrange } from "./grid.ts";
 import { Shot } from "./shot.tsx";

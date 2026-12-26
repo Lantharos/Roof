@@ -7,7 +7,7 @@ use futures_lite::future;
 use i18n::t;
 use serde_json::json;
 use status::peer::refuse_sandboxed;
-use status::screensaver;
+use status::{bus, screensaver};
 use zbus::message::Header;
 use zbus::object_server::SignalEmitter;
 use zbus::{Connection, OwnedObjectPath, fdo, interface};
@@ -164,18 +164,14 @@ pub(super) async fn serve(outbox: Outbox, chosen: Receiver<Choice>) -> zbus::Res
         locked: locked.clone(),
         updates,
     };
-    let connection = zbus::connection::Builder::session()
-        .name(NAME)
-        .serve_at(PATH, dialog)
-        .build()
-        .await?;
+    let connection = bus::serve(NAME, PATH, dialog).await?;
     let answering = async {
         while let Ok(choice) = chosen.recv().await {
             if matches!(choice, Choice::Confirm { install: true, .. })
                 && shown(&showing).kind.is_some()
             {
                 outbox.send(INSTALL, json!("installing").to_string());
-                if !act::install_update(&buses).await {
+                if !act::install_update().await {
                     outbox.send(INSTALL, json!("failed").to_string());
                     continue;
                 }

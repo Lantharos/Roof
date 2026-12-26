@@ -2,8 +2,7 @@ use std::collections::HashMap;
 use std::thread;
 use std::time::Duration;
 
-use status::bus::changes;
-use status::signals::Signals;
+use status::bus::{Signals, changes};
 use zbus::message::Type;
 use zbus::{Connection, MatchRule, OwnedVariant};
 
@@ -66,7 +65,7 @@ impl Memory {
             .interface(MANAGER)
             .member("UnitRemoved")
             .build()?;
-        let mut signals = Signals::follow(bus, [changes(SYSTEMD)?, removals]).await?;
+        let signals = Signals::follow(bus, [changes(SYSTEMD, SYSTEMD_PATH)?, removals]).await?;
         loop {
             let signal = signals.next().await?;
             let header = signal.header();
@@ -78,7 +77,7 @@ impl Memory {
                     .body()
                     .deserialize::<(String, zbus::OwnedObjectPath)>()
                 {
-                    signals.during(self.unit_removed(&unit)).await;
+                    self.unit_removed(&unit).await;
                 }
                 continue;
             }
@@ -97,9 +96,7 @@ impl Memory {
                 .and_then(|result| String::try_from(result.try_clone().ok()?).ok())
                 .is_some_and(|result| result == OOM_KILL);
             if killed && (interface.ends_with(".Scope") || interface.ends_with(".Service")) {
-                signals
-                    .during(self.oom_killed(bus, &path, &interface))
-                    .await;
+                self.oom_killed(bus, &path, &interface).await;
             }
         }
     }

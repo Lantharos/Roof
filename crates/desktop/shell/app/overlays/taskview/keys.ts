@@ -4,7 +4,7 @@ import { desktop } from "../../feeds.ts";
 import { followSwipes } from "./swipes.ts";
 import { activate, closeWindow } from "./card.tsx";
 import { closeTaskView, focused, opened, placed, progress, setFocused, toggleTaskView } from "./state.ts";
-import { isEnter } from "../../../../../../app/keys.ts";
+import { isEnter } from "../../../../../../app/input/keys.ts";
 
 const DIRECTIONS: Record<string, [number, number]> = { Left: [-1, 0], Right: [1, 0], Up: [0, -1], Down: [0, 1] };
 

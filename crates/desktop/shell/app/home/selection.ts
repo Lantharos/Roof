@@ -2,7 +2,7 @@ import { createSignal, onModifiers, open, post, spawn, type Drag, type Key } fro
 
 import { clipboardFiles, copyFiles, hasFiles } from "../pickers/index.ts";
 import { home, screens, type File } from "./state.ts";
-import { isEnter } from "../../../../../app/keys.ts";
+import { isEnter } from "../../../../../app/input/keys.ts";
 
 export interface Item extends File {
   x: number;

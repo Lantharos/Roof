@@ -1,8 +1,8 @@
 import { app, symbol, tw, type Accessor, type Child } from "@lantharos/adler";
 
 import { t } from "../../../../../app/i18n/index.ts";
-import { palette } from "../../../../../app/palette.ts";
-import { Scroller } from "../../../../../app/scroller.tsx";
+import { palette } from "../../../../../app/look/palette.ts";
+import { Scroller } from "../../../../../app/controls/scroller.tsx";
 
 const row = tw("min-h-12 shrink-0 flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-hover active:bg-pressed");
 const chosenRow = tw("min-h-12 shrink-0 flex items-center gap-3 px-3 py-2 rounded-xl bg-plate hover:bg-plate active:bg-pressed");

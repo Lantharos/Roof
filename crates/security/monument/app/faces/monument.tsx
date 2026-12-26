@@ -1,6 +1,6 @@
 import { createMemo, createSignal, measureText, screen, type Accessor, type Child, type Style } from "@lantharos/adler";
 
-import { MINUTE, SECOND, wallClock } from "../../../../../app/time.ts";
+import { MINUTE, SECOND, wallClock } from "../../../../../app/session/time.ts";
 import { formatLongDate, formatTime, widestTimes, type ClockFormat } from "./clock.ts";
 import { FACES, faceStyle } from "./faces.ts";
 import { arrange, AWAKE_SCALE, type Size } from "./layout.ts";

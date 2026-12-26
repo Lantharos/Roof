@@ -2,7 +2,7 @@ import type { WidgetSize } from '@luft/extension-api';
 import { builtIn } from '../state.ts';
 import { board, followBoard, newWidget, placements, save, type Placement } from '../widgets/board.ts';
 import { followNetwork, traffic, usage } from './meters.ts';
-import { current } from '../weather.ts';
+import { current } from '../services/weather.ts';
 import { request } from '../../platform/native.ts';
 
 const regular: WidgetSize[] = ['small', 'wide', 'large'];

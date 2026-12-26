@@ -5,7 +5,7 @@ use std::hash::Hash;
 use std::rc::Rc;
 
 use async_channel::Receiver;
-use async_executor::LocalExecutor;
+use status::bus;
 
 pub(crate) trait Worker: 'static {
     type Job;
@@ -24,24 +24,18 @@ struct Queues<W: Worker> {
     waiting: RefCell<HashMap<W::Lane, VecDeque<W::Job>>>,
 }
 
-/// Runs the jobs of a lane in order and the lanes next to each other, so a service that answers
+/// Runs the jobs of a lane on the bus thread in order and the lanes next to each other, so a service that answers
 /// late holds up only the jobs that need it.
-pub(crate) struct Lanes<W: Worker> {
-    executor: Rc<LocalExecutor<'static>>,
-    queues: Rc<Queues<W>>,
-}
+pub(crate) struct Lanes<W: Worker>(Rc<Queues<W>>);
 
 impl<W: Worker> Lanes<W> {
-    pub(crate) fn new(executor: Rc<LocalExecutor<'static>>, worker: W) -> Self {
+    pub(crate) fn new(worker: W) -> Self {
         let waiting = RefCell::default();
-        Self {
-            executor,
-            queues: Rc::new(Queues { worker, waiting }),
-        }
+        Self(Rc::new(Queues { worker, waiting }))
     }
 
     pub(crate) fn push(&self, job: W::Job) {
-        match self.queues.waiting.borrow_mut().entry(W::lane(&job)) {
+        match self.0.waiting.borrow_mut().entry(W::lane(&job)) {
             Entry::Occupied(mut lane) => {
                 let waiting = lane.get_mut();
                 waiting.retain(|waiting| !W::replaces(&job, waiting));
@@ -50,9 +44,7 @@ impl<W: Worker> Lanes<W> {
             Entry::Vacant(lane) => {
                 let name = lane.key().clone();
                 lane.insert(VecDeque::from([job]));
-                self.executor
-                    .spawn(self.queues.clone().drive(name))
-                    .detach();
+                bus::spawn(self.0.clone().drive(name)).detach();
             }
         }
     }
@@ -75,13 +67,10 @@ impl<W: Worker> Queues<W> {
     }
 }
 
-/// Runs jobs on the calling thread as they come in.
-pub(crate) fn serve<W: Worker>(worker: W, jobs: Receiver<W::Job>) {
-    let executor = Rc::new(LocalExecutor::new());
-    let lanes = Lanes::new(executor.clone(), worker);
-    zbus::block_on(executor.run(async {
-        while let Ok(job) = jobs.recv().await {
-            lanes.push(job);
-        }
-    }));
+/// Runs jobs on the bus thread as they come in.
+pub(crate) async fn serve<W: Worker>(worker: W, jobs: Receiver<W::Job>) {
+    let lanes = Lanes::new(worker);
+    while let Ok(job) = jobs.recv().await {
+        lanes.push(job);
+    }
 }

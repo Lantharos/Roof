@@ -8,6 +8,7 @@ repository.workspace = true
 
 [dependencies]
 adler.workspace = true
+async-channel.workspace = true
 futures-lite.workspace = true
 i18n.workspace = true
 luft-i18n.workspace = true

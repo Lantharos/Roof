@@ -16,6 +16,8 @@ use crate::{
     inbox::{Message, Outbox},
 };
 
+/// Where a sandbox has this program, whose file name says which part of Roof it runs.
+pub const PROGRAM: &str = "/roof-extensions";
 const ZONE_FILE: &str = "/etc/localtime";
 const LOCALE: [&str; 5] = ["LUFT_LOCALE", "LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"];
 
@@ -123,7 +125,7 @@ pub fn isolate() -> Result<(), Error> {
         command
             .arg("--ro-bind")
             .arg(env::current_exe()?)
-            .args(["/host", "--", "/host", "--host"]);
+            .args([PROGRAM, "--", PROGRAM, "--host"]);
     }
     Err(command.exec().into())
 }

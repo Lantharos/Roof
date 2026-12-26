@@ -12,13 +12,14 @@ mod store;
 
 use std::env;
 use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
-use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 use std::thread;
 
 use adler::{Feed, Update};
-use futures_lite::StreamExt;
+use async_channel::{Receiver, Sender};
+use futures_lite::{StreamExt, future};
 use serde_json::Value;
+use status::bus;
 use zbus::{Connection, Proxy};
 
 pub(crate) use media::Players;
@@ -53,7 +54,7 @@ pub(crate) struct Center {
 impl Center {
     pub(crate) fn start(players: Players) -> Result<Self, adler::Error> {
         let (notifier, woken) = Notifier::new()?;
-        let (commands, received) = mpsc::channel();
+        let (commands, received) = async_channel::unbounded();
         let notifications = Notifications {
             store: Default::default(),
             notifier: notifier.clone(),
@@ -131,7 +132,7 @@ impl Feed for Center {
             }
             _ => None,
         };
-        command.is_some_and(|command| self.commands.send(command).is_ok())
+        command.is_some_and(|command| self.commands.try_send(command).is_ok())
     }
 }
 
@@ -179,7 +180,7 @@ async fn serve(
     lock: LockScreen,
     commands: Receiver<Command>,
 ) -> zbus::Result<()> {
-    let connection = Connection::session().await?;
+    let connection = bus::exposed().await?;
     connection
         .object_server()
         .at(PATH, notifications.clone())
@@ -188,17 +189,22 @@ async fn serve(
     history::restore(&notifications);
     gtk::serve(&connection, notifications.clone()).await?;
     connection.request_name(NAME).await?;
-    let driver = notifications.clone();
-    let worker = connection.clone();
-    thread::Builder::new()
-        .name("roof-notification-commands".into())
-        .spawn(move || {
-            for command in commands {
-                zbus::block_on(run(&worker, &driver, command));
-            }
-        })?;
+    let policies = follow_policies(&connection, &notifications);
+    let commanded = async {
+        while let Ok(command) = commands.recv().await {
+            run(&connection, &notifications, command).await;
+        }
+        Ok(())
+    };
+    future::or(policies, commanded).await
+}
+
+async fn follow_policies(
+    connection: &Connection,
+    notifications: &Notifications,
+) -> zbus::Result<()> {
     let dconf = Proxy::new(
-        &connection,
+        connection,
         "ca.desrt.dconf",
         "/ca/desrt/dconf/Writer/user",
         "ca.desrt.dconf.Writer",
@@ -244,13 +250,13 @@ async fn run(connection: &Connection, notifications: &Notifications, command: Co
                 .expect("never poisoned")
                 .see(&ids)
             {
-                history::save(notifications);
+                history::save(notifications).await;
                 announce(connection).await;
             }
             return;
         }
         Command::Changed => {
-            history::save(notifications);
+            history::save(notifications).await;
             return announce(connection).await;
         }
         Command::Expire(id) => return notifications.close(connection, id, Closed::Expired).await,

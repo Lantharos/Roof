@@ -1,7 +1,7 @@
 import { after, createMemo, createSignal, feed, onCleanup, type Style } from "@lantharos/adler";
 
-import { accent } from "../../../../../../app/accent.ts";
-import { palette } from "../../../../../../app/palette.ts";
+import { accent } from "../../../../../../app/look/accent.ts";
+import { palette } from "../../../../../../app/look/palette.ts";
 import { bare } from "./groups.ts";
 import type { Edge } from "../frame/model.ts";
 import { outward, vertical } from "../frame/place.ts";

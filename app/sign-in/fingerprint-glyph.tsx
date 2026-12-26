@@ -1,6 +1,6 @@
 import { after, createEffect, createSignal, every, onCleanup, untrack, type Accessor, type Style } from "@lantharos/adler";
 
-import { palette } from "../palette.ts";
+import { palette } from "../look/palette.ts";
 import { check, ridges } from "./glyph.ts";
 import { isRetry } from "./fingerprint.ts";
 

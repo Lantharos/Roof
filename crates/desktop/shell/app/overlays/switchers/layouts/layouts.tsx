@@ -1,10 +1,10 @@
 import { activateInputSource, after, createEffect, createMemo, createSignal, For, onCleanup, onKey, onModifiers, shortcut, tw, type LayerPlace } from "@lantharos/adler";
 
-import { listed, type Source } from "../../../../../../../app/layouts.ts";
+import { listed, type Source } from "../../../../../../../app/input/layouts.ts";
 import { desktop } from "./feeds.ts";
-import { hasModifiers, holdsAny, modifiersOf } from "../../../../../../../app/held.ts";
+import { hasModifiers, holdsAny, modifiersOf } from "../../../../../../../app/input/held.ts";
 import { followRecentSources, recent } from "./recent.ts";
-import { isEnter } from "../../../../../../../app/keys.ts";
+import { isEnter } from "../../../../../../../app/input/keys.ts";
 
 const HEIGHT = 128;
 const POPUP_DELAY_MS = 150;

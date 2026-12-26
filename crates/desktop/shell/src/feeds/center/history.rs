@@ -39,14 +39,14 @@ pub(super) fn restore(notifications: &Notifications) {
         .publish("notifications", store.json());
 }
 
-pub(super) fn save(notifications: &Notifications) {
+pub(super) async fn save(notifications: &Notifications) {
     let saved = notifications
         .store
         .lock()
         .expect("never poisoned")
         .history();
     if let Some(saved) = saved
-        && let Err(error) = write(saved)
+        && let Err(error) = blocking::unblock(move || write(saved)).await
     {
         eprintln!("roof: could not save notifications: {error}");
     }

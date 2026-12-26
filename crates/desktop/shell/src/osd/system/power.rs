@@ -1,13 +1,12 @@
 use std::cell::Cell;
 use std::sync::{Arc, Mutex};
-use std::thread;
 use std::time::{Duration, Instant};
 
-use futures_lite::StreamExt;
 use settings::Snapshot;
+use status::bus::{self, Signals};
 use zbus::message::Type;
 use zbus::proxy::MethodFlags;
-use zbus::{Connection, MatchRule, MessageStream};
+use zbus::{Connection, MatchRule};
 
 use super::uncached;
 use crate::osd::notice::Osd;
@@ -49,32 +48,10 @@ pub(super) struct Power {
 }
 
 impl Power {
-    pub(super) fn follow(system: Connection) -> Self {
+    pub(super) fn follow() -> Self {
         let woke = Arc::new(Mutex::new(None));
         let following = woke.clone();
-        thread::Builder::new()
-            .name("osd-sleep".into())
-            .spawn(move || {
-                let followed = zbus::block_on(async {
-                    let rule = MatchRule::builder()
-                        .msg_type(Type::Signal)
-                        .sender(LOGIN)
-                        .interface(MANAGER)
-                        .member("PrepareForSleep")
-                        .build()?;
-                    let mut signals = MessageStream::for_match_rule(rule, &system, None).await?;
-                    while let Some(signal) = signals.next().await {
-                        if signal?.body().deserialize::<bool>() == Ok(false) {
-                            *following.lock().expect("never poisoned") = Some(Instant::now());
-                        }
-                    }
-                    Ok::<_, zbus::Error>(())
-                });
-                if let Err(error) = followed {
-                    eprintln!("shell: waking can't be followed: {error}");
-                }
-            })
-            .expect("threads start");
+        bus::run("waking can't be followed", move || watch(following));
         Self {
             woke,
             virtual_machine: Cell::default(),
@@ -140,6 +117,21 @@ impl Power {
         };
         if !AVAILABLE.contains(&answer.as_str()) || !sleep(system, action, !osd.locked()).await {
             ask(session, osd).await;
+        }
+    }
+}
+
+async fn watch(woke: Arc<Mutex<Option<Instant>>>) -> zbus::Result<()> {
+    let sleeping = MatchRule::builder()
+        .msg_type(Type::Signal)
+        .sender(LOGIN)
+        .interface(MANAGER)
+        .member("PrepareForSleep")
+        .build()?;
+    let signals = Signals::follow(&bus::system().await?, [sleeping]).await?;
+    loop {
+        if signals.next().await?.body().deserialize::<bool>() == Ok(false) {
+            *woke.lock().expect("never poisoned") = Some(Instant::now());
         }
     }
 }

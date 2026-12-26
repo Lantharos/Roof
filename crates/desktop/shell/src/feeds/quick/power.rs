@@ -5,8 +5,7 @@ use serde_json::{Value, json};
 use zbus::{Connection, OwnedVariant};
 
 use feeds::Notifier;
-use status::bus::{changes, property};
-use status::signals::Signals;
+use status::bus::{Signals, changes, property};
 
 const PROFILES: &str = "org.freedesktop.UPower.PowerProfiles";
 const PROFILES_PATH: &str = "/org/freedesktop/UPower/PowerProfiles";
@@ -15,9 +14,9 @@ pub(super) async fn follow_profiles(
     connection: Connection,
     notifier: Notifier,
 ) -> zbus::Result<()> {
-    let mut signals = Signals::follow(&connection, [changes(PROFILES)?]).await?;
+    let signals = Signals::follow(&connection, [changes(PROFILES, PROFILES_PATH)?]).await?;
     loop {
-        let profiles = signals.during(profiles(&connection)).await;
+        let profiles = profiles(&connection).await;
         notifier.publish("profiles", profiles.to_string());
         signals.changed().await?;
     }

@@ -65,22 +65,19 @@ pub(super) async fn fetch(
     };
     let status = text(take("Status"));
     let theme = text(take("IconThemePath"));
-    let attention = (status == "NeedsAttention")
-        .then(|| {
-            icon::resolve(
-                &text(take("AttentionIconName")),
-                &theme,
-                &pixmaps(take("AttentionIconPixmap")),
-            )
-        })
-        .filter(|found| !found.is_null());
-    let mut glyph = attention.unwrap_or_else(|| {
-        icon::resolve(
-            &text(take("IconName")),
-            &theme,
-            &pixmaps(take("IconPixmap")),
-        )
-    });
+    let mut icon = |name, pixmap| (text(take(name)), pixmaps(take(pixmap)));
+    let attention =
+        (status == "NeedsAttention").then(|| icon("AttentionIconName", "AttentionIconPixmap"));
+    let normal = icon("IconName", "IconPixmap");
+    let mut glyph = blocking::unblock(move || {
+        attention
+            .iter()
+            .chain([&normal])
+            .map(|(name, pixmaps)| icon::resolve(name, &theme, pixmaps))
+            .find(|found| !found.is_null())
+            .unwrap_or_default()
+    })
+    .await;
     let tooltip = take("ToolTip")
         .and_then(|value| ToolTip::try_from(value).ok())
         .map(|(_, _, title, _)| title)

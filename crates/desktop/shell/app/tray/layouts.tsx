@@ -1,11 +1,11 @@
 import { app, createSignal, inputSources, launch } from "@lantharos/adler";
 
 import { t } from "../../../../../app/i18n/index.ts";
-import { current, cycle, layoutEntries, listed, switchable } from "../../../../../app/layouts.ts";
-import type { LayoutName } from "../../../../../app/layouts.ts";
+import { current, cycle, layoutEntries, listed, switchable } from "../../../../../app/input/layouts.ts";
+import type { LayoutName } from "../../../../../app/input/layouts.ts";
 import type { MenuEntry } from "../../../../../app/menu/entries.ts";
 import { Menu, type MenuProps } from "../../../../../app/menu/menu.tsx";
-import { wheelSteps } from "../../../../../app/wheel.ts";
+import { wheelSteps } from "../../../../../app/input/wheel.ts";
 import { openSettings } from "../panels/quick/state.ts";
 import type { Slot } from "../taskbar/dock/dock.tsx";
 import { TrayButton } from "./button.tsx";

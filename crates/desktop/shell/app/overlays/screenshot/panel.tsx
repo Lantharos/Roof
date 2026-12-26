@@ -2,7 +2,7 @@ import { after, createSignal, onCleanup, tw, type Child, type Style } from "@lan
 
 import { locked } from "../../feeds.ts";
 import { t } from "../../../../../../app/i18n/index.ts";
-import { palette } from "../../../../../../app/palette.ts";
+import { palette } from "../../../../../../app/look/palette.ts";
 import { Glyph } from "../../glyph.tsx";
 import { capture, cast, close, draw, mode, pointer, setCast, setDraw, setMode, setPointer, type Mode } from "./state.ts";
 

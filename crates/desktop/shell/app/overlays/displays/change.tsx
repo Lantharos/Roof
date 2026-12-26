@@ -1,7 +1,7 @@
 import { createMemo, feed, outputs, post, symbol, type LayerPlace } from "@lantharos/adler";
 
 import { t } from "../../../../../../app/i18n/index.ts";
-import { palette } from "../../../../../../app/palette.ts";
+import { palette } from "../../../../../../app/look/palette.ts";
 import { Button, navigateChoices, type Choice } from "../choices.tsx";
 import { countdown } from "../session/countdown.ts";
 

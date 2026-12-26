@@ -1,6 +1,6 @@
 import { workspaces, type Toplevel } from "@lantharos/adler";
 
-import { recentWindows } from "../../../../../../app/windows.ts";
+import { recentWindows } from "../../../../../../app/session/windows.ts";
 import { desktop } from "./windows/feeds.ts";
 
 export const onActiveWorkspace = (window: Toplevel) => window.workspace === null || window.workspace === workspaces().active;

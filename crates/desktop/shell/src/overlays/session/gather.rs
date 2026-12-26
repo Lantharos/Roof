@@ -6,6 +6,7 @@ use async_io::Timer;
 use futures_lite::future;
 use serde_json::{Value, json};
 use settings::{Person, Snapshot};
+use status::bus;
 use zbus::{Connection, OwnedObjectPath, OwnedVariant};
 
 use super::{Asked, Kind};
@@ -39,8 +40,8 @@ pub(super) struct Buses {
 impl Buses {
     pub(super) async fn connect() -> Self {
         Self {
-            system: Connection::system().await.ok(),
-            session: Connection::session().await.ok(),
+            system: bus::system().await.ok(),
+            session: bus::session().await.ok(),
         }
     }
 }
@@ -113,10 +114,11 @@ pub(super) async fn snapshot(buses: &Buses, asked: &Asked) -> String {
     };
     let ((people, (battery_low, boot_options)), (apps, actions)) =
         future::zip(system, session).await;
+    let user = blocking::unblock(|| Person::current().map(|person| person.name)).await;
     json!({
         "kind": asked.kind.name(),
         "seconds": asked.seconds,
-        "user": Person::current().map(|person| person.name),
+        "user": user,
         "apps": apps,
         "people": people,
         "batteryLow": battery_low,
@@ -196,9 +198,10 @@ async fn other_people(bus: &Connection) -> Vec<Value> {
             .await
             .unwrap_or(false);
         let console = read("Type").await.as_deref() == Some("tty");
-        let person = Person::named(&user);
+        let named = user.clone();
+        let person = blocking::unblock(move || Person::named(&named)).await;
         people.push(json!({
-            "name": person.as_ref().map_or(user.clone(), |person| person.name.clone()),
+            "name": person.as_ref().map_or(user, |person| person.name.clone()),
             "icon": person
                 .and_then(|person| person.icon)
                 .map(|icon| icon.to_string_lossy().into_owned()),

@@ -124,7 +124,7 @@ fn spawn(path: &str) -> io::Result<Child> {
     decoder
         .arg("--ro-bind")
         .arg(std::env::current_exe()?)
-        .args(["/decoder", "--", "/decoder", "--decode"])
+        .args([sandbox::PROGRAM, "--", sandbox::PROGRAM, "--decode"])
         .stdin(input)
         .stdout(Stdio::piped())
         .spawn()

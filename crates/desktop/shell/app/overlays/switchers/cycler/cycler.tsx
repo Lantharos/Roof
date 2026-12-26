@@ -1,7 +1,7 @@
 import { after, controlToplevel, createEffect, createMemo, createSignal, measureToplevels, onCleanup, onKey, onModifiers, shortcut, toplevels, type LayerPlace } from "@lantharos/adler";
 
-import { accent } from "../../../../../../../app/accent.ts";
-import { hasModifiers, holdsAny, modifiersOf } from "../../../../../../../app/held.ts";
+import { accent } from "../../../../../../../app/look/accent.ts";
+import { hasModifiers, holdsAny, modifiersOf } from "../../../../../../../app/input/held.ts";
 import { desktop } from "../../../feeds.ts";
 import { switchableWindows } from "../switchable.ts";
 

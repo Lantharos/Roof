@@ -1119,6 +1119,7 @@ name = "feeds"
 version = "0.1.0"
 dependencies = [
  "adler",
+ "async-channel",
  "futures-lite",
  "i18n",
  "luft-i18n",
@@ -3432,6 +3433,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "parts"
+version = "0.1.0"
+dependencies = [
+ "keyboard",
+ "luft-dbus",
+ "monument",
+ "prompt",
+ "roof-extensions",
+ "shell",
+]
+
+[[package]]
 name = "paste"
 version = "1.0.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3954,7 +3967,6 @@ dependencies = [
  "libpulse-binding",
  "libpulse-simple-binding",
  "libseccomp",
- "luft-dbus",
  "luft-dbus-macros",
  "luft-identity",
  "naga",
@@ -4265,6 +4277,7 @@ dependencies = [
  "async-channel",
  "async-executor",
  "async-io",
+ "async-lock",
  "blocking",
  "feeds",
  "futures-lite",
@@ -4429,6 +4442,9 @@ checksum = "a2eb9349b6444b326872e140eb1cf5e7c522154d69e7a0ffb0fb81c06b37543f"
 name = "status"
 version = "0.1.0"
 dependencies = [
+ "async-channel",
+ "async-executor",
+ "async-lock",
  "futures-lite",
  "libc",
  "libpulse-binding",

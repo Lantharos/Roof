@@ -94,8 +94,6 @@ pub(crate) fn serve(
     sound: &Sender<Sound>,
     notifications: Option<&Notifications>,
 ) -> zbus::Result<()> {
-    let bus = zbus::block_on(Connection::session())?;
-    let screencast = zbus::block_on(ScreencastProxy::new(&bus))?;
     let publish =
         |recording: bool| outbox.send("screenshot-recording", json!(recording).to_string());
     let chime = |name| {
@@ -110,6 +108,8 @@ pub(crate) fn serve(
         let Asked::Record(wanted) = wanted else {
             continue;
         };
+        let bus = zbus::block_on(Connection::session())?;
+        let screencast = zbus::block_on(ScreencastProxy::new(&bus))?;
         publish(true);
         let mut path = None;
         let started = zbus::block_on(start(&screencast, &wanted));

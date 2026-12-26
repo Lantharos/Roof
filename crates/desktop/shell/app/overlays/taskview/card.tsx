@@ -1,6 +1,6 @@
 import { controlToplevel, createSignal, motion, symbol, type Accessor, type Style } from "@lantharos/adler";
 
-import { palette } from "../../../../../../app/palette.ts";
+import { palette } from "../../../../../../app/look/palette.ts";
 import { dragging, dropWindow, endDrag, moveDrag, startDrag } from "./drag.ts";
 import { CARD_HEADER, closeTaskView, focused, following, progress, type Placed } from "./state.ts";
 

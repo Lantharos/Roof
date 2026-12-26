@@ -1,12 +1,12 @@
 import { createEffect, createSignal, For, tw, untrack, type Child, type Key, type Style } from "@lantharos/adler";
 
-import { accent } from "../../../../../../../app/accent.ts";
+import { accent } from "../../../../../../../app/look/accent.ts";
 import { Menu } from "../../../../../../../app/menu/menu.tsx";
 import type { MenuEntry } from "../../../../../../../app/menu/entries.ts";
-import { palette } from "../../../../../../../app/palette.ts";
-import { Scroller } from "../../../../../../../app/scroller.tsx";
-import { Switch } from "../../../../../../../app/switch.tsx";
-import { wheelSteps } from "../../../../../../../app/wheel.ts";
+import { palette } from "../../../../../../../app/look/palette.ts";
+import { Scroller } from "../../../../../../../app/controls/scroller.tsx";
+import { Switch } from "../../../../../../../app/controls/switch.tsx";
+import { wheelSteps } from "../../../../../../../app/input/wheel.ts";
 import { Entry, type editor, type Field } from "../../../text/entry.tsx";
 import { Glyph } from "../../../glyph.tsx";
 import { suppliedPanel } from "../../frame/panel.ts";

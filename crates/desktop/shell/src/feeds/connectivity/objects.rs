@@ -1,7 +1,6 @@
 use std::collections::{BTreeMap, HashMap};
 
-use status::bus;
-use status::signals::Signals;
+use status::bus::{self, Signals};
 use zbus::message::Type;
 use zbus::{Connection, MatchRule, Message, OwnedObjectPath, OwnedVariant};
 
@@ -76,12 +75,11 @@ impl Objects {
             .sender(service.name)
             .interface(MANAGER)
             .build()?;
-        let rules = [
+        let mut rules = vec![
             bus::owner(service.name)?,
             listing,
-            bus::changes(service.name)?,
+            bus::changes(service.name, service.root)?,
         ];
-        let mut signals = Signals::follow(&connection, rules).await?;
         if let Some((interface, member)) = signal {
             let rule = MatchRule::builder()
                 .msg_type(Type::Signal)
@@ -89,9 +87,10 @@ impl Objects {
                 .interface(interface)
                 .member(member)
                 .build()?;
-            signals.add(&connection, rule).await?;
+            rules.push(rule);
         }
-        let listed = signals.during(service.list(&connection)).await;
+        let signals = Signals::follow(&connection, rules).await?;
+        let listed = service.list(&connection).await;
         Ok(Self {
             service,
             connection,
@@ -100,11 +99,6 @@ impl Objects {
             listed,
             outdated: false,
         })
-    }
-
-    /// Calls something on the connection that the signals come in on.
-    pub(super) async fn during<T>(&mut self, call: impl Future<Output = T>) -> T {
-        self.signals.during(call).await
     }
 
     pub(super) fn get(&self, path: &str, interface: &str) -> Option<&Properties> {
@@ -133,8 +127,7 @@ impl Objects {
                 }
             }
             if self.outdated {
-                let listing = self.service.list(&self.connection);
-                self.listed = self.signals.during(listing).await;
+                self.listed = self.service.list(&self.connection).await;
                 self.outdated = false;
             }
             if changed || !others.is_empty() {

@@ -2,7 +2,6 @@ mod queue;
 
 use std::collections::VecDeque;
 use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
-use std::thread;
 
 use adler::{Feed, Update};
 use async_channel::{Receiver, Sender};
@@ -13,8 +12,7 @@ use zbus::{Connection, MatchRule, Message};
 
 use feeds::Notifier;
 use queue::{Finished, Queue};
-use status::bus;
-use status::signals::Signals;
+use status::bus::{self, Signals};
 
 const NAME: &str = "com.lantharos.Settings";
 const PATH: &str = "/com/lantharos/Settings/Printing";
@@ -38,13 +36,7 @@ impl Printing {
         let (notifier, woken) = Notifier::new()?;
         let (cancels, received) = async_channel::unbounded();
         let publisher = notifier.clone();
-        thread::Builder::new()
-            .name("roof-printing".into())
-            .spawn(move || {
-                if let Err(error) = zbus::block_on(serve(publisher, received)) {
-                    eprintln!("shell: printing stopped: {error}");
-                }
-            })?;
+        bus::run("printing stopped", move || serve(publisher, received));
         Ok(Self {
             notifier,
             woken,
@@ -91,13 +83,11 @@ async fn serve(notifier: Notifier, cancels: Receiver<Cancel>) -> zbus::Result<()
         .path(PATH)
         .interface(INTERFACE)
         .build()?;
-    let mut signals = Signals::follow(&connection, [service, bus::owner(NAME)?]).await?;
+    let signals = Signals::follow(&connection, [service, bus::owner(NAME)?]).await?;
     let mut finished = VecDeque::new();
     let mut serial = 0u64;
     loop {
-        signals
-            .during(publish(&connection, &notifier, &finished))
-            .await;
+        publish(&connection, &notifier, &finished).await;
         let step = future::or(
             async { Ok(cancels.recv().await.map_or(Step::Stopped, Step::Cancel)) },
             async { signals.changed().await.map(Step::Signals) },
@@ -106,14 +96,8 @@ async fn serve(notifier: Notifier, cancels: Receiver<Cancel>) -> zbus::Result<()
         match step {
             Step::Cancel(cancel) => {
                 let job = (cancel.printer, cancel.job);
-                let _ = signals
-                    .during(connection.call_method(
-                        Some(NAME),
-                        PATH,
-                        Some(INTERFACE),
-                        "CancelJob",
-                        &job,
-                    ))
+                let _ = connection
+                    .call_method(Some(NAME), PATH, Some(INTERFACE), "CancelJob", &job)
                     .await;
             }
             Step::Signals(messages) => {

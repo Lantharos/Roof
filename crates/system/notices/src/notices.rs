@@ -5,8 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use i18n::t;
-use status::bus;
-use status::signals::Signals;
+use status::bus::{self, Signals};
 use zbus::fdo::DBusProxy;
 use zbus::message::Type;
 use zbus::names::BusName;
@@ -73,14 +72,14 @@ impl Notices {
             .interface(NAME)
             .path(PATH)
             .build()?;
-        let mut signals = Signals::follow(&notices.bus, [rule]).await?;
+        let signals = Signals::follow(&notices.bus, [rule]).await?;
         let following = notices.clone();
         std::thread::Builder::new()
             .name("notices-notices".into())
             .spawn(move || {
                 zbus::block_on(async {
                     while let Ok(signal) = signals.next().await {
-                        signals.during(following.heard(&signal)).await;
+                        following.heard(&signal).await;
                     }
                 });
             })?;
@@ -131,7 +130,7 @@ impl Notices {
     /// Waits until something can show notifications, which at sign-in is a moment after this
     /// starts.
     pub(crate) async fn shell(&self) -> zbus::Result<()> {
-        let mut owners = Signals::follow(&self.bus, [bus::owner(NAME)?]).await?;
+        let owners = Signals::follow(&self.bus, [bus::owner(NAME)?]).await?;
         let bus = DBusProxy::new(&self.bus).await?;
         while !bus.name_has_owner(BusName::try_from(NAME)?).await? {
             owners.next().await?;

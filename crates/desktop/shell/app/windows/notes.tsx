@@ -1,6 +1,6 @@
 import { createEffect, createMemo, createSignal, feed, For, measureText, outputs, untrack, workspaces, type Accessor, type Style } from "@lantharos/adler";
 
-import { palette } from "../../../../../app/palette.ts";
+import { palette } from "../../../../../app/look/palette.ts";
 import { t } from "../../../../../app/i18n/index.ts";
 import { editor, Entry } from "../text/entry.tsx";
 import { boardShown } from "./board.ts";

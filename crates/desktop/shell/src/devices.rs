@@ -1,7 +1,6 @@
 use std::collections::HashMap;
 
-use status::bus::owner;
-use status::signals::Signals;
+use status::bus::{Signals, owner};
 use zbus::message::Type;
 use zbus::proxy::{Builder, CacheProperties};
 use zbus::{Connection, MatchRule, OwnedVariant, Proxy};
@@ -58,9 +57,9 @@ impl Device {
             .member("PropertiesChanged")
             .arg(0, self.name)
             .build()?;
-        let mut signals = Signals::follow(bus, [properties, owner(self.name)?]).await?;
+        let signals = Signals::follow(bus, [properties, owner(self.name)?]).await?;
         loop {
-            let state = signals.during(self.state(bus)).await;
+            let state = self.state(bus).await;
             publish(state.unwrap_or_default());
             signals.changed().await?;
         }

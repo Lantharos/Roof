@@ -1,8 +1,8 @@
 import { feed } from "@lantharos/adler";
 
-import type { Battery } from "../../../../app/battery.ts";
-import type { LayoutName } from "../../../../app/layouts.ts";
-import type { Look } from "../../../../app/scheme.ts";
+import type { Battery } from "../../../../app/session/battery.ts";
+import type { LayoutName } from "../../../../app/input/layouts.ts";
+import type { Look } from "../../../../app/look/scheme.ts";
 
 export interface Folder {
   name: string;

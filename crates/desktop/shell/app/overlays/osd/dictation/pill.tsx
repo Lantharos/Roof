@@ -1,7 +1,7 @@
 import { For, tw } from "@lantharos/adler";
 
-import { palette } from "../../../../../../../app/palette.ts";
-import { Spinner } from "../../../../../../../app/spinner.tsx";
+import { palette } from "../../../../../../../app/look/palette.ts";
+import { Spinner } from "../../../../../../../app/controls/spinner.tsx";
 import { BARS, levels, stage, text } from "./pill-state.ts";
 
 const HEIGHT = 36;

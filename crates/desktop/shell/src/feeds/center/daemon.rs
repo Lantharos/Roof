@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
 
+use async_channel::Sender;
 use zbus::message::Header;
 use zbus::object_server::SignalEmitter;
 use zbus::{Connection, interface};
@@ -37,7 +37,7 @@ pub(super) struct Notifications {
 impl Notifications {
     pub(super) fn publish(&self, store: &Store) {
         self.notifier.publish("notifications", store.json());
-        let _ = self.commands.send(Command::Changed);
+        let _ = self.commands.try_send(Command::Changed);
     }
 
     pub(super) async fn close(&self, connection: &Connection, id: u32, reason: Closed) {
@@ -128,7 +128,7 @@ impl Notifications {
             )
         };
         if hints.contains_key("desktop-entry") && !entry.app.contains('/') {
-            let _ = self.commands.send(Command::Register(entry.app.clone()));
+            let _ = self.commands.try_send(Command::Register(entry.app.clone()));
         }
         let mut store = self.store.lock().expect("never poisoned");
         let id = store.put(replaces_id, entry);

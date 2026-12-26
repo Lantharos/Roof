@@ -1,7 +1,7 @@
 import { createSignal, tw, type AdlerNode, type Key, type Style } from "@lantharos/adler";
 
 import { addStop, focusOn } from "../../../../../../app/focus/focus.ts";
-import { textCursor } from "../../../../../../app/text-input.tsx";
+import { textCursor } from "../../../../../../app/controls/text-input.tsx";
 import { textLine } from "../../text/line.ts";
 import { lineView } from "../../text/view.tsx";
 

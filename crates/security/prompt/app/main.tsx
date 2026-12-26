@@ -2,7 +2,7 @@ import { Mount } from "./permissions/mount.tsx";
 import { Launcher } from "./portal/launcher.tsx";
 import { render, tw } from "@lantharos/adler";
 
-import { followScheme } from "../../../../app/scheme.ts";
+import { followScheme } from "../../../../app/look/scheme.ts";
 import { desktop, prompt, type Prompt } from "./feeds.ts";
 import { Administrator } from "./administrator.tsx";
 import { Access } from "./access.tsx";

@@ -7,6 +7,9 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+async-channel.workspace = true
+async-executor.workspace = true
+async-lock.workspace = true
 futures-lite.workspace = true
 libc.workspace = true
 libpulse-binding.workspace = true

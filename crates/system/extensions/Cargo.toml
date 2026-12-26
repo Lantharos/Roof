@@ -9,7 +9,6 @@ repository.workspace = true
 [dependencies]
 accesskit = "0.25.2"
 accesskit_unix = "0.24.2"
-luft-dbus.workspace = true
 luft-identity.workspace = true
 wayland-client.workspace = true
 wayland-protocols.workspace = true

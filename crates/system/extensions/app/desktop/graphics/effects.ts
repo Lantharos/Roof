@@ -5,13 +5,13 @@ import type {
 import type { ApiContext } from '../../api/v1/core/context.ts';
 import { readKeys, watchDconf, writeKey } from '../../platform/dconf.ts';
 import { sync } from '../../platform/native.ts';
-import { label } from '../accelerators.ts';
+import { label } from '../controls/accelerators.ts';
 import { observe, register, state } from '../state.ts';
-import { notifications } from '../notices.ts';
+import { notifications } from '../services/notices.ts';
 import { motionEnabled } from '../appearance.ts';
 import { appColor } from './colors.ts';
 import { panelsOn } from './panels.ts';
-import { graphicUpdates, graphicsProgram } from '../visuals.ts';
+import { graphicUpdates, graphicsProgram } from '../visuals/programs.ts';
 import { samplers, shader } from './shader.ts';
 import { offKey, stayOff, wasInterrupted } from './trial.ts';
 

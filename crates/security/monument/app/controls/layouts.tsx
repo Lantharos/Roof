@@ -1,6 +1,6 @@
 import { createEffect, createMemo, onCleanup, shortcut, type Accessor } from "@lantharos/adler";
 
-import { current, cycle, switchable } from "../../../../../app/layouts.ts";
+import { current, cycle, switchable } from "../../../../../app/input/layouts.ts";
 import { desktop } from "../feeds.ts";
 
 export const layoutNames = () => desktop()?.layoutNames;

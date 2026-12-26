@@ -9,8 +9,7 @@ use zbus::{Connection, MatchRule, Message};
 
 use feeds::Notifier;
 use feeds::bus::{Bus, watch_on};
-use status::bus::owner;
-use status::signals::Signals;
+use status::bus::{Signals, owner};
 
 const NAME: &str = "com.lantharos.Calendar1";
 const PATH: &str = "/com/lantharos/Calendar1";
@@ -119,9 +118,9 @@ async fn follow(connection: &Connection, notifier: &Notifier) -> zbus::Result<()
         .interface(NAME)
         .member("Changed")
         .build()?;
-    let mut signals = Signals::follow(connection, [changed, owner(NAME)?]).await?;
+    let signals = Signals::follow(connection, [changed, owner(NAME)?]).await?;
     loop {
-        if let Some(json) = signals.during(load(connection)).await {
+        if let Some(json) = load(connection).await {
             notifier.publish("calendar", json);
         }
         signals.changed().await?;

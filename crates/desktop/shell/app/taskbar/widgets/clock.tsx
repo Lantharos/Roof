@@ -1,7 +1,7 @@
 import { createSignal, tw, type Style } from "@lantharos/adler";
 
-import { palette } from "../../../../../../app/palette.ts";
-import { MINUTE, SECOND, wallClock } from "../../../../../../app/time.ts";
+import { palette } from "../../../../../../app/look/palette.ts";
+import { MINUTE, SECOND, wallClock } from "../../../../../../app/session/time.ts";
 import { center } from "../../panels/frame/status.ts";
 import type { Slot } from "../dock/dock.tsx";
 import { desktop } from "../../feeds.ts";

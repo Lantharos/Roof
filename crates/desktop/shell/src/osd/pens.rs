@@ -1,15 +1,14 @@
 use std::os::fd::{AsFd, BorrowedFd};
 use std::sync::{Arc, Mutex};
-use std::thread;
 
 use adler::{Feed, Update};
 use async_channel::{Receiver, Sender};
 use kestrel_protocols::pens::client::kestrel_pens_v1::{self, Action, KestrelPensV1, Kind};
 use serde_json::json;
+use status::bus;
 use wayland_client::globals::{GlobalListContents, registry_queue_init};
 use wayland_client::protocol::wl_registry::WlRegistry;
 use wayland_client::{Connection, Dispatch, EventQueue, QueueHandle, WEnum};
-use zbus::connection;
 use zbus::object_server::SignalEmitter;
 
 const NAME: &str = "com.lantharos.Roof.Pens";
@@ -55,13 +54,7 @@ impl Pens {
         state.changed = false;
         let (changes, changed) = async_channel::unbounded();
         let devices = state.devices.clone();
-        thread::Builder::new()
-            .name("roof-pens".into())
-            .spawn(move || {
-                if let Err(error) = zbus::block_on(serve(devices, changed)) {
-                    eprintln!("shell: pens can't be listed: {error}");
-                }
-            })?;
+        bus::run("pens can't be listed", move || serve(devices, changed));
         Ok(Self {
             connection,
             queue,
@@ -73,12 +66,8 @@ impl Pens {
 }
 
 async fn serve(devices: Devices, changed: Receiver<()>) -> zbus::Result<()> {
-    let bus = connection::Builder::session()
-        .serve_at(PATH, devices.clone())
-        .name(NAME)
-        .build()
-        .await?;
-    let emitter = SignalEmitter::new(&bus, PATH)?;
+    let session = bus::serve(NAME, PATH, devices.clone()).await?;
+    let emitter = SignalEmitter::new(&session, PATH)?;
     while changed.recv().await.is_ok() {
         devices.devices_changed(&emitter).await?;
     }

@@ -1,5 +1,5 @@
-import { current } from '../desktop/weather.ts';
-import { fileMethods } from '../desktop/file-actions.ts';
+import { current } from '../desktop/services/weather.ts';
+import { fileMethods } from '../desktop/services/file-actions.ts';
 import { event } from '../desktop/state.ts';
 import type { SettingValue } from '@luft/extension-api';
 

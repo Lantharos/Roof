@@ -2,7 +2,7 @@ import { createMemo, For, open, tw } from "@lantharos/adler";
 
 import { Stop } from "../../../../../../app/focus/stop.tsx";
 import { t } from "../../../../../../app/i18n/index.ts";
-import { Scroller } from "../../../../../../app/scroller.tsx";
+import { Scroller } from "../../../../../../app/controls/scroller.tsx";
 import { desktop } from "../../feeds.ts";
 import { dayNumber } from "./days.ts";
 import { openEvent, shown } from "./event/state.ts";

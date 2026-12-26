@@ -1,6 +1,6 @@
 import { activateInputSource, tw } from "@lantharos/adler";
 
-import { listed } from "../../../../app/layouts.ts";
+import { listed } from "../../../../app/input/layouts.ts";
 import { desktop } from "./feeds.ts";
 import { group } from "./layout.ts";
 

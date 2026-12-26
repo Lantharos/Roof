@@ -1,8 +1,8 @@
 import { symbol, tw, type Accessor, type Style } from "@lantharos/adler";
 
-import { accent } from "../../../../../app/accent.ts";
+import { accent } from "../../../../../app/look/accent.ts";
 import { t } from "../../../../../app/i18n/index.ts";
-import { palette } from "../../../../../app/palette.ts";
+import { palette } from "../../../../../app/look/palette.ts";
 import type { Person } from "./feeds.ts";
 
 const row = tw("h-11 flex items-center gap-3 pl-1.5 pr-4 rounded-full hover:bg-fill-10");

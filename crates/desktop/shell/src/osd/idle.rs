@@ -1,35 +1,25 @@
-use std::thread;
-
-use futures_lite::StreamExt;
+use status::bus::{self, Signals};
+use zbus::MatchRule;
 use zbus::message::Type;
-use zbus::{Connection, MatchRule, MessageStream};
 
 const ROOF: &str = "com.lantharos.Roof";
 const IDLE: &str = "com.lantharos.Roof.Idle";
 
-pub(crate) fn follow(mut changed: impl FnMut(bool) + Send + 'static) {
-    thread::Builder::new()
-        .name("osd-dimming".into())
-        .spawn(move || {
-            let followed = zbus::block_on(async {
-                let session = Connection::session().await?;
-                let rule = MatchRule::builder()
-                    .msg_type(Type::Signal)
-                    .sender(ROOF)
-                    .interface(IDLE)
-                    .member("Dimmed")
-                    .build()?;
-                let mut signals = MessageStream::for_match_rule(rule, &session, None).await?;
-                while let Some(signal) = signals.next().await {
-                    if let Ok(dimmed) = signal?.body().deserialize::<bool>() {
-                        changed(dimmed);
-                    }
-                }
-                Ok::<_, zbus::Error>(())
-            });
-            if let Err(error) = followed {
-                eprintln!("shell: idle dimming can't be followed: {error}");
-            }
-        })
-        .expect("threads start");
+pub(crate) fn follow(changed: impl FnMut(bool) + Send + 'static) {
+    bus::run("idle dimming can't be followed", move || watch(changed));
+}
+
+async fn watch(mut changed: impl FnMut(bool)) -> zbus::Result<()> {
+    let dimmed = MatchRule::builder()
+        .msg_type(Type::Signal)
+        .sender(ROOF)
+        .interface(IDLE)
+        .member("Dimmed")
+        .build()?;
+    let signals = Signals::follow(&bus::session().await?, [dimmed]).await?;
+    loop {
+        if let Ok(dimmed) = signals.next().await?.body().deserialize::<bool>() {
+            changed(dimmed);
+        }
+    }
 }

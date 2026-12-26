@@ -2,7 +2,7 @@ import { For, createSignal, onCleanup, type Style } from "@lantharos/adler";
 import type { MenuEntry } from "../../../../../app/menu/entries.ts";
 import { Menu } from "../../../../../app/menu/menu.tsx";
 import { t } from "../../../../../app/i18n/index.ts";
-import { palette } from "../../../../../app/palette.ts";
+import { palette } from "../../../../../app/look/palette.ts";
 import type { Slot } from "../taskbar/dock/dock.tsx";
 import { tooltip } from "../../../../../app/focus/tooltip.tsx";
 import { Glyph } from "../glyph.tsx";

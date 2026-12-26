@@ -1,6 +1,6 @@
 import { type Style } from "@lantharos/adler";
 
-import { palette } from "../../../../../../app/palette.ts";
+import { palette } from "../../../../../../app/look/palette.ts";
 import { barHalo, withInk } from "../ink/scope.ts";
 import { BarContent, Frame } from "../surfaces/joined.tsx";
 import type { TaskbarLayout } from "../frame/layout.ts";

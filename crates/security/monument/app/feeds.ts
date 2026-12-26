@@ -1,9 +1,9 @@
 import { feed } from "@lantharos/adler";
 
-import type { Battery } from "../../../../app/battery.ts";
-import type { LayoutName } from "../../../../app/layouts.ts";
-import type { Look } from "../../../../app/scheme.ts";
-import type { Notice } from "../../../../app/osd.tsx";
+import type { Battery } from "../../../../app/session/battery.ts";
+import type { LayoutName } from "../../../../app/input/layouts.ts";
+import type { Look } from "../../../../app/look/scheme.ts";
+import type { Notice } from "../../../../app/controls/osd.tsx";
 import type { LockLook } from "./faces/look.ts";
 
 export interface Desktop extends Look {

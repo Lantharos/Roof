@@ -77,9 +77,12 @@ pub(in crate::feeds) async fn set_powered(
     }
 }
 
-pub(in crate::feeds) async fn link(connection: &Connection, device: &str, connect: bool) {
+/// Connects or disconnects a device, which answers when it's done, however long that takes.
+pub(in crate::feeds) async fn link(device: &str, connect: bool) -> zbus::Result<()> {
     let method = if connect { "Connect" } else { "Disconnect" };
-    let _ = connection
+    Connection::system()
+        .await?
         .call_method(Some(BLUEZ.name), device, Some(DEVICE), method, &())
-        .await;
+        .await
+        .map(drop)
 }

@@ -1,9 +1,9 @@
 import { symbol, tw, type AppInfo } from "@lantharos/adler";
-import { textCursor } from "../../../../../app/text-input.tsx";
+import { textCursor } from "../../../../../app/controls/text-input.tsx";
 
 import { t } from "../../../../../app/i18n/index.ts";
-import { scrollFade } from "../../../../../app/scroller.tsx";
-import { palette } from "../../../../../app/palette.ts";
+import { scrollFade } from "../../../../../app/controls/scroller.tsx";
+import { palette } from "../../../../../app/look/palette.ts";
 import { cells, type Cell } from "./apps.ts";
 import { desktop } from "../feeds.ts";
 import { open } from "./launch.ts";
@@ -11,7 +11,7 @@ import { editName } from "./search/edit.ts";
 import { lineView } from "../text/view.tsx";
 import { folder, folderLine, highlighted, renaming, scrolled } from "./state.ts";
 
-import { accent } from "../../../../../app/accent.ts";
+import { accent } from "../../../../../app/look/accent.ts";
 import { enter } from "./pins/layout.ts";
 import { cellEntries, context } from "./pins/menu.tsx";
 import { COLUMNS, PITCH, dragFor, hint, maxScroll } from "./pins/drag.ts";

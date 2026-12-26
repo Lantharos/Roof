@@ -5,8 +5,7 @@ use settings::{Snapshot, Watcher};
 use zbus::Connection;
 
 use feeds::Notifier;
-use status::bus::{changes, owner, property};
-use status::signals::Signals;
+use status::bus::{Signals, changes, owner, property};
 
 const NIGHT_LIGHT: &str = "com.lantharos.Settings.NightLight";
 const NIGHT_LIGHT_PATH: &str = "/com/lantharos/Settings/NightLight";
@@ -17,10 +16,10 @@ const TO: &str = "/com/lantharos/luft/night-light/schedule-to";
 
 pub(super) async fn follow(connection: Connection, notifier: Notifier) -> zbus::Result<()> {
     let settings = Async::new(Watcher::new()?)?;
-    let rules = [changes(NIGHT_LIGHT)?, owner(NIGHT_LIGHT)?];
-    let mut signals = Signals::follow(&connection, rules).await?;
+    let rules = [changes(NIGHT_LIGHT, NIGHT_LIGHT_PATH)?, owner(NIGHT_LIGHT)?];
+    let signals = Signals::follow(&connection, rules).await?;
     loop {
-        let state = signals.during(state(&connection)).await;
+        let state = state(&connection).await;
         notifier.publish("nightLight", state.to_string());
         let changed = async { signals.changed().await.map(drop) };
         let configured = async {

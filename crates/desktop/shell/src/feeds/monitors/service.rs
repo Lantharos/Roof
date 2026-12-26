@@ -1,9 +1,9 @@
 use std::sync::{Arc, Mutex};
-use zbus::runtime::traits::TaskHandle;
 
 use super::trial::{Question, Trial};
 use super::{Head, Layout, Manager, Resolution, head::AdaptiveSyncState};
 use luft_identity::caller;
+use status::bus;
 use wayland_client::{Connection, QueueHandle, protocol::wl_output::Transform};
 use zbus::{fdo, message::Header, object_server::SignalEmitter};
 
@@ -25,7 +25,7 @@ pub(super) struct Applying {
 pub(super) struct Service {
     login: async_channel::Sender<()>,
     layout: Arc<Mutex<Layout>>,
-    bus: zbus::Connection,
+    changed: async_channel::Sender<()>,
 }
 
 struct Displays {
@@ -42,7 +42,7 @@ impl Service {
         manager: Manager,
         connection: Connection,
         trial: Trial,
-    ) -> zbus::Result<Self> {
+    ) -> Self {
         let layout = Arc::new(Mutex::new(Layout::default()));
         let displays = Displays {
             layout: layout.clone(),
@@ -51,14 +51,15 @@ impl Service {
             connection,
             trial,
         };
-        let bus = zbus::block_on(
-            zbus::connection::Builder::session()
-                .serve_at(PATH, displays)
-                .name(NAME)
-                .build(),
-        )?;
-        let login = super::login::follow(&bus);
-        Ok(Self { layout, bus, login })
+        let (changed, changes) = async_channel::bounded(1);
+        bus::run("displays can't be arranged", move || {
+            serve(displays, changes)
+        });
+        Self {
+            layout,
+            changed,
+            login: super::login::follow(),
+        }
     }
 
     pub(super) fn share_with_login(&self) {
@@ -71,14 +72,17 @@ impl Service {
             .lock()
             .expect("display snapshot")
             .clone_from(layout);
-        let bus = self.bus.clone();
-        self.bus
-            .spawn("display-change", async move {
-                let emitter = SignalEmitter::new(&bus, PATH).expect("display service path");
-                let _ = Displays::changed(&emitter).await;
-            })
-            .detach();
+        let _ = self.changed.try_send(());
     }
+}
+
+async fn serve(displays: Displays, changes: async_channel::Receiver<()>) -> zbus::Result<()> {
+    let session = bus::serve(NAME, PATH, displays).await?;
+    let emitter = SignalEmitter::new(&session, PATH)?;
+    while changes.recv().await.is_ok() {
+        Displays::changed(&emitter).await?;
+    }
+    Ok(())
 }
 
 impl Head {

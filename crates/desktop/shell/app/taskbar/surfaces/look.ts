@@ -1,7 +1,7 @@
 import { highContrast, scheme, type Color, type Style } from "@lantharos/adler";
 
-import { accent } from "../../../../../../app/accent.ts";
-import { palette } from "../../../../../../app/palette.ts";
+import { accent } from "../../../../../../app/look/accent.ts";
+import { palette } from "../../../../../../app/look/palette.ts";
 import type { TaskbarSettings } from "../../feeds.ts";
 import type { Edge } from "../frame/model.ts";
 import { taskbarInk } from "../ink/ink.ts";

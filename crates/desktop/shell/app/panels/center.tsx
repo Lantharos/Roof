@@ -8,7 +8,7 @@ import { t } from "../../../../../app/i18n/index.ts";
 import { PanelFrame } from "./frame/frame.tsx";
 import type { PanelPlace } from "./frame/placement.ts";
 import { center } from "./frame/status.ts";
-import { Scroller } from "../../../../../app/scroller.tsx";
+import { Scroller } from "../../../../../app/controls/scroller.tsx";
 import { Group } from "./notifications/group.tsx";
 import { blockBanners } from "./notifications/queue.ts";
 import { dismiss, groups, notices, see, shownNotices } from "./notifications/store.ts";

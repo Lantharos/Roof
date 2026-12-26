@@ -168,7 +168,7 @@ impl Monitors {
             manager.clone(),
             connection.clone(),
             trial.clone(),
-        )?;
+        );
         connection.flush()?;
         Ok(Self {
             connection,

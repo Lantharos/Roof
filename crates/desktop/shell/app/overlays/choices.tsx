@@ -1,6 +1,6 @@
 import { createSignal, onKey, tw } from "@lantharos/adler";
 
-import { Spinner } from "../../../../../app/spinner.tsx";
+import { Spinner } from "../../../../../app/controls/spinner.tsx";
 
 const button = tw("h-[39px] grow items-center justify-center rounded-full border border-transparent bg-button hover:bg-button-hover active:bg-button-pressed");
 const focusedButton = tw("h-[39px] grow items-center justify-center rounded-full border border-ink/35 bg-button hover:bg-button-hover active:bg-button-pressed");

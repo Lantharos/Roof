@@ -1,11 +1,11 @@
 import { controlToplevel, createEffect, createMemo, createSignal, onKey, toplevels, type LayerPlace, type Style, type Toplevel } from "@lantharos/adler";
 
-import { palette } from "../../../../../app/palette.ts";
+import { palette } from "../../../../../app/look/palette.ts";
 import { layout } from "../taskbar/frame/screens.ts";
 import { locked } from "../feeds.ts";
 import { DIRECTIONS, neighbor, type Box } from "./layouts/geometry.ts";
 import type { Space } from "./space.ts";
-import { isEnter } from "../../../../../app/keys.ts";
+import { isEnter } from "../../../../../app/input/keys.ts";
 
 type Zone = [number, number, number, number];
 const LAYOUTS: Zone[][] = [

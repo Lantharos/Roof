@@ -1,6 +1,6 @@
 import { feed } from "@lantharos/adler";
 
-import type { Notice } from "../../../../../../app/osd.tsx";
+import type { Notice } from "../../../../../../app/controls/osd.tsx";
 
 export interface Key {
   name: string;

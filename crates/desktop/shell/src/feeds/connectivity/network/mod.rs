@@ -58,7 +58,7 @@ pub(super) async fn follow(
     let mut profiles = Profiles::default();
     let mut browsing = false;
     loop {
-        profiles.refresh(&connection, &mut objects).await;
+        profiles.refresh(&connection, &objects).await;
         notifier.publish("network", status(&objects).to_string());
         notifier.publish("wired", wired::shown(&objects).to_string());
         notifier.publish("wifi", wifi::shown(&objects, browsing).to_string());

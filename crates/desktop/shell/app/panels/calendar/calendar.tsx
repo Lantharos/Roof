@@ -1,11 +1,11 @@
 import { after, createMemo, createSignal, For, onCleanup, tw, untrack, type AdlerNode } from "@lantharos/adler";
 
-import { accent } from "../../../../../../app/accent.ts";
+import { accent } from "../../../../../../app/look/accent.ts";
 import { addViewport } from "../../../../../../app/focus/focus.ts";
 import { Stop } from "../../../../../../app/focus/stop.tsx";
 import { formats, t } from "../../../../../../app/i18n/index.ts";
-import { palette } from "../../../../../../app/palette.ts";
-import { wheelSteps } from "../../../../../../app/wheel.ts";
+import { palette } from "../../../../../../app/look/palette.ts";
+import { wheelSteps } from "../../../../../../app/input/wheel.ts";
 import { desktop } from "../../feeds.ts";
 import { IconButton } from "../../button.tsx";
 import { Agenda } from "./agenda.tsx";

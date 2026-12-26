@@ -1,6 +1,6 @@
 import { createEffect, createSignal, inputSources, post, untrack } from "@lantharos/adler";
 
-import { sourceKey } from "../../../../../../../app/layouts.ts";
+import { sourceKey } from "../../../../../../../app/input/layouts.ts";
 import { desktop } from "./feeds.ts";
 
 const [order, setOrder] = createSignal<string[]>([]);

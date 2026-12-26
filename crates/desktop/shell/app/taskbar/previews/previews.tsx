@@ -1,6 +1,6 @@
 import { createEffect, createMemo, outputs, tw, untrack, withScheme } from "@lantharos/adler";
 
-import { Scroller } from "../../../../../../app/scroller.tsx";
+import { Scroller } from "../../../../../../app/controls/scroller.tsx";
 import type { Slot } from "../dock/dock.tsx";
 import type { Group } from "../dock/groups.ts";
 import { closePanels } from "../../panels/frame/close.ts";

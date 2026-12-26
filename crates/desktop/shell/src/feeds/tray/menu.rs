@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 
 use serde_json::{Value, json};
+use status::bus::Signals;
 use status::bus::tell;
-use status::signals::Signals;
 use zbus::message::Type;
 use zbus::{Connection, MatchRule, Message, OwnedVariant};
 

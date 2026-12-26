@@ -1,6 +1,6 @@
 import { after, batch, createSignal } from "@lantharos/adler";
 
-import { afterFluid } from "../../../../../../app/motion.ts";
+import { afterFluid } from "../../../../../../app/look/motion.ts";
 import type { Group } from "../dock/groups.ts";
 import type { Slot } from "../dock/dock.tsx";
 

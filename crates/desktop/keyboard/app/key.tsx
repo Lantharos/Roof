@@ -1,6 +1,6 @@
 import { after, createSignal, onCleanup, symbol, tw, type Style } from "@lantharos/adler";
 
-import { palette } from "../../../../app/palette.ts";
+import { palette } from "../../../../app/look/palette.ts";
 import type { ModelKey } from "./feeds.ts";
 import { GAP } from "./geometry.ts";
 

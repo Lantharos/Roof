@@ -1,7 +1,7 @@
-import { DIAL_FACE, DIAL_SIZE, lunarPhase, MINUTE, moonGlyph, SECOND, wallClock } from "../../../../../../app/time.ts";
+import { DIAL_FACE, DIAL_SIZE, lunarPhase, MINUTE, moonGlyph, SECOND, wallClock } from "../../../../../../app/session/time.ts";
 import { createMemo, tw } from "@lantharos/adler";
 import { formats, t } from "../../../../../../app/i18n/index.ts";
-import { palette } from "../../../../../../app/palette.ts";
+import { palette } from "../../../../../../app/look/palette.ts";
 import { profiles } from "../../panels/quick/state.ts";
 import { date, time, type Widget } from "./model.ts";
 

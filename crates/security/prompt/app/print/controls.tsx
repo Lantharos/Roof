@@ -1,7 +1,7 @@
 import { symbol, tw, type Accessor, type Child } from "@lantharos/adler";
-import { Caret, textCursor } from "../../../../../app/text-input.tsx";
+import { Caret, textCursor } from "../../../../../app/controls/text-input.tsx";
 
-import { palette } from "../../../../../app/palette.ts";
+import { palette } from "../../../../../app/look/palette.ts";
 
 export interface Segment<T extends string> {
   readonly value: T;

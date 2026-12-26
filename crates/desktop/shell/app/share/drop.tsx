@@ -1,7 +1,7 @@
 import { createSignal, post } from "@lantharos/adler";
 import { pinDrop } from "../taskbar/dock/pins.ts";
 import { leaveFocus } from "../taskbar/keyboard/focus.ts";
-import { palette } from "../../../../../app/palette.ts";
+import { palette } from "../../../../../app/look/palette.ts";
 
 export function TaskbarDrop(props: { radius: number }) {
   const [over, hover] = createSignal(false);

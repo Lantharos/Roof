@@ -1,6 +1,6 @@
 import type { Manifest } from '@luft/extension-api';
 
-import { canonical, claimable, reservedAccelerators } from '../desktop/accelerators.ts';
+import { canonical, claimable, reservedAccelerators } from '../desktop/controls/accelerators.ts';
 import { readKeys } from '../platform/dconf.ts';
 import type { ExtensionStore } from './store.ts';
 

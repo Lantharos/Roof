@@ -1,6 +1,6 @@
 import { createMemo, createSignal, onCleanup, tw, untrack, type Child, type Key } from "@lantharos/adler";
 
-import { afterFluid } from "../motion.ts";
+import { afterFluid } from "../look/motion.ts";
 import { choices, isGroup, type MenuAction, type MenuEntry, type MenuGroup } from "./entries.ts";
 import { Page } from "./page.tsx";
 

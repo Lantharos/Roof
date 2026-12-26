@@ -1,6 +1,5 @@
 use std::collections::HashMap;
 use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
-use std::thread;
 
 use adler::{Feed, Update};
 use futures_lite::future;
@@ -10,8 +9,7 @@ use rustix::time::{
     timerfd_settime,
 };
 use serde::Deserialize;
-use status::bus;
-use status::signals::Signals;
+use status::bus::{self, Signals};
 use zbus::message::Type;
 use zbus::{MatchRule, Message, Variant};
 
@@ -40,13 +38,7 @@ impl Alarms {
             TimerfdFlags::NONBLOCK | TimerfdFlags::CLOEXEC,
         )?;
         let (sender, receiver) = async_channel::unbounded();
-        thread::Builder::new()
-            .name("roof-reminders".into())
-            .spawn(move || {
-                if let Err(error) = zbus::block_on(follow(receiver)) {
-                    eprintln!("shell: reminders stopped: {error}");
-                }
-            })?;
+        bus::run("reminders stopped", move || follow(receiver));
         Ok(Self { timer, sender })
     }
 }
@@ -109,7 +101,7 @@ async fn follow(receiver: async_channel::Receiver<Reminder>) -> zbus::Result<()>
         .interface(NAME)
         .path(PATH)
         .build()?;
-    let mut signals = Signals::follow(&bus, [rule]).await?;
+    let signals = Signals::follow(&bus, [rule]).await?;
     let mut devices = HashMap::<String, u32>::new();
     let mut links = HashMap::<u32, String>::new();
     loop {
@@ -128,14 +120,14 @@ async fn follow(receiver: async_channel::Receiver<Reminder>) -> zbus::Result<()>
                     .unwrap_or(0);
                 let Some(title) = notice.title else {
                     if previous != 0 {
-                        let _ = signals
-                            .during(bus.call_method(
+                        let _ = bus
+                            .call_method(
                                 Some(NAME),
                                 PATH,
                                 Some(NAME),
                                 "CloseNotification",
                                 &(previous,),
-                            ))
+                            )
                             .await;
                     }
                     continue;
@@ -163,8 +155,8 @@ async fn follow(receiver: async_channel::Receiver<Reminder>) -> zbus::Result<()>
                     hints,
                     -1i32,
                 );
-                let Ok(reply) = signals
-                    .during(bus.call_method(Some(NAME), PATH, Some(NAME), "Notify", &args))
+                let Ok(reply) = bus
+                    .call_method(Some(NAME), PATH, Some(NAME), "Notify", &args)
                     .await
                 else {
                     continue;
@@ -186,10 +178,10 @@ async fn follow(receiver: async_channel::Receiver<Reminder>) -> zbus::Result<()>
                 Some("ActionInvoked") => {
                     let (id, action) = signal.body().deserialize::<(u32, String)>()?;
                     if action == "join"
-                        && let Some(url) = links.get(&id)
+                        && let Some(url) = links.get(&id).cloned()
                         && (url.starts_with("https://") || url.starts_with("http://"))
                     {
-                        adler_apps::open(url, None);
+                        blocking::unblock(move || adler_apps::open(&url, None)).await;
                     }
                 }
                 _ => (),

@@ -4,7 +4,6 @@ mod files;
 use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
-use std::thread;
 use std::time::Duration;
 
 use adler::{Feed, Update};
@@ -14,9 +13,10 @@ use feeds::Notifier;
 use futures_lite::{StreamExt, future};
 use gio::prelude::*;
 use i18n::t;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::json;
-use zbus::{Connection, Proxy, fdo, interface, message::Header};
+use status::bus;
+use zbus::{Connection, DynamicType, Proxy, fdo, interface, message::Header};
 
 use admit::Admission;
 use files::{Batch, Offered};
@@ -121,6 +121,15 @@ async fn discover(bus: &Connection, out: &Notifier) -> zbus::Result<()> {
     .await
 }
 
+/// Sends something to a device, which is answered once it's there or was refused.
+async fn send(method: &str, body: &(impl Serialize + DynamicType)) -> zbus::Result<()> {
+    Connection::session()
+        .await?
+        .call_method(Some(POST), POST_PATH, Some(POST), method, body)
+        .await
+        .map(drop)
+}
+
 impl Dialog<'_> {
     async fn choose(&self, bus: &Connection, answer: Receiver<Choice>) -> fdo::Result<Choice> {
         future::or(answer.recv(), async {
@@ -145,10 +154,7 @@ impl Dialog<'_> {
             json!({"serial":serial,"names":[],"apps":[]}).to_string(),
         );
         if let Some(device) = self.choose(bus, answer).await?.device {
-            let proxy = Proxy::new(bus, POST, POST_PATH, POST).await?;
-            proxy
-                .call::<_, _, String>("SendText", &(device, text))
-                .await?;
+            send("SendText", &(device, text)).await?;
         }
         Ok(())
     }
@@ -176,8 +182,7 @@ impl Dialog<'_> {
                 .iter()
                 .map(|path| path.to_string_lossy().into_owned())
                 .collect();
-            let proxy = Proxy::new(bus, POST, POST_PATH, POST).await?;
-            proxy.call::<_, _, String>("Send", &(device, paths)).await?;
+            send("Send", &(device, paths)).await?;
             batch.keep();
         } else if let Some(app) = choice.app.filter(|id| batch.apps.contains(id)) {
             blocking::unblock(move || {
@@ -231,13 +236,7 @@ impl SendSheet {
         });
         let (drops, rx) = async_channel::bounded(1);
         let worker = state.clone();
-        thread::Builder::new()
-            .name("roof-share".into())
-            .spawn(move || {
-                if let Err(e) = zbus::block_on(serve(worker, rx)) {
-                    eprintln!("roof: send service: {e}");
-                }
-            })?;
+        bus::run("files can't be sent", move || serve(worker, rx));
         Ok(Self {
             state,
             woken,
@@ -278,9 +277,7 @@ impl Feed for SendSheet {
 }
 
 async fn serve(state: Arc<State>, drops: Receiver<Payload>) -> zbus::Result<()> {
-    let bus = Connection::session().await?;
-    bus.object_server().at(PATH, Share(state.clone())).await?;
-    bus.request_name(NAME).await?;
+    let bus = bus::serve(NAME, PATH, Share(state.clone())).await?;
     blocking::unblock(files::sweep).await;
     while let Ok(payload) = drops.recv().await {
         if let Ok((dialog, serial, answer)) = state.open() {

@@ -1,8 +1,8 @@
 import { createMemo, createSignal, symbol, tw, type Accessor } from "@lantharos/adler";
 
-import { accent } from "../../../../../app/accent.ts";
+import { accent } from "../../../../../app/look/accent.ts";
 import { t } from "../../../../../app/i18n/index.ts";
-import { palette } from "../../../../../app/palette.ts";
+import { palette } from "../../../../../app/look/palette.ts";
 import type { Conversation } from "../../../../../app/sign-in/conversation.ts";
 import { onFreeKey } from "../keys.ts";
 import type { SignInPanel } from "../prompt/panel.tsx";

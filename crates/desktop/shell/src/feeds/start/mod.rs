@@ -3,7 +3,6 @@ mod policy;
 mod rates;
 
 use std::os::fd::BorrowedFd;
-use std::thread;
 
 use adler::{Feed, Update};
 use async_channel::{Receiver, Sender};
@@ -12,6 +11,7 @@ use futures_lite::future;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use settings::{Changes, change};
+use status::bus;
 use zbus::Connection;
 
 pub(crate) struct Start {
@@ -36,13 +36,9 @@ impl Start {
     pub(crate) fn new() -> Result<Self, adler::Error> {
         let (updates, inbox) = outbox::channel()?;
         let (requests, events) = async_channel::unbounded();
-        thread::Builder::new()
-            .name("shell-start".into())
-            .spawn(move || {
-                if let Err(error) = zbus::block_on(run(updates, events)) {
-                    eprintln!("shell: Start stopped: {error}");
-                }
-            })?;
+        bus::run("the start menu can't be filled", move || {
+            run(updates, events)
+        });
         Ok(Self { inbox, requests })
     }
 }
@@ -64,13 +60,12 @@ impl Feed for Start {
 
 async fn run(updates: Outbox, events: Receiver<Request>) -> zbus::Result<()> {
     let history = glib::user_state_dir().join("kestrel/launches.json");
-    let saved = std::fs::read(&history)
-        .ok()
-        .and_then(|data| serde_json::from_slice::<Value>(&data).ok())
-        .filter(Value::is_object)
-        .unwrap_or(json!({}));
-    updates.send("launch-history", saved.to_string());
-    let connection = Connection::session().await?;
+    let path = history.clone();
+    updates.send(
+        "launch-history",
+        blocking::unblock(move || load(&path)).await,
+    );
+    let connection = bus::session().await?;
     let (queries, searches) = async_channel::bounded(1);
     let (want_rates, currencies) = async_channel::bounded(1);
     let (prepare, recent) = async_channel::bounded(1);
@@ -129,6 +124,15 @@ impl Request {
         }
         Ok(())
     }
+}
+
+fn load(history: &std::path::Path) -> String {
+    std::fs::read(history)
+        .ok()
+        .and_then(|data| serde_json::from_slice::<Value>(&data).ok())
+        .filter(Value::is_object)
+        .unwrap_or(json!({}))
+        .to_string()
 }
 
 fn store(path: &std::path::Path, text: &str) {

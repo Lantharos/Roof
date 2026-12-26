@@ -1,35 +1,21 @@
-mod accelerators;
 mod accessibility;
 mod account;
-mod databases;
-mod dconf;
-mod defaults;
 mod keys;
-mod layouts;
-mod lock_look;
-mod locking;
-mod media_keys;
+mod lock;
 mod notices;
 pub mod pictures;
 mod region;
-mod snapshot;
+mod stored;
 mod taskbar;
-mod uri;
 
-pub use accelerators::bound as bound_accelerators;
 pub use accessibility::Accessibility;
 pub use account::Person;
-pub use dconf::{Changes, change, remember_sources};
-pub use defaults::text as default_text;
-pub use keys::Keys;
-pub use layouts::LayoutName;
-pub use lock_look::LockLook;
-pub use locking::Locking;
-pub use media_keys::{Binding, CustomShortcut, MediaKeys};
+pub use keys::{Binding, CustomShortcut, Keys, LayoutName, MediaKeys, bound_accelerators};
+pub use lock::{LockLook, Locking};
 pub use notices::{LockScreenNotice, NotificationPolicy};
-pub use snapshot::Snapshot;
+pub use pictures::to_path;
+pub use stored::{Changes, Snapshot, change, default_text, remember_sources};
 pub use taskbar::Taskbar;
-pub use uri::to_path;
 
 use std::fs;
 use std::io;
@@ -37,8 +23,10 @@ use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
 use std::path::PathBuf;
 
 use accessibility::{HIGH_CONTRAST, TEXT_SCALE};
+use keys::layouts;
 use rustix::fs::inotify::{self, CreateFlags, WatchFlags};
 use rustix::io::Errno;
+use stored::{databases, defaults};
 
 const COLOR_SCHEME: &str = "/org/gnome/desktop/interface/color-scheme";
 const CLOCK_FORMAT: &str = "/org/gnome/desktop/interface/clock-format";
@@ -176,7 +164,7 @@ impl Settings {
         Self {
             wallpaper: stored
                 .text(if dark { PICTURE_DARK } else { PICTURE })
-                .and_then(|picture| uri::to_path(&picture)),
+                .and_then(|picture| to_path(&picture)),
             wallpaper_focus: stored.point(if dark {
                 "/com/lantharos/luft/wallpaper-focus-dark"
             } else {
