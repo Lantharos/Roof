@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 const DEFAULT_DATA_FOLDERS: &str = "/usr/local/share:/usr/share";
 const SESSIONS: &str = "wayland-sessions";
 const GROUP: &str = "[Desktop Entry]";
+const LUFT: &str = "luft";
 
 /// A desktop someone can sign in to, from the `wayland-sessions` entries
 /// installed on the system.
@@ -52,11 +53,20 @@ impl Session {
         })
     }
 
+    /// Luft's own session reads the person's profile by itself, others get it from a login shell.
+    fn command(&self) -> String {
+        if self.id == LUFT {
+            return self.exec.clone();
+        }
+        let quoted = self.exec.replace('\'', r"'\''");
+        format!("/bin/sh -l -c 'exec {quoted}'")
+    }
+
     fn json(&self) -> Value {
         json!({
             "id": self.id,
             "name": self.name,
-            "command": ["systemd-cat", format!("--identifier={}", self.id), self.exec],
+            "command": ["systemd-cat", format!("--identifier={}", self.id), self.command()],
             "environment": [
                 "XDG_SESSION_TYPE=wayland",
                 format!("XDG_SESSION_DESKTOP={}", self.id),
@@ -155,11 +165,20 @@ mod tests {
 
     #[test]
     fn reads_only_the_desktop_entry_group() {
-        let text = "[Desktop Entry]\nName[de]=Kestrel Sitzung\nName = Kestrel\nExec=/usr/bin/luft-session --wayland %U 100%%\nDesktopNames=Kestrel;GNOME;\n\n[Desktop Action Safe]\nName=Safe mode\n";
-        let session = Session::parse("kestrel", text).unwrap();
-        assert_eq!(session.name, "Kestrel");
-        assert_eq!(session.exec, "/usr/bin/luft-session --wayland 100%");
-        assert_eq!(session.desktop_names, "Kestrel:GNOME");
+        let text = "[Desktop Entry]\nName[de]=Luft Sitzung\nName = Luft\nExec=/usr/bin/luft-session --wayland %U 100%%\nDesktopNames=Luft;GNOME;\n\n[Desktop Action Safe]\nName=Safe mode\n";
+        let session = Session::parse("luft", text).unwrap();
+        assert_eq!(session.name, "Luft");
+        assert_eq!(session.command(), "/usr/bin/luft-session --wayland 100%");
+        assert_eq!(session.desktop_names, "Luft:GNOME");
+    }
+
+    #[test]
+    fn starts_other_desktops_from_a_login_shell() {
+        let text = "[Desktop Entry]\nExec=env NAME='a b' sway\n";
+        assert_eq!(
+            Session::parse("sway", text).unwrap().command(),
+            r"/bin/sh -l -c 'exec env NAME='\''a b'\'' sway'"
+        );
     }
 
     #[test]

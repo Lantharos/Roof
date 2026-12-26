@@ -25,6 +25,8 @@ const MESSAGES: Record<string, string> = {
   "Everyone must save a recovery key before trusted startup can be enabled.": "auth-prompt-waiting-for-recovery",
   "An administrator must sign in to enable trusted startup.": "auth-prompt-startup-admin",
   "Trusted startup is unavailable. Check Secure Boot and the TPM.": "auth-prompt-startup-unavailable",
+  "That isn't your password": "auth-prompt-wrong-password",
+  "Something went wrong. Try again.": "auth-prompt-failed",
   "Startup could not be verified": "auth-prompt-startup-recovery",
   "Plug in your security key": "auth-prompt-plug-in-key",
   "Touch your security key": "auth-prompt-touch-key",
@@ -59,10 +61,13 @@ export const WAYS: Way[] = ["password", "fingerprint", "security-key", "smart-ca
 export const isWay = (way: string): way is Way => (WAYS as string[]).includes(way);
 export const isPasswordQuestion = (question: string) => PASSWORD_QUESTIONS.includes(question);
 const PASSWORD_DELAY = /^Try again in (\d+) seconds?$/;
-export const isKnownMessage = (text: string) => text in MESSAGES || PASSWORD_DELAY.test(text);
+const HOME_FAILED = /^Your files couldn't be opened: (.+)$/s;
+export const isKnownMessage = (text: string) => text in MESSAGES || PASSWORD_DELAY.test(text) || HOME_FAILED.test(text);
 export function messageText(text: string) {
   const delay = PASSWORD_DELAY.exec(text);
   if (delay) return t("auth-prompt-password-delay", { seconds: Number(delay[1]) });
+  const failure = HOME_FAILED.exec(text);
+  if (failure) return t("auth-prompt-home-failed", { reason: failure[1]! });
   return text in MESSAGES ? t(MESSAGES[text]!) : text;
 }
 export const waitingIcon = (text: string): string | undefined => WAITING[text];

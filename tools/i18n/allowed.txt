@@ -6,8 +6,10 @@ app/sign-in/words.ts	Password sign-in is back on
 app/sign-in/words.ts	Password sign-in is turned off
 app/sign-in/words.ts	Plug in your security key
 app/sign-in/words.ts	Security keys and smart cards only work at the computer itself
+app/sign-in/words.ts	Something went wrong. Try again.
 app/sign-in/words.ts	Startup could not be verified
 app/sign-in/words.ts	That isn't this computer's recovery key
+app/sign-in/words.ts	That isn't your password
 app/sign-in/words.ts	That isn't your personal recovery key
 app/sign-in/words.ts	The PIN is blocked
 app/sign-in/words.ts	This isn't set up for this account

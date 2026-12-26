@@ -1,5 +1,6 @@
 import { after, createEffect, createSignal, feed, post, untrack } from "@lantharos/adler";
 
+import { t } from "../i18n/index.ts";
 import { isRecoveryQuestion, isKnownMessage, isWrongAnswer, messageText, needsStartupRecovery, questionHint, waitingIcon } from "./words.ts";
 
 const SUCCESS_HOLD = 320;
@@ -88,7 +89,10 @@ export function conversation(topic: string, confirmed: () => void, starting: () 
         return;
       }
       case "failed": {
-        if (!said.refused) console.log(`Authentication did not complete: ${said.why}`);
+        if (!said.refused) {
+          console.log(`Authentication did not complete: ${said.why}`);
+          if (answered) explained ??= t("auth-prompt-failed");
+        }
         setTold(explained === null ? null : { text: explained, warning: true });
         setWaiting(null);
         question = null;
