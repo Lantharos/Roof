@@ -5,8 +5,11 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use i18n::t;
+use status::bus;
 use status::signals::Signals;
+use zbus::fdo::DBusProxy;
 use zbus::message::Type;
+use zbus::names::BusName;
 use zbus::{Connection, MatchRule, OwnedVariant};
 
 const NAME: &str = "org.freedesktop.Notifications";
@@ -123,6 +126,17 @@ impl Notices {
 
     pub(crate) fn bus(&self) -> &Connection {
         &self.bus
+    }
+
+    /// Waits until something can show notifications, which at sign-in is a moment after this
+    /// starts.
+    pub(crate) async fn shell(&self) -> zbus::Result<()> {
+        let mut owners = Signals::follow(&self.bus, [bus::owner(NAME)?]).await?;
+        let bus = DBusProxy::new(&self.bus).await?;
+        while !bus.name_has_owner(BusName::try_from(NAME)?).await? {
+            owners.next().await?;
+        }
+        Ok(())
     }
 
     pub(crate) async fn show(&self, notice: Notice, replaces: u32) -> u32 {

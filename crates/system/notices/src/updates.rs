@@ -64,10 +64,11 @@ pub(crate) async fn follow(system: &Connection, notices: &Notices) -> zbus::Resu
     let waiting = staged()
         .map(|staged| (staged, true))
         .or_else(|| Some((written(FOUND)?, false)));
-    if let Some((noted, ready)) = waiting
-        && untold(noted)
-    {
-        shown = announce(notices, shown, ready).await;
+    if let Some((noted, ready)) = waiting {
+        notices.shell().await?;
+        if untold(noted) {
+            shown = announce(notices, shown, ready).await;
+        }
     }
     while let Some(signal) = found.next().await {
         let Ok(ready) = signal?.body().deserialize::<bool>() else {

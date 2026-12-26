@@ -72,12 +72,13 @@ fn body(time: i64, twelve_hour: bool) -> String {
     )
 }
 
-pub(crate) async fn notify(notices: &Notices) {
+pub(crate) async fn notify(notices: &Notices) -> zbus::Result<()> {
     let Some(incident) = newest(Path::new(INCIDENTS)) else {
-        return;
+        return Ok(());
     };
+    notices.shell().await?;
     if !first_time("kestrel/last-incident", &incident.id) {
-        return;
+        return Ok(());
     }
     let twelve_hour = Watcher::new().is_ok_and(|watcher| watcher.settings().twelve_hour);
     let mut notice = Notice::new(
@@ -90,4 +91,5 @@ pub(crate) async fn notify(notices: &Notices) {
         Action::OpenSettings("system"),
     ));
     notices.show(notice, 0).await;
+    Ok(())
 }
