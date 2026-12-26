@@ -98,7 +98,9 @@ fn json(value: &Variant) -> Value {
                 })
                 .collect::<Map<_, _>>(),
         ),
-        Variant::Structure(structure) => Value::Array(structure.fields().iter().map(json).collect()),
+        Variant::Structure(structure) => {
+            Value::Array(structure.fields().iter().map(json).collect())
+        }
         _ => Value::Null,
     }
 }
