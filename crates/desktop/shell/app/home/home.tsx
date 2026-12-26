@@ -36,7 +36,7 @@ function Desktop({ output }: { output: number }) {
       const incoming = dropped(output, uris, x, y);
       if (path && incoming.length) post("desktop-transfer", { folder: path, uris: incoming, cut: false, output, point: [x, y] });
     } }} />
-    <Icons output={output} chosen={chosen} />
+    <Icons chosen={chosen} />
     {menu.layer}
     {name.dialog}
   </layer>;

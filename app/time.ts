@@ -32,6 +32,7 @@ export function wallClock(period: () => number): Accessor<Date> {
   });
   return now;
 }
+
 const TICKS = Array.from({ length: 60 }, (_, i) =>
   '<path transform="rotate(' + (6 * i) + ')" d="M0 -60v' + (i % 5 === 0 ? 8 : 3) + '" opacity="' + (i % 5 ? 0.4 : 1) + '"/>').join("");
 

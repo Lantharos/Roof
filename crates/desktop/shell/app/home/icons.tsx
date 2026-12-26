@@ -116,7 +116,7 @@ function Artwork({ current }: { current: () => Item }) {
   </>;
 }
 
-export function Icons({ output, chosen }: { output: number; chosen: Selection }) {
+export function Icons({ chosen }: { chosen: Selection }) {
   return <>
     <For each={chosen.items} by={item => item.uri + item.size}>{item => <Icon current={item} chosen={chosen} />}</For>
     {() => {

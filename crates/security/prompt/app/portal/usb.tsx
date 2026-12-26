@@ -20,7 +20,6 @@ export function Usb(props: { prompt: UsbPrompt }) {
   const toggle = (device: Device) =>
     setChosen(isChosen(device) ? chosen().filter((id) => id !== device.id) : [...chosen(), device.id]);
   const name = named(prompt.appId);
-  const one = prompt.devices.length === 1;
   return (
     <Dialog
       icon="media-removable"

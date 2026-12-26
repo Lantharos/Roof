@@ -1,5 +1,5 @@
 import type {
-  AppLines, DesktopFilterOptions, EffectWindow, FilterPass, ScreenEffects, ScreenEffectOptions, ScreenEffectProblem,
+  AppLines, DesktopFilterOptions, EffectWindow, FilterPass, ScreenEffects, ScreenEffectProblem,
   ShaderSource, SurfaceOverlayOptions, WindowEffectHandle, WindowEffectOptions, WindowOverlayOptions, WindowTransitionOptions,
 } from '@luft/extension-api';
 import type { ApiContext } from '../../api/v1/core/context.ts';

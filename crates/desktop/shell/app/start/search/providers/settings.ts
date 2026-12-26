@@ -6,7 +6,7 @@ import { recordLaunch } from "../history.ts";
 import { symbolIcon } from "../icons.ts";
 import type { Ranked, SearchItem } from "../item.ts";
 import { SETTINGS_PAGES, type SettingsPage } from "../pages.ts";
-import { rank, searchable, type Query, type Searchable } from "../ranking.ts";
+import { rank, searchable, type Query } from "../ranking.ts";
 
 const LIMIT = 4;
 const BIAS = 0.4;
