@@ -1,4 +1,5 @@
 use super::*;
+
 pub(super) fn mouse_button(button: u32) -> Answer<u32> {
     match button {
         1..=3 => Ok(button),

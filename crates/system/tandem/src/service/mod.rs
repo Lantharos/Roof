@@ -1,3 +1,6 @@
+mod session;
+mod windows;
+
 use std::os::fd::{AsFd, OwnedFd};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -17,6 +20,7 @@ use crate::control::{
 };
 use crate::errors::{Answer, TandemError};
 use crate::policy::Policy;
+use session::mouse_button;
 
 pub(crate) const PATH: &str = "/com/lantharos/Roof/Tandem";
 const REDRAWING: Duration = Duration::from_secs(2);
@@ -27,9 +31,6 @@ pub(crate) struct Service {
     actions: async_lock::Mutex<()>,
     last_input: Mutex<Option<Instant>>,
 }
-
-mod session;
-use session::mouse_button;
 
 #[interface(name = "com.lantharos.Roof.Tandem")]
 impl Service {
@@ -119,25 +120,7 @@ impl Service {
         #[zbus(connection)] connection: &Connection,
     ) -> Result<Vec<Described>, TandemError> {
         let (caller, _) = self.caller(&header, connection).await?;
-        self.require_open(connection).await?;
-        let level = if !handle.is_empty() || self.policy.held(&caller) == Some(Level::Private) {
-            Level::Private
-        } else {
-            Level::See
-        };
-        self.policy.require(&caller, level, connection).await?;
-        self.require_open(connection).await?;
-        self.windows.measure().await;
-        let windows = match handle.as_str() {
-            "" => self.windows.listed(),
-            handle => self.policy.windows_of(handle, &caller, &self.windows)?,
-        };
-        let desktop = self.policy.held(&caller) >= Some(Level::See);
-        Ok(windows
-            .iter()
-            .filter(|w| desktop || self.policy.scoped(&caller, w))
-            .map(|window| self.describe(window, &caller))
-            .collect())
+        self.listed(&handle, &caller, connection).await
     }
 
     async fn handle_window(
@@ -147,30 +130,7 @@ impl Service {
         #[zbus(connection)] connection: &Connection,
     ) -> Result<Described, TandemError> {
         let (caller, _) = self.caller(&header, connection).await?;
-        self.require_open(connection).await?;
-        self.policy
-            .require(&caller, Level::Private, connection)
-            .await?;
-        self.require_open(connection).await?;
-        self.windows.measure().await;
-        let windows = self.policy.windows_of(&handle, &caller, &self.windows)?;
-        let desktop = self.policy.held(&caller) >= Some(Level::See);
-        let windows: Vec<_> = windows
-            .into_iter()
-            .filter(|w| desktop || self.policy.scoped(&caller, w))
-            .collect();
-        let window = windows
-            .iter()
-            .find(|window| window.activated)
-            .or_else(|| windows.iter().max_by_key(|window| window.id))
-            .ok_or_else(|| {
-                TandemError::NotFound(t!(
-                    L10N,
-                    "tandem-error-no-window-for-handle",
-                    handle = handle.as_str()
-                ))
-            })?;
-        Ok(self.describe(window, &caller))
+        self.opened_by(&handle, &caller, connection).await
     }
 
     async fn focus(
@@ -320,23 +280,7 @@ impl Service {
         #[zbus(connection)] connection: &Connection,
     ) -> Result<String, TandemError> {
         let (caller, _) = self.caller(&header, connection).await?;
-        Self::may_capture()?;
-        let window = self
-            .permitted(&caller, window, Level::See, connection)
-            .await?;
-        self.windows.activity();
-        let nodes = self.windows.inspect(connection, &window).await?;
-        self.require_open(connection).await?;
-        let current = self.windows.by_id(window.id)?;
-        if current.identifier != window.identifier
-            || current.pid != window.pid
-            || current.title != window.title
-            || (self.policy.held(&caller) < Some(Level::See)
-                && !(self.policy.held(&caller).is_some() && self.policy.scoped(&caller, &current)))
-        {
-            return Ok("[]".into());
-        }
-        Ok(nodes)
+        self.nodes(window, &caller, connection).await
     }
 
     async fn capture_window(
@@ -385,27 +329,8 @@ impl Service {
     ) -> Result<String, TandemError> {
         let program: OwnedFd = process.into();
         let (caller, own) = self.caller(&header, connection).await?;
-        self.require_open(connection).await?;
-        self.policy
-            .require(
-                &caller,
-                if workspace {
-                    Level::Private
-                } else {
-                    Level::Use
-                },
-                connection,
-            )
-            .await?;
-        self.require_open(connection).await?;
-        let handle = self.policy.launch(&caller, &own, &program).await?;
-        if workspace {
-            let access = self.desktop()?;
-            access
-                .scope(&caller, access.launches.by_handle(&handle, &caller)?)
-                .await?;
-        }
-        Ok(handle)
+        self.start(&caller, &own, &program, workspace, connection)
+            .await
     }
 
     async fn wait_for_window(
