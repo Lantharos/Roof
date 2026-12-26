@@ -15,6 +15,8 @@ use wayland_protocols::wp::linux_dmabuf::zv1::client::{
     zwp_linux_dmabuf_v1::{self, ZwpLinuxDmabufV1},
 };
 
+use crate::color::Color;
+use crate::pipeline::NV12;
 use crate::{Error, Live};
 
 const CACHED: usize = 16;
@@ -38,6 +40,7 @@ pub(crate) struct Frame {
     _sample: gst::Sample,
     pub(crate) size: (u32, u32),
     pub(crate) time: gst::ClockTime,
+    pub(crate) color: Color,
     key: Key,
 }
 
@@ -71,18 +74,19 @@ impl Frames {
         let dmabuf = caps.features(0).is_some_and(|features| {
             features.contains(gstreamer_allocators::CAPS_FEATURE_MEMORY_DMABUF)
         });
-        let (sample, key, size) = if dmabuf {
-            let (key, size) = self.dmabuf(live, &sample, &caps)?;
-            (sample, key, size)
+        let (sample, key, info) = if dmabuf {
+            let (key, info) = self.dmabuf(live, &sample, &caps)?;
+            (sample, key, info)
         } else {
             let sample = owned_by_pool(sample, &caps, pool)?;
-            let (key, size) = self.shm(live, &sample, &caps)?;
-            (sample, key, size)
+            let (key, info) = self.shm(live, &sample, &caps)?;
+            (sample, key, info)
         };
         Ok(Frame {
             _sample: sample,
-            size,
+            size: (info.width(), info.height()),
             time,
+            color: Color::of(&info),
             key,
         })
     }
@@ -104,7 +108,7 @@ impl Frames {
         live: &Live,
         sample: &gst::Sample,
         caps: &gst::Caps,
-    ) -> Result<(Key, (u32, u32)), Error> {
+    ) -> Result<(Key, gst_video::VideoInfo), Error> {
         let info = gst_video::VideoInfo::from_caps(caps)?;
         let buffer = sample.buffer().expect("checked above");
         let memory = buffer.peek_memory(0);
@@ -112,13 +116,10 @@ impl Frames {
             .downcast_memory_ref::<FdMemory>()
             .ok_or("shared frames live in shared memory")?;
         let fd = fd_memory.fd();
-        let (stride, offset) = match buffer.meta::<gst_video::VideoMeta>() {
-            Some(meta) => (meta.stride()[0], meta.offset()[0]),
-            None => (info.stride()[0], info.offset()[0]),
-        };
+        let [(stride, offset), _] = planes(buffer, &info);
         let start = memory.offset() + offset;
         let key = identity(fd, start).ok_or("frames have a file")?;
-        let size = (info.width(), info.height());
+        let (width, height) = whole_chroma(&info);
         if !self.cached.iter().any(|cached| cached.key == key) {
             let length = i32::try_from(memory.maxsize() + memory.offset())?;
             let pool = live.desk.shm.create_pool(
@@ -130,17 +131,17 @@ impl Frames {
             let attached = Arc::new(AtomicU32::new(0));
             let wl = pool.create_buffer(
                 i32::try_from(start)?,
-                size.0 as i32,
-                size.1 as i32,
+                width,
+                height,
                 stride,
-                Format::Xrgb8888,
+                Format::Nv12,
                 &live.handle,
                 attached.clone(),
             );
             pool.destroy();
             self.remember(key, wl, attached);
         }
-        Ok((key, size))
+        Ok((key, info))
     }
 
     fn dmabuf(
@@ -148,42 +149,51 @@ impl Frames {
         live: &Live,
         sample: &gst::Sample,
         caps: &gst::Caps,
-    ) -> Result<(Key, (u32, u32)), Error> {
-        let info = gst_video::VideoInfoDmaDrm::from_caps(caps)?;
+    ) -> Result<(Key, gst_video::VideoInfo), Error> {
+        let drm = gst_video::VideoInfoDmaDrm::from_caps(caps)?;
+        let modifier = drm.modifier();
+        let info = drm.to_video_info()?;
         let buffer = sample.buffer().expect("checked above");
-        let meta = buffer.meta::<gst_video::VideoMeta>();
-        let (stride, offset) = match &meta {
-            Some(meta) => (meta.stride()[0], meta.offset()[0]),
-            None => (info.stride()[0], info.offset()[0]),
-        };
-        let memory = buffer.peek_memory(0);
-        let fd = memory
-            .downcast_memory_ref::<FdMemory>()
-            .ok_or("dmabuf frames carry a file")?
-            .fd();
-        let start = memory.offset() + offset;
-        let key = identity(fd, start).ok_or("frames have a file")?;
-        let size = (info.width(), info.height());
+        let mut key = None;
+        let mut files = Vec::with_capacity(2);
+        for (stride, offset) in planes(buffer, &info) {
+            let (memories, start) = buffer
+                .find_memory(offset..offset + 1)
+                .ok_or("frames hold every plane")?;
+            let memory = buffer.peek_memory(memories.start);
+            let fd = memory
+                .downcast_memory_ref::<FdMemory>()
+                .ok_or("dmabuf frames carry a file")?
+                .fd();
+            let start = memory.offset() + start;
+            if key.is_none() {
+                key = identity(fd, start);
+            }
+            files.push((fd, u32::try_from(start)?, u32::try_from(stride)?));
+        }
+        let key = key.ok_or("frames have a file")?;
         if !self.cached.iter().any(|cached| cached.key == key) {
             let dmabuf = live
                 .dmabuf
                 .as_ref()
                 .ok_or("the compositor takes no dmabufs")?;
             let params = dmabuf.create_params(&live.handle, ());
-            let modifier = info.modifier();
-            params.add(
-                unsafe { BorrowedFd::borrow_raw(fd) },
-                0,
-                u32::try_from(start)?,
-                u32::try_from(stride)?,
-                (modifier >> 32) as u32,
-                modifier as u32,
-            );
+            for (plane, (fd, start, stride)) in files.into_iter().enumerate() {
+                params.add(
+                    unsafe { BorrowedFd::borrow_raw(fd) },
+                    plane as u32,
+                    start,
+                    stride,
+                    (modifier >> 32) as u32,
+                    modifier as u32,
+                );
+            }
+            let (width, height) = whole_chroma(&info);
             let attached = Arc::new(AtomicU32::new(0));
             let wl = params.create_immed(
-                size.0 as i32,
-                size.1 as i32,
-                info.fourcc(),
+                width,
+                height,
+                drm.fourcc(),
                 Flags::empty(),
                 &live.handle,
                 attached.clone(),
@@ -191,7 +201,7 @@ impl Frames {
             params.destroy();
             self.remember(key, wl, attached);
         }
-        Ok((key, size))
+        Ok((key, info))
     }
 
     pub(crate) fn attach(
@@ -219,13 +229,36 @@ impl Frames {
     }
 }
 
+fn planes(buffer: &gst::BufferRef, info: &gst_video::VideoInfo) -> [(i32, usize); 2] {
+    let (strides, offsets) = match buffer.meta::<gst_video::VideoMeta>() {
+        Some(meta) => (meta.stride().to_vec(), meta.offset().to_vec()),
+        None => (info.stride().to_vec(), info.offset().to_vec()),
+    };
+    [(strides[0], offsets[0]), (strides[1], offsets[1])]
+}
+
+fn whole_chroma(info: &gst_video::VideoInfo) -> (i32, i32) {
+    (
+        info.width().next_multiple_of(2) as i32,
+        info.height().next_multiple_of(2) as i32,
+    )
+}
+
+fn packed(buffer: &gst::BufferRef, info: &gst_video::VideoInfo) -> bool {
+    let [(stride, start), (chroma_stride, chroma)] = planes(buffer, info);
+    let (_, height) = whole_chroma(info);
+    chroma_stride == stride && chroma == start + stride as usize * height as usize
+}
+
 fn owned_by_pool(
     sample: gst::Sample,
     caps: &gst::Caps,
     pool: Option<&gst::BufferPool>,
 ) -> Result<gst::Sample, Error> {
     let buffer = sample.buffer().ok_or("samples carry frames")?;
+    let info = gst_video::VideoInfo::from_caps(caps)?;
     let shared = buffer.n_memory() == 1
+        && packed(buffer, &info)
         && buffer
             .peek_memory(0)
             .allocator()
@@ -237,7 +270,6 @@ fn owned_by_pool(
     if !pool.is_active() {
         pool.set_active(true)?;
     }
-    let info = gst_video::VideoInfo::from_caps(caps)?;
     let mut copy = pool.acquire_buffer(None)?;
     {
         let target = copy.get_mut().ok_or("new buffers are writable")?;
@@ -278,19 +310,15 @@ impl Dispatch<ZwpLinuxDmabufV1, ()> for Live {
         _: &Connection,
         _: &QueueHandle<Self>,
     ) {
-        const XR24: u32 = u32::from_le_bytes(*b"XR24");
-        const XB24: u32 = u32::from_le_bytes(*b"XB24");
         if let zwp_linux_dmabuf_v1::Event::Modifier {
             format,
             modifier_hi,
             modifier_lo,
         } = event
-            && (format == XR24 || format == XB24)
+            && format == NV12
         {
-            live.modifiers.push((
-                format,
-                (u64::from(modifier_hi) << 32) | u64::from(modifier_lo),
-            ));
+            live.modifiers
+                .push((u64::from(modifier_hi) << 32) | u64::from(modifier_lo));
         }
     }
 }

@@ -1,3 +1,4 @@
+mod color;
 mod conditions;
 mod cuda;
 mod frames;
@@ -19,8 +20,10 @@ use wallpaper::{Desk, Fade, SHOW, ScreenChange, choice, wake};
 use wayland_client::globals::registry_queue_init;
 use wayland_client::protocol::wl_callback::{self, WlCallback};
 use wayland_client::{Connection, Dispatch, EventQueue, QueueHandle};
+use wayland_protocols::wp::color_representation::v1::client::wp_color_representation_manager_v1::WpColorRepresentationManagerV1;
 use wayland_protocols::wp::linux_dmabuf::zv1::client::zwp_linux_dmabuf_v1::ZwpLinuxDmabufV1;
 
+use color::Stated;
 use conditions::Conditions;
 use frames::{Frame, Frames};
 use pipeline::Player;
@@ -36,7 +39,8 @@ pub(crate) struct Live {
     pub(crate) desk: Desk,
     pub(crate) handle: QueueHandle<Live>,
     pub(crate) dmabuf: Option<ZwpLinuxDmabufV1>,
-    pub(crate) modifiers: Vec<(u32, u64)>,
+    pub(crate) modifiers: Vec<u64>,
+    pub(crate) colors: WpColorRepresentationManagerV1,
     framed: Vec<u32>,
 }
 
@@ -60,6 +64,7 @@ impl Dispatch<WlCallback, u32> for Live {
 #[derive(Default)]
 struct Out {
     frame: Option<Frame>,
+    color: Option<Stated>,
     alpha: Option<f64>,
     waiting: bool,
 }
@@ -109,6 +114,7 @@ impl App {
         let mut live = Live {
             desk: Desk::new(&globals, &handle)?,
             dmabuf: globals.bind(&handle, 3..=3, ()).ok(),
+            colors: globals.bind(&handle, 1..=1, ())?,
             handle,
             modifiers: Vec::new(),
             framed: Vec::new(),
@@ -363,6 +369,9 @@ impl App {
             }
             if changed {
                 self.frames.attach(&current, &layer.surface);
+                out.color
+                    .get_or_insert_with(|| Stated::new(&self.live, &layer.surface))
+                    .follow(current.color);
                 placed::place(layer, &current, size, &self.snapshot);
                 out.frame = Some(current.clone());
             }
