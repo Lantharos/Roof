@@ -12,6 +12,7 @@ futures-lite.workspace = true
 gio = "0.22"
 glycin = "4.0.5"
 image.workspace = true
+png.workspace = true
 
 [lints]
 workspace = true

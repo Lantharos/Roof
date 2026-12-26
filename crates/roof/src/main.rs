@@ -12,7 +12,7 @@ use part::Part;
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use rustix::io::Errno;
 
-const DESKTOP: [&str; 9] = [
+const DESKTOP: [&str; 8] = [
     "wallpaper",
     "shell",
     "roof-extensions",
@@ -20,7 +20,6 @@ const DESKTOP: [&str; 9] = [
     "guard",
     "notices",
     "daylight",
-    "screencast",
     "tandem",
 ];
 const LOGIN_SCREEN: &str = "monument";

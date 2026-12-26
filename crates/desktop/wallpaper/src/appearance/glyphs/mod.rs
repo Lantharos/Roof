@@ -10,13 +10,13 @@ use std::collections::{HashMap, HashSet};
 use std::env;
 use std::fs;
 use std::hash::{DefaultHasher, Hash, Hasher};
-use std::io::BufWriter;
 use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::UNIX_EPOCH;
 
 use adler_apps::{InstalledApp, installed_apps};
 use adler_scene::Image;
+use pictures::kept;
 
 use crate::wallpaper::Error;
 use raster::Raster;
@@ -231,7 +231,7 @@ fn sync(directory: &Path, icon_theme: &str) -> Result<(), Error> {
         }
         match source.render() {
             Ok(rgba) => {
-                save(&path, &rgba)?;
+                kept::write_rgba(&path, (GLYPH_SIZE as u32, GLYPH_SIZE as u32), &rgba)?;
                 sources.insert(name, stamp);
             }
             Err(error) => eprintln!("wallpaper: couldn't draw {}'s glyph: {error}", app.id),
@@ -247,19 +247,5 @@ fn sync(directory: &Path, icon_theme: &str) -> Result<(), Error> {
             fs::remove_file(entry.path())?;
         }
     }
-    Ok(())
-}
-
-fn save(path: &Path, rgba: &[u8]) -> Result<(), Error> {
-    let partial = path.with_extension("png.partial");
-    let mut encoder = png::Encoder::new(
-        BufWriter::new(fs::File::create(&partial)?),
-        GLYPH_SIZE as u32,
-        GLYPH_SIZE as u32,
-    );
-    encoder.set_color(png::ColorType::Rgba);
-    encoder.set_depth(png::BitDepth::Eight);
-    encoder.write_header()?.write_image_data(rgba)?;
-    fs::rename(partial, path)?;
     Ok(())
 }

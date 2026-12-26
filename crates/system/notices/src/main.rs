@@ -75,7 +75,14 @@ fn main() -> Result<(), Error> {
     })?;
     on_system_bus("updates", &notices, updates::follow)?;
     on_system_bus("moving", &notices, moving::follow)?;
-    zbus::block_on(incidents::notify(&notices));
+    let incidents = notices.clone();
+    thread::Builder::new()
+        .name("notices-incidents".into())
+        .spawn(move || {
+            if let Err(error) = zbus::block_on(incidents::notify(&incidents)) {
+                eprintln!("notices: a graphics reset can't be told about: {error}");
+            }
+        })?;
     let prompt = env::current_exe()?.with_file_name(PROMPT);
     let crashes = CrashReports::new(session.clone(), prompt);
     thread::Builder::new()

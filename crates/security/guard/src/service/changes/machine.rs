@@ -11,6 +11,7 @@ struct Command {
     user: Option<String>,
     cwd: Option<String>,
     env: Vec<(String, String)>,
+    input: bool,
 }
 
 /// Text with the characters that hide or reorder what's around them written out.
@@ -64,6 +65,7 @@ pub(super) fn asked(machine: &str, action: &str, detail: &str) -> Option<Value> 
     asked["account"] = json!(command.user.as_deref().map(quoted_line));
     asked["folder"] = json!(command.cwd.as_deref().map(quoted_line));
     asked["environment"] = json!(environment);
+    asked["input"] = json!(command.input);
     Some(asked)
 }
 
@@ -73,18 +75,18 @@ mod tests {
 
     #[test]
     fn a_command_shows_where_its_arguments_end_and_what_it_runs_with() {
-        let detail = r#"{"argv":["sh","-c","rm -rf 'a b'"],"user":null,"cwd":"/root","env":[["LD_PRELOAD","/tmp/x y.so"]]}"#;
+        let detail = r#"{"argv":["sh","-c","rm -rf 'a b'"],"user":null,"cwd":"/root","env":[["LD_PRELOAD","/tmp/x y.so"]],"input":true}"#;
         let asked = asked("Work", "run", detail).unwrap();
         assert_eq!(asked["detail"], r"sh -c 'rm -rf '\''a b'\'''");
         assert_eq!(asked["account"], Value::Null);
         assert_eq!(asked["folder"], "/root");
         assert_eq!(asked["environment"], json!(["LD_PRELOAD='/tmp/x y.so'"]));
+        assert_eq!(asked["input"], true);
     }
 
     #[test]
     fn a_command_cant_pass_part_of_itself_off_as_something_else() {
-        let detail =
-            r#"{"argv":["ls","\u202egnp.sh"],"user":null,"cwd":"/tmp\nRuns as luft","env":[]}"#;
+        let detail = r#"{"argv":["ls","\u202egnp.sh"],"user":null,"cwd":"/tmp\nRuns as luft","env":[],"input":false}"#;
         let asked = asked("Work", "run", detail).unwrap();
         assert_eq!(asked["detail"], r"ls '\u{202e}gnp.sh'");
         assert_eq!(asked["folder"], r"'/tmp\nRuns as luft'");

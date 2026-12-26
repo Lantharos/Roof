@@ -24,6 +24,7 @@ interface MachineRequest {
   account?: string | null;
   folder?: string | null;
   environment?: string[];
+  input?: boolean;
 }
 
 const questions = {
@@ -67,7 +68,7 @@ function Setting({ change }: { change: Change }) {
 }
 
 function MachineDetail({ request }: { request: MachineRequest }) {
-  const { action, detail, account, folder, environment } = request;
+  const { action, detail, account, folder, environment, input } = request;
   return (
     <view class="shrink-0 flex-col px-3 py-2 gap-1 rounded-xl bg-row">
       <view class="text-sm text-ink">{detail}</view>
@@ -78,6 +79,7 @@ function MachineDetail({ request }: { request: MachineRequest }) {
       )}
       {folder && <view class="text-[13px] text-muted">{t("machines-review-folder", { folder })}</view>}
       {environment?.map((variable) => <view class="text-[13px] text-muted">{variable}</view>)}
+      {input && <view class="text-[13px] text-muted">{t("machines-review-input")}</view>}
     </view>
   );
 }

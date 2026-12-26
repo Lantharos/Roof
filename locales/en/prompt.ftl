@@ -339,6 +339,8 @@ machines-review-administrator = Runs as the administrator
 machines-review-account = Runs as { $account }
 # Under a command, the folder it runs in
 machines-review-folder = In { $folder }
+# Under a command that also reads text the program sends it, such as a script
+machines-review-input = Gets input that isn’t shown here
 machines-review-decline = Don’t allow
 machines-review-approve = Allow
 
