@@ -19,6 +19,7 @@ i18n.workspace = true
 keyboard.workspace = true
 luft-dbus.workspace = true
 luft-recovery-key.workspace = true
+luft-sessions.workspace = true
 settings.workspace = true
 status.workspace = true
 tones.workspace = true

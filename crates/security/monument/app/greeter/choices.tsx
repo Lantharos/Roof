@@ -7,8 +7,6 @@ import { accessibility } from "../feeds.ts";
 import { blackout } from "../shade.tsx";
 import type { Greeter, Person, Session } from "./feeds.ts";
 
-const PREFERRED = "luft";
-
 interface PowerChoices {
   suspend: boolean;
   restart: boolean;
@@ -18,8 +16,8 @@ interface PowerChoices {
 const powerChoices = feed<PowerChoices>("powerChoices");
 
 export function preferredSession(greeter: Greeter, person: Person | null): Session | null {
-  const wanted = [person?.session, greeter.defaultSession, PREFERRED];
-  return wanted.map((id) => greeter.sessions.find((session) => session.id === id)).find(Boolean) ?? greeter.sessions[0] ?? null;
+  const named = (id?: string | null) => greeter.sessions.find((session) => session.id === id);
+  return named(person?.session) ?? named(greeter.defaultSession) ?? null;
 }
 
 export function sessionControl(greeter: () => Greeter | undefined, chosen: () => Session | null, choose: (session: Session) => void): Control {

@@ -23,7 +23,7 @@ export interface Greeter {
   chosen: string | null;
   others: boolean;
   sessions: Session[];
-  defaultSession: string;
+  defaultSession: string | null;
   language: string | null;
 }
 
