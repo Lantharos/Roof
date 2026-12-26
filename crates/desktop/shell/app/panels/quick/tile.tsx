@@ -1,6 +1,6 @@
 import { motion, tw } from "@lantharos/adler";
 
-import { accent } from "../../../../../../app/accent.ts";
+import { accent } from "../../../../../../app/look/accent.ts";
 import { Stop } from "../../../../../../app/focus/stop.tsx";
 import { t } from "../../../../../../app/i18n/index.ts";
 import { IconButton } from "../../button.tsx";

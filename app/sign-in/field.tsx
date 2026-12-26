@@ -1,8 +1,8 @@
 import { createMemo, symbol, tw, type Accessor, type Style } from "@lantharos/adler";
-import { Caret, textCursor } from "../text-input.tsx";
+import { Caret, textCursor } from "../controls/text-input.tsx";
 
-import { accent } from "../accent.ts";
-import { palette } from "../palette.ts";
+import { accent } from "../look/accent.ts";
+import { palette } from "../look/palette.ts";
 
 const tool = tw("size-8 shrink-0 mr-0.5 items-center justify-center rounded-full hover:bg-fill-12 active:bg-fill-16");
 const go = tw("size-8 shrink-0 mr-1.5 items-center justify-center rounded-full bg-fill-16 hover:bg-fill-24 active:bg-fill-24 starting:opacity-0 starting:scale-70");

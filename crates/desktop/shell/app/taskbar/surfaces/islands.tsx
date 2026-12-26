@@ -1,5 +1,5 @@
 import { TaskbarDrop } from "../../share/drop.tsx";
-import { startupLayout } from "../../../../../../app/startup.ts";
+import { startupLayout } from "../../../../../../app/session/startup.ts";
 import { trackBar } from "../../extensions/surfaces.ts";
 import { createMemo, createSignal, For, outputs, type AdlerNode, type LayerPlace, type Style } from "@lantharos/adler";
 

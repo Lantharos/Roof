@@ -1,6 +1,6 @@
 import { symbol, tw, type Accessor } from "@lantharos/adler";
 
-import { accent } from "./accent.ts";
+import { accent } from "../look/accent.ts";
 
 const row = tw("group flex items-center gap-[11px] py-1.5");
 const box = tw("size-5 items-center justify-center rounded-md border-2 border-check-border bg-check group-hover:bg-check-hover");

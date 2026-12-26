@@ -1,6 +1,6 @@
 import { createMemo, createSignal, every, onCleanup } from "@lantharos/adler";
 
-import { palette } from "../../../../../../app/palette.ts";
+import { palette } from "../../../../../../app/look/palette.ts";
 
 const SWEEP = 0.35;
 const SWEEP_MS = 1100;

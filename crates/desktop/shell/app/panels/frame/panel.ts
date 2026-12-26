@@ -1,6 +1,6 @@
 import { batch, createEffect, createMemo, createSignal, onCleanup, untrack, type Accessor } from "@lantharos/adler";
 
-import { afterFluid } from "../../../../../../app/motion.ts";
+import { afterFluid } from "../../../../../../app/look/motion.ts";
 
 export interface Panel {
   shown: Accessor<boolean>;

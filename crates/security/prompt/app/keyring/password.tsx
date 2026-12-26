@@ -1,8 +1,8 @@
 import { createEffect, createSignal, onKey, untrack, type Accessor } from "@lantharos/adler";
 
-import { Checkbox } from "../../../../../app/checkbox.tsx";
+import { Checkbox } from "../../../../../app/controls/checkbox.tsx";
 import { t } from "../../../../../app/i18n/index.ts";
-import { palette } from "../../../../../app/palette.ts";
+import { palette } from "../../../../../app/look/palette.ts";
 import { Field } from "../../../../../app/sign-in/field.tsx";
 import { shaker } from "../../../../../app/sign-in/shake.ts";
 import type { Choice } from "../dialog.tsx";

@@ -1,12 +1,12 @@
 import { createSignal, untrack } from "@lantharos/adler";
-import { accent } from "../../../../../../app/accent.ts";
+import { accent } from "../../../../../../app/look/accent.ts";
 import { t } from "../../../../../../app/i18n/index.ts";
 import { act } from "../../extensions/state.ts";
 import { editor, Entry } from "../../text/entry.tsx";
 import { defaultZones, validZones } from "./clocks.tsx";
 import { Calendars, Moments, Papers } from "./choices.tsx";
 import { title, type Widget } from "./model.ts";
-import { isEnter } from "../../../../../../app/keys.ts";
+import { isEnter } from "../../../../../../app/input/keys.ts";
 
 export const editable = (kind: string) => ["month", "agenda", "clock", "analog", "world", "sticky", "quick", "countdown", "photo", "stack"].includes(kind);
 

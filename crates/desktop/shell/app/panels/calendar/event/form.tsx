@@ -1,10 +1,10 @@
 import { createSignal, tw, type Key, type Style } from "@lantharos/adler";
 
-import { accent } from "../../../../../../../app/accent.ts";
+import { accent } from "../../../../../../../app/look/accent.ts";
 import { t } from "../../../../../../../app/i18n/index.ts";
 import { Menu } from "../../../../../../../app/menu/menu.tsx";
 import { editor, Entry } from "../../../text/entry.tsx";
-import { Spinner } from "../../../../../../../app/spinner.tsx";
+import { Spinner } from "../../../../../../../app/controls/spinner.tsx";
 import { calendarOf, calendarTitle, writable } from "../events.ts";
 import { Details } from "./details.tsx";
 import type { Draft, Repeat } from "./draft.ts";

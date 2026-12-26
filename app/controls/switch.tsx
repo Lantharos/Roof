@@ -1,7 +1,7 @@
 import type { Accessor } from "@lantharos/adler";
 
-import { accent } from "./accent.ts";
-import { palette } from "./palette.ts";
+import { accent } from "../look/accent.ts";
+import { palette } from "../look/palette.ts";
 
 export function Switch(props: { on: Accessor<boolean> }) {
   return (

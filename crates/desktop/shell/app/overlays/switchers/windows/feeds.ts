@@ -1,6 +1,6 @@
 import { feed } from "@lantharos/adler";
 
-import type { Look } from "../../../../../../../app/scheme.ts";
+import type { Look } from "../../../../../../../app/look/scheme.ts";
 
 export interface Keys {
   switchWindows: string[];

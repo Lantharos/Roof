@@ -1,6 +1,6 @@
 import { createEffect, createMemo, createSignal, onCleanup, symbol, untrack, type Accessor, type Child, type Style } from "@lantharos/adler";
 
-import { palette } from "../../../../../app/palette.ts";
+import { palette } from "../../../../../app/look/palette.ts";
 import type { Conversation } from "../../../../../app/sign-in/conversation.ts";
 import { onFreeKey } from "../keys.ts";
 import { edit, followRecovery, RecoveryBox } from "./recovery.tsx";

@@ -1,6 +1,6 @@
 import { createSignal, post, tw, type Child, type Key, type Style } from "@lantharos/adler";
 
-import { accent } from "../../../../../../app/accent.ts";
+import { accent } from "../../../../../../app/look/accent.ts";
 import { Details } from "./details.tsx";
 import type { Alert, Button, Role } from "./feeds.ts";
 import { alertField } from "./field.tsx";

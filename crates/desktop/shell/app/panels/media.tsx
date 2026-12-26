@@ -1,6 +1,6 @@
 import { app, createEffect, createMemo, displaysOn, feed, forgetImage, launch, onCleanup, post, symbol, tw } from "@lantharos/adler";
 
-import { palette } from "../../../../../app/palette.ts";
+import { palette } from "../../../../../app/look/palette.ts";
 import { Stop } from "../../../../../app/focus/stop.tsx";
 import { t } from "../../../../../app/i18n/index.ts";
 import { IconButton } from "../button.tsx";

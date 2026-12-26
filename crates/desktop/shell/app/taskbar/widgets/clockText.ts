@@ -1,5 +1,5 @@
 import { formats } from "../../../../../../app/i18n/index.ts";
-import { timeZone } from "../../../../../../app/time.ts";
+import { timeZone } from "../../../../../../app/session/time.ts";
 
 const formatters = new Map<string, Intl.DateTimeFormat>();
 const NARROW_TIME = new Set<Intl.DateTimeFormatPartTypes>(["hour", "minute"]);

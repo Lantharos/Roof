@@ -1,7 +1,7 @@
 import { createSignal, post, symbol } from "@lantharos/adler";
 
 import { t } from "../../../../../app/i18n/index.ts";
-import { palette } from "../../../../../app/palette.ts";
+import { palette } from "../../../../../app/look/palette.ts";
 import { Dialog } from "../dialog.tsx";
 import type { TandemPrompt } from "../feeds.ts";
 

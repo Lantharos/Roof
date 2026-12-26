@@ -1,8 +1,8 @@
 import { app, createSignal, outputs, post, symbol, toplevels, tw } from "@lantharos/adler";
 
 import { t } from "../../../../../app/i18n/index.ts";
-import { palette } from "../../../../../app/palette.ts";
-import { Scroller } from "../../../../../app/scroller.tsx";
+import { palette } from "../../../../../app/look/palette.ts";
+import { Scroller } from "../../../../../app/controls/scroller.tsx";
 import { Dialog } from "../dialog.tsx";
 import type { CapturePrompt } from "../feeds.ts";
 import { captureChoices } from "./choices.tsx";

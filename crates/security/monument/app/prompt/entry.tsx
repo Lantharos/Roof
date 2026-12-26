@@ -1,6 +1,6 @@
 import type { Accessor, Child } from "@lantharos/adler";
 
-import { palette } from "../../../../../app/palette.ts";
+import { palette } from "../../../../../app/look/palette.ts";
 import { Method, type MethodProps } from "../../../../../app/sign-in/method.tsx";
 import type { Entry } from "./prompt.tsx";
 

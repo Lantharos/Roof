@@ -1,6 +1,6 @@
 import { For, type LayerPlace } from "@lantharos/adler";
 
-import { palette } from "../../../../../../app/palette.ts";
+import { palette } from "../../../../../../app/look/palette.ts";
 import { Card } from "./card.tsx";
 import { screenOutput } from "./screen.ts";
 import { closeTaskView, closing, opened, placed, progress, following } from "./state.ts";

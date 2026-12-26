@@ -2,7 +2,7 @@ import { createMemo, createSignal, For, post, tw } from "@lantharos/adler";
 
 import { t } from "../../../../../app/i18n/index.ts";
 import { Menu } from "../../../../../app/menu/menu.tsx";
-import { Scroller, type Scroll } from "../../../../../app/scroller.tsx";
+import { Scroller, type Scroll } from "../../../../../app/controls/scroller.tsx";
 import { clipboardEntries, pasteEntry, copyEntry, type ClipboardEntry } from "./index.ts";
 import { close, type Panel } from "./pickers.tsx";
 

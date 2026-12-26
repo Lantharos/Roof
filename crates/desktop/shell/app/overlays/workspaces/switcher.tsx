@@ -1,7 +1,7 @@
 import { after, createMemo, createSignal, For, onWorkspacePointed, outputs, tw, type LayerPlace, type Workspaces } from "@lantharos/adler";
 
-import { FADE_MS } from "../../../../../../app/osd.tsx";
-import { palette } from "../../../../../../app/palette.ts";
+import { FADE_MS } from "../../../../../../app/controls/osd.tsx";
+import { palette } from "../../../../../../app/look/palette.ts";
 
 const SHOWN_MS = 600;
 const CELL = 32;

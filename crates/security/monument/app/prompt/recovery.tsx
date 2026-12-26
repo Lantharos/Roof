@@ -1,9 +1,9 @@
 import { createEffect, feed, post, symbol, untrack, type Style } from "@lantharos/adler";
-import { Caret, textCursor } from "../../../../../app/text-input.tsx";
+import { Caret, textCursor } from "../../../../../app/controls/text-input.tsx";
 
-import { accent } from "../../../../../app/accent.ts";
+import { accent } from "../../../../../app/look/accent.ts";
 import { t } from "../../../../../app/i18n/index.ts";
-import { palette } from "../../../../../app/palette.ts";
+import { palette } from "../../../../../app/look/palette.ts";
 import type { Entry, Talk } from "./prompt.tsx";
 
 interface Slot {

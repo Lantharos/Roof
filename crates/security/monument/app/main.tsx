@@ -1,6 +1,6 @@
 import { after, post, createEffect, createMemo, outputs, quit, render } from "@lantharos/adler";
 
-import { followScheme } from "../../../../app/scheme.ts";
+import { followScheme } from "../../../../app/look/scheme.ts";
 import { Backdrop, clockInk, Covers } from "./backdrop.tsx";
 import { Controls } from "./controls/controls.tsx";
 import { powerEntries } from "./controls/power.ts";

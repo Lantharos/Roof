@@ -1,7 +1,7 @@
 import { createEffect, every, feed, onCleanup, post } from "@lantharos/adler";
 import { formats } from "../../../../app/i18n/index.ts";
-import { batterySvg } from "../../../../app/battery.ts";
-import { dial, lunarPhase, MINUTE, moonGlyph, wallClock } from "../../../../app/time.ts";
+import { batterySvg } from "../../../../app/session/battery.ts";
+import { dial, lunarPhase, MINUTE, moonGlyph, wallClock } from "../../../../app/session/time.ts";
 import { battery, desktop } from "./feeds.ts";
 
 const weather = feed<{ temperature: number; condition: string; sunrise: number; sunset: number } | null>("weather");

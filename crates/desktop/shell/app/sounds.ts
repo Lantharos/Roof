@@ -1,6 +1,6 @@
 import { after, createEffect, feed, post } from "@lantharos/adler";
 
-import { laidOut } from "../../../../app/startup.ts";
+import { laidOut } from "../../../../app/session/startup.ts";
 import { battery } from "./feeds.ts";
 import { bluez } from "./panels/quick/state.ts";
 

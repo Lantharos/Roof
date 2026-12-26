@@ -1,6 +1,6 @@
 import { tw, type Child, type Key } from "@lantharos/adler";
 
-import { textCursor } from "../../../../../../app/text-input.tsx";
+import { textCursor } from "../../../../../../app/controls/text-input.tsx";
 import { textLine, type TextLine } from "../../text/line.ts";
 import { lineView } from "../../text/view.tsx";
 

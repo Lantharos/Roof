@@ -1,7 +1,7 @@
 import { feed } from "@lantharos/adler";
 
-import type { LayoutName } from "../../../../app/layouts.ts";
-import type { Look } from "../../../../app/scheme.ts";
+import type { LayoutName } from "../../../../app/input/layouts.ts";
+import type { Look } from "../../../../app/look/scheme.ts";
 
 export interface Desktop extends Look {
   layoutNames: LayoutName[];

@@ -1,6 +1,6 @@
 import type { Style } from "@lantharos/adler";
 
-import { palette } from "../../../../../app/palette.ts";
+import { palette } from "../../../../../app/look/palette.ts";
 import type { TrayIcon } from "../feeds.ts";
 
 type Spot = [x: number, y: number, size: number];

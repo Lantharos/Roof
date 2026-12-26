@@ -1,6 +1,6 @@
 import { createEffect, createSignal, cursor, every, motion, onCleanup, type Accessor, type Style } from "@lantharos/adler";
 
-import { palette } from "./palette.ts";
+import { palette } from "../look/palette.ts";
 
 export function textCursor() {
   let inside = false;

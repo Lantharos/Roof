@@ -1,7 +1,7 @@
 import { activateInputSource, createMemo, inputSources, type Accessor, type InputSource } from "@lantharos/adler";
 
-import { language as shownLanguage } from "./i18n/index.ts";
-import type { MenuEntry } from "./menu/entries.ts";
+import { language as shownLanguage } from "../i18n/index.ts";
+import type { MenuEntry } from "../menu/entries.ts";
 
 const SUBSCRIPT_ONE = 0x2081;
 

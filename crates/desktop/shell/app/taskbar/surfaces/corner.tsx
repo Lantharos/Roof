@@ -1,6 +1,6 @@
 import { BoardDock } from "./board.tsx";
 import { boardShown } from "../../windows/board.ts";
-import { startupLayout } from "../../../../../../app/startup.ts";
+import { startupLayout } from "../../../../../../app/session/startup.ts";
 import { createSignal, outputs, tw, withScheme, type Child, type Style } from "@lantharos/adler";
 
 import { type Fade } from "./fade.ts";

@@ -1,7 +1,7 @@
 import { createMemo, symbol, tw, type Style } from "@lantharos/adler";
 
-import { batterySvg, BATTERY_WIDTH } from "../../../../../../app/battery.ts";
-import { palette } from "../../../../../../app/palette.ts";
+import { batterySvg, BATTERY_WIDTH } from "../../../../../../app/session/battery.ts";
+import { palette } from "../../../../../../app/look/palette.ts";
 import { TRAY_ICON_SIZE } from "../frame/size.ts";
 import type { Slot } from "../dock/dock.tsx";
 import { airplane, battery, desktop, bluetooth, network, sound, type Network, type Sound } from "../../feeds.ts";

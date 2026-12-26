@@ -1,6 +1,6 @@
 import { after, controlToplevel, peek } from "@lantharos/adler";
 
-import { recentWindows } from "../../../../../../app/windows.ts";
+import { recentWindows } from "../../../../../../app/session/windows.ts";
 import { onActiveWorkspace } from "../../overlays/switchers/switchable.ts";
 import { closePanels } from "../../panels/frame/close.ts";
 

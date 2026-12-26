@@ -1,6 +1,6 @@
 import { tailwind } from "@lantharos/adler/tailwind";
 
-import { palette } from "./app/palette.ts";
+import { palette } from "./app/look/palette.ts";
 
 const [folder, out, ...entries] = process.argv.slice(2);
 

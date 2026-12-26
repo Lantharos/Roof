@@ -1,13 +1,13 @@
 import { after, controlToplevel, createEffect, createMemo, createSignal, feed, For, onCleanup, onKey, onModifiers, post, shortcut, symbol, tw, untrack, type LayerPlace } from "@lantharos/adler";
 
-import { hasModifiers, holdsAny, modifiersOf } from "../../../../../../../app/held.ts";
+import { hasModifiers, holdsAny, modifiersOf } from "../../../../../../../app/input/held.ts";
 import { t } from "../../../../../../../app/i18n/index.ts";
-import { palette } from "../../../../../../../app/palette.ts";
+import { palette } from "../../../../../../../app/look/palette.ts";
 import { desktop } from "../../../feeds.ts";
 import { focusedEntry, focusFirst, leaveFocus } from "../../../taskbar/keyboard/focus.ts";
 import { primaryOutput } from "../../../taskbar/frame/screens.ts";
 import { switchableWindows } from "../switchable.ts";
-import { isEnter } from "../../../../../../../app/keys.ts";
+import { isEnter } from "../../../../../../../app/input/keys.ts";
 
 interface Panel {
   key: string;

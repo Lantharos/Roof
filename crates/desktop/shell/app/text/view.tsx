@@ -1,7 +1,7 @@
 import { createMemo, createSignal, measureText, type Child, type Drag } from "@lantharos/adler";
 
-import { palette } from "../../../../../app/palette.ts";
-import { Caret } from "../../../../../app/text-input.tsx";
+import { palette } from "../../../../../app/look/palette.ts";
+import { Caret } from "../../../../../app/controls/text-input.tsx";
 import type { TextLine } from "./line.ts";
 
 interface LineViewOptions {

@@ -1,7 +1,7 @@
 import { symbol, type Accessor } from "@lantharos/adler";
 
 import { t } from "../../../../../app/i18n/index.ts";
-import { palette } from "../../../../../app/palette.ts";
+import { palette } from "../../../../../app/look/palette.ts";
 import { Glyph, Row } from "../portal/rows.tsx";
 import {
   BY_HAND,

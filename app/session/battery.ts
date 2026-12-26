@@ -1,6 +1,6 @@
 import { tone, type Color } from "@lantharos/adler";
 
-import { palette } from "./palette.ts";
+import { palette } from "../look/palette.ts";
 
 export interface Battery {
   present: boolean;

@@ -1,9 +1,9 @@
 import { symbol, tw } from "@lantharos/adler";
-import { textCursor } from "../../../../../app/text-input.tsx";
+import { textCursor } from "../../../../../app/controls/text-input.tsx";
 
 import { IconButton } from "../button.tsx";
 import { t } from "../../../../../app/i18n/index.ts";
-import { palette } from "../../../../../app/palette.ts";
+import { palette } from "../../../../../app/look/palette.ts";
 import { context } from "./pins/menu.tsx";
 import { editEntries, editName } from "./search/edit.ts";
 import { lineView } from "../text/view.tsx";

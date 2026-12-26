@@ -1,8 +1,8 @@
 import { after, createEffect, createMemo, createSignal, idle, onKey, post, quit, render, untrack, type Style } from "@lantharos/adler";
 
 import { t } from "../../../../app/i18n/index.ts";
-import { confirmStartup, startupLayout } from "../../../../app/startup.ts";
-import { followScheme } from "../../../../app/scheme.ts";
+import { confirmStartup, startupLayout } from "../../../../app/session/startup.ts";
+import { followScheme } from "../../../../app/look/scheme.ts";
 import { conversation } from "../../../../app/sign-in/conversation.ts";
 import { Field } from "../../../../app/sign-in/field.tsx";
 import { Backdrop, clockInk, Covers } from "./backdrop.tsx";

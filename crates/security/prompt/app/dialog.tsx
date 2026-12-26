@@ -1,7 +1,7 @@
 import { onKey, symbol, tw, type Accessor, type Child, type Key } from "@lantharos/adler";
 
-import { accent } from "../../../../app/accent.ts";
-import { palette } from "../../../../app/palette.ts";
+import { accent } from "../../../../app/look/accent.ts";
+import { palette } from "../../../../app/look/palette.ts";
 
 const button = tw("h-[39px] w-0 grow items-center justify-center rounded-full bg-button hover:bg-button-hover active:bg-button-pressed");
 const suggested = {

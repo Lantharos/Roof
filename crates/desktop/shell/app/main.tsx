@@ -12,9 +12,9 @@ import { FloatingPopups } from "./extensions/popups/panel.tsx";
 import { followExtensions } from "./extensions/state.ts";
 import { For, hideLayer, outputs, render } from "@lantharos/adler";
 
-import { followScheme } from "../../../../app/scheme.ts";
-import { confirmStartup } from "../../../../app/startup.ts";
-import { followRecent } from "../../../../app/windows.ts";
+import { followScheme } from "../../../../app/look/scheme.ts";
+import { confirmStartup } from "../../../../app/session/startup.ts";
+import { followRecent } from "../../../../app/session/windows.ts";
 import { desktop } from "./feeds.ts";
 import { Alerts } from "./overlays/alerts/alerts.tsx";
 import { DisplayChange } from "./overlays/displays/change.tsx";

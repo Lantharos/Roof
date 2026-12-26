@@ -1,6 +1,6 @@
 import { createSignal, every, onCleanup, type Color } from "@lantharos/adler";
 
-import { palette } from "./palette.ts";
+import { palette } from "../look/palette.ts";
 
 export function Spinner({ size, tint = palette.ink }: { size: number; tint?: Color }) {
   const [frame, turn] = createSignal(0);

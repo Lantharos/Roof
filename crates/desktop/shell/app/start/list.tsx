@@ -1,7 +1,7 @@
 import { createMemo, createSignal, For, symbol, tw } from "@lantharos/adler";
 
-import { revealOffset, scrollFade } from "../../../../../app/scroller.tsx";
-import { palette } from "../../../../../app/palette.ts";
+import { revealOffset, scrollFade } from "../../../../../app/controls/scroller.tsx";
+import { palette } from "../../../../../app/look/palette.ts";
 import type { Row } from "./apps.ts";
 import { entryFile, open } from "./launch.ts";
 import { listing, paletteGrid, paletteMode } from "./palette/model.ts";

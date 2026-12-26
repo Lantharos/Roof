@@ -1,10 +1,10 @@
 import { app, createEffect, createMemo, createSignal, feed, For, post, toplevels, tw, untrack } from "@lantharos/adler";
 
 import { t } from "../../../../../app/i18n/index.ts";
-import { Scroller, type Scroll } from "../../../../../app/scroller.tsx";
+import { Scroller, type Scroll } from "../../../../../app/controls/scroller.tsx";
 import { locked } from "../feeds.ts";
 import { Glyph } from "../glyph.tsx";
-import { isEnter } from "../../../../../app/keys.ts";
+import { isEnter } from "../../../../../app/input/keys.ts";
 
 interface Sheet {
   serial: number;

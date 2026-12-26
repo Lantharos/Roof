@@ -3,7 +3,7 @@ import { app, createEffect, createMemo, createSignal, For, post, tw } from "@lan
 
 import { Stop } from "../../../../../../app/focus/stop.tsx";
 import { formats, t } from "../../../../../../app/i18n/index.ts";
-import { palette } from "../../../../../../app/palette.ts";
+import { palette } from "../../../../../../app/look/palette.ts";
 import { privacy as services, type PrivacyEntry, type PrivacyUse } from "../../feeds.ts";
 import { Glyph } from "../../glyph.tsx";
 import { stopListening } from "../../overlays/osd/dictation/session.ts";

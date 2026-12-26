@@ -1,6 +1,6 @@
 import { createEffect, createSignal, tw, untrack, type AdlerNode, type Child } from "@lantharos/adler";
 
-import { addViewport } from "./focus/focus.ts";
+import { addViewport } from "../focus/focus.ts";
 
 const viewport = tw("flex-col min-h-0 overflow-hidden");
 const content = tw("flex-col shrink-0");

@@ -1,6 +1,6 @@
 import { createMemo, createSignal, For, symbol, untrack } from "@lantharos/adler";
 
-import { palette } from "../../../../../../app/palette.ts";
+import { palette } from "../../../../../../app/look/palette.ts";
 import { buttonMenu } from "../menu.ts";
 import { appEntries } from "../../start/pins/menu.tsx";
 import { focusable } from "../keyboard/focus.ts";

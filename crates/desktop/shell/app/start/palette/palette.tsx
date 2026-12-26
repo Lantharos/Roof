@@ -1,7 +1,7 @@
 import { createMemo, symbol, untrack } from "@lantharos/adler";
 import { t } from "../../../../../../app/i18n/index.ts";
-import { scrollFade } from "../../../../../../app/scroller.tsx";
-import { palette } from "../../../../../../app/palette.ts";
+import { scrollFade } from "../../../../../../app/controls/scroller.tsx";
+import { palette } from "../../../../../../app/look/palette.ts";
 import { panelOutput } from "../../taskbar/frame/anchors.ts";
 import { Field } from "../header.tsx";
 import { entryFile, open } from "../launch.ts";

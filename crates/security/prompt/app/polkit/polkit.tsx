@@ -1,7 +1,7 @@
 import { after, createEffect, createSignal, onKey, post, untrack } from "@lantharos/adler";
 
 import { t } from "../../../../../app/i18n/index.ts";
-import { palette } from "../../../../../app/palette.ts";
+import { palette } from "../../../../../app/look/palette.ts";
 import { confirming } from "../../../../../app/sign-in/confirming.ts";
 import { conversation } from "../../../../../app/sign-in/conversation.ts";
 import { matchShown } from "../../../../../app/sign-in/fingerprint-glyph.tsx";

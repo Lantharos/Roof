@@ -1,6 +1,6 @@
 import { createEffect, createMemo, createSignal, onCleanup, untrack, type Key } from "@lantharos/adler";
 
-import { textCursor } from "../../../../../app/text-input.tsx";
+import { textCursor } from "../../../../../app/controls/text-input.tsx";
 import { act, type Node } from "../extensions/state.ts";
 import { textLine } from "./line.ts";
 import { lineView } from "./view.tsx";

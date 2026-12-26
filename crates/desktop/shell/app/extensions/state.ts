@@ -8,7 +8,7 @@ import { controls } from "./catalog.ts";
 import { layout, primaryOutput, workArea } from "../taskbar/frame/screens.ts";
 import { notices } from "../panels/notifications/store.ts";
 import { createEffect, createSignal, toplevels, outputs, post, feed, createMemo, shortcut, onCleanup } from "@lantharos/adler";
-import { appearance } from "../../../../../app/accent.ts";
+import { appearance } from "../../../../../app/look/accent.ts";
 import { battery, desktop, locked, privacy } from "../feeds.ts";
 import { profiles, audio } from "../panels/quick/state.ts";
 

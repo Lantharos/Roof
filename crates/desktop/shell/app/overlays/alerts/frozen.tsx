@@ -1,8 +1,8 @@
 import { after, controlToplevel, createEffect, createMemo, createSignal, onCleanup, post, symbol, tw, type Accessor, type Key, type Toplevel } from "@lantharos/adler";
 
-import { accent } from "../../../../../../app/accent.ts";
+import { accent } from "../../../../../../app/look/accent.ts";
 import { t } from "../../../../../../app/i18n/index.ts";
-import { palette } from "../../../../../../app/palette.ts";
+import { palette } from "../../../../../../app/look/palette.ts";
 import { CLOSE_MS } from "./linger.ts";
 
 const GAME_GRACE_MS = 60_000;

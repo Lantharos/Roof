@@ -1,12 +1,12 @@
 import { For, createEffect, createMemo, forgetImage, onCleanup, type Child, type Style } from "@lantharos/adler";
 import { Slider } from "../../panels/quick/slider.tsx";
 import { ProgressBar } from "../../panels/printing/bars.tsx";
-import { accent } from "../../../../../../app/accent.ts";
-import { palette } from "../../../../../../app/palette.ts";
+import { accent } from "../../../../../../app/look/accent.ts";
+import { palette } from "../../../../../../app/look/palette.ts";
 import { Glyph } from "../../glyph.tsx";
 import { act, type Node, type Control } from "../state.ts";
-import { Spinner } from "../../../../../../app/spinner.tsx";
-import { Switch } from "../../../../../../app/switch.tsx";
+import { Spinner } from "../../../../../../app/controls/spinner.tsx";
+import { Switch } from "../../../../../../app/controls/switch.tsx";
 import { editor, Entry } from "../../text/entry.tsx";
 import { Text } from "./text.tsx";
 

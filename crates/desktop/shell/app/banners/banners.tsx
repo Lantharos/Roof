@@ -1,13 +1,13 @@
 import { onKey, open, createEffect, createMemo, createSignal, For, tw, untrack } from "@lantharos/adler";
 
 import { leaveFocus, moveFocus } from "../../../../../app/focus/focus.ts";
-import { palette, symbolicInk } from "../../../../../app/palette.ts";
-import { accent } from "../../../../../app/accent.ts";
+import { palette, symbolicInk } from "../../../../../app/look/palette.ts";
+import { accent } from "../../../../../app/look/accent.ts";
 import { formats, t } from "../../../../../app/i18n/index.ts";
 import { Reply } from "../panels/notifications/card.tsx";
 import { IconButton } from "../button.tsx";
 import { desktop } from "../feeds.ts";
-import { MINUTE, wallClock } from "../../../../../app/time.ts";
+import { MINUTE, wallClock } from "../../../../../app/session/time.ts";
 import { panelGap, panelSide } from "../panels/frame/placement.ts";
 import { blurBanner, focused, banners, closeBanner, editBanner, editing, hoverBanner, hoverStack } from "../panels/notifications/queue.ts";
 import { activate, CRITICAL, dismiss, invoke, notices, sourceOf, type Notice } from "../panels/notifications/store.ts";

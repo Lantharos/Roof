@@ -1,6 +1,6 @@
 import { controlToplevel, createEffect, createMemo, displaysOn, launch, lockKeys, onCleanup, outputs, post, run, shortcut, untrack } from "@lantharos/adler";
 
-import { recentWindows } from "../../../../../../app/windows.ts";
+import { recentWindows } from "../../../../../../app/session/windows.ts";
 import { keys, launches, type Key, type Launch } from "./feeds.ts";
 
 function bind(key: Key) {

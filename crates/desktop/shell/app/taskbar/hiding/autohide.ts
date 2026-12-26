@@ -1,6 +1,6 @@
 import { after, createEffect, createMemo, createSignal, onCleanup, outputs, untrack, windowsOver, type Area } from "@lantharos/adler";
 
-import { recentWindows } from "../../../../../../app/windows.ts";
+import { recentWindows } from "../../../../../../app/session/windows.ts";
 import { statusPanel } from "../../panels/frame/status.ts";
 import { onActiveWorkspace } from "../../overlays/switchers/switchable.ts";
 import { startShown } from "../../start/state.ts";

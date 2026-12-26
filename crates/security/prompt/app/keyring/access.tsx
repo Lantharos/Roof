@@ -1,6 +1,6 @@
 import { createSignal } from "@lantharos/adler";
 
-import { Checkbox } from "../../../../../app/checkbox.tsx";
+import { Checkbox } from "../../../../../app/controls/checkbox.tsx";
 import { t } from "../../../../../app/i18n/index.ts";
 import type { Choice } from "../dialog.tsx";
 import { say, type KeyringRequest } from "./request.ts";

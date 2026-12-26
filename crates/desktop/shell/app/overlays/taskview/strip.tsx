@@ -1,7 +1,7 @@
 import { activateWorkspace, createMemo, feed, For, toplevels, workspaces, type Accessor } from "@lantharos/adler";
 
 import { t } from "../../../../../../app/i18n/index.ts";
-import { palette } from "../../../../../../app/palette.ts";
+import { palette } from "../../../../../../app/look/palette.ts";
 import { desktop } from "../../feeds.ts";
 import { desktopNumber, fullscreenWindows } from "../../windows/workspaces.ts";
 import { dragging, dropTarget } from "./drag.ts";

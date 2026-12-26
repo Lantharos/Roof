@@ -1,5 +1,5 @@
 import { createEffect, createMemo, createSignal, every, onCleanup } from "@lantharos/adler";
-import { accent } from "../../../../../../app/accent.ts";
+import { accent } from "../../../../../../app/look/accent.ts";
 import { formats, t } from "../../../../../../app/i18n/index.ts";
 import { act } from "../../extensions/state.ts";
 import { battery } from "../../feeds.ts";

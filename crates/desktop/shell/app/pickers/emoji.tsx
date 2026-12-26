@@ -1,10 +1,10 @@
 import { createEffect, createMemo, createSignal, For, tw, untrack } from "@lantharos/adler";
-import { Caret, textCursor } from "../../../../../app/text-input.tsx";
+import { Caret, textCursor } from "../../../../../app/controls/text-input.tsx";
 
 import { t } from "../../../../../app/i18n/index.ts";
-import { revealOffset, scrollFade } from "../../../../../app/scroller.tsx";
-import { palette } from "../../../../../app/palette.ts";
-import { wheelSteps } from "../../../../../app/wheel.ts";
+import { revealOffset, scrollFade } from "../../../../../app/controls/scroller.tsx";
+import { palette } from "../../../../../app/look/palette.ts";
+import { wheelSteps } from "../../../../../app/input/wheel.ts";
 import { Glyph } from "../glyph.tsx";
 import { writeSetting } from "../panels/quick/state.ts";
 import { describe, SKIN_TONES, withTone, type Item, type Tab } from "./catalog/catalog.ts";

@@ -1,6 +1,6 @@
 import { after, createEffect, createMemo, createSignal, hideLayer, render, showLayer, untrack } from "@lantharos/adler";
 
-import { followScheme } from "../../../../app/scheme.ts";
+import { followScheme } from "../../../../app/look/scheme.ts";
 import { Emoji } from "./emoji.tsx";
 import { desktop, field, touch } from "./feeds.ts";
 import { height, MARGIN, PADDING } from "./geometry.ts";

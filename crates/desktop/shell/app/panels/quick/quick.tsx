@@ -3,7 +3,7 @@ import { createEffect, createMemo, createSignal, tw, type Style } from "@lanthar
 
 import { t } from "../../../../../../app/i18n/index.ts";
 import type { MenuEntry } from "../../../../../../app/menu/entries.ts";
-import { Scroller } from "../../../../../../app/scroller.tsx";
+import { Scroller } from "../../../../../../app/controls/scroller.tsx";
 import { desktop } from "../../feeds.ts";
 import { PanelFrame } from "../frame/frame.tsx";
 import { quick } from "../frame/status.ts";

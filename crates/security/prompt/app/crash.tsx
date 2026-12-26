@@ -1,8 +1,8 @@
 import { createSignal, post } from "@lantharos/adler";
 
-import { Checkbox } from "../../../../app/checkbox.tsx";
+import { Checkbox } from "../../../../app/controls/checkbox.tsx";
 import { t } from "../../../../app/i18n/index.ts";
-import { Scroller } from "../../../../app/scroller.tsx";
+import { Scroller } from "../../../../app/controls/scroller.tsx";
 import { Dialog } from "./dialog.tsx";
 import type { CrashPrompt } from "./feeds.ts";
 

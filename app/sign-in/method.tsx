@@ -1,6 +1,6 @@
 import { symbol, tw, type Accessor, type Child, type Color } from "@lantharos/adler";
 
-import { palette } from "../palette.ts";
+import { palette } from "../look/palette.ts";
 import type { Conversation } from "./conversation.ts";
 import { Field } from "./field.tsx";
 import { FingerprintGlyph } from "./fingerprint-glyph.tsx";

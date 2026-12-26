@@ -2,7 +2,7 @@ import { createMemo, For, forgetImage, onCleanup, post, spawn, symbol, untrack, 
 import { t } from "../../../../../app/i18n/index.ts";
 import { desktopMenu } from "./menu.tsx";
 import { selection } from "./selection.ts";
-import { palette } from "../../../../../app/palette.ts";
+import { palette } from "../../../../../app/look/palette.ts";
 import { Glyph } from "../glyph.tsx";
 import { controls } from "../extensions/state.ts";
 import { fileActions } from "./actions.tsx";

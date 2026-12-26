@@ -1,4 +1,4 @@
-import type { Place, Places } from "../../../../../app/lock.ts";
+import type { Place, Places } from "../../../../../app/session/lock.ts";
 
 export const CLOCK_FACES = ["monument", "centered", "stacked", "serif", "heavy", "thin"] as const;
 

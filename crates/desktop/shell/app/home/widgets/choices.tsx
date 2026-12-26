@@ -1,7 +1,7 @@
 import { createMemo, createSignal } from "@lantharos/adler";
-import { accent } from "../../../../../../app/accent.ts";
+import { accent } from "../../../../../../app/look/accent.ts";
 import { t } from "../../../../../../app/i18n/index.ts";
-import { palette } from "../../../../../../app/palette.ts";
+import { palette } from "../../../../../../app/look/palette.ts";
 import { calendars, events } from "../../panels/calendar/events.ts";
 import { date, papers, time } from "./model.ts";
 

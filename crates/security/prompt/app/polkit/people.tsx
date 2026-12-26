@@ -1,7 +1,7 @@
 import { symbol, tw, type Accessor } from "@lantharos/adler";
 
 import { t } from "../../../../../app/i18n/index.ts";
-import { palette } from "../../../../../app/palette.ts";
+import { palette } from "../../../../../app/look/palette.ts";
 import type { Administrator } from "../feeds.ts";
 
 const MANY = 3;

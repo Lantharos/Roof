@@ -1,10 +1,10 @@
 import { createSignal, spawn, untrack } from "@lantharos/adler";
-import { accent } from "../../../../../app/accent.ts";
+import { accent } from "../../../../../app/look/accent.ts";
 import { t } from "../../../../../app/i18n/index.ts";
 import { editor, Entry } from "../text/entry.tsx";
 import { remember, renamed } from "./places.ts";
 import { home, type File } from "./state.ts";
-import { isEnter } from "../../../../../app/keys.ts";
+import { isEnter } from "../../../../../app/input/keys.ts";
 
 const uriName = (name: string) => encodeURIComponent(name).replace(/%(24|26|2B|2C|3A|3D|40)/g, decodeURIComponent);
 

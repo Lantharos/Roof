@@ -1,8 +1,8 @@
 import { createEffect, createMemo, createSignal, onKey, onKeyRelease, post, symbol, untrack } from "@lantharos/adler";
 
 import { t } from "../../../../../../app/i18n/index.ts";
-import { palette } from "../../../../../../app/palette.ts";
-import { Checkbox } from "../../../../../../app/checkbox.tsx";
+import { palette } from "../../../../../../app/look/palette.ts";
+import { Checkbox } from "../../../../../../app/controls/checkbox.tsx";
 import { Button, navigateChoices, type Choice as DialogChoice } from "../choices.tsx";
 import { CONTENT, shownSeconds, updateLabel } from "./content.ts";
 import { countdown } from "./countdown.ts";

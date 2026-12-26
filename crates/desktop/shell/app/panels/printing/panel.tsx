@@ -1,7 +1,7 @@
 import { t } from "../../../../../../app/i18n/index.ts";
 import { createMemo, For, tw, type Color } from "@lantharos/adler";
 
-import { palette } from "../../../../../../app/palette.ts";
+import { palette } from "../../../../../../app/look/palette.ts";
 import { suppliedPanel } from "../frame/panel.ts";
 import type { PanelPlace } from "../frame/placement.ts";
 import { privacy } from "../privacy/privacy.tsx";

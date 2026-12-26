@@ -1,6 +1,6 @@
 import { createEffect, createMemo, createSignal, inputMode, post, type Accessor, type Style } from "@lantharos/adler";
 
-import { cycle } from "../../../../../app/layouts.ts";
+import { cycle } from "../../../../../app/input/layouts.ts";
 import { height, MARGIN, PADDING } from "../../../../desktop/keyboard/app/geometry.ts";
 import { Keyboard, type LocalInput } from "../../../../desktop/keyboard/app/keyboard.tsx";
 import { group } from "../../../../desktop/keyboard/app/layout.ts";

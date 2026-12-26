@@ -1,6 +1,6 @@
 import { createSignal, post, symbol } from "@lantharos/adler";
 
-import { Checkbox } from "../../../../app/checkbox.tsx";
+import { Checkbox } from "../../../../app/controls/checkbox.tsx";
 import { t } from "../../../../app/i18n/index.ts";
 import { Dialog } from "./dialog.tsx";
 import type { AccessPrompt } from "./feeds.ts";

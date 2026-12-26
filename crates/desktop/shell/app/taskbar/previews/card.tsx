@@ -1,6 +1,6 @@
 import { controlToplevel, createMemo, symbol, tw, type Style } from "@lantharos/adler";
 
-import { palette } from "../../../../../../app/palette.ts";
+import { palette } from "../../../../../../app/look/palette.ts";
 import type { Group } from "../dock/groups.ts";
 
 const PREVIEW_HEIGHT = 116;

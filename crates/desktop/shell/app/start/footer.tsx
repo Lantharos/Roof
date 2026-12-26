@@ -3,7 +3,7 @@ import { after, createSignal, symbol, tw, type Style } from "@lantharos/adler";
 import { Stop } from "../../../../../app/focus/stop.tsx";
 import { IconButton } from "../button.tsx";
 import { t } from "../../../../../app/i18n/index.ts";
-import { palette } from "../../../../../app/palette.ts";
+import { palette } from "../../../../../app/look/palette.ts";
 import { context } from "./pins/menu.tsx";
 import { openSettings } from "../panels/quick/state.ts";
 import { closeStart } from "./state.ts";

@@ -1,6 +1,6 @@
 import { after, createEffect, createSignal, untrack } from "@lantharos/adler";
 
-import { FADE_MS, HIDE_MS, levelOf, Osd, shownOn, type Notice } from "../../../../app/osd.tsx";
+import { FADE_MS, HIDE_MS, levelOf, Osd, shownOn, type Notice } from "../../../../app/controls/osd.tsx";
 import { notice } from "./feeds.ts";
 
 const [shown, setShown] = createSignal(false);
