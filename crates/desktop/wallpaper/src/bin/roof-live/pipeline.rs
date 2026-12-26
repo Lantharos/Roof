@@ -14,9 +14,10 @@ use crate::{Error, cuda};
 
 const QUEUED: u32 = 3;
 const POOLED: u32 = 6;
-const ON_PROCESSOR: &str = "videoconvertscale";
+const ON_PROCESSOR: &str = "videoconvert";
 const CONVERT_THREADS: usize = 4;
-const SHARED: &str = "video/x-raw, format=BGRx";
+const SHARED: &str = "video/x-raw, format=NV12";
+pub(crate) const NV12: u32 = u32::from_le_bytes(*b"NV12");
 
 struct Chain {
     convert: &'static str,
@@ -47,21 +48,18 @@ fn chain() -> Chain {
     }
 }
 
-pub(crate) fn sink_caps(dmabuf: &[(u32, u64)]) -> gst::Caps {
+fn sink_caps(dmabuf: &[u64]) -> gst::Caps {
     let caps: gst::Caps = SHARED.parse().expect("the caps are written correctly");
     if !dmabuf.is_empty() {
         let formats: Vec<String> = dmabuf
             .iter()
-            .map(|(fourcc, modifier)| {
-                gst_video::dma_drm_fourcc_to_string(*fourcc, *modifier).into()
-            })
+            .map(|&modifier| gst_video::dma_drm_fourcc_to_string(NV12, modifier).into())
             .collect();
-        let drm = gst::Caps::builder("video/x-raw")
+        let mut drm = gst::Caps::builder("video/x-raw")
             .features([gstreamer_allocators::CAPS_FEATURE_MEMORY_DMABUF])
             .field("format", "DMA_DRM")
             .field("drm-format", gst::List::new(formats))
             .build();
-        let mut drm = drm;
         drm.merge(caps);
         return drm;
     }
@@ -118,7 +116,7 @@ pub(crate) struct Player {
 impl Player {
     pub(crate) fn new(
         uri: &str,
-        dmabuf: &[(u32, u64)],
+        dmabuf: &[u64],
         largest: Arc<Mutex<(u32, u32)>>,
     ) -> Result<Self, Error> {
         let (woken, wake) = pipe_with(PipeFlags::NONBLOCK | PipeFlags::CLOEXEC)?;
@@ -152,13 +150,16 @@ impl Player {
             let threads = thread::available_parallelism()?.get().min(CONVERT_THREADS);
             convert.set_property("n-threads", threads as u32);
         }
-        let size = gst::ElementFactory::make("capsfilter").build()?;
         let mut elements: Vec<gst::Element> = Vec::new();
         if let Some(upload) = chain.upload {
             elements.push(gst::ElementFactory::make(upload).build()?);
         }
         elements.push(convert.clone());
-        elements.push(size.clone());
+        if chain.convert != ON_PROCESSOR {
+            let size = gst::ElementFactory::make("capsfilter").build()?;
+            limit(&convert, &size, largest);
+            elements.push(size);
+        }
         if let Some(download) = chain.download {
             elements.push(gst::ElementFactory::make(download).build()?);
         }
@@ -169,7 +170,6 @@ impl Player {
             .static_pad("sink")
             .expect("converters take video");
         bin.add_pad(&gst::GhostPad::with_target(&first)?)?;
-        limit(&convert, &size, largest);
         let pipeline = gst::ElementFactory::make("playbin3")
             .property("uri", uri)
             .property("video-sink", &bin)
@@ -268,6 +268,10 @@ impl Drop for Player {
     }
 }
 
+fn whole_chroma(side: f64) -> i32 {
+    (side / 2.0).ceil() as i32 * 2
+}
+
 fn limit(convert: &gst::Element, size: &gst::Element, largest: Arc<Mutex<(u32, u32)>>) {
     let size = size.clone();
     convert
@@ -295,8 +299,8 @@ fn limit(convert: &gst::Element, size: &gst::Element, largest: Arc<Mutex<(u32, u
             let wanted = if scale < 1.0 {
                 gst::Caps::builder("video/x-raw")
                     .any_features()
-                    .field("width", (f64::from(width) * scale).ceil() as i32)
-                    .field("height", (f64::from(height) * scale).ceil() as i32)
+                    .field("width", whole_chroma(f64::from(width) * scale))
+                    .field("height", whole_chroma(f64::from(height) * scale))
                     .field("pixel-aspect-ratio", gst::Fraction::new(1, 1))
                     .build()
             } else {
