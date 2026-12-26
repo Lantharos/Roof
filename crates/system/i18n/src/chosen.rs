@@ -77,14 +77,16 @@ async fn watch(changed: &mut impl FnMut(&Chosen)) -> Result<(), Box<dyn Error + 
         .ok();
     enum Source {
         Account,
-        Region,
+        Settings,
     }
+    let stored = settings.get_ref().snapshot();
     let mut chosen = Chosen {
         language: match &account {
             Some(account) => account.language().await,
             None => String::new(),
         },
-        region: settings.get_ref().region(),
+        region: stored.region(),
+        input_methods: stored.has_input_methods(),
     };
     let mut shown = None;
     loop {
@@ -104,19 +106,21 @@ async fn watch(changed: &mut impl FnMut(&Chosen)) -> Result<(), Box<dyn Error + 
                 None => future::pending::<Source>().await,
             }
         };
-        let region_changed = async {
+        let settings_changed = async {
             let _ = settings.readable().await;
             settings.get_ref().drain();
-            Source::Region
+            Source::Settings
         };
-        match future::or(account_changed, region_changed).await {
+        match future::or(account_changed, settings_changed).await {
             Source::Account => {
                 if let Some(account) = &account {
                     chosen.language = account.language().await;
                 }
             }
-            Source::Region => {
-                chosen.region = settings.get_ref().region();
+            Source::Settings => {
+                let stored = settings.get_ref().snapshot();
+                chosen.region = stored.region();
+                chosen.input_methods = stored.has_input_methods();
             }
         }
     }

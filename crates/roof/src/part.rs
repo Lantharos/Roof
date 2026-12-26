@@ -46,7 +46,7 @@ fn command(program: &Path) -> Command {
     }
     if matches!(
         program.file_name().and_then(|name| name.to_str()),
-        Some("shell" | "keyboard" | "wallpaper" | "monument" | "ibus")
+        Some("shell" | "keyboard" | "wallpaper" | "monument" | "ibus-ui-gtk3")
     ) {
         if program.ends_with("shell")
             && let Some(display) = std::env::var_os("DISPLAY")
@@ -80,10 +80,18 @@ impl Part {
     }
 
     pub(crate) fn finishing(program: PathBuf, args: &'static [&'static str]) -> Self {
-        let mut part = Self::lasting(program);
-        part.args = args;
+        let mut part = Self::lasting(program).with(args);
         part.may_finish = true;
         part
+    }
+
+    pub(crate) fn with(mut self, args: &'static [&'static str]) -> Self {
+        self.args = args;
+        self
+    }
+
+    pub(crate) fn runs(&self, program: &str) -> bool {
+        self.program == Path::new(program)
     }
 
     pub(crate) fn exited(&self) -> Option<BorrowedFd<'_>> {
