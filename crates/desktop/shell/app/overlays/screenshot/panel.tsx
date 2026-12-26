@@ -68,11 +68,11 @@ const TYPES: [Mode, string, string][] = [
   ["window", "screenshot-ui-window", "screenshot-window"],
 ];
 
-const shutter = tw("px-1");
+const shutter = tw("group px-1");
 
 function Shutter() {
   const ring = tw("size-[26px] rounded-full border-2 border-ink p-0.5");
-  const dot = (): Style => ({ ...tw("w-full h-full rounded-full"), background: cast() ? RECORD : palette.ink, hover: { opacity: 0.85 } });
+  const dot = (): Style => ({ ...tw("w-full h-full rounded-full"), background: cast() ? RECORD : palette.ink, groupHover: { opacity: 0.85 } });
   return (
     <Tool label={t("screenshot-capture")} style={shutter} press={capture}>
       <view style={ring}>
