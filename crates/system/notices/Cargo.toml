@@ -12,6 +12,7 @@ async-process.workspace = true
 futures-lite.workspace = true
 kestrel-protocols.workspace = true
 libc.workspace = true
+luft-dbus.workspace = true
 luft-identity.workspace = true
 i18n.workspace = true
 settings.workspace = true

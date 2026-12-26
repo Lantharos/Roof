@@ -21,6 +21,7 @@ static L10N: Localizer = localizer!("../../../locales", ["tandem", "capture"]);
 const NAME: &str = "com.lantharos.Roof.Tandem";
 
 fn main() -> Result<(), Box<dyn Error>> {
+    luft_dbus::panics::report();
     i18n::translate(&L10N);
     let hidden = Hidden::asked().transpose()?;
     let desk = Desk::start()?;

@@ -30,6 +30,7 @@ static L10N: Localizer = localizer!(
 );
 
 fn main() -> Result<(), adler::Error> {
+    luft_dbus::panics::report();
     i18n::share_with_apps();
     let (outbox, inbox) = outbox::channel()?;
     let pickers = pickers::Pickers::start()?;

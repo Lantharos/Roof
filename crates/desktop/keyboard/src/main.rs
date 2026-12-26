@@ -11,6 +11,7 @@ static L10N: Localizer = localizer!("../../../locales", ["keyboard", "shell"]);
 const STARTING_HEIGHT: u32 = 1;
 
 fn main() -> Result<(), adler::Error> {
+    luft_dbus::panics::report();
     let mut input = KeyboardFeed::connect()?;
     input.wait_until_needed()?;
     run_script(

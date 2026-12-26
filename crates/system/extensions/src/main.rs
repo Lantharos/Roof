@@ -42,6 +42,7 @@ fn report(handled: Result<(), Error>) {
 }
 
 fn main() -> Result<(), Error> {
+    luft_dbus::panics::report();
     let mode = std::env::args().nth(1);
     if mode.as_deref() == Some("--decode") {
         return decoder::run();

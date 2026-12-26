@@ -16,6 +16,7 @@ use wayland::Error;
 static L10N: Localizer = localizer!("../../../locales", ["guard", "shell"]);
 
 fn main() -> Result<(), Error> {
+    luft_dbus::panics::report();
     i18n::translate(&L10N);
     guard::Guard::start()?.run()
 }

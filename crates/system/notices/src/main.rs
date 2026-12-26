@@ -43,6 +43,7 @@ where
 static L10N: Localizer = localizer!("../../../locales", ["system", "shell"]);
 
 fn main() -> Result<(), Error> {
+    luft_dbus::panics::report();
     i18n::translate(&L10N);
     let session = zbus::block_on(Connection::session())?;
     let notices = zbus::block_on(Notices::follow(session.clone()))?;
