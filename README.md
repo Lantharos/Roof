@@ -10,7 +10,7 @@ Roof builds against Kestrel, Adler and Luft’s extension API in sibling checkou
 git clone https://github.com/Lantharos/Kestrel ../kestrel
 git clone https://github.com/Lantharos/Adler ../adler
 git clone https://github.com/Lantharos/Luft ../luft
-bun install && cargo build
+bun install && cargo build && tools/link.sh
 kestrel sh -c "target/debug/roof & gtk3-widget-factory"
 ```
 
@@ -20,13 +20,14 @@ kestrel sh -c "target/debug/roof & gtk3-widget-factory"
 
 | Path | Holds |
 | --- | --- |
+| `crates/parts` | The shell, the on-screen keyboard, the lock screen, the prompts and the extension service as one program |
 | `crates/roof` | `roof`, which starts every part, the login screen with `--greeter`, or Install Luft with `--setup` |
 | `crates/desktop` | The shell, the wallpaper and the on-screen keyboard |
 | `crates/security` | The lock and login screen, the guard, the prompts and signing in, each in a process of its own |
 | `crates/system` | The settings, system state and translations every part shares, the feeds only the interface parts use, the notices about the system and the night light |
 | `app` | TSX the parts share |
 
-`roof` starts the parts it finds beside it, so a system install puts them all in `/usr/libexec/roof` and links `/usr/bin/roof` to the one there.
+`roof` starts the parts it finds beside it, so a system install puts them all in `/usr/libexec/roof` and links `/usr/bin/roof` to the one there. The parts with an interface or extensions share one program, `parts`, which runs the part it is named after. `tools/link.sh` gives it their names after each build.
 
 The on-screen keyboard registers for input at sign-in. It loads the interface and starts its GPU renderer when a touchscreen is available, touch input arrives or the on-screen keyboard is enabled in Settings.
 

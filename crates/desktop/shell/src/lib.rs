@@ -32,8 +32,7 @@ static L10N: Localizer = localizer!(
     ]
 );
 
-fn main() -> Result<(), adler::Error> {
-    luft_dbus::panics::report();
+pub fn run() -> Result<(), adler::Error> {
     i18n::share_with_apps();
     let (outbox, inbox) = outbox::channel()?;
     let appearance = AppearanceFeed::start()?;

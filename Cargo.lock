@@ -3431,6 +3431,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "parts"
+version = "0.1.0"
+dependencies = [
+ "keyboard",
+ "luft-dbus",
+ "monument",
+ "prompt",
+ "roof-extensions",
+ "shell",
+]
+
+[[package]]
 name = "paste"
 version = "1.0.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3951,7 +3963,6 @@ dependencies = [
  "libpulse-binding",
  "libpulse-simple-binding",
  "libseccomp",
- "luft-dbus",
  "luft-identity",
  "naga",
  "reqwest",
