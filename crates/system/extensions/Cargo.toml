@@ -13,7 +13,7 @@ luft-dbus.workspace = true
 luft-identity.workspace = true
 wayland-client.workspace = true
 wayland-protocols.workspace = true
-url = "2"
+url.workspace = true
 blocking = "1"
 adler-apps.workspace = true
 adler-engine.workspace = true
@@ -33,8 +33,9 @@ tones.workspace = true
 tempfile = "3"
 libpulse-binding.workspace = true
 rustfft = "6.4.1"
-reqwest = { version = "0.13", default-features = false, features = ["native-tls", "gzip", "http2"] }
-tokio = { version = "1", features = ["rt-multi-thread", "time"] }
+internet.workspace = true
+reqwest.workspace = true
+tokio.workspace = true
 naga = { version = "31", features = ["glsl-in"] }
 libpulse-simple-binding = "2.29.0"
 libseccomp = "0.4"

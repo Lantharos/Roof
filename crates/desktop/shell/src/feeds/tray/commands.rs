@@ -1,12 +1,15 @@
-use async_channel::Receiver;
-use futures_lite::{StreamExt, future};
+use std::rc::Rc;
+
+use async_channel::{Receiver, Sender};
+use async_executor::{LocalExecutor, Task};
+use futures_lite::future;
 use serde_json::json;
-use zbus::message::Type;
-use zbus::{Connection, MatchRule, MessageStream};
+use zbus::Connection;
 
 use super::item;
-use super::items::Items;
-use super::menu::{Address, MENU, ROOT};
+use super::items::{Items, Refresher};
+use super::menu::{Menu, ROOT};
+use crate::lanes::Lanes;
 use feeds::Notifier;
 
 const MENU_TOPIC: &str = "trayMenu";
@@ -21,143 +24,101 @@ pub(super) enum Command {
 }
 
 struct Open {
-    id: String,
-    bus: String,
-    path: String,
-    updates: MessageStream,
+    menu: Menu,
+    submenus: Sender<i32>,
+    _shown: Task<zbus::Result<()>>,
 }
 
-impl Open {
-    fn address(&self) -> Address<'_> {
-        Address {
-            bus: &self.bus,
-            path: &self.path,
+pub(super) async fn serve(
+    executor: Rc<LocalExecutor<'static>>,
+    connection: Connection,
+    items: Items,
+    menus: Notifier,
+    refreshes: Rc<Lanes<Refresher>>,
+    commands: Receiver<Command>,
+) {
+    let mut open: Option<Open> = None;
+    while let Ok(command) = commands.recv().await {
+        match command {
+            Command::Refresh(bus, path) => refreshes.push((bus, path)),
+            Command::Activate(id) => {
+                if let Some(found) = items.address(&id) {
+                    item::activate(&connection, &found).await;
+                }
+            }
+            Command::Menu(id) => {
+                close(&menus, &mut open).await;
+                let found = items.address(&id);
+                if let Some(menu) = found.and_then(|item| Menu::of(&connection, item)) {
+                    let (submenus, opened) = async_channel::unbounded();
+                    let shown = executor.spawn(show(menu.clone(), menus.clone(), opened));
+                    open = Some(Open {
+                        menu,
+                        submenus,
+                        _shown: shown,
+                    });
+                }
+            }
+            Command::CloseMenu => close(&menus, &mut open).await,
+            Command::Submenu(entry, true) => {
+                if let Some(open) = &open {
+                    let _ = open.submenus.try_send(entry);
+                }
+            }
+            Command::Submenu(entry, false) => {
+                if let Some(open) = &open {
+                    open.menu.event(entry, "closed").await;
+                }
+            }
+            Command::Choose(entry) => {
+                if let Some(open) = &open {
+                    open.menu.event(entry, "clicked").await;
+                }
+            }
         }
-    }
-
-    async fn changed(&mut self) {
-        if self.updates.next().await.is_none() {
-            future::pending::<()>().await;
-        }
-        while let Some(Some(_)) = future::poll_once(self.updates.next()).await {}
     }
 }
 
 enum Step {
-    Command(Command),
+    Submenu(i32),
     Changed,
-    Stopped,
+    Closed,
 }
 
-pub(super) async fn serve(
-    connection: Connection,
-    items: Items,
-    menus: Notifier,
-    commands: Receiver<Command>,
-) {
-    let mut open: Option<Open> = None;
+async fn show(menu: Menu, menus: Notifier, submenus: Receiver<i32>) -> zbus::Result<()> {
+    let mut updates = menu.follow().await?;
+    updates.during(menu.about_to_show(ROOT)).await;
+    menu.event(ROOT, "opened").await;
     loop {
-        let received = async { commands.recv().await.map_or(Step::Stopped, Step::Command) };
-        let step = match open.as_mut() {
-            Some(menu) => {
-                future::or(received, async {
-                    menu.changed().await;
-                    Step::Changed
-                })
-                .await
-            }
-            None => received.await,
-        };
-        match step {
-            Step::Command(command) => run(&connection, &items, &menus, &mut open, command).await,
-            Step::Changed => {
-                if let Some(menu) = &open {
-                    publish(&connection, &menus, menu).await;
+        let entries = updates.during(menu.load()).await;
+        menus.publish(
+            MENU_TOPIC,
+            json!({ "id": menu.id, "entries": entries }).to_string(),
+        );
+        loop {
+            let step = future::or(
+                async { Ok(submenus.recv().await.map_or(Step::Closed, Step::Submenu)) },
+                async { updates.changed().await.map(|_| Step::Changed) },
+            )
+            .await?;
+            match step {
+                Step::Submenu(entry) => {
+                    let stale = updates.during(menu.about_to_show(entry)).await;
+                    menu.event(entry, "opened").await;
+                    if stale {
+                        break;
+                    }
                 }
-            }
-            Step::Stopped => return,
-        }
-    }
-}
-
-async fn run(
-    connection: &Connection,
-    items: &Items,
-    menus: &Notifier,
-    open: &mut Option<Open>,
-    command: Command,
-) {
-    match command {
-        Command::Refresh(bus, path) => items.refresh(connection, &bus, &path).await,
-        Command::Activate(id) => {
-            if let Some(found) = items.address(&id) {
-                item::activate(connection, &found).await;
-            }
-        }
-        Command::Menu(id) => {
-            close(connection, menus, open).await;
-            let Some(found) = items.address(&id) else {
-                return;
-            };
-            let Some(path) = found.menu else {
-                return;
-            };
-            let Ok(updates) = follow(connection, &found.bus, &path).await else {
-                return;
-            };
-            let menu = open.insert(Open {
-                id,
-                bus: found.bus,
-                path,
-                updates,
-            });
-            menu.address().about_to_show(connection, ROOT).await;
-            menu.address().event(connection, ROOT, "opened").await;
-            publish(connection, menus, menu).await;
-        }
-        Command::CloseMenu => close(connection, menus, open).await,
-        Command::Submenu(entry, true) => {
-            if let Some(menu) = open {
-                if menu.address().about_to_show(connection, entry).await {
-                    publish(connection, menus, menu).await;
-                }
-                menu.address().event(connection, entry, "opened").await;
-            }
-        }
-        Command::Submenu(entry, false) => {
-            if let Some(menu) = open {
-                menu.address().event(connection, entry, "closed").await;
-            }
-        }
-        Command::Choose(entry) => {
-            if let Some(menu) = open {
-                menu.address().event(connection, entry, "clicked").await;
+                Step::Changed => break,
+                Step::Closed => return Ok(()),
             }
         }
     }
 }
 
-async fn follow(connection: &Connection, bus: &str, path: &str) -> zbus::Result<MessageStream> {
-    let rule = MatchRule::builder()
-        .msg_type(Type::Signal)
-        .sender(bus)
-        .path(path)
-        .interface(MENU)
-        .build()?;
-    MessageStream::for_match_rule(rule, connection, None).await
-}
-
-async fn publish(connection: &Connection, menus: &Notifier, menu: &Open) {
-    let entries = menu.address().load(connection).await;
-    menus.publish(
-        MENU_TOPIC,
-        json!({ "id": menu.id, "entries": entries }).to_string(),
-    );
-}
-
-async fn close(connection: &Connection, menus: &Notifier, open: &mut Option<Open>) {
-    if let Some(menu) = open.take() {
-        menu.address().event(connection, ROOT, "closed").await;
+async fn close(menus: &Notifier, open: &mut Option<Open>) {
+    if let Some(open) = open.take() {
+        open.menu.event(ROOT, "closed").await;
         menus.publish(MENU_TOPIC, "null".into());
     }
 }

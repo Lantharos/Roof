@@ -1,4 +1,4 @@
-use super::{Desktop, glib, open};
+use super::{Desktop, NOTICES, follow_name, glib, open};
 use crate::L10N;
 use gio::prelude::*;
 use i18n::t;
@@ -7,12 +7,16 @@ use std::{cell::RefCell, rc::Rc};
 const NM: &str = "org.freedesktop.NetworkManager";
 const PATH: &str = "/org/freedesktop/NetworkManager";
 
-pub(super) fn watch(desk: &Desktop) -> Option<gio::SignalSubscription> {
+pub(super) fn watch(desk: &Desktop) -> Option<[gio::SignalSubscription; 3]> {
     let system = gio::bus_get_sync(gio::BusType::System, gio::Cancellable::NONE).ok()?;
     let desk = desk.clone();
     let previous = Rc::new(RefCell::new((String::new(), 0)));
-    let bus = system.clone();
-    let refresh = move || {
+    let forget = {
+        let (desk, previous) = (desk.clone(), previous.clone());
+        move || desk.close(previous.take().1)
+    };
+    let (session, bus) = (desk.bus.clone(), system.clone());
+    let refresh = Rc::new(move || {
         let desk = desk.clone();
         let previous = previous.clone();
         let bus = bus.clone();
@@ -64,15 +68,31 @@ pub(super) fn watch(desk: &Desktop) -> Option<gio::SignalSubscription> {
                     vec![(title, Box::new(move || open(&link)))],
                 )
                 .await;
-            if previous.borrow().0 == current {
-                previous.borrow_mut().1 = id
+            if previous.borrow().0 != current {
+                desk.close(id);
+            } else if id == 0 {
+                previous.take();
             } else {
-                desk.close(id)
+                previous.borrow_mut().1 = id;
             }
         });
-    };
+    });
     refresh();
-    Some(system.subscribe_to_signal(
+    let announce = refresh.clone();
+    let notices = follow_name(&session, NOTICES, move |running| {
+        if running {
+            announce();
+        }
+    });
+    let start = refresh.clone();
+    let manager = follow_name(&system, NM, move |running| {
+        if running {
+            start();
+        } else {
+            forget();
+        }
+    });
+    let changes = system.subscribe_to_signal(
         Some(NM),
         Some("org.freedesktop.DBus.Properties"),
         Some("PropertiesChanged"),
@@ -85,7 +105,8 @@ pub(super) fn watch(desk: &Desktop) -> Option<gio::SignalSubscription> {
                 refresh();
             }
         },
-    ))
+    );
+    Some([notices, manager, changes])
 }
 
 async fn properties(bus: &gio::DBusConnection, path: &str, name: &str) -> Option<super::Fields> {

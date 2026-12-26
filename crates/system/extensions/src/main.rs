@@ -7,7 +7,7 @@ mod service;
 
 use std::sync::Arc;
 use std::thread;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use adler_engine::{Interface, interface};
 use async_executor::Executor;
@@ -26,6 +26,7 @@ pub type Error = Box<dyn std::error::Error + Send + Sync>;
 
 static L10N: Localizer = localizer!("../../../locales", ["system"]);
 const RUNTIME: Interface = interface!("runtime");
+const LONGEST_CALL: Duration = Duration::from_secs(10);
 const API_VERSIONS: [u32; 1] = [1];
 const SANDBOX_LEAVES_OUT: [&str; 6] = [
     "wallpaper",
@@ -54,7 +55,7 @@ fn main() -> Result<(), Error> {
     let (outbox, inbox) = inbox::channel()?;
     let mut engine = if mode.as_deref() == Some("--host") {
         let ops = Ops::new(outbox, None, Arc::default());
-        Engine::new(interface!("host"), ops)?
+        Engine::new(interface!("host"), ops, None)?
     } else {
         i18n::translate(&L10N);
         let executor = Arc::new(Executor::new());
@@ -85,7 +86,7 @@ fn main() -> Result<(), Error> {
             })?;
         let buses = Buses::new(executor, session.clone());
         let ops = Ops::new(outbox, Some(buses), answers);
-        let engine = Engine::new(RUNTIME, ops)?;
+        let engine = Engine::new(RUNTIME, ops, Some(LONGEST_CALL))?;
         zbus::block_on(session.request_name(service::NAME))?;
         engine
     };

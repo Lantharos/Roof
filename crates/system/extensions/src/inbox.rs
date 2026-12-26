@@ -12,6 +12,7 @@ pub enum Message {
     Failed(u64, String),
     Event(u64, String),
     Service(u64, String),
+    Stopped(Option<String>),
 }
 
 #[derive(Default)]

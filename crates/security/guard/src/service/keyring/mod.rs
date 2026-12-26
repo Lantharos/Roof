@@ -24,7 +24,7 @@ pub(crate) async fn serve(
     shield: Arc<Shield>,
     on_screen: OnScreen,
 ) -> zbus::Result<Prompts> {
-    let (queue, prompts) = queue::Queue::new(prompt, shield, on_screen);
+    let (queue, prompts) = queue::Queue::new(prompt, bus.clone(), shield, on_screen);
     let server = bus.object_server();
     server
         .at(prompter::PATH, prompter::Prompter(queue.clone()))

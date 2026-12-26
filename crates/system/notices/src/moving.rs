@@ -17,6 +17,21 @@ fn stage(changed: &HashMap<String, OwnedVariant>) -> Option<String> {
     String::try_from(disk.get("Resize")?.try_clone().ok()?).ok()
 }
 
+async fn current(system: &Connection) -> Option<String> {
+    let reply = system
+        .call_method(
+            Some(TRUST),
+            TRUST_PATH,
+            Some("org.freedesktop.DBus.Properties"),
+            "Get",
+            &(TRUST, "Disk"),
+        )
+        .await
+        .ok()?;
+    let disk: OwnedVariant = reply.body().deserialize().ok()?;
+    stage(&HashMap::from([("Disk".to_owned(), disk)]))
+}
+
 pub(crate) async fn follow(system: &Connection, notices: &Notices) -> zbus::Result<()> {
     let rule = MatchRule::builder()
         .msg_type(Type::Signal)
@@ -26,7 +41,7 @@ pub(crate) async fn follow(system: &Connection, notices: &Notices) -> zbus::Resu
         .path(TRUST_PATH)
         .build()?;
     let mut changes = MessageStream::for_match_rule(rule, system, None).await?;
-    let mut previous = String::new();
+    let mut previous = current(system).await.unwrap_or_default();
     while let Some(change) = changes.next().await {
         let Ok((_, changed, _)) =
             change?

@@ -9,7 +9,7 @@ use adler::{
 };
 use feeds::LocaleFeed;
 use feeds::appearance::AppearanceFeed;
-use feeds::{Account, DesktopFeed};
+use feeds::{Account, DesktopFeed, Sounds};
 use i18n::{Localizer, localizer};
 
 static L10N: Localizer = localizer!("../../../locales", ["prompt", "tandem", "sign-in", "shell"]);
@@ -22,7 +22,8 @@ fn main() -> Result<(), adler::Error> {
     let mut feeds: Vec<Box<dyn Feed>> = vec![
         Box::new(LocaleFeed::new(&L10N)?),
         Box::new(DesktopFeed::new()?),
-        Box::new(AppearanceFeed::start()?),
+        Box::new(AppearanceFeed::start()?.ready()),
+        Box::new(Sounds::start()?),
     ];
     match prompt.kind() {
         "account" => feeds.push(Box::new(Account)),

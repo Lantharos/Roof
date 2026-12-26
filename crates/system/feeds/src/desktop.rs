@@ -111,6 +111,7 @@ impl Feed for DesktopFeed {
                 })).collect::<Vec<_>>(),
                 "recentSources": settings.recent_sources,
                 "screenKeyboard": settings.screen_keyboard,
+                "keySounds": settings.key_sounds,
                 "taskbar": settings.taskbar.json(),
             })
             .to_string(),

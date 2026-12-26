@@ -1,6 +1,7 @@
 use std::future::Future;
 use std::thread;
 
+use status::bus;
 use zbus::Connection;
 
 use crate::Notifier;
@@ -29,8 +30,8 @@ where
         .spawn(move || {
             let watched = zbus::block_on(async {
                 let connection = match bus {
-                    Bus::System => Connection::system().await?,
-                    Bus::Session => Connection::session().await?,
+                    Bus::System => bus::system().await?,
+                    Bus::Session => bus::session().await?,
                 };
                 watcher(connection, notifier).await
             });

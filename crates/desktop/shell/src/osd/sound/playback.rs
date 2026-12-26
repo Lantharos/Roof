@@ -1,12 +1,12 @@
 use std::collections::VecDeque;
 use std::fs;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
 use libpulse_binding::callbacks::ListResult;
 use libpulse_binding::context::subscribe::{Facility, InterestMaskSet, Operation};
-use libpulse_binding::mainloop::standard::IterateResult;
+use status::pulse;
 
 const REMEMBER: Duration = Duration::from_secs(2);
 const LEAD: Duration = Duration::from_millis(500);
@@ -24,7 +24,13 @@ struct Playback {
 }
 
 #[derive(Clone, Default)]
-pub(super) struct Playbacks(Arc<Mutex<VecDeque<Playback>>>);
+pub(super) struct Playbacks(Arc<Recent>);
+
+#[derive(Default)]
+struct Recent {
+    playbacks: Mutex<VecDeque<Playback>>,
+    started: Condvar,
+}
 
 impl Playbacks {
     pub(super) fn follow() -> Self {
@@ -33,7 +39,7 @@ impl Playbacks {
         thread::Builder::new()
             .name("osd-playback".into())
             .spawn(move || {
-                if let Err(error) = followed.run() {
+                if let Err(error) = pulse::follow(|| followed.run().is_some()) {
                     eprintln!("shell: apps' own sounds can't be followed: {error}");
                 }
             })
@@ -41,42 +47,39 @@ impl Playbacks {
         playbacks
     }
 
+    /// Whether the app plays a sound of its own, which it gets a moment to start.
     pub(super) fn origin_plays(&self, origin: &Origin) -> bool {
         let since = Instant::now() - LEAD;
-        if self.played_by(origin, since) {
-            return true;
-        }
-        thread::sleep(WAIT);
-        self.played_by(origin, since)
-    }
-
-    fn played_by(&self, origin: &Origin, since: Instant) -> bool {
         let names: Vec<String> = origin
             .names
             .iter()
             .map(|name| name.to_lowercase())
             .collect();
-        self.0
-            .lock()
-            .expect("never poisoned")
-            .iter()
-            .any(|playback| {
-                playback.started >= since
-                    && (origin.pids.iter().any(|pid| playback.lineage.contains(pid))
-                        || playback.names.iter().any(|name| names.contains(name)))
+        let playbacks = self.0.playbacks.lock().expect("never poisoned");
+        let (_heard, waited) = self
+            .0
+            .started
+            .wait_timeout_while(playbacks, WAIT, |playbacks| {
+                !playbacks.iter().any(|playback| {
+                    playback.started >= since
+                        && (origin.pids.iter().any(|pid| playback.lineage.contains(pid))
+                            || playback.names.iter().any(|name| names.contains(name)))
+                })
             })
+            .expect("never poisoned");
+        !waited.timed_out()
     }
 
-    fn run(self) -> Result<(), adler::Error> {
-        let (mut mainloop, mut context) =
-            status::pulse::connect("Roof playback").ok_or("the sound server isn't there")?;
+    fn run(&self) -> Option<()> {
+        let (mut mainloop, mut context) = pulse::connect("Roof playback")?;
         let introspect = context.introspect();
+        let playbacks = self.clone();
         context.set_subscribe_callback(Some(Box::new(move |facility, operation, index| {
             if facility != Some(Facility::SinkInput) || operation != Some(Operation::New) {
                 return;
             }
             let started = Instant::now();
-            let recent = self.clone();
+            let recent = playbacks.clone();
             introspect.get_sink_input_info(index, move |listed| {
                 if let ListResult::Item(input) = listed {
                     let property = |key: &str| input.proplist.get_str(key);
@@ -102,15 +105,12 @@ impl Playbacks {
             });
         })));
         context.subscribe(InterestMaskSet::SINK_INPUT, |_| {});
-        loop {
-            if !matches!(mainloop.iterate(true), IterateResult::Success(_)) {
-                return Err("the sound server is gone".into());
-            }
-        }
+        pulse::run(&mut mainloop, &context);
+        Some(())
     }
 
     fn remember(&self, playback: Playback) {
-        let mut recent = self.0.lock().expect("never poisoned");
+        let mut recent = self.0.playbacks.lock().expect("never poisoned");
         while recent
             .front()
             .is_some_and(|oldest| playback.started.duration_since(oldest.started) > REMEMBER)
@@ -118,6 +118,7 @@ impl Playbacks {
             recent.pop_front();
         }
         recent.push_back(playback);
+        self.0.started.notify_all();
     }
 }
 

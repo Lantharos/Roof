@@ -6,18 +6,19 @@ use std::thread;
 
 use adler::{Feed, Update};
 use async_channel::{Receiver, Sender};
-use futures_lite::{StreamExt, future, stream};
+use futures_lite::future;
 use serde_json::{Value, json};
 use zbus::message::Type;
-use zbus::{Connection, MatchRule, Message, MessageStream};
+use zbus::{Connection, MatchRule, Message};
 
 use feeds::Notifier;
 use queue::{Finished, Queue};
+use status::bus;
+use status::signals::Signals;
 
 const NAME: &str = "com.lantharos.Settings";
 const PATH: &str = "/com/lantharos/Settings/Printing";
 const INTERFACE: &str = "com.lantharos.Settings.Printing";
-const BUS: &str = "org.freedesktop.DBus";
 const TOPIC: &str = "printing";
 const KEPT_FINISHED: usize = 4;
 
@@ -78,80 +79,56 @@ impl Feed for Printing {
 
 enum Step {
     Cancel(Cancel),
-    Signal(Message),
+    Signals(Vec<Message>),
     Stopped,
 }
 
 async fn serve(notifier: Notifier, cancels: Receiver<Cancel>) -> zbus::Result<()> {
-    let connection = Connection::session().await?;
-    let mut signals = follow(&connection).await?;
-    let mut finished = VecDeque::new();
-    let mut serial = 0u64;
-    publish(&connection, &notifier, &finished).await;
-    loop {
-        let step = future::or(
-            async { cancels.recv().await.map_or(Step::Stopped, Step::Cancel) },
-            async {
-                signals
-                    .next()
-                    .await
-                    .and_then(Result::ok)
-                    .map_or(Step::Stopped, Step::Signal)
-            },
-        )
-        .await;
-        match step {
-            Step::Cancel(cancel) => {
-                let _ = connection
-                    .call_method(
-                        Some(NAME),
-                        PATH,
-                        Some(INTERFACE),
-                        "CancelJob",
-                        &(cancel.printer, cancel.job),
-                    )
-                    .await;
-            }
-            Step::Signal(message) => {
-                let mut pending = Some(message);
-                while let Some(message) = pending {
-                    if let Some(event) = Finished::read(&message, &mut serial) {
-                        if finished.len() == KEPT_FINISHED {
-                            finished.pop_front();
-                        }
-                        finished.push_back(event);
-                    }
-                    pending = future::poll_once(signals.next())
-                        .await
-                        .flatten()
-                        .and_then(Result::ok);
-                }
-            }
-            Step::Stopped => return Ok(()),
-        }
-        publish(&connection, &notifier, &finished).await;
-    }
-}
-
-async fn follow(
-    connection: &Connection,
-) -> zbus::Result<impl futures_lite::Stream<Item = zbus::Result<Message>>> {
+    let connection = bus::session().await?;
     let service = MatchRule::builder()
         .msg_type(Type::Signal)
         .sender(NAME)
         .path(PATH)
         .interface(INTERFACE)
         .build()?;
-    let owner = MatchRule::builder()
-        .msg_type(Type::Signal)
-        .sender(BUS)
-        .member("NameOwnerChanged")
-        .arg(0, NAME)
-        .build()?;
-    Ok(stream::or(
-        MessageStream::for_match_rule(service, connection, None).await?,
-        MessageStream::for_match_rule(owner, connection, None).await?,
-    ))
+    let mut signals = Signals::follow(&connection, [service, bus::owner(NAME)?]).await?;
+    let mut finished = VecDeque::new();
+    let mut serial = 0u64;
+    loop {
+        signals
+            .during(publish(&connection, &notifier, &finished))
+            .await;
+        let step = future::or(
+            async { Ok(cancels.recv().await.map_or(Step::Stopped, Step::Cancel)) },
+            async { signals.changed().await.map(Step::Signals) },
+        )
+        .await?;
+        match step {
+            Step::Cancel(cancel) => {
+                let job = (cancel.printer, cancel.job);
+                let _ = signals
+                    .during(connection.call_method(
+                        Some(NAME),
+                        PATH,
+                        Some(INTERFACE),
+                        "CancelJob",
+                        &job,
+                    ))
+                    .await;
+            }
+            Step::Signals(messages) => {
+                for message in &messages {
+                    if let Some(event) = Finished::read(message, &mut serial) {
+                        if finished.len() == KEPT_FINISHED {
+                            finished.pop_front();
+                        }
+                        finished.push_back(event);
+                    }
+                }
+            }
+            Step::Stopped => return Ok(()),
+        }
+    }
 }
 
 async fn publish(connection: &Connection, notifier: &Notifier, finished: &VecDeque<Finished>) {

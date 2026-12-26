@@ -1,3 +1,4 @@
+use std::cell::Cell;
 use std::time::{Duration, Instant};
 
 use i18n::t;
@@ -16,15 +17,15 @@ pub(crate) enum Radio {
 
 #[derive(Default)]
 pub(super) struct Radios {
-    pressed: Option<Instant>,
+    pressed: Cell<Option<Instant>>,
 }
 
 impl Radios {
-    pub(super) async fn toggle(&mut self, session: &Connection, osd: &Osd, radio: Radio) {
-        if self.pressed.is_some_and(|at| at.elapsed() < DEBOUNCE) {
+    pub(super) async fn toggle(&self, session: &Connection, osd: &Osd, radio: Radio) {
+        if self.pressed.get().is_some_and(|at| at.elapsed() < DEBOUNCE) {
             return;
         }
-        self.pressed = Some(Instant::now());
+        self.pressed.set(Some(Instant::now()));
         if let Err(error) = toggle(session, osd, radio).await {
             eprintln!("shell: the radios didn't change: {error}");
         }

@@ -1,8 +1,7 @@
 mod input;
 
 use adler::{AppOptions, Edges, GlassRole, KeyboardMode, Layer, LayerOptions, Role, run_script};
-use feeds::DesktopFeed;
-use feeds::LocaleFeed;
+use feeds::{DesktopFeed, LocaleFeed, Sounds};
 use i18n::{Localizer, localizer};
 use input::KeyboardFeed;
 
@@ -41,6 +40,7 @@ fn main() -> Result<(), adler::Error> {
             Box::new(DesktopFeed::new()?),
             Box::new(keyboard::Layouts::default()),
             Box::new(input),
+            Box::new(Sounds::start()?),
         ],
     )
 }

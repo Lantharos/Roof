@@ -5,14 +5,15 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
-use crate::permissions::left_bus;
 use async_process::{Command, Stdio};
 use event_listener::Event;
 use futures_lite::future;
 use rustix::pipe::{PipeFlags, pipe_with};
 use serde_json::Value;
+use status::sounds;
 use zbus::{Connection, fdo, message::Header};
 
+use crate::permissions::{Focus, Shared, left_bus};
 use crate::screensaver::Shield;
 
 struct Pending {
@@ -52,6 +53,8 @@ pub(super) fn client_request(header: &Header<'_>, request: &str) -> fdo::Result<
 
 pub(crate) struct Showing {
     program: PathBuf,
+    bus: Connection,
+    focus: Arc<Focus>,
     shield: Arc<Shield>,
     children: Mutex<HashMap<String, Pending>>,
     on_screen: OnScreen,
@@ -83,12 +86,23 @@ impl Drop for Shown {
 }
 
 impl Showing {
-    pub(crate) fn new(program: PathBuf, shield: Arc<Shield>, on_screen: OnScreen) -> Self {
+    pub(super) fn new(program: PathBuf, bus: Connection, shared: &Shared) -> Self {
         Self {
             program,
-            shield,
+            bus,
+            focus: shared.focus.clone(),
+            shield: shared.shield.clone(),
             children: Mutex::default(),
-            on_screen,
+            on_screen: shared.on_screen.clone(),
+        }
+    }
+
+    /// Whether a prompt comes with a sound: one for a password always does,
+    /// and one an app asked for when another window is in front.
+    fn heard(&self, args: &[&str], asked: Option<&Value>) -> bool {
+        match asked.and_then(|asked| asked["appId"].as_str()) {
+            Some(app) => !app.is_empty() && !self.focus.shows(app),
+            None => matches!(args, ["polkit" | "credentials" | "mount", ..]),
         }
     }
 
@@ -195,6 +209,9 @@ impl Showing {
             pending.updates = Some(updates);
         }
         let _shown = self.on_screen.show();
+        if self.heard(args, asked) {
+            sounds::play(&self.bus, sounds::NOTE).await;
+        }
         let mut output = child.output().await.map_err(failed)?;
         let answered = serde_json::from_slice(&output.stdout);
         forget(&mut output.stdout);

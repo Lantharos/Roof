@@ -21,7 +21,7 @@ use std::thread;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use crate::inbox::Outbox;
+use crate::inbox::{Message, Outbox};
 use crate::service::{self, Answers};
 use clock::ClockWatch;
 use dbus::Buses;
@@ -80,6 +80,15 @@ impl Ops {
             files: FileWatches::new().expect("inotify works"),
             clock: None,
         }
+    }
+
+    /// Tells the runtime whose code was stopped for not returning.
+    pub fn stopped(&self, owner: Option<String>) {
+        self.outbox.send(Message::Stopped(owner));
+    }
+
+    pub fn refuse(&self, id: u64, error: String) {
+        self.answers.answer(id, Err(error));
     }
 
     pub fn sync(&mut self, op: &str, json: &str) -> Result<String, String> {

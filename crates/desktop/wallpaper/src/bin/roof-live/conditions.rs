@@ -2,9 +2,9 @@ use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use futures_lite::StreamExt;
 use rustix::pipe::{PipeFlags, pipe_with};
-use status::bus::{changes, property};
+use status::bus::{self, changes, property};
+use status::signals::Signals;
 use wallpaper::wake;
 use zbus::Connection;
 
@@ -34,7 +34,7 @@ impl Conditions {
                 .name("roof-live-power".into())
                 .spawn(move || {
                     if let Err(error) = zbus::block_on(async {
-                        let connection = Connection::system().await?;
+                        let connection = bus::system().await?;
                         watch(&connection, sender, path, &power, &wake).await
                     }) {
                         eprintln!("roof-live: {sender} can't be followed: {error}");
@@ -65,29 +65,28 @@ async fn watch(
     power: &Power,
     wake: &OwnedFd,
 ) -> zbus::Result<()> {
-    let mut stream = changes(connection, sender).await?;
+    let mut signals = Signals::follow(connection, [changes(sender)?]).await?;
     loop {
         if sender == UPOWER {
-            let on_battery = property::<bool>(connection, sender, path, UPOWER, "OnBattery").await;
-            power
-                .on_battery
-                .store(on_battery.unwrap_or(false), Ordering::Relaxed);
+            let on_battery = property::<bool>(connection, sender, path, UPOWER, "OnBattery");
+            power.on_battery.store(
+                signals.during(on_battery).await.unwrap_or(false),
+                Ordering::Relaxed,
+            );
         } else {
-            let profile =
-                property::<String>(connection, sender, path, PROFILES, "ActiveProfile").await;
-            power
-                .saving
-                .store(profile.as_deref() == Some("power-saver"), Ordering::Relaxed);
+            let profile = property::<String>(connection, sender, path, PROFILES, "ActiveProfile");
+            power.saving.store(
+                signals.during(profile).await.as_deref() == Some("power-saver"),
+                Ordering::Relaxed,
+            );
         }
         let _ = rustix::io::write(wake, &[1]);
-        while let Some(message) = stream.next().await {
-            if message?
-                .header()
-                .path()
-                .is_some_and(|changed| changed.as_str() == path)
-            {
-                break;
-            }
-        }
+        while signals
+            .next()
+            .await?
+            .header()
+            .path()
+            .is_none_or(|changed| changed.as_str() != path)
+        {}
     }
 }

@@ -41,11 +41,7 @@ pub(crate) async fn serve(
     shared: &Shared,
 ) -> zbus::Result<Served> {
     let shield = shared.shield.clone();
-    let showing = Arc::new(Showing::new(
-        prompt.clone(),
-        shield.clone(),
-        shared.on_screen.clone(),
-    ));
+    let showing = Arc::new(Showing::new(prompt.clone(), bus.clone(), shared));
     let keyring = keyring::serve(bus, prompt, shield.clone(), shared.on_screen.clone()).await?;
     if kiosk::kiosk() {
         bus.request_name(NAME).await?;

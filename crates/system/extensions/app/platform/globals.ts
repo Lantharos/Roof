@@ -1,20 +1,26 @@
-import { after, cancel, natives } from './native.ts';
+import { after, cancel, natives, runAs } from './native.ts';
 
 const write = (level: string) => (...parts: unknown[]) =>
   natives.log(`${level}${parts.map(part => typeof part === 'string' ? part : part instanceof Error ? `${part.message}\n${part.stack}` : JSON.stringify(part)).join(' ')}`);
+
+const owned = (fired: () => void) => {
+  const owner = natives.owner();
+  return () => runAs(owner, fired);
+};
 
 const intervals = new Map<number, number>();
 let nextInterval = 1;
 
 Object.assign(globalThis, {
   console: { log: write(''), info: write(''), debug: write(''), warn: write('warning: '), error: write('error: ') },
-  setTimeout: (fired: () => void, milliseconds = 0) => after(milliseconds, fired),
+  setTimeout: (fired: () => void, milliseconds = 0) => after(milliseconds, owned(fired)),
   clearTimeout: (id: number) => cancel(id),
   setInterval: (fired: () => void, milliseconds = 0) => {
     const id = nextInterval++;
+    const run = owned(fired);
     const again = () => intervals.set(id, after(milliseconds, () => {
       again();
-      fired();
+      run();
     }));
     again();
     return id;

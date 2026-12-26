@@ -1,21 +1,23 @@
 mod audio;
-mod awake;
-mod bluetooth;
 mod night_light;
 mod power;
 mod rotation;
-mod wifi;
 
+use std::cell::Cell;
+use std::mem::{self, Discriminant};
 use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{self, Receiver, Sender};
+use std::sync::mpsc;
 use std::thread;
 
 use adler::{Feed, Update};
+use async_channel::Sender;
+use i18n::t;
 use serde_json::Value;
 use zbus::Connection;
 
+use super::connectivity::{self, vpn, wifi, wired};
+use crate::awake;
+use crate::lanes::{self, Worker};
 use audio::Sound;
 use feeds::Notifier;
 use feeds::bus::{Bus, watch, watch_on};
@@ -25,6 +27,7 @@ enum Command {
     Wired(String, bool),
     Vpn(String, bool),
     Browse(bool),
+    Join(String, String),
     Disconnect,
     Bluetooth(bool),
     Device(String, bool),
@@ -38,21 +41,14 @@ pub(crate) struct Quick {
     notifier: Notifier,
     woken: OwnedFd,
     commands: Sender<Command>,
-    joins: async_channel::Sender<(String, String)>,
-    sound: Sender<Sound>,
+    sound: mpsc::Sender<Sound>,
 }
 
 impl Quick {
     pub(crate) fn start() -> Result<Self, adler::Error> {
         let (notifier, woken) = Notifier::new()?;
-        let browsing = Arc::new(AtomicBool::new(false));
-        let watching = Arc::clone(&browsing);
-        let (joins, requests) = async_channel::unbounded();
-        watch("wifi", notifier.clone(), move |connection, notifier| {
-            wifi::follow(connection, notifier, watching, requests)
-        });
+        let browse = connectivity::watch(&notifier);
         watch("rotation", notifier.clone(), rotation::follow);
-        watch("bluez", notifier.clone(), bluetooth::follow);
         watch("profiles", notifier.clone(), power::follow_profiles);
         watch_on(
             Bus::Session,
@@ -66,20 +62,17 @@ impl Quick {
             notifier.clone(),
             night_light::follow,
         );
-        let (commands, received) = mpsc::channel();
-        let publisher = notifier.clone();
+        let (commands, received) = async_channel::unbounded();
         thread::Builder::new()
             .name("roof-quick".into())
-            .spawn(move || {
-                if let Err(error) = zbus::block_on(serve(publisher, browsing, received)) {
-                    eprintln!("shell: quick settings stopped: {error}");
-                }
+            .spawn(move || match zbus::block_on(Changes::connect(browse)) {
+                Ok(changes) => lanes::serve(changes, received),
+                Err(error) => eprintln!("shell: quick settings stopped: {error}"),
             })?;
         Ok(Self {
             notifier,
             woken,
             commands,
-            joins,
             sound: audio::start(),
         })
     }
@@ -109,7 +102,7 @@ impl Feed for Quick {
             "vpn" => Command::Vpn(text("path"), on),
             "wired" => Command::Wired(text("path"), on),
             "browse" => Command::Browse(on),
-            "join" => return self.joins.try_send((text("path"), text("ssid"))).is_ok(),
+            "join" => Command::Join(text("path"), text("ssid")),
             "disconnect" => Command::Disconnect,
             "bluetooth" => Command::Bluetooth(on),
             "device" => Command::Device(text("path"), on),
@@ -148,63 +141,101 @@ impl Feed for Quick {
             }
             _ => return false,
         };
-        self.commands.send(command).is_ok()
+        self.commands.try_send(command).is_ok()
     }
 }
 
-async fn serve(
-    notifier: Notifier,
-    browsing: Arc<AtomicBool>,
-    commands: Receiver<Command>,
-) -> zbus::Result<()> {
-    let worker = Connection::system().await?;
-    let session = Connection::session().await?;
-    let mut held: Option<OwnedFd> = None;
-    for command in commands {
-        run(&worker, &session, &notifier, &browsing, &mut held, command).await;
-    }
-    Ok(())
+struct Changes {
+    system: Connection,
+    session: Connection,
+    browse: Sender<bool>,
+    awake: Cell<Option<u32>>,
 }
 
-async fn run(
-    connection: &Connection,
-    session: &Connection,
-    notifier: &Notifier,
-    browsing: &AtomicBool,
-    held: &mut Option<OwnedFd>,
-    command: Command,
-) {
-    match command {
-        Command::Wifi(on) => wifi::set_enabled(connection, on).await,
-        Command::Vpn(path, on) => {
-            if let Err(error) = super::status::vpn::toggle(connection, &path, on).await {
-                eprintln!("shell: VPN connection failed: {error}");
+impl Changes {
+    async fn connect(browse: Sender<bool>) -> zbus::Result<Self> {
+        Ok(Self {
+            system: Connection::system().await?,
+            session: Connection::session().await?,
+            browse,
+            awake: Cell::default(),
+        })
+    }
+
+    async fn keep_awake(&self, on: bool) -> zbus::Result<()> {
+        match (on, self.awake.get()) {
+            (true, None) => {
+                let reason = t!(crate::L10N, "quick-settings-awake-reason");
+                let flags = awake::IDLE | awake::SUSPEND;
+                let cookie = awake::inhibit(&self.session, reason, flags).await?;
+                self.awake.set(Some(cookie));
+                Ok(())
             }
-        }
-        Command::Wired(path, on) => {
-            if let Err(error) = super::status::wired::set_connected(connection, &path, on).await {
-                eprintln!("shell: wired connection failed: {error}");
+            (false, Some(cookie)) => {
+                self.awake.set(None);
+                awake::release(&self.session, cookie).await
             }
+            _ => Ok(()),
         }
-        Command::Browse(on) => {
-            browsing.store(on, Ordering::Relaxed);
-            if on {
-                wifi::scan(connection).await;
+    }
+}
+
+impl Worker for Changes {
+    type Job = Command;
+    type Lane = (Discriminant<Command>, String, bool);
+
+    /// Disconnecting a device doesn't wait for its connecting, as it's how that is given up.
+    fn lane(command: &Command) -> Self::Lane {
+        let (item, connecting) = match command {
+            Command::Join(path, _) | Command::Vpn(path, _) | Command::Wired(path, _) => {
+                (path.clone(), false)
             }
-            notifier.publish("wifi", wifi::snapshot(connection, on).await.to_string());
-        }
-        Command::Disconnect => wifi::disconnect(connection).await,
-        Command::Bluetooth(on) => bluetooth::set_powered(connection, session, on).await,
-        Command::Device(path, on) => bluetooth::link(connection, &path, on).await,
-        Command::Profile(profile) => power::set_profile(connection, &profile).await,
-        Command::Backlight(level) => power::set_backlight(session, level).await,
-        Command::Awake(on) => {
-            *held = if on {
-                awake::inhibit(connection).await
-            } else {
-                None
+            Command::Device(path, on) => (path.clone(), *on),
+            _ => (String::new(), false),
+        };
+        (mem::discriminant(command), item, connecting)
+    }
+
+    fn replaces(_: &Command, _: &Command) -> bool {
+        true
+    }
+
+    async fn run(&self, command: Command) {
+        let (system, session) = (&self.system, &self.session);
+        match command {
+            Command::Wifi(on) => wifi::set_enabled(system, on).await,
+            Command::Vpn(path, on) => {
+                if let Err(error) = vpn::toggle(system, &path, on).await {
+                    eprintln!("shell: VPN connection failed: {error}");
+                }
             }
+            Command::Wired(path, on) => {
+                if let Err(error) = wired::set_connected(system, &path, on).await {
+                    eprintln!("shell: wired connection failed: {error}");
+                }
+            }
+            Command::Browse(on) => {
+                let _ = self.browse.try_send(on);
+                if on {
+                    wifi::scan(system).await;
+                }
+            }
+            Command::Join(path, ssid) => {
+                if let Err(error) = wifi::join(system, &path, &ssid).await {
+                    eprintln!("shell: Wi-Fi activation failed: {error}");
+                }
+            }
+            Command::Disconnect => wifi::disconnect(system).await,
+            Command::Bluetooth(on) => connectivity::set_powered(system, session, on).await,
+            Command::Device(path, on) => connectivity::link(system, &path, on).await,
+            Command::Profile(profile) => power::set_profile(system, &profile).await,
+            Command::Backlight(level) => power::set_backlight(session, level).await,
+            Command::Awake(on) => {
+                if let Err(error) = self.keep_awake(on).await {
+                    eprintln!("shell: the computer isn't kept awake: {error}");
+                }
+            }
+            Command::PauseNightLight(paused) => night_light::pause(session, paused).await,
         }
-        Command::PauseNightLight(paused) => night_light::pause(session, paused).await,
     }
 }

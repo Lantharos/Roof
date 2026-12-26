@@ -2,10 +2,11 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use futures_lite::StreamExt;
 use i18n::t;
+use status::bus;
+use status::signals::Signals;
 use zbus::message::Type;
-use zbus::{Connection, MatchRule, MessageStream, Variant};
+use zbus::{Connection, MatchRule, Variant};
 
 use crate::L10N;
 
@@ -26,7 +27,7 @@ pub(crate) struct Notifications {
 impl Notifications {
     pub(crate) async fn follow() -> zbus::Result<Self> {
         let notifications = Self {
-            bus: Connection::session().await?,
+            bus: bus::session().await?,
             saved: Arc::default(),
         };
         let rule = MatchRule::builder()
@@ -35,14 +36,14 @@ impl Notifications {
             .interface(NAME)
             .path(PATH)
             .build()?;
-        let mut signals = MessageStream::for_match_rule(rule, &notifications.bus, None).await?;
+        let mut signals = Signals::follow(&notifications.bus, [rule]).await?;
         let following = notifications.clone();
         std::thread::Builder::new()
             .name("shell-capture-notices".into())
             .spawn(move || {
                 zbus::block_on(async {
-                    while let Some(Ok(signal)) = signals.next().await {
-                        following.heard(&signal).await;
+                    while let Ok(signal) = signals.next().await {
+                        signals.during(following.heard(&signal)).await;
                     }
                 });
             })?;

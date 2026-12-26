@@ -1,11 +1,13 @@
 import type { Disposable } from '@luft/extension-api';
 
+import { runAs } from '../platform/native.ts';
+
 export class Scope {
   private readonly owned = new Set<Disposable>();
   private readonly cleanups: (() => void)[] = [];
   private closed = false;
 
-  constructor(private readonly failed: (error: unknown) => void) {}
+  constructor(private readonly owner: string, private readonly failed: (error: unknown) => void) {}
 
   get open(): boolean {
     return !this.closed;
@@ -35,7 +37,7 @@ export class Scope {
   run<Result>(callback: () => Result): Result | undefined {
     if (this.closed) return undefined;
     try {
-      const result = callback();
+      const result = runAs(this.owner, callback);
       if (result instanceof Promise) result.catch(error => this.fail(error));
       return result;
     } catch (error) {
@@ -59,7 +61,7 @@ export class Scope {
     for (const thing of [...this.owned].reverse()) thing.dispose();
     for (const cleanup of this.cleanups.splice(0)) {
       try {
-        cleanup();
+        runAs(this.owner, cleanup);
       } catch (error) {
         console.warn(`An extension failed to clean up: ${error}`);
       }

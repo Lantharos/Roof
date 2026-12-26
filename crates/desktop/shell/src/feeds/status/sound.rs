@@ -1,6 +1,7 @@
 use std::thread;
 
 use serde_json::{Value, json};
+use status::pulse;
 
 use super::Notifier;
 use crate::audio::{Client, Device, Snapshot};
@@ -9,10 +10,18 @@ pub(crate) fn watch(notifier: Notifier) {
     thread::Builder::new()
         .name("roof-sound".into())
         .spawn(move || {
-            if let Some(client) = Client::connect(c"Roof") {
-                client.follow(|snapshot| publish(&notifier, snapshot));
+            let followed = pulse::follow(|| {
+                let client = Client::connect(c"Roof");
+                let connected = client.is_some();
+                if let Some(client) = client {
+                    client.follow(|snapshot| publish(&notifier, snapshot));
+                }
+                publish(&notifier, Snapshot::default());
+                connected
+            });
+            if let Err(error) = followed {
+                eprintln!("shell: no sound status: {error}");
             }
-            eprintln!("shell: no sound status: the sound server is gone");
         })
         .expect("threads start");
 }

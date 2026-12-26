@@ -1,4 +1,4 @@
-use super::{Actions, Copier, Desktop, Variant, glib, open};
+use super::{Actions, Copier, Desktop, Variant, follow_name, glib, open};
 use crate::L10N;
 use gio::prelude::*;
 use i18n::t;
@@ -55,19 +55,11 @@ pub(super) fn watch(
     let update = sync.clone();
     settings.connect_changed(None, move |settings, key| update(settings, key));
     let prefs = settings.clone();
-    let owner = desk.bus.subscribe_to_signal(
-        Some("org.freedesktop.DBus"),
-        Some("org.freedesktop.DBus"),
-        Some("NameOwnerChanged"),
-        Some("/org/freedesktop/DBus"),
-        Some(POST),
-        gio::DBusSignalFlags::NONE,
-        move |signal| {
-            if !signal.parameters.child_get::<String>(2).is_empty() {
-                sync(&prefs, "owner");
-            }
-        },
-    );
+    let owner = follow_name(&desk.bus, POST, move |running| {
+        if running {
+            sync(&prefs, "owner");
+        }
+    });
     let state = Rc::new(Inbox {
         desk: desk.clone(),
         prefs: settings.clone(),

@@ -26,7 +26,7 @@ const place = (output?: number): LayerPlace => ({
 const answer = (keep: boolean) => post("display-change", keep);
 
 function Dialog(props: { change: Change }) {
-  const left = countdown(props.change.seconds, () => answer(false));
+  const { left } = countdown(props.change.seconds, () => answer(false));
   const revert: Choice = { label: t("display-change-revert"), pick: () => answer(false) };
   const keep: Choice = { label: t("display-change-keep"), pick: () => answer(true) };
   const isFocused = navigateChoices(() => [revert, keep], 1, revert.pick);

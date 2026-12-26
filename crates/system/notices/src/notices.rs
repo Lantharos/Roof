@@ -1,10 +1,13 @@
 use std::collections::HashMap;
+use std::env;
+use std::fs;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use futures_lite::StreamExt;
 use i18n::t;
+use status::signals::Signals;
 use zbus::message::Type;
-use zbus::{Connection, MatchRule, MessageStream, OwnedVariant};
+use zbus::{Connection, MatchRule, OwnedVariant};
 
 const NAME: &str = "org.freedesktop.Notifications";
 const PATH: &str = "/org/freedesktop/Notifications";
@@ -67,14 +70,14 @@ impl Notices {
             .interface(NAME)
             .path(PATH)
             .build()?;
-        let mut signals = MessageStream::for_match_rule(rule, &notices.bus, None).await?;
+        let mut signals = Signals::follow(&notices.bus, [rule]).await?;
         let following = notices.clone();
         std::thread::Builder::new()
             .name("notices-notices".into())
             .spawn(move || {
                 zbus::block_on(async {
-                    while let Some(Ok(signal)) = signals.next().await {
-                        following.heard(&signal).await;
+                    while let Ok(signal) = signals.next().await {
+                        signals.during(following.heard(&signal)).await;
                     }
                 });
             })?;
@@ -188,4 +191,26 @@ impl Notices {
             .call_method(Some(NAME), PATH, Some(NAME), "CloseNotification", &(id,))
             .await;
     }
+}
+
+/// Whether this is the first time `mark` was told about under `file` in the state folder, which
+/// remembers it.
+pub(crate) fn first_time(file: &str, mark: &str) -> bool {
+    let Some(state) = env::var_os("XDG_STATE_HOME")
+        .map(PathBuf::from)
+        .or_else(|| env::var_os("HOME").map(|home| Path::new(&home).join(".local/state")))
+    else {
+        return false;
+    };
+    let remembered = state.join(file);
+    if fs::read_to_string(&remembered).is_ok_and(|told| told.trim() == mark) {
+        return false;
+    }
+    if let Some(folder) = remembered.parent() {
+        let _ = fs::create_dir_all(folder);
+    }
+    if let Err(error) = fs::write(&remembered, format!("{mark}\n")) {
+        eprintln!("notices: {file} wasn't remembered: {error}");
+    }
+    true
 }

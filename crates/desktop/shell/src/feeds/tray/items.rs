@@ -5,9 +5,32 @@ use zbus::Connection;
 
 use super::item::{self, Item};
 use super::watcher::{WATCHER, WATCHER_PATH};
+use crate::lanes::Worker;
 use feeds::Notifier;
 
 const MOST_PER_APP: usize = 8;
+
+pub(super) struct Refresher {
+    pub(super) connection: Connection,
+    pub(super) items: Items,
+}
+
+impl Worker for Refresher {
+    type Job = (String, String);
+    type Lane = (String, String);
+
+    fn lane(job: &Self::Job) -> Self::Lane {
+        job.clone()
+    }
+
+    fn replaces(_: &Self::Job, _: &Self::Job) -> bool {
+        true
+    }
+
+    async fn run(&self, (bus, path): Self::Job) {
+        self.items.refresh(&self.connection, &bus, &path).await;
+    }
+}
 
 #[derive(Clone)]
 pub(super) struct Items {
@@ -37,7 +60,7 @@ impl Items {
         self.lock().iter().filter(|item| item.bus == bus).count() >= MOST_PER_APP
     }
 
-    pub(super) async fn refresh(&self, connection: &Connection, bus: &str, path: &str) {
+    async fn refresh(&self, connection: &Connection, bus: &str, path: &str) {
         let owner = || {
             self.lock()
                 .iter()

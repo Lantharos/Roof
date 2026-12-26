@@ -17,7 +17,9 @@ pub(super) const TEXT: [&str; 4] = [
 const IMAGES: [&str; 3] = ["image/png", "image/jpeg", "image/webp"];
 const IMAGE_LIMIT: usize = 8;
 const HISTORY_LIMIT: usize = 25;
-const TEXT_LIMIT: usize = 20000;
+const HISTORY_BYTES: usize = 128 << 20;
+const SHOWN_CHARACTERS: usize = 1000;
+const KDE_CUT: &str = "application/x-kde-cutselection";
 
 pub(super) fn preferred(mimes: &[String]) -> Option<&'static str> {
     if mimes.iter().any(|mime| {
@@ -39,13 +41,24 @@ pub(super) fn preferred(mimes: &[String]) -> Option<&'static str> {
 }
 
 pub(super) fn limit(mime: &str) -> u64 {
-    if IMAGES.contains(&mime) {
-        16 << 20
-    } else if TEXT.contains(&mime) {
-        (TEXT_LIMIT * 4) as u64
-    } else {
+    if matches!(mime, COPIED | URIS) {
         1 << 20
+    } else {
+        16 << 20
     }
+}
+
+/// Whether KDE's file manager offers these files to be moved.
+pub(super) fn cut(mimes: &[String]) -> bool {
+    mimes.iter().any(|mime| mime == KDE_CUT)
+}
+
+/// Whether the contents outlive the app they came from. File managers empty the clipboard once
+/// cut files are pasted, and those have moved by then.
+pub(super) fn lasting(contents: &Contents) -> bool {
+    !contents
+        .iter()
+        .any(|(mime, bytes)| *mime == COPIED && bytes.starts_with(b"cut\n"))
 }
 
 #[derive(Serialize)]
@@ -81,6 +94,13 @@ pub(super) fn plain(text: String) -> Contents {
     TEXT.map(|mime| (mime, bytes.clone())).into()
 }
 
+pub(super) fn words(contents: &Contents) -> Option<&str> {
+    let (mime, bytes) = contents.first()?;
+    TEXT.contains(mime)
+        .then(|| std::str::from_utf8(bytes).ok())
+        .flatten()
+}
+
 pub(super) enum Payload {
     Entry(Entry),
     Files(Files),
@@ -88,21 +108,15 @@ pub(super) enum Payload {
 
 impl Payload {
     pub fn decode(mime: &'static str, bytes: Vec<u8>) -> Option<Self> {
-        if bytes.is_empty() {
+        if bytes.is_empty() || bytes.len() as u64 > limit(mime) {
             return None;
         }
         if TEXT.contains(&mime) {
-            let text = String::from_utf8_lossy(&bytes)
-                .chars()
-                .take(TEXT_LIMIT)
-                .collect::<String>();
+            let text = String::from_utf8_lossy(&bytes);
             if text.trim().is_empty() {
                 return None;
             }
-            return Some(Self::Entry(Entry::text(text)));
-        }
-        if bytes.len() as u64 > limit(mime) {
-            return None;
+            return Some(Self::Entry(Entry::text(text.into_owned())));
         }
         if matches!(mime, COPIED | URIS) {
             let text = std::str::from_utf8(&bytes).ok()?;
@@ -171,7 +185,9 @@ impl Entry {
                 json!({"id":self.id,"kind":"image","width":preview.width,"height":preview.height,"src":preview.file.path()})
             }
             None => {
-                json!({"id":self.id,"kind":"text","text":String::from_utf8_lossy(&self.contents[0].1)})
+                let text = words(&self.contents).unwrap_or_default();
+                let shown: String = text.chars().take(SHOWN_CHARACTERS).collect();
+                json!({"id":self.id,"kind":"text","text":shown})
             }
         }
     }
@@ -206,6 +222,16 @@ impl History {
         {
             self.entries.remove(index);
         }
+        let mut held = 0;
+        self.entries.retain(|entry| {
+            held += entry.contents[0].1.len();
+            held <= HISTORY_BYTES
+        });
+    }
+
+    pub fn text(&self, id: u64) -> Option<String> {
+        let entry = self.entries.iter().find(|entry| entry.id == id)?;
+        words(&entry.contents).map(String::from)
     }
 
     pub fn select(&mut self, id: u64) -> Option<Contents> {

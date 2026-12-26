@@ -1,3 +1,5 @@
+use std::cell::Cell;
+
 use settings::Snapshot;
 use zbus::Connection;
 
@@ -17,12 +19,12 @@ pub(crate) enum KeyboardStep {
 
 #[derive(Default)]
 pub(super) struct Keyboard {
-    before_dim: Option<i32>,
+    before_dim: Cell<Option<i32>>,
 }
 
 impl Keyboard {
     pub(super) async fn step(
-        &mut self,
+        &self,
         session: &Connection,
         osd: &Osd,
         step: KeyboardStep,
@@ -33,7 +35,7 @@ impl Keyboard {
             KeyboardStep::Toggle => "Toggle",
         };
         let percentage: i32 = BACKLIGHT.proxy(session).await?.call(method, &()).await?;
-        self.before_dim = None;
+        self.before_dim.set(None);
         osd.show(Notice::level(
             "keyboard-brightness",
             f64::from(percentage) / 100.0,
@@ -42,7 +44,7 @@ impl Keyboard {
         Ok(())
     }
 
-    pub(super) async fn dim(&mut self, session: &Connection, dimmed: bool) {
+    pub(super) async fn dim(&self, session: &Connection, dimmed: bool) {
         let Ok(light) = BACKLIGHT.proxy(session).await else {
             return;
         };
@@ -53,7 +55,7 @@ impl Keyboard {
             return;
         }
         let settings = Snapshot::current();
-        if !settings.flag(IDLE_DIM, true) || self.before_dim.is_some() {
+        if !settings.flag(IDLE_DIM, true) || self.before_dim.get().is_some() {
             return;
         }
         let Ok(level) = light.get_property::<i32>("Brightness").await else {
@@ -61,7 +63,7 @@ impl Keyboard {
         };
         let target = settings.integer(IDLE_BRIGHTNESS, DEFAULT_IDLE_BRIGHTNESS);
         if target < level && light.set_property("Brightness", target).await.is_ok() {
-            self.before_dim = Some(level);
+            self.before_dim.set(Some(level));
         }
     }
 }

@@ -3,6 +3,7 @@ use std::os::fd::AsFd;
 
 use luft_identity::caller::{self, Caller};
 use serde_json::{Value, json};
+use status::bus::tell;
 use zbus::names::UniqueName;
 use zbus::{Connection, OwnedObjectPath, OwnedVariant, fdo};
 
@@ -135,13 +136,13 @@ pub(super) async fn activate(connection: &Connection, item: &Item) {
     } else {
         "Activate"
     };
-    let _ = connection
-        .call_method(
-            Some(item.bus.as_str()),
-            item.path.as_str(),
-            Some(ITEM),
-            method,
-            &(0i32, 0i32),
-        )
-        .await;
+    tell(
+        connection,
+        &item.bus,
+        &item.path,
+        ITEM,
+        method,
+        &(0i32, 0i32),
+    )
+    .await;
 }

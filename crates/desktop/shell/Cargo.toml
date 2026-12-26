@@ -21,6 +21,7 @@ gio = { version = "0.22", features = ["v2_76"] }
 glib = { workspace = true, features = ["v2_76"] }
 i18n.workspace = true
 image.workspace = true
+internet.workspace = true
 kbvm = "0.2"
 kestrel-protocols.workspace = true
 libpulse-binding.workspace = true
@@ -29,6 +30,7 @@ luft-dbus.workspace = true
 luft-identity.workspace = true
 pipewire.workspace = true
 png.workspace = true
+reqwest.workspace = true
 rustix.workspace = true
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
@@ -38,11 +40,14 @@ status.workspace = true
 swash = "0.2"
 tiny-skia.workspace = true
 tempfile = "3"
+tokio.workspace = true
+udev = "0.9"
 wayland-client.workspace = true
 wayland-protocols.workspace = true
 wayland-protocols-wlr = { version = "0.3", features = ["client"] }
 wayland-protocols-misc = { version = "0.3", features = ["client"] }
 zbus.workspace = true
+zgvariant.workspace = true
 
 [dev-dependencies]
 luft-dbus-macros = { git = "https://github.com/Lantharos/Luft" }

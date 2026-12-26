@@ -2,9 +2,10 @@ use std::collections::HashMap;
 use std::thread;
 use std::time::Duration;
 
-use futures_lite::StreamExt;
+use status::bus::changes;
+use status::signals::Signals;
 use zbus::message::Type;
-use zbus::{Connection, MatchRule, MessageStream, OwnedVariant};
+use zbus::{Connection, MatchRule, OwnedVariant};
 
 use super::Memory;
 use super::units;
@@ -59,24 +60,15 @@ impl Memory {
     pub(crate) async fn follow_units(&self, bus: &Connection) -> zbus::Result<()> {
         bus.call_method(Some(SYSTEMD), SYSTEMD_PATH, Some(MANAGER), "Subscribe", &())
             .await?;
-        let changes = MatchRule::builder()
-            .msg_type(Type::Signal)
-            .sender(SYSTEMD)
-            .interface("org.freedesktop.DBus.Properties")
-            .member("PropertiesChanged")
-            .build()?;
         let removals = MatchRule::builder()
             .msg_type(Type::Signal)
             .sender(SYSTEMD)
             .interface(MANAGER)
             .member("UnitRemoved")
             .build()?;
-        let mut signals = futures_lite::stream::or(
-            MessageStream::for_match_rule(changes, bus, None).await?,
-            MessageStream::for_match_rule(removals, bus, None).await?,
-        );
-        while let Some(signal) = signals.next().await {
-            let signal = signal?;
+        let mut signals = Signals::follow(bus, [changes(SYSTEMD)?, removals]).await?;
+        loop {
+            let signal = signals.next().await?;
             let header = signal.header();
             if header
                 .member()
@@ -86,7 +78,7 @@ impl Memory {
                     .body()
                     .deserialize::<(String, zbus::OwnedObjectPath)>()
                 {
-                    self.unit_removed(&unit).await;
+                    signals.during(self.unit_removed(&unit)).await;
                 }
                 continue;
             }
@@ -105,10 +97,11 @@ impl Memory {
                 .and_then(|result| String::try_from(result.try_clone().ok()?).ok())
                 .is_some_and(|result| result == OOM_KILL);
             if killed && (interface.ends_with(".Scope") || interface.ends_with(".Service")) {
-                self.oom_killed(bus, &path, &interface).await;
+                signals
+                    .during(self.oom_killed(bus, &path, &interface))
+                    .await;
             }
         }
-        Ok(())
     }
 
     async fn oom_killed(&self, bus: &Connection, path: &str, interface: &str) {

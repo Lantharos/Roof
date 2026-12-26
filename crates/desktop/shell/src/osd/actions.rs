@@ -5,8 +5,10 @@ use adler::{Feed, Update};
 use feeds::outbox::{Inbox, Outbox};
 use serde_json::Value;
 
+use crate::feeds::Players;
 use crate::osd::brightness::{self, Brightness, Light, Step};
-use crate::osd::desktop::{accessibility, devices, launch::Launcher};
+use crate::osd::desktop::accessibility::{self, Adjust};
+use crate::osd::desktop::launch::Launcher;
 use crate::osd::idle;
 use crate::osd::keys::Shared;
 use crate::osd::notice::{Notice, Osd};
@@ -33,7 +35,7 @@ pub(crate) struct Actions {
     keys: Shared,
     launcher: Launcher,
     sound: Sender<Sound>,
-    system: Sender<Job>,
+    system: async_channel::Sender<Job>,
     brightness: Sender<Brightness>,
     locks: Option<Value>,
 }
@@ -46,14 +48,15 @@ impl Actions {
         keys: Shared,
         fader: Fader,
         sound: Sender<Sound>,
+        players: Players,
     ) -> Result<Self, adler::Error> {
         let launcher = Launcher::new(outbox.clone());
-        let system = system::start(osd.clone(), launcher.clone(), sound.clone())?;
+        let system = system::start(osd.clone(), launcher.clone(), sound.clone(), players)?;
         let brightness = brightness::start(osd.clone(), outbox)?;
         let (dimming, dimming_screens) = (system.clone(), brightness.clone());
         idle::follow(move |dimmed| {
             fader.idle(dimmed);
-            let _ = dimming.send(Job::Dimmed(dimmed));
+            let _ = dimming.try_send(Job::Dimmed(dimmed));
             let _ = dimming_screens.send(Brightness::Dimmed(dimmed));
         });
         Ok(Self {
@@ -91,17 +94,17 @@ impl Actions {
             "screen-brightness-up-monitor" => return self.brightness(Step::Up, output),
             "screen-brightness-down-monitor" => return self.brightness(Step::Down, output),
             "screen-brightness-cycle-monitor" => return self.brightness(Step::Cycle, output),
-            "touchpad-toggle" => return devices::touchpad(&self.osd, None),
-            "touchpad-on" => return devices::touchpad(&self.osd, Some(true)),
-            "touchpad-off" => return devices::touchpad(&self.osd, Some(false)),
-            "magnifier" => return accessibility::toggle(accessibility::MAGNIFIER),
-            "screenreader" => return accessibility::toggle(accessibility::SCREEN_READER),
-            "on-screen-keyboard" => return accessibility::toggle(accessibility::SCREEN_KEYBOARD),
-            "increase-text-size" => return accessibility::text_size(true),
-            "decrease-text-size" => return accessibility::text_size(false),
-            "toggle-contrast" => return accessibility::toggle(accessibility::HIGH_CONTRAST),
-            "magnifier-zoom-in" => return accessibility::zoom(true),
-            "magnifier-zoom-out" => return accessibility::zoom(false),
+            "touchpad-toggle" => Job::Touchpad(None),
+            "touchpad-on" => Job::Touchpad(Some(true)),
+            "touchpad-off" => Job::Touchpad(Some(false)),
+            "magnifier" => Job::Adjust(Adjust::Toggle(accessibility::MAGNIFIER)),
+            "screenreader" => Job::Adjust(Adjust::Toggle(accessibility::SCREEN_READER)),
+            "on-screen-keyboard" => Job::Adjust(Adjust::Toggle(accessibility::SCREEN_KEYBOARD)),
+            "increase-text-size" => Job::Adjust(Adjust::TextSize { larger: true }),
+            "decrease-text-size" => Job::Adjust(Adjust::TextSize { larger: false }),
+            "toggle-contrast" => Job::Adjust(Adjust::Toggle(accessibility::HIGH_CONTRAST)),
+            "magnifier-zoom-in" => Job::Adjust(Adjust::Zoom { closer: true }),
+            "magnifier-zoom-out" => Job::Adjust(Adjust::Zoom { closer: false }),
             "logout" => Job::End(Ending::Logout),
             "reboot" => Job::End(Ending::Restart),
             "shutdown" => Job::End(Ending::PowerOff),
@@ -125,7 +128,7 @@ impl Actions {
             "suspend" => Job::Sleep(system::Sleep::Suspend),
             custom => return self.custom(custom),
         };
-        let _ = self.system.send(job);
+        let _ = self.system.try_send(job);
     }
 
     fn volume(&self, volume: Volume) {
@@ -160,7 +163,7 @@ impl Actions {
         if let Some(on) = locks["numLock"].as_bool()
             && previous.as_ref().is_none_or(|locks| locks["numLock"] != on)
         {
-            let _ = self.system.send(Job::NumLock(on));
+            let _ = self.system.try_send(Job::NumLock(on));
         }
         let notices = self
             .keys
@@ -194,6 +197,12 @@ impl Feed for Actions {
     }
 
     fn receive(&mut self, topic: &str, json: &str) -> bool {
+        if !matches!(
+            topic,
+            "key" | "brightness" | "lockKeys" | "displays" | "chime" | "outputs"
+        ) {
+            return false;
+        }
         let Ok(value) = serde_json::from_str::<Value>(json) else {
             return false;
         };
@@ -223,10 +232,7 @@ impl Feed for Actions {
             }
             "chime" => {
                 let chime = match (value["name"].as_str(), value["notification"].as_str()) {
-                    (Some("recording-started"), _) => Chime::RecordingStarted,
-                    (Some("recording-stopped"), _) => Chime::RecordingStopped,
-                    (Some("screenshot"), _) => Chime::Screenshot,
-                    (Some("warning"), _) => Chime::Warning,
+                    (Some(name), _) => Chime::named(name),
                     (_, Some(sound)) => Chime::Notification(sound.to_owned()),
                     _ => return false,
                 };
@@ -251,7 +257,7 @@ impl Feed for Actions {
                 };
                 let _ = self.sound.send(sound);
             }
-            "outputs" => {
+            _ => {
                 let shown = value
                     .as_array()
                     .into_iter()
@@ -260,7 +266,6 @@ impl Feed for Actions {
                     .collect();
                 let _ = self.brightness.send(Brightness::Outputs(shown));
             }
-            _ => return false,
         }
         true
     }

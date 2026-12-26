@@ -1,68 +1,89 @@
 use std::collections::HashMap;
 
 use serde_json::{Value, json};
-use zbus::{Connection, OwnedVariant};
+use status::bus::tell;
+use status::signals::Signals;
+use zbus::message::Type;
+use zbus::{Connection, MatchRule, Message, OwnedVariant};
 
 use super::super::picture;
 use super::icon;
+use super::item::Item;
 
-pub(super) const MENU: &str = "com.canonical.dbusmenu";
+const MENU: &str = "com.canonical.dbusmenu";
 pub(super) const ROOT: i32 = 0;
 
 type Layout = (i32, HashMap<String, OwnedVariant>, Vec<OwnedVariant>);
 
-pub(super) struct Address<'a> {
-    pub(super) bus: &'a str,
-    pub(super) path: &'a str,
+#[derive(Clone)]
+pub(super) struct Menu {
+    connection: Connection,
+    pub(super) id: String,
+    bus: String,
+    path: String,
 }
 
-impl Address<'_> {
-    pub(super) async fn load(&self, connection: &Connection) -> Vec<Value> {
-        let Ok(reply) = connection
-            .call_method(
-                Some(self.bus),
-                self.path,
-                Some(MENU),
-                "GetLayout",
-                &(ROOT, -1i32, Vec::<String>::new()),
-            )
+impl Menu {
+    pub(super) fn of(connection: &Connection, item: Item) -> Option<Self> {
+        Some(Self {
+            connection: connection.clone(),
+            id: item.id(),
+            path: item.menu?,
+            bus: item.bus,
+        })
+    }
+
+    pub(super) async fn follow(&self) -> zbus::Result<Signals> {
+        let rule = MatchRule::builder()
+            .msg_type(Type::Signal)
+            .sender(self.bus.as_str())
+            .path(self.path.as_str())
+            .interface(MENU)
+            .build()?;
+        Signals::follow(&self.connection, [rule]).await
+    }
+
+    pub(super) async fn load(&self) -> Vec<Value> {
+        self.call("GetLayout", &(ROOT, -1i32, Vec::<String>::new()))
             .await
-        else {
-            return Vec::new();
-        };
-        reply
-            .body()
-            .deserialize::<(u32, Layout)>()
+            .and_then(|reply| reply.body().deserialize::<(u32, Layout)>())
             .map(|(_, (_, _, children))| entries(children))
             .unwrap_or_default()
     }
 
-    pub(super) async fn about_to_show(&self, connection: &Connection, entry: i32) -> bool {
-        let Ok(reply) = connection
-            .call_method(
-                Some(self.bus),
-                self.path,
-                Some(MENU),
-                "AboutToShow",
-                &(entry,),
-            )
+    pub(super) async fn about_to_show(&self, entry: i32) -> bool {
+        self.call("AboutToShow", &(entry,))
             .await
-        else {
-            return false;
-        };
-        reply.body().deserialize::<bool>().unwrap_or(false)
+            .and_then(|reply| reply.body().deserialize::<bool>())
+            .unwrap_or(false)
     }
 
-    pub(super) async fn event(&self, connection: &Connection, entry: i32, event: &str) {
-        let _ = connection
+    pub(super) async fn event(&self, entry: i32, event: &str) {
+        let body = (entry, event, zbus::Variant::from(0i32), 0u32);
+        tell(
+            &self.connection,
+            &self.bus,
+            &self.path,
+            MENU,
+            "Event",
+            &body,
+        )
+        .await;
+    }
+
+    async fn call<B>(&self, method: &str, body: &B) -> zbus::Result<Message>
+    where
+        B: serde::Serialize + zbus::DynamicType,
+    {
+        self.connection
             .call_method(
-                Some(self.bus),
-                self.path,
+                Some(self.bus.as_str()),
+                self.path.as_str(),
                 Some(MENU),
-                "Event",
-                &(entry, event, zbus::Variant::from(0i32), 0u32),
+                method,
+                body,
             )
-            .await;
+            .await
     }
 }
 

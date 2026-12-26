@@ -4,10 +4,13 @@ use std::rc::{Rc, Weak};
 use std::thread;
 
 use pipewire as pw;
+use pw::channel::Receiver;
 use pw::client::{Client, ClientListener};
 use pw::registry::{GlobalObject, RegistryRc};
 use pw::spa::utils::dict::DictRef;
 use pw::types::ObjectType;
+use rustix::io::Errno;
+use status::{folders, socket};
 
 use super::apps::{self, Props, SEC_PID, Who};
 use super::board::{Board, Capture, Device};
@@ -45,7 +48,8 @@ struct Graph {
     links: HashMap<u32, (u32, u32)>,
     peers: HashMap<u32, Peer>,
     daemon: Option<u32>,
-    shown: Vec<Capture>,
+    listed: bool,
+    shown: Option<Vec<Capture>>,
 }
 
 impl Graph {
@@ -112,17 +116,22 @@ pub(super) fn watch(board: Board) -> Graphs {
     thread::Builder::new()
         .name("roof-privacy-graph".into())
         .spawn(move || {
-            if let Err(error) = follow(&board, stopped) {
+            pw::init();
+            let mut stopped = Some(stopped);
+            let followed = socket::follow(&folders::runtime().join("pipewire-0"), || {
+                let followed = follow(&board, &mut stopped);
+                board.set_media(Vec::new());
+                followed.is_ok()
+            });
+            if let Err(error) = followed {
                 eprintln!("shell: cameras and microphones aren't followed: {error}");
             }
-            board.set_media(Vec::new());
         })
         .expect("threads start");
     Graphs { stops }
 }
 
-fn follow(board: &Board, stopped: pw::channel::Receiver<u32>) -> Result<(), pw::Error> {
-    pw::init();
+fn follow(board: &Board, stopped: &mut Option<Receiver<u32>>) -> Result<(), pw::Error> {
     let mainloop = pw::main_loop::MainLoopRc::new(None)?;
     let context = pw::context::ContextRc::new(&mainloop, None)?;
     let core = context.connect_rc(None)?;
@@ -133,9 +142,12 @@ fn follow(board: &Board, stopped: pw::channel::Receiver<u32>) -> Result<(), pw::
         let board = board.clone();
         move |graph: &RefCell<Graph>| {
             let mut graph = graph.borrow_mut();
+            if !graph.listed {
+                return;
+            }
             let captures = graph.captures();
-            if captures != graph.shown {
-                graph.shown = captures.clone();
+            if graph.shown.as_ref() != Some(&captures) {
+                graph.shown = Some(captures.clone());
                 board.set_media(captures);
             }
         }
@@ -151,8 +163,19 @@ fn follow(board: &Board, stopped: pw::channel::Receiver<u32>) -> Result<(), pw::
                 graph.borrow_mut().daemon = props.get(APP_PID).and_then(|pid| pid.parse().ok());
             }
         })
-        .error(move |id, _, _, message| {
-            if id == pw::core::PW_ID_CORE {
+        .done({
+            let graph = Rc::downgrade(&graph);
+            let changed = changed.clone();
+            move |_, _| {
+                if let Some(graph) = graph.upgrade() {
+                    graph.borrow_mut().listed = true;
+                    changed(&graph);
+                }
+            }
+        })
+        .error(move |id, _, code, message| {
+            let already_gone = code == -Errno::NOENT.raw_os_error();
+            if id == pw::core::PW_ID_CORE && !already_gone {
                 eprintln!("shell: PipeWire went away: {message}");
                 if let Some(mainloop) = quitting.upgrade() {
                     mainloop.quit();
@@ -196,12 +219,16 @@ fn follow(board: &Board, stopped: pw::channel::Receiver<u32>) -> Result<(), pw::
         })
         .register();
 
+    core.sync(0)?;
+
     let destroying = registry.clone();
-    let _stops = stopped.attach(mainloop.loop_(), move |node| {
+    let received = stopped.take().expect("given back below");
+    let stops = received.attach(mainloop.loop_(), move |node| {
         let _ = destroying.destroy_global(node);
     });
 
     mainloop.run();
+    *stopped = Some(stops.deattach());
     Ok(())
 }
 

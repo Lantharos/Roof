@@ -1,6 +1,7 @@
 import { after, inputSources, post, shortcut } from "@lantharos/adler";
 
 import { t } from "../../../../../../../app/i18n/index.ts";
+import { insertText } from "../../../pickers/index.ts";
 import { dictationSettings, field, type Heard } from "../feeds.ts";
 import { pill } from "./pill-state.ts";
 
@@ -131,7 +132,8 @@ function deliver(rest: string) {
   const text = unplaced + rest;
   if (inTarget()) ask({ do: "clear-preedit" });
   if (!text) return;
-  ask(field()?.active ? { do: "commit", text } : { do: "paste", text });
+  if (field()?.active) ask({ do: "commit", text });
+  else insertText(text);
 }
 
 function finish() {

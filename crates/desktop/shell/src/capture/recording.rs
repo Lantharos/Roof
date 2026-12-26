@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::mpsc::Sender;
 
 use async_channel::Receiver;
 use feeds::outbox::Outbox;
@@ -10,6 +11,7 @@ use zbus::{Connection, Variant, fdo, proxy};
 
 use super::notify::Notifications;
 use crate::L10N;
+use crate::osd::{Chime, Sound};
 
 const NO_REPLY: &str = "org.freedesktop.DBus.Error.NoReply";
 const OUT_OF_SPACE: &str = "com.lantharos.Roof.Screencast.Error.OutOfDiskSpace";
@@ -89,12 +91,16 @@ async fn start(screencast: &ScreencastProxy<'_>, wanted: &Wanted) -> zbus::Resul
 pub(crate) fn serve(
     asked: &Receiver<Asked>,
     outbox: &Outbox,
+    sound: &Sender<Sound>,
     notifications: Option<&Notifications>,
 ) -> zbus::Result<()> {
     let bus = zbus::block_on(Connection::session())?;
     let screencast = zbus::block_on(ScreencastProxy::new(&bus))?;
     let publish =
         |recording: bool| outbox.send("screenshot-recording", json!(recording).to_string());
+    let chime = |name| {
+        let _ = sound.send(Sound::Chime(Chime::named(name)));
+    };
     let announce = |title: String, body: String, file: Option<PathBuf>| {
         if let Some(notifications) = notifications {
             let _ = zbus::block_on(notifications.recorded(title, body, file));
@@ -110,7 +116,7 @@ pub(crate) fn serve(
         let failure = match started {
             Ok(started) => {
                 path = Some(PathBuf::from(started));
-                outbox.send("chime", json!({ "name": "recording-started" }).to_string());
+                chime("recording-started");
                 zbus::block_on(follow(&bus, &screencast, asked))
             }
             Err(error) => {
@@ -121,7 +127,7 @@ pub(crate) fn serve(
         publish(false);
         match failure {
             None => {
-                outbox.send("chime", json!({ "name": "recording-stopped" }).to_string());
+                chime("recording-stopped");
                 let body = t!(L10N, "screenshot-screencast-view");
                 announce(t!(L10N, "screenshot-screencast-recorded"), body, path);
             }

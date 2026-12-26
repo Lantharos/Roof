@@ -93,6 +93,7 @@ impl Batch {
                 .ok_or_else(|| fdo::Error::InvalidArgs(t!(crate::L10N, "send-file-size")))?;
             checked.push((name, file, length));
         }
+        sweep();
         let cache = cache();
         fs::DirBuilder::new()
             .mode(0o700)

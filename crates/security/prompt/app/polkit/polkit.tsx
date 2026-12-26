@@ -5,7 +5,7 @@ import { palette } from "../../../../../app/palette.ts";
 import { confirming } from "../../../../../app/sign-in/confirming.ts";
 import { conversation } from "../../../../../app/sign-in/conversation.ts";
 import { matchShown } from "../../../../../app/sign-in/fingerprint-glyph.tsx";
-import { reading } from "../../../../../app/sign-in/fingerprint.ts";
+import { fingerprint, reading } from "../../../../../app/sign-in/fingerprint.ts";
 import { Method } from "../../../../../app/sign-in/method.tsx";
 import { shaker } from "../../../../../app/sign-in/shake.ts";
 import { knownWays } from "../../../../../app/sign-in/ways.ts";
@@ -70,9 +70,7 @@ export function Polkit(props: { prompt: PolkitPrompt }) {
     sign.usable();
     untrack(() => !text() && sign.reconsider());
   });
-  createEffect(() => {
-    if (reading()?.confirmed) untrack(() => after(matchShown, () => finish(true)));
-  });
+  fingerprint(() => after(matchShown, () => finish(true)), shake);
 
   const submit = () => {
     talk.submit(text());

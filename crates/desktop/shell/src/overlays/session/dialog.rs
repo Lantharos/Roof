@@ -1,8 +1,11 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use async_channel::Receiver;
+use async_channel::{Receiver, Sender};
 use feeds::outbox::Outbox;
+use futures_lite::future;
+use i18n::t;
+use serde_json::json;
 use status::peer::refuse_sandboxed;
 use status::screensaver;
 use zbus::message::Header;
@@ -10,10 +13,14 @@ use zbus::object_server::SignalEmitter;
 use zbus::{Connection, OwnedObjectPath, fdo, interface};
 
 use super::gather::{self, Buses};
-use super::{Asked, Choice, Kind, act};
+use super::{Asked, Choice, Kind, act, update};
+use crate::awake;
 
 const NAME: &str = "com.lantharos.Roof.Session";
 const PATH: &str = "/org/gnome/SessionManager/EndSessionDialog";
+const DIALOG: &str = "session";
+const UPDATE: &str = "session-update";
+const INSTALL: &str = "session-install";
 const INTERFACE: &str = "org.gnome.SessionManager.EndSessionDialog";
 const ANSWERS: [&str; 4] = [
     "ConfirmedLogout",
@@ -33,23 +40,18 @@ struct EndSessionDialog {
     outbox: Outbox,
     shown: Arc<Mutex<Shown>>,
     locked: Arc<AtomicBool>,
+    updates: Sender<()>,
 }
 
 fn shown(shown: &Mutex<Shown>) -> MutexGuard<'_, Shown> {
     shown.lock().expect("the dialog stays usable")
 }
 
-impl EndSessionDialog {
-    async fn hide(&self) {
-        hide(&self.buses, &self.outbox, &self.shown).await;
-    }
-}
-
-async fn hide(buses: &Buses, outbox: &Outbox, showing: &Mutex<Shown>) -> bool {
+async fn hide(connection: &Connection, outbox: &Outbox, showing: &Mutex<Shown>) -> bool {
     let Shown { kind, awake } = std::mem::take(&mut *shown(showing));
-    outbox.send("session", "null".into());
+    outbox.send(DIALOG, "null".into());
     if let Some(cookie) = awake {
-        act::let_sleep(buses, cookie).await;
+        let _ = awake::release(connection, cookie).await;
     }
     kind.is_some()
 }
@@ -96,32 +98,41 @@ impl EndSessionDialog {
         if self.locked.load(Ordering::Relaxed) {
             return Err(fdo::Error::Failed("The screen is locked".into()));
         }
-        self.hide().await;
+        hide(connection, &self.outbox, &self.shown).await;
         shown(&self.shown).kind = Some(kind);
+        self.outbox.send(INSTALL, "null".into());
+        self.outbox.send(UPDATE, update::expected().to_string());
+        let _ = self.updates.try_send(());
         let asked = Asked {
             kind,
             seconds: seconds_to_stay_open,
             inhibitors,
         };
         let snapshot = gather::snapshot(&self.buses, &asked).await;
-        let awake = act::keep_awake(&self.buses).await;
-        let stale = {
-            let mut showing = shown(&self.shown);
-            let current = showing.kind == Some(kind);
-            if current {
-                showing.awake = awake;
-                self.outbox.send("session", snapshot);
+        {
+            let showing = shown(&self.shown);
+            if showing.kind != Some(kind) {
+                return Ok(());
             }
-            awake.filter(|_| !current)
-        };
-        if let Some(cookie) = stale {
-            act::let_sleep(&self.buses, cookie).await;
+            self.outbox.send(DIALOG, snapshot);
         }
+        let reason = t!(crate::L10N, "end-session-awake-reason");
+        let Ok(cookie) = awake::inhibit(connection, reason, awake::IDLE).await else {
+            return Ok(());
+        };
+        {
+            let mut showing = shown(&self.shown);
+            if showing.kind == Some(kind) && showing.awake.is_none() {
+                showing.awake = Some(cookie);
+                return Ok(());
+            }
+        }
+        let _ = awake::release(connection, cookie).await;
         Ok(())
     }
 
     async fn close(&self, #[zbus(connection)] connection: &Connection) {
-        self.hide().await;
+        hide(connection, &self.outbox, &self.shown).await;
         emit(connection, "Closed").await;
     }
 
@@ -145,11 +156,13 @@ pub(super) async fn serve(outbox: Outbox, chosen: Receiver<Choice>) -> zbus::Res
     let buses = Arc::new(Buses::connect().await);
     let showing = Arc::new(Mutex::new(Shown::default()));
     let locked = Arc::new(AtomicBool::new(false));
+    let (updates, wanted) = async_channel::bounded(1);
     let dialog = EndSessionDialog {
         buses: buses.clone(),
         outbox: outbox.clone(),
         shown: showing.clone(),
         locked: locked.clone(),
+        updates,
     };
     let connection = zbus::connection::Builder::session()
         .name(NAME)
@@ -158,7 +171,16 @@ pub(super) async fn serve(outbox: Outbox, chosen: Receiver<Choice>) -> zbus::Res
         .await?;
     let answering = async {
         while let Ok(choice) = chosen.recv().await {
-            if hide(&buses, &outbox, &showing).await {
+            if matches!(choice, Choice::Confirm { install: true, .. })
+                && shown(&showing).kind.is_some()
+            {
+                outbox.send(INSTALL, json!("installing").to_string());
+                if !act::install_update(&buses).await {
+                    outbox.send(INSTALL, json!("failed").to_string());
+                    continue;
+                }
+            }
+            if hide(&connection, &outbox, &showing).await {
                 emit(&connection, &act::carry_out(&buses, choice).await).await;
             }
         }
@@ -167,5 +189,16 @@ pub(super) async fn serve(outbox: Outbox, chosen: Receiver<Choice>) -> zbus::Res
     let following = screensaver::follow(&connection, |active| {
         locked.store(active, Ordering::Relaxed)
     });
-    futures_lite::future::or(answering, following).await
+    let updating = async {
+        while let Ok(()) = wanted.recv().await {
+            if let Some(system) = &buses.system
+                && let Some(update) = update::staged(system).await
+                && shown(&showing).kind.is_some()
+            {
+                outbox.send(UPDATE, update.to_string());
+            }
+        }
+        Ok(())
+    };
+    future::or(future::or(answering, updating), following).await
 }

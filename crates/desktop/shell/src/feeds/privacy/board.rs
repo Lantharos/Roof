@@ -1,9 +1,11 @@
+use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
 
 use feeds::Notifier;
 use serde::Serialize;
 
 use super::apps::Who;
+use crate::osd::{Chime, Sound};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) enum Device {
@@ -27,11 +29,17 @@ pub(super) struct Share {
     pub(super) kind: String,
 }
 
+/// What's used now, or nothing where it hasn't been listed yet.
 #[derive(Default)]
 struct State {
-    media: Vec<Capture>,
-    shares: Vec<Share>,
+    media: Option<Vec<Capture>>,
+    shares: Option<Vec<Share>>,
     speech: Option<u32>,
+}
+
+enum Watching {
+    Started,
+    Stopped,
 }
 
 /// One row of the privacy indicator: an app and everything it uses.
@@ -48,34 +56,83 @@ pub(super) struct Entry {
 pub(super) struct Board {
     state: Arc<Mutex<State>>,
     notifier: Notifier,
+    sound: Sender<Sound>,
+}
+
+impl State {
+    fn set_media(&mut self, media: Vec<Capture>) -> Option<Watching> {
+        let filming =
+            |media: &[Capture]| media.iter().any(|capture| capture.device == Device::Camera);
+        let now = filming(&media);
+        let before = filming(&self.media.replace(media)?);
+        match (before, now) {
+            (false, true) => Some(Watching::Started),
+            (true, false) => Some(Watching::Stopped),
+            _ => None,
+        }
+    }
+
+    fn set_shares(&mut self, shares: Vec<Share>) -> Option<Watching> {
+        let more = |some: &[Share], than: &[Share]| {
+            some.iter()
+                .any(|share| share.watches() && !than.contains(share))
+        };
+        let before = self.shares.replace(shares)?;
+        let now = self.shares.as_deref().unwrap_or_default();
+        if more(now, &before) {
+            Some(Watching::Started)
+        } else {
+            more(&before, now).then_some(Watching::Stopped)
+        }
+    }
+}
+
+impl Share {
+    fn watches(&self) -> bool {
+        matches!(
+            share_use(&self.kind),
+            Some("screen" | "control" | "windows")
+        )
+    }
 }
 
 impl Board {
-    pub(super) fn new(notifier: Notifier) -> Self {
+    pub(super) fn new(notifier: Notifier, sound: Sender<Sound>) -> Self {
         let board = Self {
             state: Arc::default(),
             notifier,
+            sound,
         };
         board.publish(&State::default());
         board
     }
 
     pub(super) fn set_media(&self, media: Vec<Capture>) {
-        self.change(|state| state.media = media);
+        self.change(|state| state.set_media(media));
     }
 
     pub(super) fn set_shares(&self, shares: Vec<Share>) {
-        self.change(|state| state.shares = shares);
+        self.change(|state| state.set_shares(shares));
     }
 
     pub(super) fn set_speech(&self, speech: Option<u32>) {
-        self.change(|state| state.speech = speech);
+        self.change(|state| {
+            state.speech = speech;
+            None
+        });
     }
 
-    fn change(&self, update: impl FnOnce(&mut State)) {
+    fn change(&self, update: impl FnOnce(&mut State) -> Option<Watching>) {
         let mut state = self.state.lock().expect("never poisoned");
-        update(&mut state);
+        let watching = update(&mut state);
         self.publish(&state);
+        drop(state);
+        let sound = match watching {
+            Some(Watching::Started) => "recording-started",
+            Some(Watching::Stopped) => "recording-stopped",
+            None => return,
+        };
+        let _ = self.sound.send(Sound::Chime(Chime::named(sound)));
     }
 
     fn publish(&self, state: &State) {
@@ -119,7 +176,7 @@ fn add(entries: &mut Vec<Entry>, who: Who, dictation: bool, used: &'static str, 
 
 fn entries(state: &State) -> Vec<Entry> {
     let mut entries = Vec::new();
-    for capture in &state.media {
+    for capture in state.media.iter().flatten() {
         let dictation = state.speech.is_some() && capture.who.pid == state.speech;
         let used = match capture.device {
             Device::Camera => "camera",
@@ -138,7 +195,7 @@ fn entries(state: &State) -> Vec<Entry> {
             format!("node:{}", capture.node),
         );
     }
-    for share in &state.shares {
+    for share in state.shares.iter().flatten() {
         if let Some(used) = share_use(&share.kind) {
             let stop = format!("share:{}", share.id);
             add(&mut entries, Who::app(&share.app), false, used, stop);
@@ -165,16 +222,16 @@ mod tests {
     #[test]
     fn dictation_is_named_apart_and_apps_gather_what_they_use() {
         let state = State {
-            media: vec![
+            media: Some(vec![
                 capture(40, Device::Camera, "org.meet", 7),
                 capture(41, Device::Microphone, "org.meet", 7),
                 capture(52, Device::Microphone, "com.lantharos.Speech", 9),
-            ],
-            shares: vec![Share {
+            ]),
+            shares: Some(vec![Share {
                 id: "live-1".into(),
                 app: "org.meet".into(),
                 kind: "screen".into(),
-            }],
+            }]),
             speech: Some(9),
         };
         let entries = entries(&state);

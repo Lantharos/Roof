@@ -18,13 +18,15 @@ use wayland_protocols::ext::data_control::v1::client::{
 
 type Mimes = Mutex<Vec<String>>;
 
+const REPLACED_WITHIN: Duration = Duration::from_millis(100);
+const FIELD_TEXT: usize = 1 << 20;
+
 impl Seat {
     pub(super) fn remember(&mut self, contents: Option<Contents>) {
         let text = contents
             .as_ref()
-            .and_then(|list| list.first())
-            .filter(|(mime, _)| history::TEXT.contains(mime))
-            .and_then(|(_, bytes)| std::str::from_utf8(bytes).ok());
+            .and_then(history::words)
+            .filter(|text| text.len() <= FIELD_TEXT);
         self.out
             .publish("clipboard-text", serde_json::json!(text).to_string());
         self.last = contents;
@@ -47,24 +49,36 @@ impl Seat {
         self.owned = Some(source);
     }
 
-    fn receive(&mut self, offer: Option<&ExtDataControlOfferV1>) {
+    /// Offers what was copied once its app is gone. Apps also let go of a selection right before
+    /// they make the next one, so that gets a moment to arrive.
+    fn outlive(&mut self) {
+        let tx = self.tx.clone();
+        let generation = self.selection;
+        let transfer = self.transfer.take();
+        self.restoring = Some(self.exec.spawn(async move {
+            if let Some(transfer) = transfer {
+                transfer.await;
+            }
+            Timer::after(REPLACED_WITHIN).await;
+            let _ = tx.send(Command::Outlive { generation }).await;
+        }));
+    }
+
+    fn receive(&mut self, offer: &ExtDataControlOfferV1) {
         self.transfer = None;
         self.selection += 1;
         self.restoring = None;
         self.remember(None);
-        let Some(offer) = offer else {
-            self.files(None);
-            return;
-        };
+        self.files(None);
         let mimes = offer
             .data::<Mimes>()
             .expect("offer formats")
             .lock()
             .expect("formats");
-        self.files(None);
         let Some(mime) = history::preferred(&mimes) else {
             return;
         };
+        let cut = history::cut(&mimes);
         let Ok((reader, writer)) = pipe_with(PipeFlags::CLOEXEC) else {
             return;
         };
@@ -85,8 +99,12 @@ impl Seat {
                 },
             )
             .await
-                && let Some(payload) = blocking::unblock(move || Payload::decode(mime, bytes)).await
+                && let Some(mut payload) =
+                    blocking::unblock(move || Payload::decode(mime, bytes)).await
             {
+                if let Payload::Files(files) = &mut payload {
+                    files.cut |= cut;
+                }
                 let _ = tx
                     .send(Command::Read {
                         generation,
@@ -110,7 +128,10 @@ impl Dispatch<ExtDataControlDeviceV1, ()> for Seat {
         match event {
             device::Event::Selection { id } => {
                 if !state.locked && state.owned.is_none() {
-                    state.receive(id.as_ref());
+                    match &id {
+                        Some(offer) => state.receive(offer),
+                        None => state.outlive(),
+                    }
                 }
                 if let Some(offer) = id {
                     offer.destroy();

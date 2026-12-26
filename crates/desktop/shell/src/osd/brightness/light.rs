@@ -2,18 +2,18 @@ use std::collections::HashMap;
 use std::sync::mpsc::Sender;
 use std::thread;
 
-use futures_lite::StreamExt;
 use rustix::event::{PollFd, PollFlags, poll};
 use settings::Watcher;
+use status::bus::{self, owner};
+use status::signals::Signals;
 use zbus::message::Type;
-use zbus::{Connection, MatchRule, MessageStream, OwnedVariant};
+use zbus::{Connection, MatchRule, OwnedVariant};
 
 use super::{Brightness, session};
 
 pub(super) const SENSORS: &str = "net.hadess.SensorProxy";
 pub(super) const SENSORS_PATH: &str = "/net/hadess/SensorProxy";
 pub(super) const PROPERTIES: &str = "org.freedesktop.DBus.Properties";
-const BUS: &str = "org.freedesktop.DBus";
 const AMBIENT_ENABLED: &str = "/com/lantharos/luft/power/ambient-enabled";
 
 pub(crate) enum Light {
@@ -75,14 +75,7 @@ fn follow_setting(sender: &Sender<Brightness>) -> Result<(), adler::Error> {
 }
 
 async fn follow_sensor(sender: &Sender<Brightness>) -> zbus::Result<()> {
-    let system = Connection::system().await?;
-    let owners = MatchRule::builder()
-        .msg_type(Type::Signal)
-        .sender(BUS)
-        .interface(BUS)
-        .member("NameOwnerChanged")
-        .arg(0, SENSORS)
-        .build()?;
+    let system = bus::system().await?;
     let changes = MatchRule::builder()
         .msg_type(Type::Signal)
         .sender(SENSORS)
@@ -90,21 +83,20 @@ async fn follow_sensor(sender: &Sender<Brightness>) -> zbus::Result<()> {
         .interface(PROPERTIES)
         .member("PropertiesChanged")
         .build()?;
-    let owners = MessageStream::for_match_rule(owners, &system, None).await?;
-    let changes = MessageStream::for_match_rule(changes, &system, None).await?;
-    let mut signals = owners.or(changes);
+    let mut signals = Signals::follow(&system, [owner(SENSORS)?, changes]).await?;
     let send = |light| sender.send(Brightness::Light(light)).is_ok();
-    if !send(Light::Present(present(&system).await)) {
+    if !send(Light::Present(signals.during(present(&system)).await)) {
         return Ok(());
     }
-    while let Some(signal) = signals.next().await {
-        let signal = signal?;
+    loop {
+        let signal = signals.next().await?;
         let sent = if signal
             .header()
             .member()
             .is_some_and(|member| member == "NameOwnerChanged")
         {
-            send(Light::Present(false)) && send(Light::Present(present(&system).await))
+            send(Light::Present(false))
+                && send(Light::Present(signals.during(present(&system)).await))
         } else {
             let (_, changed, _): (String, HashMap<String, OwnedVariant>, Vec<String>) =
                 signal.body().deserialize()?;
@@ -124,7 +116,6 @@ async fn follow_sensor(sender: &Sender<Brightness>) -> zbus::Result<()> {
             return Ok(());
         }
     }
-    Ok(())
 }
 
 async fn present(system: &Connection) -> bool {

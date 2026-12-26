@@ -52,6 +52,7 @@ const TILES_REMOVED: &str = "/com/lantharos/luft/quick-tiles-removed";
 const INPUT_SOURCES: &str = "/org/gnome/desktop/input-sources/sources";
 const RECENT_SOURCES: &str = "/org/gnome/desktop/input-sources/mru-sources";
 const SCREEN_KEYBOARD: &str = "/org/gnome/desktop/a11y/applications/screen-keyboard-enabled";
+const KEY_SOUNDS: &str = "/com/lantharos/luft/sounds/keyboard";
 const DEFAULT_REMOVED: [&str; 3] = ["screenshot", "settings", "lock"];
 const ENLARGED_APPS: &str = "/com/lantharos/luft/x11-upscaled-apps";
 const DEFAULT_ENLARGED: [&str; 4] = ["XCalc", "XClock", "XEyes", "Xmessage"];
@@ -91,6 +92,7 @@ pub struct Settings {
     pub layout_names: Vec<LayoutName>,
     pub recent_sources: Vec<(String, String)>,
     pub screen_keyboard: bool,
+    pub key_sounds: bool,
     pub enlarged_apps: Vec<String>,
     pub tiling_mode: String,
     pub tiling_layout: String,
@@ -206,6 +208,7 @@ impl Settings {
             layout_names: layouts::named(&chosen),
             recent_sources: stored.couples(RECENT_SOURCES),
             screen_keyboard: stored.flag(SCREEN_KEYBOARD, false),
+            key_sounds: stored.flag(KEY_SOUNDS, false),
             enlarged_apps: stored.list(ENLARGED_APPS).unwrap_or_else(default_enlarged),
             tiling_mode: text("/com/lantharos/luft/window-tiling", "off"),
             tiling_layout: text("/com/lantharos/luft/tiling-layout", "dwindle"),

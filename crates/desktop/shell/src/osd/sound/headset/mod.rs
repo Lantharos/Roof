@@ -2,6 +2,7 @@ mod apply;
 mod ports;
 
 use std::cell::RefCell;
+use std::env;
 use std::io::Read;
 use std::os::fd::OwnedFd;
 use std::path::Path;
@@ -12,8 +13,8 @@ use std::thread;
 use libpulse_binding::callbacks::ListResult;
 use libpulse_binding::context::introspect::CardInfo;
 use libpulse_binding::context::subscribe::{Facility, InterestMaskSet, Operation};
-use libpulse_binding::mainloop::standard::IterateResult;
 use rustix::process::{Pid, PidfdFlags, Signal, pidfd_open, pidfd_send_signal};
+use status::pulse;
 
 use ports::{Choice, Jack, Port};
 
@@ -23,7 +24,7 @@ pub(super) fn follow() {
     thread::Builder::new()
         .name("osd-headset".into())
         .spawn(|| {
-            if let Err(error) = run() {
+            if let Err(error) = pulse::follow(|| run().is_some()) {
                 eprintln!("shell: plugged-in headsets can't be followed: {error}");
             }
         })
@@ -37,45 +38,37 @@ struct Watch {
     showing: Option<OwnedFd>,
 }
 
-fn run() -> Result<(), adler::Error> {
-    let prompt = std::env::current_exe()?.with_file_name(PROMPT);
-    let (mut mainloop, context) =
-        status::pulse::connect("Roof headset").ok_or("the sound server isn't there")?;
-    let context = Rc::new(RefCell::new(context));
-    let introspect = Rc::new(context.borrow().introspect());
+fn run() -> Option<()> {
+    let prompt = env::current_exe().ok()?.with_file_name(PROMPT);
+    let (mut mainloop, mut context) = pulse::connect("Roof headset")?;
+    let cards = context.introspect();
     let watch = Rc::new(RefCell::new(Watch::default()));
     let (tracked, listed_prompt) = (Rc::clone(&watch), prompt.clone());
-    introspect.get_card_info_list(move |listed| {
+    cards.get_card_info_list(move |listed| {
         if let ListResult::Item(card) = listed {
             tracked.borrow_mut().track(card, &listed_prompt);
         }
     });
-    let cards = Rc::clone(&introspect);
-    context.borrow_mut().set_subscribe_callback(Some(Box::new(
-        move |facility, operation, index| {
-            if facility != Some(Facility::Card) {
-                return;
-            }
-            if operation == Some(Operation::Removed) {
-                watch.borrow_mut().removed(index);
-                return;
-            }
-            let (watch, prompt) = (Rc::clone(&watch), prompt.clone());
-            cards.get_card_info_by_index(index, move |listed| {
-                if let ListResult::Item(card) = listed {
-                    watch.borrow_mut().track(card, &prompt);
-                }
-            });
-        },
-    )));
-    context
-        .borrow_mut()
-        .subscribe(InterestMaskSet::CARD, |_| {});
-    loop {
-        if !matches!(mainloop.iterate(true), IterateResult::Success(_)) {
-            return Err("the sound server is gone".into());
+    let changed = Rc::clone(&watch);
+    context.set_subscribe_callback(Some(Box::new(move |facility, operation, index| {
+        if facility != Some(Facility::Card) {
+            return;
         }
-    }
+        if operation == Some(Operation::Removed) {
+            changed.borrow_mut().removed(index);
+            return;
+        }
+        let (watch, prompt) = (Rc::clone(&changed), prompt.clone());
+        cards.get_card_info_by_index(index, move |listed| {
+            if let ListResult::Item(card) = listed {
+                watch.borrow_mut().track(card, &prompt);
+            }
+        });
+    })));
+    context.subscribe(InterestMaskSet::CARD, |_| {});
+    pulse::run(&mut mainloop, &context);
+    watch.borrow_mut().dismiss();
+    Some(())
 }
 
 impl Watch {

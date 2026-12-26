@@ -30,6 +30,7 @@ use wayland_protocols::ext::data_control::v1::client::{
 use wayland_protocols_misc::zwp_input_method_v2::client::zwp_input_method_v2::ZwpInputMethodV2;
 use wayland_protocols_misc::zwp_virtual_keyboard_v1::client::zwp_virtual_keyboard_manager_v1::ZwpVirtualKeyboardManagerV1;
 
+use crate::share::Texts;
 use history::{Contents, Entry, Files, History, Payload};
 
 pub(crate) struct Pickers {
@@ -48,6 +49,10 @@ enum Command {
     Restore {
         generation: u64,
     },
+    #[serde(skip)]
+    Outlive {
+        generation: u64,
+    },
     Catalog {
         language: String,
     },
@@ -58,6 +63,9 @@ enum Command {
         id: u64,
         paste: bool,
         terminal: bool,
+    },
+    Send {
+        id: u64,
     },
     Remove {
         id: Option<u64>,
@@ -74,9 +82,8 @@ enum Command {
         uris: Vec<String>,
         cut: bool,
     },
-    Emoji {
+    Type {
         text: String,
-        paste: bool,
         terminal: bool,
     },
     #[serde(skip)]
@@ -107,7 +114,7 @@ impl Pickers {
         Copier(self.tx.clone())
     }
 
-    pub(crate) fn start() -> Result<Self, Error> {
+    pub(crate) fn start(texts: Texts) -> Result<Self, Error> {
         let (out, woken) = Notifier::new()?;
         let (tx, rx) = async_channel::unbounded();
         let feed = Self {
@@ -120,7 +127,7 @@ impl Pickers {
             .spawn(move || {
                 let executor = Arc::new(Executor::new());
                 if let Err(error) =
-                    async_io::block_on(executor.run(serve(executor.clone(), out, tx, rx)))
+                    async_io::block_on(executor.run(serve(executor.clone(), out, texts, tx, rx)))
                 {
                     eprintln!("roof: pickers stopped: {error}");
                 }
@@ -151,6 +158,7 @@ struct Seat {
     exec: Arc<Executor<'static>>,
     tx: Sender<Command>,
     out: Notifier,
+    texts: Texts,
     manager: ExtDataControlManagerV1,
     device: ExtDataControlDeviceV1,
     seat: WlSeat,
@@ -190,12 +198,10 @@ impl Seat {
                     self.deadline = None;
                     self.remember(None);
                     self.selection += 1;
+                    self.owned = None;
                     self.history.remove(None);
                     self.publish();
                     self.files(None);
-                    if self.owned.is_some() {
-                        self.device.set_selection(None);
-                    }
                 }
             }
             _ if self.locked => {}
@@ -205,6 +211,17 @@ impl Seat {
                         self.offer(contents, handle);
                     } else {
                         self.device.set_selection(None);
+                    }
+                }
+            }
+            Command::Outlive { generation } => {
+                if self.selection == generation && self.owned.is_none() {
+                    match self.last.clone().filter(history::lasting) {
+                        Some(contents) => self.replace(contents, handle),
+                        None => {
+                            self.remember(None);
+                            self.files(None);
+                        }
                     }
                 }
             }
@@ -230,7 +247,21 @@ impl Seat {
             } => {
                 if let Some(contents) = self.history.select(id) {
                     self.publish();
-                    self.select(contents, None, paste, terminal, handle);
+                    if paste {
+                        self.insert_soon(Insertion {
+                            contents,
+                            text: None,
+                            terminal,
+                        });
+                    } else {
+                        self.files(None);
+                        self.offer(contents, handle);
+                    }
+                }
+            }
+            Command::Send { id } => {
+                if let Some(text) = self.history.text(id) {
+                    self.texts.send(text);
                 }
             }
             Command::Remove { id } => {
@@ -248,29 +279,22 @@ impl Seat {
                 }
             }
             Command::Text { text } => {
-                self.copy(text, handle);
+                self.history.add(Entry::text(text.clone()));
+                self.publish();
+                self.files(None);
+                self.offer(history::plain(text), handle);
             }
             Command::Files { uris, cut } => {
                 let files = Files { uris, cut };
                 self.offer(files.contents(), handle);
                 self.files(Some(files));
             }
-            Command::Emoji {
-                text,
-                paste,
-                terminal,
-            } => {
-                if paste {
-                    self.select(
-                        history::plain(text.clone()),
-                        Some(text),
-                        true,
-                        terminal,
-                        handle,
-                    );
-                } else {
-                    self.copy(text, handle);
-                }
+            Command::Type { text, terminal } => {
+                self.insert_soon(Insertion {
+                    contents: history::plain(text.clone()),
+                    text: Some(text),
+                    terminal,
+                });
             }
             Command::Read {
                 generation,
@@ -294,31 +318,8 @@ impl Seat {
         }
     }
 
-    fn copy(&mut self, text: String, handle: &QueueHandle<Self>) {
-        self.history.add(Entry::text(text.clone()));
-        self.publish();
-        self.files(None);
-        self.offer(history::plain(text), handle);
-    }
-
-    fn select(
-        &mut self,
-        contents: Contents,
-        text: Option<String>,
-        paste: bool,
-        terminal: bool,
-        handle: &QueueHandle<Self>,
-    ) {
-        if !paste {
-            self.files(None);
-            self.offer(contents, handle);
-            return;
-        }
-        self.pending = Some(Insertion {
-            contents,
-            text,
-            terminal,
-        });
+    fn insert_soon(&mut self, insertion: Insertion) {
+        self.pending = Some(insertion);
         let tx = self.tx.clone();
         self.deadline = Some(self.exec.spawn(async move {
             Timer::after(Duration::from_millis(120)).await;
@@ -389,6 +390,7 @@ fn catalog(language: &str) -> Result<String, Error> {
 async fn serve(
     exec: Arc<Executor<'static>>,
     out: Notifier,
+    texts: Texts,
     tx: Sender<Command>,
     rx: Receiver<Command>,
 ) -> Result<(), Error> {
@@ -410,6 +412,7 @@ async fn serve(
         exec,
         tx,
         out,
+        texts,
         manager,
         device,
         seat,

@@ -7,7 +7,7 @@ import type { Desktop } from '../desktop/desktop.ts';
 import { HostConnection } from "../sandbox/shell/connection.ts";
 import type { Api } from "../sandbox/shell/served.ts";
 import { grantedCapabilities } from "../api/v1/core/granted.ts";
-import { natives } from '../platform/native.ts';
+import { natives, runAs } from '../platform/native.ts';
 import { join, readText } from '../platform/files.ts';
 import type { Running } from '../platform/process.ts';
 import { dataFolder, type Installed } from './installed/folders.ts';
@@ -74,12 +74,12 @@ export class ExtensionInstance {
 
   async start(): Promise<void> {
     if (this.scope) return;
-    const scope = this.scope = new Scope(error => this.services.failed(this.id, error));
+    const scope = this.scope = new Scope(this.id, error => this.services.failed(this.id, error));
     try {
       await this.services.desktopReady;
       if (this.installed.inShell && this.manifest.permissions?.some(p => p === "wallpaper" || p === "screen-effects")) await graphics(scope);
       if (this.scope !== scope) return;
-      if (this.installed.inShell) await this.runInShell(scope);
+      if (this.installed.inShell) await runAs(this.id, () => this.runInShell(scope));
       else await this.runSandboxed(scope);
       if (this.scope === scope) this.running = true;
     } catch (error) {

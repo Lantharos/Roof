@@ -1,59 +1,92 @@
-import { createSignal, onKey, onKeyRelease, post, symbol } from "@lantharos/adler";
+import { createEffect, createMemo, createSignal, onKey, onKeyRelease, post, symbol, untrack } from "@lantharos/adler";
 
 import { t } from "../../../../../../app/i18n/index.ts";
 import { palette } from "../../../../../../app/palette.ts";
 import { Checkbox } from "../../../../../../app/checkbox.tsx";
-import { Button, navigateChoices, type Choice } from "../choices.tsx";
+import { Button, navigateChoices, type Choice as DialogChoice } from "../choices.tsx";
 import { CONTENT, shownSeconds, updateLabel } from "./content.ts";
 import { countdown } from "./countdown.ts";
-import type { Kind, Session, Signal } from "./feeds.ts";
+import { install, stagedUpdate, type Kind, type Session, type Signal } from "./feeds.ts";
 import { BusyApps, People } from "./lists.tsx";
 
 const INTERVAL = 10;
 
-function kindOf(session: Session): Kind {
-  return session.kind === "restart" && session.update?.scheduled ? "update-restart" : session.kind;
+interface Choice extends DialogChoice {
+  signal?: Signal;
 }
 
 export function Dialog(props: { session: Session }) {
   const { session } = props;
-  const kind = kindOf(session);
-  const content = CONTENT[kind];
-  const update = session.update;
-  const offersUpdate = content.offersUpdate && !!update && (update.prepared || update.scheduled);
-  const [checked, setChecked] = createSignal(offersUpdate && !session.batteryLow);
+  const failed = () => install() === "failed";
+  const kind = createMemo((): Kind => {
+    const updating = session.kind === "update-restart" || (session.kind === "restart" && !!stagedUpdate()?.scheduled);
+    if (!updating) return session.kind;
+    return failed() ? "restart" : "update-restart";
+  });
+  const content = () => CONTENT[kind()];
+  const { signal } = CONTENT[session.kind];
+  const offered = createMemo(() => {
+    const update = stagedUpdate();
+    return content().offersUpdate && update && (update.prepared || update.scheduled) ? update : null;
+  });
+  const [chosen, choose] = createSignal<boolean | null>(null);
+  const checked = () => !!offered() && (chosen() ?? !session.batteryLow);
   const [alternate, setAlternate] = createSignal(false);
-  const offersBootOptions = session.bootOptions && content.signal === "ConfirmedReboot" && kind !== "power";
+  const [installing, setInstalling] = createSignal<Signal | null>(null);
+  const offersBootOptions = session.bootOptions && signal === "ConfirmedReboot";
 
   const installs = (signal: Signal) =>
-    offersUpdate ? checked() && signal !== "ConfirmedLogout" : kind === "update-restart";
-  const confirm = (signal: Signal, bootOptions = false) => post("answer", { signal, install: installs(signal), bootOptions });
+    offered() ? checked() && signal !== "ConfirmedLogout" : kind() === "update-restart";
+  const confirm = (signal: Signal, bootOptions = false) => {
+    const install = installs(signal);
+    if (install) {
+      stop();
+      setInstalling(signal);
+    }
+    post("answer", { signal, install, bootOptions });
+  };
   const cancel = () => post("answer", { signal: "Canceled" });
-  const left = countdown(session.seconds, () => confirm(content.signal));
-  const user = kind === "logout" ? session.user : null;
-  const title = () => (content.titleWithUpdate && checked() ? content.titleWithUpdate() : content.title(user));
-  const description = () => content.description(shownSeconds(session.seconds, left(), INTERVAL), user);
-  const warnsBattery = () => content.warnsBattery && session.batteryLow && (checked() || !!update?.scheduled);
+  const { left, stop } = countdown(session.seconds, () => confirm(signal));
+  createEffect(() => {
+    if (!failed()) return;
+    untrack(() => {
+      setInstalling(null);
+      choose(false);
+    });
+  });
+  const user = session.kind === "logout" ? session.user : null;
+  const title = () => {
+    const { title, titleWithUpdate } = content();
+    return titleWithUpdate && checked() ? titleWithUpdate() : title(user);
+  };
+  const description = () => {
+    if (installing()) return t("end-session-installing");
+    if (failed()) return t("end-session-install-failed");
+    return content().description(shownSeconds(session.seconds, left(), INTERVAL), user);
+  };
+  const warnsBattery = () => content().warnsBattery && session.batteryLow && (checked() || !!stagedUpdate()?.scheduled);
 
   const actions = session.actions;
   const powerChoices: Choice[] = actions
     ? [
-        ...(actions.powerOff ? [{ label: t("end-session-power-off-button"), pick: () => confirm("ConfirmedShutdown") }] : []),
-        ...(actions.restart ? [{ label: t("end-session-restart-button"), pick: () => confirm("ConfirmedReboot") }] : []),
+        ...(actions.powerOff ? [{ label: t("end-session-power-off-button"), signal: "ConfirmedShutdown" as const, pick: () => confirm("ConfirmedShutdown") }] : []),
+        ...(actions.restart ? [{ label: t("end-session-restart-button"), signal: "ConfirmedReboot" as const, pick: () => confirm("ConfirmedReboot") }] : []),
         ...(actions.suspend ? [{ label: t("end-session-suspend-button"), pick: () => post("suspend", {}) }] : []),
         ...(actions.logout ? [{ label: t("end-session-log-out-button"), pick: () => confirm("ConfirmedLogout") }] : []),
       ]
     : [];
   const cancelChoice: Choice = { label: t("end-session-cancel"), pick: cancel };
-  const confirmChoice: Choice = { label: content.confirm(), pick: () => confirm(content.signal) };
-  const bootChoice: Choice = { label: t("end-session-boot-options"), pick: () => confirm("ConfirmedReboot", true) };
+  const confirmChoice = (): Choice => ({ label: content().confirm(), signal, pick: () => confirm(signal) });
+  const bootChoice: Choice = { label: t("end-session-boot-options"), signal, pick: () => confirm("ConfirmedReboot", true) };
   const choices = (): Choice[] =>
-    kind === "power" ? [...powerChoices, cancelChoice] : [cancelChoice, offersBootOptions && alternate() ? bootChoice : confirmChoice];
+    session.kind === "power" ? [...powerChoices, cancelChoice] : [cancelChoice, offersBootOptions && alternate() ? bootChoice : confirmChoice()];
 
-  const isFocused = navigateChoices(choices, choices().indexOf(cancelChoice), cancel);
+  const inert = () => !!installing();
+  const working = (choice: Choice) => () => inert() && installing() === choice.signal;
+  const isFocused = navigateChoices(choices, choices().indexOf(cancelChoice), cancel, inert);
 
   onKey((key) => {
-    if (key.key.startsWith("Alt")) setAlternate(true);
+    if (!installing() && key.key.startsWith("Alt")) setAlternate(true);
   });
   onKeyRelease((key) => {
     if (key.key.startsWith("Alt")) setAlternate(false);
@@ -64,26 +97,29 @@ export function Dialog(props: { session: Session }) {
       <view class="flex-col gap-4">
         <view class="flex-col gap-2">
           <view class="size-11 mb-2 items-center justify-center rounded-[14px] bg-hover">
-            <image class="size-[22px]" src={symbol(content.icon)} fit="contain" tint={palette.ink} />
+            <image class="size-[22px]" src={symbol(CONTENT[session.kind].icon)} fit="contain" tint={palette.ink} />
           </view>
           <view class="text-[19px] font-semibold text-ink">{title}</view>
           <view class="text-sm text-muted">{description}</view>
-          {offersUpdate && <Checkbox label={updateLabel(update.version)} checked={checked} toggle={() => setChecked(!checked())} />}
+          {() => {
+            const update = offered();
+            return update && !installing() && <Checkbox label={updateLabel(update.version)} checked={checked} toggle={() => choose(!checked())} />;
+          }}
           {() => warnsBattery() && <view class="text-sm text-warning bg-warning-wash">{t("end-session-low-battery")}</view>}
         </view>
         {session.apps.length > 0 && <BusyApps apps={session.apps} />}
         {session.people.length > 0 && <People people={session.people} />}
       </view>
-      {kind === "power" ? (
+      {session.kind === "power" ? (
         <view class="flex-col gap-3">
           {choices().map((choice, index) => (
-            <Button choice={choice} focused={isFocused(index)} />
+            <Button choice={choice} focused={isFocused(index)} inert={inert} working={working(choice)} />
           ))}
         </view>
       ) : (
         <view class="flex gap-3">
-          <Button choice={cancelChoice} focused={isFocused(0)} />
-          {() => <Button choice={choices()[1]} focused={isFocused(1)} />}
+          <Button choice={cancelChoice} focused={isFocused(0)} inert={inert} />
+          {() => <Button choice={choices()[1]} focused={isFocused(1)} inert={inert} working={working(choices()[1])} />}
         </view>
       )}
     </view>

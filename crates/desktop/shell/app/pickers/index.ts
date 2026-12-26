@@ -61,15 +61,23 @@ export const copyFiles = (uris: string[], cut: boolean) => post("picker", { acti
 export const pasteEntry = (entry: ClipboardEntry) => post("picker", { action: "select", id: entry.id, paste: true, terminal: terminal() });
 export const copyEntry = (entry: ClipboardEntry) => post("picker", { action: "select", id: entry.id, paste: false, terminal: false });
 
-function useEmoji(text: string, paste: boolean) {
+export const copyText = (text: string) => post("picker", { action: "text", text });
+export const insertText = (text: string) => post("picker", { action: "type", text, terminal: terminal() });
+
+function rememberEmoji(text: string) {
   const remembered = [text, ...recent().filter((value) => value !== text)].slice(0, 9);
   writeSetting("/com/lantharos/luft/emoji-recent", JSON.stringify(remembered));
-  post("picker", { action: "emoji", text, paste, terminal: terminal() });
 }
 
-export const copyEmoji = (text: string) => useEmoji(text, false);
-export const insertEmoji = (text: string) => useEmoji(text, true);
-export const copyText = (text: string) => post("picker", { action: "text", text });
+export function copyEmoji(text: string) {
+  rememberEmoji(text);
+  copyText(text);
+}
+
+export function insertEmoji(text: string) {
+  rememberEmoji(text);
+  insertText(text);
+}
 
 function terminal() {
   const active = toplevels().find((window) => window.activated);

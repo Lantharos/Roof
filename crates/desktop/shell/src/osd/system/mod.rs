@@ -1,23 +1,28 @@
 mod devices;
 mod ending;
 mod keyboard;
-mod players;
 mod power;
 mod radios;
 
-use std::sync::mpsc::{self, Sender};
+use std::mem::{self, Discriminant};
+use std::sync::mpsc;
 use std::thread;
 
-use status::screensaver;
+use async_channel::Sender;
+use status::{bus, screensaver};
 use zbus::proxy::{Builder, CacheProperties};
 use zbus::{Connection, Proxy};
+use zgvariant::Variant;
 
+use crate::feeds::Players;
+use crate::lanes;
+use crate::osd::desktop::accessibility::Adjust;
+use crate::osd::desktop::devices::touchpad;
 use crate::osd::desktop::launch::Launcher;
-use crate::osd::notice::Osd;
+use crate::osd::notice::{Notice, Osd};
 pub(crate) use ending::Ending;
 use keyboard::Keyboard;
 pub(crate) use keyboard::KeyboardStep;
-use players::Players;
 use power::Power;
 pub(crate) use power::Sleep;
 pub(crate) use radios::Radio;
@@ -29,6 +34,8 @@ pub(crate) enum Job {
     Dimmed(bool),
     RotationLock,
     NumLock(bool),
+    Adjust(Adjust),
+    Touchpad(Option<bool>),
     Battery,
     Radios(Radio),
     Eject,
@@ -53,54 +60,73 @@ struct Worker {
 pub(crate) fn start(
     osd: Osd,
     launcher: Launcher,
-    sound: Sender<super::Sound>,
+    sound: mpsc::Sender<super::Sound>,
+    players: Players,
 ) -> Result<Sender<Job>, adler::Error> {
-    let (sender, received) = mpsc::channel::<Job>();
-    let (session, system) = zbus::block_on(async {
-        Ok::<_, zbus::Error>((Connection::session().await?, Connection::system().await?))
-    })?;
-    zbus::block_on(super::sound::serve(&session, osd.clone(), sound))?;
-    let mut worker = Worker {
-        players: Players::follow(session.clone()),
-        power: Power::follow(system.clone()),
-        keyboard: Keyboard::default(),
-        radios: Radios::default(),
-        osd,
-        launcher,
-        session,
-        system,
-    };
+    let (sender, received) = async_channel::unbounded();
     thread::Builder::new()
         .name("osd-system".into())
         .spawn(move || {
-            for job in received {
-                zbus::block_on(worker.run(job));
+            let connected = zbus::block_on(async {
+                let session = bus::session().await?;
+                super::sound::serve(&session, osd.clone(), sound).await?;
+                Ok::<_, zbus::Error>((session, bus::system().await?))
+            });
+            match connected {
+                Ok((session, system)) => {
+                    let worker = Worker {
+                        players,
+                        power: Power::follow(system.clone()),
+                        keyboard: Keyboard::default(),
+                        radios: Radios::default(),
+                        osd,
+                        launcher,
+                        session,
+                        system,
+                    };
+                    lanes::serve(worker, received);
+                }
+                Err(error) => eprintln!("shell: the hardware keys stopped: {error}"),
             }
         })?;
     Ok(sender)
 }
 
-impl Worker {
-    async fn run(&mut self, job: Job) {
+impl lanes::Worker for Worker {
+    type Job = Job;
+    type Lane = Discriminant<Job>;
+
+    fn lane(job: &Job) -> Self::Lane {
         match job {
-            Job::Player(key) => self.players.press(&self.session, &self.osd, &key).await,
+            Job::Dimmed(_) => mem::discriminant(&Job::Keyboard(KeyboardStep::Toggle)),
+            job => mem::discriminant(job),
+        }
+    }
+
+    fn replaces(_: &Job, _: &Job) -> bool {
+        false
+    }
+
+    async fn run(&self, job: Job) {
+        match job {
+            Job::Player(key) => {
+                if !self.players.press(&self.session, &key).await {
+                    self.osd.show(Notice::icon("action-unavailable"));
+                }
+            }
             Job::Keyboard(step) => {
                 if let Err(error) = self.keyboard.step(&self.session, &self.osd, step).await {
                     eprintln!("shell: the keyboard backlight didn't change: {error}");
                 }
             }
             Job::Dimmed(dimmed) => self.keyboard.dim(&self.session, dimmed).await,
-            Job::RotationLock => devices::rotation_lock(&self.system, &self.osd).await,
+            Job::RotationLock => {
+                devices::rotation_lock(&self.session, &self.system, &self.osd).await
+            }
             Job::NumLock(on) => {
                 let key = "/org/gnome/desktop/peripherals/keyboard/numlock-state";
-                if settings::Snapshot::current().flag(key, !on) != on
-                    && let Err(error) = settings::change(
-                        &self.session,
-                        &settings::Changes::from([(key.into(), Some(on.into()))]),
-                    )
-                    .await
-                {
-                    eprintln!("shell: couldn't remember Num Lock: {error}");
+                if settings::Snapshot::current().flag(key, !on) != on {
+                    store(&self.session, key, Some(on.into())).await;
                 }
                 if let Err(error) = self
                     .system
@@ -116,9 +142,14 @@ impl Worker {
                     eprintln!("shell: couldn't share Num Lock with the login screen: {error}");
                 }
             }
+            Job::Adjust(adjust) => {
+                let (key, value) = adjust.change();
+                store(&self.session, key, value).await;
+            }
+            Job::Touchpad(enabled) => touchpad(&self.session, &self.osd, enabled).await,
             Job::Battery => devices::battery(&self.system, &self.osd).await,
             Job::Radios(radio) => self.radios.toggle(&self.session, &self.osd, radio).await,
-            Job::Eject => devices::eject(&self.system, &self.osd).await,
+            Job::Eject => devices::eject(&self.osd).await,
             Job::Launch(launcher) => self.launcher.open(&launcher),
             Job::Lock => {
                 if let Err(error) = screensaver::lock(&self.session).await {
@@ -137,6 +168,13 @@ impl Worker {
             }
             Job::End(ending) => ending::ask(&self.session, ending).await,
         }
+    }
+}
+
+pub(crate) async fn store(session: &Connection, key: &str, value: Option<Variant<'static>>) {
+    let changes = settings::Changes::from([(key.to_owned(), value)]);
+    if let Err(error) = settings::change(session, &changes).await {
+        eprintln!("shell: the setting didn't change: {error}");
     }
 }
 

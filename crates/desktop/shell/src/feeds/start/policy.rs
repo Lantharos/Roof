@@ -54,12 +54,16 @@ pub(super) async fn watch(updates: &Outbox, queries: &Sender<String>) {
             .is_ok()
         })
         .and_then(|fd| Async::new(fd).ok());
+    let mut sent = Value::Null;
     loop {
         let next = policy();
-        if next["apps"].is_array() {
-            let _ = queries.force_send(String::new());
+        if next != sent {
+            if next["apps"].is_array() {
+                let _ = queries.force_send(String::new());
+            }
+            updates.send("search-access", next.to_string());
+            sent = next;
         }
-        updates.send("search-access", next.to_string());
         let Some(watcher) = &watcher else {
             return std::future::pending().await;
         };

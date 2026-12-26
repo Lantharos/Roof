@@ -5,6 +5,7 @@ import { runTurnedOffHelper } from '../api/v1/core/helper.ts';
 import { forgetSecrets } from '../api/v1/services/secrets.ts';
 import type { Desktop } from '../desktop/desktop.ts';
 import { kindOf, removeTree } from '../platform/files.ts';
+import { whenStopped } from '../platform/native.ts';
 import { openSettings } from '../platform/open.ts';
 import { unsupportedInSandbox } from './sandbox.ts';
 import { DeveloperTools } from '../system/developerTools.ts';
@@ -52,6 +53,9 @@ export class ExtensionManager {
     this.policy.watch(() => {
       this.developerTools.refresh();
       this.sync();
+    });
+    whenStopped(id => {
+      if (id && this.instances.has(id) && !this.store.disabled.has(id)) this.failed(id, new Error("it didn't return within 10 seconds"));
     });
     this.rescan();
     for (const id of this.crashes.turnedOffLately)

@@ -1,7 +1,7 @@
 use std::env;
-use std::fs;
+use std::fs::{self, File};
 use std::hash::{DefaultHasher, Hash, Hasher};
-use std::io::BufWriter;
+use std::io::{self, BufWriter};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
@@ -9,13 +9,13 @@ const FOLDER: &str = "roof-pictures";
 const MAX_CACHED: usize = 64;
 
 pub(crate) fn store_rgba(width: u32, height: u32, rgba: &[u8]) -> Option<PathBuf> {
-    let path = stored(&(width, height, rgba), "png")?;
-    if path.exists() {
+    let path = stored(&(width, height, rgba))?;
+    if refresh(&path).is_ok() {
         return Some(path);
     }
     let temp = temp_path(&path);
     let written = (|| -> Option<()> {
-        let file = fs::File::create(&temp).ok()?;
+        let file = File::create(&temp).ok()?;
         let mut encoder = png::Encoder::new(BufWriter::new(file), width, height);
         encoder.set_color(png::ColorType::Rgba);
         encoder.set_depth(png::BitDepth::Eight);
@@ -33,18 +33,24 @@ pub(crate) fn store_rgba(width: u32, height: u32, rgba: &[u8]) -> Option<PathBuf
 }
 
 pub(crate) fn store_png(bytes: &[u8]) -> Option<PathBuf> {
-    let path = stored(&bytes, "png")?;
-    if !path.exists() {
-        let temp = temp_path(&path);
-        if fs::write(&temp, bytes).is_err() || fs::rename(&temp, &path).is_err() {
-            let _ = fs::remove_file(&temp);
-            return None;
-        }
-        if let Some(folder) = path.parent() {
-            prune(folder);
-        }
+    let path = stored(&bytes)?;
+    if refresh(&path).is_err() {
+        keep(&path, bytes).ok()?;
     }
     Some(path)
+}
+
+/// Writes a picture that takes the place of the oldest in a full folder.
+pub(crate) fn keep(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    let folder = path.parent().expect("a picture in a folder");
+    fs::create_dir_all(folder)?;
+    let temp = temp_path(path);
+    if let Err(error) = fs::write(&temp, bytes).and_then(|()| fs::rename(&temp, path)) {
+        let _ = fs::remove_file(&temp);
+        return Err(error);
+    }
+    prune(folder);
+    Ok(())
 }
 
 fn temp_path(path: &Path) -> PathBuf {
@@ -52,12 +58,22 @@ fn temp_path(path: &Path) -> PathBuf {
     path.with_file_name(format!(".{name}.{}.tmp", std::process::id()))
 }
 
-fn stored(key: &impl Hash, extension: &str) -> Option<PathBuf> {
-    let folder = PathBuf::from(env::var_os("XDG_RUNTIME_DIR")?).join(FOLDER);
-    fs::create_dir_all(&folder).ok()?;
+/// Makes a picture the newest in its folder.
+pub(crate) fn refresh(path: &Path) -> io::Result<()> {
+    File::open(path)?.set_modified(SystemTime::now())
+}
+
+/// The file name of the picture that belongs to a key.
+pub(crate) fn name(key: &impl Hash) -> String {
     let mut hasher = DefaultHasher::new();
     key.hash(&mut hasher);
-    Some(folder.join(format!("{:016x}.{extension}", hasher.finish())))
+    format!("{:016x}.png", hasher.finish())
+}
+
+fn stored(key: &impl Hash) -> Option<PathBuf> {
+    let folder = PathBuf::from(env::var_os("XDG_RUNTIME_DIR")?).join(FOLDER);
+    fs::create_dir_all(&folder).ok()?;
+    Some(folder.join(name(key)))
 }
 
 fn prune(folder: &Path) {

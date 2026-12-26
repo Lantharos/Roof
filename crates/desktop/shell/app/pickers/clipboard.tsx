@@ -56,7 +56,7 @@ export function Clipboard(): Panel {
               {() => menu() === value.id && <Menu entries={() => [
                 { label: t("clipboard-paste"), run: () => use(value) },
                 { label: t("clipboard-copy"), run: () => use(value, true) },
-                ...(value.kind === "text" ? [{ label: t("post-send-text"), run: () => { close(); post("send-text", value.text); } }] : []),
+                ...(value.kind === "text" ? [{ label: t("post-send-text"), run: () => { close(); post("picker", { action: "send", id: value.id }); } }] : []),
                 { label: t("clipboard-remove"), run: () => remove(value.id) },
               ]} onClose={() => open(null)} />}
             </view>;

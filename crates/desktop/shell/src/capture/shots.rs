@@ -1,10 +1,7 @@
-use std::collections::HashMap;
-use std::ffi::OsString;
 use std::path::Path;
 use std::process::{Command, Stdio};
-use std::thread;
 
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 use status::screencast;
 
 #[derive(Clone, Copy)]
@@ -28,74 +25,55 @@ impl Target<'_> {
     }
 }
 
-struct Taken {
-    width: u32,
-    height: u32,
-}
-
-fn take(targets: &[Target<'_>], pointer: bool, folder: &Path) -> HashMap<usize, Taken> {
+/// Takes a picture of every target, and one of the pointer on its own where it's over a target.
+pub(crate) fn pictures(targets: &[Target<'_>], folder: &Path) -> Value {
     let _ = std::fs::create_dir_all(folder);
     let mut command = Command::new(screencast::program());
     for target in targets {
         command.args(target.arguments()).arg(target.id());
     }
-    if pointer {
-        command.arg("--cursor");
-    }
     let output = command
+        .arg("--cursor-metadata")
         .arg("screenshot")
         .arg(folder)
         .stdin(Stdio::null())
         .stderr(Stdio::inherit())
         .output();
     let Ok(output) = output else {
-        return HashMap::new();
+        return json!({});
     };
     String::from_utf8_lossy(&output.stdout)
         .lines()
         .filter_map(|line| {
-            let mut words = line.split_whitespace().map(str::parse::<u32>);
-            let (Some(Ok(index)), Some(Ok(width)), Some(Ok(height))) =
-                (words.next(), words.next(), words.next())
-            else {
+            let numbers: Vec<i64> = line
+                .split_whitespace()
+                .map(str::parse)
+                .collect::<Result<_, _>>()
+                .ok()?;
+            let [index, width, height, pointer @ ..] = numbers.as_slice() else {
                 return None;
             };
-            Some((index as usize, Taken { width, height }))
-        })
-        .collect()
-}
-
-pub(crate) fn pictures(targets: &[Target<'_>], folder: &Path) -> Value {
-    let plain_folder = folder.join("plain");
-    let pointer_folder = folder.join("pointer");
-    let (plain, pointer) = thread::scope(|scope| {
-        let pointer = scope.spawn(|| take(targets, true, &pointer_folder));
-        (
-            take(targets, false, &plain_folder),
-            pointer.join().unwrap_or_default(),
-        )
-    });
-    let file =
-        |folder: &Path, index: usize| -> OsString { folder.join(format!("{index}.png")).into() };
-    let shots: serde_json::Map<String, Value> = targets
-        .iter()
-        .enumerate()
-        .filter_map(|(index, target)| {
-            let taken = plain.get(&index)?;
-            Some((
-                target.id().to_owned(),
-                json!({
-                    "plain": file(&plain_folder, index).to_string_lossy(),
-                    "pointer": pointer
-                        .contains_key(&index)
-                        .then(|| file(&pointer_folder, index).to_string_lossy().into_owned()),
-                    "width": taken.width,
-                    "height": taken.height,
+            let target = targets.get(usize::try_from(*index).ok()?)?;
+            let pointer = match pointer {
+                [x, y, width, height] => json!({
+                    "picture": folder.join(format!("{index}-pointer.png")),
+                    "x": x,
+                    "y": y,
+                    "width": width,
+                    "height": height,
                 }),
-            ))
+                _ => Value::Null,
+            };
+            let shot = json!({
+                "picture": folder.join(format!("{index}.png")),
+                "pointer": pointer,
+                "width": width,
+                "height": height,
+            });
+            Some((target.id().to_owned(), shot))
         })
-        .collect();
-    Value::Object(shots)
+        .collect::<Map<_, _>>()
+        .into()
 }
 
 pub(crate) fn single(target: Option<Target<'_>>, path: &Path) -> bool {

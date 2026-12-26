@@ -1,11 +1,14 @@
 use std::collections::HashMap;
-use std::pin::pin;
 use std::thread;
 
-use futures_lite::{StreamExt, future};
+use async_channel::{Receiver, Sender};
+use futures_lite::future;
+use status::bus::{self, owner};
+use status::signals::Signals;
 use zbus::fdo::DBusProxy;
+use zbus::message::Type;
 use zbus::names::BusName;
-use zbus::{Connection, OwnedVariant, Proxy};
+use zbus::{Connection, MatchRule, OwnedVariant, Proxy};
 
 use super::board::{Board, Share};
 
@@ -15,36 +18,44 @@ const SHARING: &str = "com.lantharos.Roof.Sharing";
 const SPEECH: &str = "com.lantharos.Speech1";
 
 /// Follows what apps share through Roof's guard, and which process records
-/// for dictation, on a thread of their own.
-pub(super) fn follow(bus: Connection, board: Board) {
+/// for dictation, on a thread of their own. Sending a share stops it.
+pub(super) fn watch(board: Board) -> Sender<String> {
+    let (shares, stopped) = async_channel::unbounded();
     thread::Builder::new()
         .name("roof-privacy-buses".into())
-        .spawn(move || {
-            let followed = zbus::block_on(future::zip(
-                follow_sharing(&bus, &board),
-                follow_speech(&bus, &board),
-            ));
-            for error in [followed.0.err(), followed.1.err()].into_iter().flatten() {
-                eprintln!("shell: the privacy indicator lost a source: {error}");
-            }
-        })
+        .spawn(move || lost(zbus::block_on(follow(&board, stopped))))
         .expect("threads start");
+    shares
 }
 
-pub(super) fn stop_share(bus: &Connection, id: String) {
-    let bus = bus.clone();
-    thread::spawn(move || {
-        let stopped = zbus::block_on(bus.call_method(
-            Some(GUARD),
-            SHARING_PATH,
-            Some(SHARING),
-            "Revoke",
-            &(id.as_str(),),
-        ));
-        if let Err(error) = stopped {
-            eprintln!("shell: sharing {id} didn't stop: {error}");
+async fn follow(board: &Board, stopped: Receiver<String>) -> zbus::Result<()> {
+    let bus = bus::session().await?;
+    let sharing = async { lost(follow_sharing(&bus, board).await) };
+    let speech = async { lost(follow_speech(&bus, board).await) };
+    let stopping = async {
+        while let Ok(share) = stopped.recv().await {
+            let answer = bus
+                .call_method(
+                    Some(GUARD),
+                    SHARING_PATH,
+                    Some(SHARING),
+                    "Revoke",
+                    &(&share,),
+                )
+                .await;
+            if let Err(error) = answer {
+                eprintln!("shell: sharing {share} didn't stop: {error}");
+            }
         }
-    });
+    };
+    future::zip(future::zip(sharing, speech), stopping).await;
+    Ok(())
+}
+
+fn lost(followed: zbus::Result<()>) {
+    if let Err(error) = followed {
+        eprintln!("shell: the privacy indicator lost a source: {error}");
+    }
 }
 
 fn text(entry: &HashMap<String, OwnedVariant>, key: &str) -> String {
@@ -69,16 +80,17 @@ async fn shares(sharing: &Proxy<'_>) -> Vec<Share> {
 
 async fn follow_sharing(bus: &Connection, board: &Board) -> zbus::Result<()> {
     let sharing = Proxy::new(bus, GUARD, SHARING_PATH, SHARING).await?;
-    let mut changes = pin!(sharing.receive_signal("Changed").await?);
-    let mut owners = pin!(sharing.receive_owner_changed().await?);
+    let changed = MatchRule::builder()
+        .msg_type(Type::Signal)
+        .sender(GUARD)
+        .path(SHARING_PATH)
+        .interface(SHARING)
+        .member("Changed")
+        .build()?;
+    let mut signals = Signals::follow(bus, [changed, owner(GUARD)?]).await?;
     loop {
-        board.set_shares(shares(&sharing).await);
-        let next = future::or(async { changes.next().await.map(|_| ()) }, async {
-            owners.next().await.map(|_| ())
-        });
-        if next.await.is_none() {
-            return Ok(());
-        }
+        board.set_shares(signals.during(shares(&sharing)).await);
+        signals.changed().await?;
     }
 }
 
@@ -89,14 +101,9 @@ async fn speech_pid(bus: &DBusProxy<'_>) -> Option<u32> {
 
 async fn follow_speech(bus: &Connection, board: &Board) -> zbus::Result<()> {
     let proxy = DBusProxy::new(bus).await?;
-    let mut owners = pin!(
-        proxy
-            .receive_name_owner_changed_with_args(&[(0, SPEECH)])
-            .await?
-    );
-    board.set_speech(speech_pid(&proxy).await);
-    while owners.next().await.is_some() {
-        board.set_speech(speech_pid(&proxy).await);
+    let mut signals = Signals::follow(bus, [owner(SPEECH)?]).await?;
+    loop {
+        board.set_speech(signals.during(speech_pid(&proxy)).await);
+        signals.changed().await?;
     }
-    Ok(())
 }

@@ -1,14 +1,15 @@
 use std::env;
+use std::future::Future;
+use std::time::Duration;
 
+use async_io::Timer;
+use futures_lite::future;
 use serde_json::{Value, json};
 use settings::{Person, Snapshot};
 use zbus::{Connection, OwnedObjectPath, OwnedVariant};
 
 use super::{Asked, Kind};
 
-const UPDATER: &str = "com.lantharos.Updater1";
-const UPDATER_PATH: &str = "/com/lantharos/Updater1";
-const VERSION_LABEL: &str = "org.opencontainers.image.version";
 pub(super) const SESSION_MANAGER: &str = "org.gnome.SessionManager";
 pub(super) const SESSION_MANAGER_PATH: &str = "/org/gnome/SessionManager";
 const INHIBITOR: &str = "org.gnome.SessionManager.Inhibitor";
@@ -25,6 +26,7 @@ const CHARGING: u32 = 1;
 const FULLY_CHARGED: u32 = 4;
 const LOW_BATTERY: f64 = 30.0;
 const UNAVAILABLE: u32 = 0;
+const LONGEST_READ: Duration = Duration::from_secs(1);
 const LOGOUT_DISABLED: &str = "/org/gnome/desktop/lockdown/disable-log-out";
 
 type LoginSession = (String, u32, String, String, OwnedObjectPath);
@@ -80,33 +82,56 @@ async fn property<T: TryFrom<OwnedVariant>>(
     T::try_from(value).ok()
 }
 
+/// What the dialog shows, without what isn't known in time.
 pub(super) async fn snapshot(buses: &Buses, asked: &Asked) -> String {
-    let mut found = json!({
+    let system = async {
+        let Some(bus) = &buses.system else {
+            return Default::default();
+        };
+        let people = async {
+            if asked.kind.lists_people() {
+                other_people(bus).await
+            } else {
+                Vec::new()
+            }
+        };
+        let machine = future::zip(in_time(battery_low(bus)), in_time(boot_options(bus)));
+        future::zip(in_time(people), machine).await
+    };
+    let session = async {
+        let Some(bus) = &buses.session else {
+            return Default::default();
+        };
+        let actions = async {
+            if asked.kind == Kind::Power {
+                power_actions(bus).await
+            } else {
+                Value::Null
+            }
+        };
+        future::zip(in_time(busy_apps(bus, &asked.inhibitors)), in_time(actions)).await
+    };
+    let ((people, (battery_low, boot_options)), (apps, actions)) =
+        future::zip(system, session).await;
+    json!({
         "kind": asked.kind.name(),
         "seconds": asked.seconds,
         "user": Person::current().map(|person| person.name),
-        "update": null,
-        "apps": [],
-        "people": [],
-        "batteryLow": false,
-        "bootOptions": false,
-        "actions": null,
-    });
-    if let Some(bus) = &buses.system {
-        found["update"] = staged_update(bus).await;
-        if asked.kind.lists_people() {
-            found["people"] = other_people(bus).await.into();
-        }
-        found["batteryLow"] = battery_low(bus).await.into();
-        found["bootOptions"] = boot_options(bus).await.into();
-    }
-    if let Some(bus) = &buses.session {
-        found["apps"] = busy_apps(bus, &asked.inhibitors).await.into();
-        if asked.kind == Kind::Power {
-            found["actions"] = power_actions(bus).await;
-        }
-    }
-    found.to_string()
+        "apps": apps,
+        "people": people,
+        "batteryLow": battery_low,
+        "bootOptions": boot_options,
+        "actions": actions,
+    })
+    .to_string()
+}
+
+async fn in_time<T: Default>(read: impl Future<Output = T>) -> T {
+    let late = async {
+        Timer::after(LONGEST_READ).await;
+        T::default()
+    };
+    future::or(read, late).await
 }
 
 async fn power_actions(bus: &Connection) -> Value {
@@ -128,32 +153,6 @@ async fn power_actions(bus: &Connection) -> Value {
         "suspend": available("CanSuspend").await,
         "logout": !Snapshot::current().flag(LOGOUT_DISABLED, false),
     })
-}
-
-async fn staged_update(bus: &Connection) -> Value {
-    let Some((status,)): Option<(String,)> =
-        call(bus, UPDATER, UPDATER_PATH, UPDATER, "Status", &()).await
-    else {
-        return Value::Null;
-    };
-    let Ok(status) = serde_json::from_str::<Value>(&status) else {
-        return Value::Null;
-    };
-    let staged = &status["host"]["status"]["staged"];
-    let booted = &status["host"]["status"]["booted"];
-    let followed = |deployment: &Value| deployment["image"]["image"]["image"].clone();
-    if staged.is_null() || followed(staged) != followed(booted) {
-        return Value::Null;
-    }
-    let digest = staged["image"]["imageDigest"].as_str().unwrap_or_default();
-    let label = &status["configs"][digest]["config"]["Labels"][VERSION_LABEL];
-    let version = if label.is_string() {
-        label.clone()
-    } else {
-        staged["image"]["version"].clone()
-    };
-    let download_only = staged["downloadOnly"].as_bool().unwrap_or(false);
-    json!({ "version": version, "scheduled": !download_only, "prepared": download_only })
 }
 
 async fn busy_apps(bus: &Connection, inhibitors: &[OwnedObjectPath]) -> Vec<Value> {

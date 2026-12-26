@@ -3,10 +3,11 @@ mod programs;
 use std::collections::HashSet;
 use std::path::PathBuf;
 
-use futures_lite::StreamExt;
 use serde_json::{Value, json};
+use status::bus::owner;
+use status::signals::Signals;
 use zbus::message::Type;
-use zbus::{Connection, MatchRule, MessageStream, fdo};
+use zbus::{Connection, MatchRule, fdo};
 
 const REPORTS: &str = "com.lantharos.CrashReports1";
 const REPORTS_PATH: &str = "/com/lantharos/CrashReports1";
@@ -47,13 +48,6 @@ impl CrashReports {
             .member("PropertiesChanged")
             .path(REPORTS_PATH)
             .build()?;
-        let owners = MatchRule::builder()
-            .msg_type(Type::Signal)
-            .sender("org.freedesktop.DBus")
-            .interface("org.freedesktop.DBus")
-            .member("NameOwnerChanged")
-            .arg(0, REPORTS)
-            .build()?;
         let unlocks = MatchRule::builder()
             .msg_type(Type::Signal)
             .sender(SCREENSAVER)
@@ -61,18 +55,13 @@ impl CrashReports {
             .member("ActiveChanged")
             .path(SCREENSAVER_PATH)
             .build()?;
-        let mut events = MessageStream::for_match_rule(changes, &self.bus, None)
-            .await?
-            .or(MessageStream::for_match_rule(owners, &self.bus, None).await?)
-            .or(MessageStream::for_match_rule(unlocks, &self.bus, None).await?);
+        let mut signals = Signals::follow(&self.bus, [changes, owner(REPORTS)?, unlocks]).await?;
         loop {
-            if let Some(waiting) = self.waiting().await {
-                self.ask(waiting).await;
+            if let Some(waiting) = signals.during(self.waiting()).await {
+                signals.during(self.ask(waiting)).await;
                 continue;
             }
-            if events.next().await.transpose()?.is_none() {
-                return Ok(());
-            }
+            signals.changed().await?;
         }
     }
 

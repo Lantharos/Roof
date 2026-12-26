@@ -1,9 +1,9 @@
 mod chime;
 mod headset;
 mod playback;
+mod plugged;
 mod sample;
 mod service;
-pub(super) use service::serve;
 mod theme;
 
 use std::sync::mpsc::{self, Sender};
@@ -21,6 +21,8 @@ pub(crate) use chime::Chime;
 use chime::Chimes;
 pub(crate) use playback::Origin;
 use playback::Playbacks;
+pub(crate) use plugged::Plugged;
+pub(super) use service::serve;
 
 const STEP: f64 = 0.06;
 const PRECISE_STEP: f64 = 0.02;
@@ -68,16 +70,15 @@ struct Server {
 pub(crate) fn start(osd: Osd) -> Result<Sender<Sound>, adler::Error> {
     let (sender, received) = mpsc::channel::<Sound>();
     headset::follow();
-    let playbacks = Playbacks::follow();
+    let chimes = start_chimes(osd.clone())?;
     thread::Builder::new()
         .name("osd-sound".into())
         .spawn(move || {
-            let mut server = None;
             let mut volume = None;
             for sound in received {
                 let chime = match sound {
                     Sound::Volume(asked) => {
-                        if !volume.as_ref().is_some_and(Client::ready) {
+                        if !volume.as_mut().is_some_and(Client::stands) {
                             volume = Client::connect(c"Roof volume");
                         }
                         let Some(client) = volume.as_mut() else {
@@ -86,19 +87,36 @@ pub(crate) fn start(osd: Osd) -> Result<Sender<Sound>, adler::Error> {
                         if !change(client, &osd, asked) {
                             continue;
                         }
-                        Chime::Volume
+                        (Chime::Volume, None)
                     }
-                    Sound::Chime(chime) => chime,
-                    Sound::UnlessOriginPlays(chime, origin) => {
-                        if playbacks.origin_plays(&origin) {
-                            continue;
-                        }
-                        chime
-                    }
+                    Sound::Chime(chime) => (chime, None),
+                    Sound::UnlessOriginPlays(chime, origin) => (chime, Some(origin)),
                 };
+                let _ = chimes.send(chime);
+            }
+        })?;
+    Ok(sender)
+}
+
+/// Sounds are played on a thread of their own, where waiting for an app's sound or decoding one
+/// holds up no volume key.
+fn start_chimes(osd: Osd) -> Result<Sender<(Chime, Option<Origin>)>, adler::Error> {
+    let (sender, received) = mpsc::channel::<(Chime, Option<Origin>)>();
+    let playbacks = Playbacks::follow();
+    thread::Builder::new()
+        .name("osd-chime".into())
+        .spawn(move || {
+            let mut server = None;
+            for (chime, origin) in received {
+                if origin.is_some_and(|origin| playbacks.origin_plays(&origin)) {
+                    continue;
+                }
+                if osd.locked() && !chime.heard_locked() {
+                    continue;
+                }
                 let connected = server
                     .take()
-                    .filter(|server: &Server| server.context.get_state() == State::Ready)
+                    .and_then(|mut server: Server| server.stands().then_some(server))
                     .or_else(|| {
                         let (mainloop, context) = pulse::connect("Roof sounds")?;
                         Some(Server {
@@ -119,6 +137,11 @@ pub(crate) fn start(osd: Osd) -> Result<Sender<Sound>, adler::Error> {
 }
 
 impl Server {
+    fn stands(&mut self) -> bool {
+        pulse::catch_up(&mut self.mainloop);
+        self.context.get_state() == State::Ready
+    }
+
     fn chime(&mut self, chime: Chime) {
         let settings = Snapshot::current();
         self.chimes
@@ -155,7 +178,7 @@ fn change(client: &mut Client, osd: &Osd, asked: Volume) -> bool {
         ..Notice::level(icon(asked.output, muted, shown), shown, max)
     });
     let changed = muted != device.muted || level_changed;
-    asked.output && changed && !asked.quiet && !muted && !device.running && !osd.locked()
+    asked.output && changed && !asked.quiet && !muted && !device.running
 }
 
 fn icon(output: bool, muted: bool, level: f64) -> &'static str {

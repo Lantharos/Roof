@@ -1,8 +1,10 @@
 mod audio;
+mod awake;
 mod capture;
 mod connections;
 mod devices;
 mod feeds;
+mod lanes;
 mod osd;
 mod overlays;
 mod paste;
@@ -10,6 +12,7 @@ mod pickers;
 mod share;
 
 use ::feeds::LocaleFeed;
+use ::feeds::appearance::AppearanceFeed;
 use ::feeds::outbox;
 use adler::{AppOptions, Edges, GlassRole, KeyboardMode, Layer, LayerOptions, Role, run_script};
 use i18n::{Localizer, localizer};
@@ -33,16 +36,28 @@ fn main() -> Result<(), adler::Error> {
     luft_dbus::panics::report();
     i18n::share_with_apps();
     let (outbox, inbox) = outbox::channel()?;
-    let pickers = pickers::Pickers::start()?;
+    let appearance = AppearanceFeed::start()?;
+    let share = share::SendSheet::start()?;
+    let pickers = pickers::Pickers::start(share.texts())?;
     connections::watch(pickers.copier())?;
     let dim = overlays::Dim::start()?;
     let notices = osd::Osd::start(outbox.clone())?;
-    let capture = capture::Capture::start(notices.clone())?;
     let keys = osd::KeysFeed::new()?;
     let (dictation, speech) = osd::DictationFeed::connect()?;
     let sound = osd::sound::start(notices.clone())?;
+    let capture = capture::Capture::start(notices.clone(), sound.clone())?;
+    let privacy = feeds::Privacy::start(sound.clone())?;
     let alerts = overlays::Alerts::connect(sound.clone())?;
-    let actions = osd::Actions::start(notices, outbox, inbox, keys.shared(), dim.fader(), sound)?;
+    let players = feeds::Players::default();
+    let actions = osd::Actions::start(
+        notices,
+        outbox,
+        inbox,
+        keys.shared(),
+        dim.fader(),
+        sound,
+        players.clone(),
+    )?;
     adler::report_script_errors(luft_dbus::panics::script_failed);
     run_script(
         AppOptions {
@@ -69,26 +84,26 @@ fn main() -> Result<(), adler::Error> {
             Box::new(LocaleFeed::new(&L10N)?),
             Box::new(::feeds::Startup::default()),
             Box::new(::feeds::DesktopFeed::new()?),
-            Box::new(::feeds::appearance::AppearanceFeed::start()?),
+            Box::new(appearance.ready()),
             Box::new(feeds::Status::start()?),
             Box::new(::feeds::Account),
             Box::new(feeds::Tray::start()?),
-            Box::new(feeds::Center::start()?),
+            Box::new(feeds::Center::start(players)?),
             Box::new(feeds::Alarms::start()?),
             Box::new(feeds::Sharing::connect()?),
             Box::new(feeds::Extensions::start()?),
             Box::new(feeds::Printing::start()?),
-            Box::new(feeds::Privacy::start()?),
+            Box::new(privacy),
             Box::new(feeds::Quick::start()?),
             Box::new(feeds::Monitors::connect()?),
             Box::new(feeds::Launchers::start()?),
             Box::new(feeds::Floor::start()?),
             Box::new(feeds::Start::new()?),
-            Box::new(feeds::Focus::start()?),
             Box::new(pickers),
-            Box::new(share::SendSheet::start()?),
+            Box::new(share),
             Box::new(keys),
             Box::new(osd::pens::Pens::connect()?),
+            Box::new(osd::sound::Plugged::start()?),
             Box::new(actions),
             Box::new(dictation),
             Box::new(speech),
