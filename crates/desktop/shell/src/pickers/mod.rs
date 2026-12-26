@@ -27,8 +27,8 @@ use wayland_protocols::ext::data_control::v1::client::{
     ext_data_control_manager_v1::ExtDataControlManagerV1,
     ext_data_control_source_v1::ExtDataControlSourceV1,
 };
-use wayland_protocols_misc::zwp_input_method_v2::client::zwp_input_method_v2::ZwpInputMethodV2;
 use wayland_protocols_misc::zwp_virtual_keyboard_v1::client::zwp_virtual_keyboard_manager_v1::ZwpVirtualKeyboardManagerV1;
+use wayland_protocols_misc::zwp_virtual_keyboard_v1::client::zwp_virtual_keyboard_v1::ZwpVirtualKeyboardV1;
 
 use crate::share::Texts;
 use history::{Contents, Entry, Files, History, Payload};
@@ -44,10 +44,6 @@ pub(crate) struct Pickers {
 enum Command {
     Lock {
         locked: bool,
-    },
-    #[serde(skip)]
-    Restore {
-        generation: u64,
     },
     #[serde(skip)]
     Outlive {
@@ -84,7 +80,6 @@ enum Command {
     },
     Type {
         text: String,
-        terminal: bool,
     },
     #[serde(skip)]
     Read {
@@ -161,17 +156,14 @@ struct Seat {
     texts: Texts,
     manager: ExtDataControlManagerV1,
     device: ExtDataControlDeviceV1,
-    seat: WlSeat,
     mode: KestrelInputModeV1,
-    method: ZwpInputMethodV2,
-    keyboards: ZwpVirtualKeyboardManagerV1,
+    keyboard: ZwpVirtualKeyboardV1,
     active: bool,
-    serial: u32,
     locating: String,
     request: u64,
     locked: bool,
     last: Option<Contents>,
-    restoring: Option<Task<()>>,
+    outliving: Option<Task<()>>,
     owned: Option<ExtDataControlSourceV1>,
     transfer: Option<Task<()>>,
     selection: u64,
@@ -180,10 +172,9 @@ struct Seat {
     deadline: Option<Task<()>>,
 }
 
-struct Insertion {
-    contents: Contents,
-    text: Option<String>,
-    terminal: bool,
+enum Insertion {
+    Text(String),
+    Paste { contents: Contents, terminal: bool },
 }
 
 impl Seat {
@@ -193,7 +184,7 @@ impl Seat {
                 self.locked = locked;
                 if locked {
                     self.transfer = None;
-                    self.restoring = None;
+                    self.outliving = None;
                     self.pending = None;
                     self.deadline = None;
                     self.remember(None);
@@ -205,15 +196,6 @@ impl Seat {
                 }
             }
             _ if self.locked => {}
-            Command::Restore { generation } => {
-                if self.selection == generation && self.owned.is_some() {
-                    if let Some(contents) = self.last.take() {
-                        self.offer(contents, handle);
-                    } else {
-                        self.device.set_selection(None);
-                    }
-                }
-            }
             Command::Outlive { generation } => {
                 if self.selection == generation && self.owned.is_none() {
                     match self.last.clone().filter(history::lasting) {
@@ -248,11 +230,7 @@ impl Seat {
                 if let Some(contents) = self.history.select(id) {
                     self.publish();
                     if paste {
-                        self.insert_soon(Insertion {
-                            contents,
-                            text: None,
-                            terminal,
-                        });
+                        self.insert_soon(Insertion::Paste { contents, terminal });
                     } else {
                         self.files(None);
                         self.offer(contents, handle);
@@ -289,13 +267,7 @@ impl Seat {
                 self.offer(files.contents(), handle);
                 self.files(Some(files));
             }
-            Command::Type { text, terminal } => {
-                self.insert_soon(Insertion {
-                    contents: history::plain(text.clone()),
-                    text: Some(text),
-                    terminal,
-                });
-            }
+            Command::Type { text } => self.insert_soon(Insertion::Text(text)),
             Command::Read {
                 generation,
                 payload,
@@ -402,11 +374,12 @@ async fn serve(
     let seat: WlSeat = globals.bind(&handle, 1..=9, ())?;
     let manager: ExtDataControlManagerV1 = globals.bind(&handle, 1..=1, ())?;
     let device = manager.get_data_device(&seat, &handle, ());
-    let modes: KestrelInputModeManagerV1 = globals.bind(&handle, 5..=5, ())?;
+    let modes: KestrelInputModeManagerV1 = globals.bind(&handle, 8..=8, ())?;
     let mode = modes.get_input_mode(&handle, ());
     let methods: ZwpInputMethodManagerV2 = globals.bind(&handle, 1..=1, ())?;
-    let method = methods.get_input_method(&seat, &handle, ());
-    let keyboards = globals.bind(&handle, 1..=1, ())?;
+    methods.get_input_method(&seat, &handle, ());
+    let keyboards: ZwpVirtualKeyboardManagerV1 = globals.bind(&handle, 1..=1, ())?;
+    let keyboard = keyboards.create_virtual_keyboard(&seat, &handle, ());
     let socket = Async::new(connection.as_fd().try_clone_to_owned()?)?;
     let mut state = Seat {
         exec,
@@ -415,17 +388,14 @@ async fn serve(
         texts,
         manager,
         device,
-        seat,
         mode,
-        method,
-        keyboards,
+        keyboard,
         active: false,
-        serial: 0,
         locating: String::new(),
         request: 0,
         locked: false,
         last: None,
-        restoring: None,
+        outliving: None,
         owned: None,
         transfer: None,
         selection: 0,

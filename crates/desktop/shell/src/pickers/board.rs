@@ -39,7 +39,7 @@ impl Seat {
 
     pub(super) fn replace(&mut self, contents: Contents, handle: &QueueHandle<Self>) {
         self.transfer = None;
-        self.restoring = None;
+        self.outliving = None;
         self.selection += 1;
         let source = self.manager.create_data_source(handle, contents);
         for (mime, _) in source.data::<Contents>().expect("source contents") {
@@ -55,7 +55,7 @@ impl Seat {
         let tx = self.tx.clone();
         let generation = self.selection;
         let transfer = self.transfer.take();
-        self.restoring = Some(self.exec.spawn(async move {
+        self.outliving = Some(self.exec.spawn(async move {
             if let Some(transfer) = transfer {
                 transfer.await;
             }
@@ -67,7 +67,7 @@ impl Seat {
     fn receive(&mut self, offer: &ExtDataControlOfferV1) {
         self.transfer = None;
         self.selection += 1;
-        self.restoring = None;
+        self.outliving = None;
         self.remember(None);
         self.files(None);
         let mimes = offer

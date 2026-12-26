@@ -62,7 +62,7 @@ export const pasteEntry = (entry: ClipboardEntry) => post("picker", { action: "s
 export const copyEntry = (entry: ClipboardEntry) => post("picker", { action: "select", id: entry.id, paste: false, terminal: false });
 
 export const copyText = (text: string) => post("picker", { action: "text", text });
-export const insertText = (text: string) => post("picker", { action: "type", text, terminal: terminal() });
+export const insertText = (text: string) => post("picker", { action: "type", text });
 
 function rememberEmoji(text: string) {
   const remembered = [text, ...recent().filter((value) => value !== text)].slice(0, 9);
