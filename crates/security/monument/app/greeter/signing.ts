@@ -3,7 +3,7 @@ import { createEffect, createMemo, createSignal, post, untrack, type Accessor } 
 import type { Conversation, Reply } from "../../../../../app/sign-in/conversation.ts";
 import type { Reading } from "../../../../../app/sign-in/fingerprint.ts";
 import { knownWays, pickWay, usableWays } from "../../../../../app/sign-in/ways.ts";
-import { bringsPasswordBack, isPasswordQuestion, isWay, needsStartupRecovery, type Way } from "../../../../../app/sign-in/words.ts";
+import { isWay, needsStartupRecovery, type Way } from "../../../../../app/sign-in/words.ts";
 import { scans, ways as freshWays, type Person } from "./feeds.ts";
 
 const REMEMBERED: Way[] = ["security-key", "smart-card", "fingerprint", "password"];
@@ -18,7 +18,6 @@ export function signing(talk: Conversation, person: Accessor<Person | null>, wan
   const [way, setWay] = createSignal<Way>("password");
   const [finger, setFinger] = createSignal("idle");
   const [recovering, setRecovering] = createSignal(false);
-  const [restored, setRestored] = createSignal(false);
   const [fresh, setFresh] = createSignal(new Map<number, string[]>());
   let running: Way | null = null;
   let read = 0;
@@ -26,15 +25,9 @@ export function signing(talk: Conversation, person: Accessor<Person | null>, wan
   const lidClosed = createMemo(() => scans()?.lidClosed ?? false);
   const known = (): Way[] => {
     const shown = person();
-    if (!shown) return ["password"];
-    const listed = knownWays(fresh().get(shown.uid) ?? shown.ways);
-    return restored() && !listed.includes("password") ? [...listed, "password"] : listed;
+    return shown ? knownWays(fresh().get(shown.uid) ?? shown.ways) : ["password"];
   };
-  const ways = (): Way[] => {
-    const listed = known();
-    return listed.includes("password") ? listed : [...listed, "recovery-key"];
-  };
-  const usable = (): Way[] => (recovering() ? [way()] : usableWays(ways(), lidClosed()));
+  const usable = (): Way[] => (recovering() ? ["password"] : usableWays(known(), lidClosed()));
   const allowsPassword = () => known().includes("password");
 
   const converse = (chosen: Way) => {
@@ -42,7 +35,11 @@ export function signing(talk: Conversation, person: Accessor<Person | null>, wan
     talk.restart();
   };
   const use = (chosen: Way) => {
-    if (chosen === "fingerprint" && lidClosed()) return;
+    if (chosen === "fingerprint" && lidClosed()) {
+      setWay(chosen);
+      setFinger("unavailable");
+      return talk.stop();
+    }
     if (chosen === "password" && running === "fingerprint") {
       setWay("password");
       setFinger("idle");
@@ -57,10 +54,9 @@ export function signing(talk: Conversation, person: Accessor<Person | null>, wan
   const begin = (typed = false) => {
     running = null;
     setRecovering(false);
-    setRestored(false);
     if (typed && allowsPassword()) return use("password");
     const last = person()?.method;
-    use(pickWay(usable(), lidClosed(), last && isWay(last) ? last : null));
+    use(pickWay(known(), lidClosed(), last && isWay(last) ? last : null));
   };
   const stop = () => {
     running = null;
@@ -80,27 +76,16 @@ export function signing(talk: Conversation, person: Accessor<Person | null>, wan
         if (way() === "fingerprint" && finger() === "preparing") setFinger("scanning");
         return;
       case "question":
-        if (recovering() && running === "recovery-key" && isPasswordQuestion(said.text)) {
-          running = "password";
-          setWay(running);
-          return;
-        }
         if (running !== "fingerprint") return;
         running = "password";
         if (way() === "fingerprint") readerGaveUp();
         return;
       case "message":
-        if (needsStartupRecovery(said.text)) {
-          running = "recovery-key";
-          setFinger("idle");
-          setWay(running);
-          setRecovering(true);
-          return;
-        }
-        if (!bringsPasswordBack(said.text)) return;
-        setRestored(true);
-        setWay("password");
+        if (!needsStartupRecovery(said.text)) return;
         running = "password";
+        setFinger("idle");
+        setWay(running);
+        setRecovering(true);
         return;
       case "failed":
         if (running !== "fingerprint" || way() !== "fingerprint") return;
@@ -152,7 +137,7 @@ export function signing(talk: Conversation, person: Accessor<Person | null>, wan
     method: (): Way => (running && REMEMBERED.includes(running) ? running : "password"),
     /** Whether typing goes to the field, moving to the password unless something else asks for text. */
     typing() {
-      if (recovering() || way() === "password" || (way() !== "fingerprint" && talk.asking())) return true;
+      if (way() === "password" || (way() !== "fingerprint" && talk.asking())) return true;
       if (!allowsPassword()) return way() !== "fingerprint" && !talk.waiting();
       use("password");
       return true;

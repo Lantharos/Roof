@@ -14,8 +14,7 @@ use crate::secret::{Secret, forget};
 const SOCKET: &str = "/run/kestrel/authenticate";
 const DEVELOPMENT_SOCKET: &str = "LUFT_AUTHENTICATE_SOCK";
 const LIMIT: usize = 64 * 1024;
-const WAY_QUESTION: &str =
-    "Sign in with (fingerprint/security-key/smart-card/recovery-key/password): ";
+const WAY_QUESTION: &str = "Sign in with (fingerprint/security-key/smart-card/password): ";
 const FINGERPRINT_QUESTION: &str = "Touch the fingerprint reader, or type password: ";
 const PASSWORD: &str = "password";
 const FINGERPRINT: &str = "fingerprint";

@@ -11,8 +11,6 @@ auth-prompt-password-delay =
 auth-prompt-key-pin = Security key PIN
 # Placeholder of the field for a smart card's PIN
 auth-prompt-card-pin = Smart card PIN
-# Placeholder of the field for the disk's recovery key, 12 words
-auth-prompt-recovery-key = Recovery key
 auth-prompt-activate-home = Enter your personal recovery key to finish setting up your account.
 auth-prompt-wrong-personal-key = That isn’t your personal recovery key.
 auth-prompt-waiting-for-recovery = Everyone needs to sign in and save a recovery key first.
@@ -25,12 +23,10 @@ auth-prompt-home-failed = Your files couldn’t be opened: { $reason }
 auth-prompt-plug-in-key = Plug in your security key
 auth-prompt-touch-key = Touch your security key
 auth-prompt-insert-card = Insert your smart card
-# Shown after the recovery key turned password sign-in back on
-auth-prompt-password-back = Password sign-in is back on. Enter your password.
+# Shown when an organization doesn't let people sign in with their password
 auth-prompt-password-off = Password sign-in is turned off
 auth-prompt-pin-blocked = The PIN is blocked after too many wrong tries
 auth-prompt-not-enrolled = This isn’t set up for your account
-auth-prompt-wrong-recovery-key = That isn’t this computer’s recovery key
 # Shown when a security key or smart card was used from another computer, such as over SSH
 auth-prompt-not-here = Security keys and smart cards only work at the computer itself
 # Shown on the login screen when the password was right but the desktop didn't start
@@ -49,7 +45,7 @@ fingerprint-remove-and-retry = Lift your finger and try again
 fingerprint-not-recognized = Fingerprint not recognized
 # Shown above the password field when the fingerprint stops working
 fingerprint-unavailable = Fingerprint isn’t available, enter your password
-# Shown when the fingerprint stops working and the password is turned off
+# Shown when the fingerprint stops working and an organization leaves the password out
 fingerprint-unavailable-no-password = Fingerprint isn’t available
 
 ## Recovery words
