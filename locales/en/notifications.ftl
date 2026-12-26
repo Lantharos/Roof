@@ -32,6 +32,57 @@ calendar-event-from = From { $start }
 calendar-event-until = Until { $end }
 # Joins the online meeting an event links to
 calendar-join = Join
+calendar-no-events = No events
+calendar-event-new = New event
+calendar-event-edit = Edit event
+calendar-event-title = Title
+calendar-event-starts = Starts
+calendar-event-ends = Ends
+calendar-event-repeat = Repeat
+calendar-event-reminder = Reminder
+calendar-event-place = Location or meeting link
+calendar-event-add = Add
+calendar-event-save = Save
+calendar-event-delete = Delete
+calendar-event-cancel = Cancel
+# Saving or deleting a repeating event asks which of its days is meant
+calendar-event-only-this = Only this event
+calendar-event-all = All events
+calendar-event-delete-this = Delete event
+calendar-repeat-never = Never
+calendar-repeat-daily = Every day
+calendar-repeat-weekly = Every week
+calendar-repeat-monthly = Every month
+calendar-repeat-yearly = Every year
+# An event that repeats some other way, such as every second Tuesday
+calendar-repeat-custom = Custom
+calendar-reminder-none = None
+calendar-reminder-start = At the start
+calendar-reminder-minutes =
+    { $count ->
+        [one] { $count } minute before
+       *[other] { $count } minutes before
+    }
+calendar-reminder-hours =
+    { $count ->
+        [one] { $count } hour before
+       *[other] { $count } hours before
+    }
+calendar-reminder-days =
+    { $count ->
+        [one] { $count } day before
+       *[other] { $count } days before
+    }
+calendar-problem-offline = You’re offline. Try again once you’re connected.
+calendar-problem-read-only = This calendar can’t be changed anymore.
+calendar-problem-sign-in = Sign in to this account again in Settings.
+calendar-problem-gone = This event was deleted somewhere else.
+calendar-problem-changed = This event was changed somewhere else. Close it and try again.
+calendar-problem-unavailable = The calendar server isn’t answering. Try again later.
+calendar-problem-refused = The calendar server didn’t accept this.
+calendar-problem-unmovable = This event can’t move to that calendar.
+calendar-problem-fixed-repeat = This event can’t repeat on that day.
+calendar-problem-failed = Couldn’t save this change.
 notification-app-unknown = Couldn’t find this app.
 notification-title-needed = This notification needs a title.
 notification-invalid-buttons = Couldn’t read the notification buttons.

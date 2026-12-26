@@ -10,7 +10,7 @@ const FAR_MARGIN = 14;
 const SIDES = { bottom: "top", top: "bottom", left: "right", right: "left" } as const;
 
 export interface PanelPlace {
-  side: (typeof SIDES)[Edge];
+  side: Edge;
   align: Along;
   shift: number;
   gap: number;
@@ -41,6 +41,13 @@ export function alongBar(edge: Edge, along: Along, touching: Touching): PanelPla
 
 export function centredOnScreen(edge: Edge, middle: number, screenWidth: number): PanelPlace {
   return { side: panelSide(edge), align: "center", shift: Math.round(screenWidth / 2 - middle), gap: GAP };
+}
+
+export function besidePanel(place: PanelPlace): PanelPlace {
+  const across = place.side === "left" || place.side === "right";
+  const side = across ? place.side : place.align === "start" ? "right" : "left";
+  const align = across ? place.align : place.side === "top" ? "end" : "start";
+  return { side, align, shift: 0, gap: GAP };
 }
 
 export function panelRoom() {

@@ -20,12 +20,13 @@ export interface Scroll {
   reveal(top: number, bottom: number): void;
 }
 
-export function Scroller(props: { children: Child; scroll?: (scroll: Scroll) => void }) {
+export function Scroller(props: { children: Child; start?: number; scroll?: (scroll: Scroll) => void }) {
   const [room, setRoom] = createSignal(0);
   const [length, setLength] = createSignal(0);
-  const [offset, setOffset] = createSignal(0);
+  const [offset, setOffset] = createSignal(props.start ?? 0);
   const clamp = (value: number) => Math.min(Math.max(0, value), Math.max(0, length() - room()));
   createEffect(() => {
+    if (room() === 0 || length() === 0) return;
     const clamped = clamp(untrack(offset));
     if (clamped !== untrack(offset)) setOffset(clamped);
   });

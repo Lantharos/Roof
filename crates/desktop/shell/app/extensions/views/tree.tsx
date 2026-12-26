@@ -1,10 +1,12 @@
-import { For, createEffect, createMemo, createSignal, every, forgetImage, onCleanup, type Child, type Style } from "@lantharos/adler";
+import { For, createEffect, createMemo, forgetImage, onCleanup, type Child, type Style } from "@lantharos/adler";
 import { Slider } from "../../panels/quick/slider.tsx";
 import { ProgressBar } from "../../panels/printing/bars.tsx";
 import { accent } from "../../../../../../app/accent.ts";
 import { palette } from "../../../../../../app/palette.ts";
 import { Glyph } from "../../glyph.tsx";
 import { act, type Node, type Control } from "../state.ts";
+import { Spinner } from "../../../../../../app/spinner.tsx";
+import { Switch } from "../../../../../../app/switch.tsx";
 import { Entry, Text, editor } from "./text.tsx";
 
 function ringImage(size: number, stroke: number, value: number) {
@@ -47,21 +49,6 @@ function Picture({ node }: { node: () => Node }) {
   </view>;
 }
 
-function Spinner({ size }: { size: number }) {
-  const [frame, turn] = createSignal(0);
-  onCleanup(every(90, () => turn(step => (step + 1) % 8)));
-  const dots = Array.from({ length: 8 }, (_, index) => {
-    const angle = index * Math.PI / 4;
-    const radius = size / 12;
-    const offset = (x: number) => size / 2 + x * size * 0.38 - radius;
-    return <view style={() => ({
-      position: "absolute", inset: [offset(Math.sin(angle)), null, null, offset(Math.cos(angle))],
-      width: radius * 2, height: radius * 2, radius, background: palette.ink, opacity: 1 - (frame() - index + 8) % 8 / 9,
-    })} />;
-  });
-  return <view class="relative" style={{ width: size, height: size }}>{dots}</view>;
-}
-
 type Context = { control: number; edit: ReturnType<typeof editor>; taskbar: boolean };
 
 function part(context: Context, node: () => Node): Child {
@@ -102,13 +89,7 @@ function part(context: Context, node: () => Node): Child {
       return <view class="flex items-center gap-3 py-[7px] px-1 rounded-[10px] hover:bg-fill-10"
         onClick={() => send(node().onToggled, !node().checked)}>
         <view class="grow text-[13px] text-ink truncate">{() => node().label}</view>
-        <view class="flex items-center rounded-full p-0.5" style={() => ({
-          width: 34, height: 20, background: node().checked ? accent.button : palette.plate,
-        })}>
-          <view class="size-4 rounded-full" style={() => ({
-            x: node().checked ? 14 : 0, background: node().checked ? accent.onButton : palette.ink, settle: "smooth",
-          })} />
-        </view>
+        <Switch on={() => !!node().checked} />
       </view>;
     case "item":
       return <view class="flex items-center gap-2 p-2 rounded-[10px] hover:bg-fill-10 active:squeeze"
