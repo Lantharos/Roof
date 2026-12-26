@@ -1018,7 +1018,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
 dependencies = [
  "libc",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -1448,7 +1448,7 @@ dependencies = [
  "gobject-sys",
  "libc",
  "system-deps 9.0.1",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -2861,7 +2861,7 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 [[package]]
 name = "luft-daylight"
 version = "0.1.0"
-source = "git+https://github.com/Lantharos/Luft#8b2f5c6873b6ca3be044e00a6b4909da7d376525"
+source = "git+https://github.com/Lantharos/Luft#f66ddba0d18fb0a092da70cd2068bd03277da710"
 dependencies = [
  "glib",
 ]
@@ -2869,7 +2869,7 @@ dependencies = [
 [[package]]
 name = "luft-dbus"
 version = "0.1.0"
-source = "git+https://github.com/Lantharos/Luft#8b2f5c6873b6ca3be044e00a6b4909da7d376525"
+source = "git+https://github.com/Lantharos/Luft#f66ddba0d18fb0a092da70cd2068bd03277da710"
 dependencies = [
  "anyhow",
  "futures-util",
@@ -2883,7 +2883,7 @@ dependencies = [
 [[package]]
 name = "luft-dbus-macros"
 version = "0.1.0"
-source = "git+https://github.com/Lantharos/Luft#8b2f5c6873b6ca3be044e00a6b4909da7d376525"
+source = "git+https://github.com/Lantharos/Luft#f66ddba0d18fb0a092da70cd2068bd03277da710"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -2894,7 +2894,7 @@ dependencies = [
 [[package]]
 name = "luft-i18n"
 version = "0.1.0"
-source = "git+https://github.com/Lantharos/Luft#8b2f5c6873b6ca3be044e00a6b4909da7d376525"
+source = "git+https://github.com/Lantharos/Luft#f66ddba0d18fb0a092da70cd2068bd03277da710"
 dependencies = [
  "fluent-bundle",
  "unic-langid",
@@ -2903,7 +2903,7 @@ dependencies = [
 [[package]]
 name = "luft-identity"
 version = "0.1.0"
-source = "git+https://github.com/Lantharos/Luft#8b2f5c6873b6ca3be044e00a6b4909da7d376525"
+source = "git+https://github.com/Lantharos/Luft#f66ddba0d18fb0a092da70cd2068bd03277da710"
 dependencies = [
  "futures-util",
  "libc",
@@ -2916,7 +2916,7 @@ dependencies = [
 [[package]]
 name = "luft-recovery-key"
 version = "0.1.0"
-source = "git+https://github.com/Lantharos/Luft#8b2f5c6873b6ca3be044e00a6b4909da7d376525"
+source = "git+https://github.com/Lantharos/Luft#f66ddba0d18fb0a092da70cd2068bd03277da710"
 dependencies = [
  "getrandom 0.4.4",
  "sha2",
@@ -2925,7 +2925,7 @@ dependencies = [
 [[package]]
 name = "luft-shelter"
 version = "0.1.0"
-source = "git+https://github.com/Lantharos/Luft#8b2f5c6873b6ca3be044e00a6b4909da7d376525"
+source = "git+https://github.com/Lantharos/Luft#f66ddba0d18fb0a092da70cd2068bd03277da710"
 dependencies = [
  "libc",
  "seccompiler",
@@ -4022,7 +4022,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys 0.4.15",
- "windows-sys 0.59.0",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -4035,7 +4035,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys 0.12.1",
- "windows-sys 0.101.0",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -4616,7 +4616,7 @@ dependencies = [
  "getrandom 0.4.4",
  "once_cell",
  "rustix 1.1.7",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -5463,15 +5463,6 @@ name = "windows-sys"
 version = "0.52.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "282be5f36a8ce781fad8c8ae18fa3f9beff57ec1b52cb3de0789201425d9a33d"
-dependencies = [
- "windows-targets 0.52.6",
-]
-
-[[package]]
-name = "windows-sys"
-version = "0.59.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1e38bc4d79ed67fd075bcc251a1c39b32a1776bbe92e5bef1f0bf1f8c531853b"
 dependencies = [
  "windows-targets 0.52.6",
 ]
