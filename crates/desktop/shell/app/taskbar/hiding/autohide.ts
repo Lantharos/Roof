@@ -1,6 +1,8 @@
-import { after, createEffect, createMemo, createSignal, onCleanup, outputs, toplevels, untrack, windowsOver, type Area } from "@lantharos/adler";
+import { after, createEffect, createMemo, createSignal, onCleanup, outputs, untrack, windowsOver, type Area } from "@lantharos/adler";
 
+import { recentWindows } from "../../../../../../app/windows.ts";
 import { statusPanel } from "../../panels/frame/status.ts";
+import { onActiveWorkspace } from "../../overlays/switchers/switchable.ts";
 import { startShown } from "../../start/state.ts";
 import { panelOutput } from "../frame/anchors.ts";
 import { extendsOverWallpaper } from "../frame/layout.ts";
@@ -44,7 +46,7 @@ export function createAutoHide(output: number, edge: Edge): AutoHide {
   const windows = windowsOver(() => output, watched);
   const overlapping = createMemo(() => windows().length > 0);
   const active = () => panelOutput() === output && layout(output)?.edge === edge && (startShown() || statusPanel.shown());
-  const fullscreen = createMemo(() => toplevels().some(window => window.output === output && window.fullscreen && window.activated && !window.minimized));
+  const fullscreen = createMemo(() => recentWindows().find((window) => window.output === output && !window.minimized && onActiveWorkspace(window) && (window.fullscreen || !window.alwaysOnTop))?.fullscreen);
   const wanted = () => mode() === "never" || hovered() > 0 || active() || focusedOutput() === output || (mode() === "windows" && !overlapping());
   const [revealed, setRevealed] = createSignal(true);
   let waiting = () => {};

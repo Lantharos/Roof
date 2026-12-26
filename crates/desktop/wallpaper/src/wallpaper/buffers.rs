@@ -4,7 +4,7 @@ use std::os::fd::AsFd;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use rustix::fs::{MemfdFlags, memfd_create};
+use rustix::fs::{MemfdFlags, SealFlags, fcntl_add_seals, memfd_create};
 use wayland_client::protocol::wl_buffer::{self, WlBuffer};
 use wayland_client::protocol::wl_shm::Format;
 use wayland_client::protocol::wl_shm_pool::WlShmPool;
@@ -22,8 +22,12 @@ pub(crate) struct Buffer {
 
 impl Buffer {
     pub(crate) fn upload(wall: &Wall, pixels: &Pixels) -> Result<Self, Error> {
-        let mut file = File::from(memfd_create("wallpaper", MemfdFlags::CLOEXEC)?);
+        let mut file = File::from(memfd_create(
+            "wallpaper",
+            MemfdFlags::CLOEXEC | MemfdFlags::ALLOW_SEALING,
+        )?);
         file.write_all(&pixels.data)?;
+        fcntl_add_seals(&file, SealFlags::SHRINK)?;
         let length = i32::try_from(pixels.data.len())?;
         let pool = wall
             .desk
