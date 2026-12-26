@@ -43,6 +43,7 @@ fn main() -> Result<(), adler::Error> {
     let sound = osd::sound::start(notices.clone())?;
     let alerts = overlays::Alerts::connect(sound.clone())?;
     let actions = osd::Actions::start(notices, outbox, inbox, keys.shared(), dim.fader(), sound)?;
+    adler::report_script_errors(luft_dbus::panics::script_failed);
     run_script(
         AppOptions {
             role: Role::Layer(LayerOptions {
@@ -63,7 +64,7 @@ fn main() -> Result<(), adler::Error> {
             list_toplevels: true,
             reopen_lost: true,
         },
-        include_str!(concat!(env!("OUT_DIR"), "/main.js")),
+        adler::interface!("main"),
         vec![
             Box::new(LocaleFeed::new(&L10N)?),
             Box::new(::feeds::Startup::default()),

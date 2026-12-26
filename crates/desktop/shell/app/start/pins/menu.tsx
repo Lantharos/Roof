@@ -59,7 +59,7 @@ export function appEntries(app: AppInfo, inside = false, visible?: Toplevel[]): 
       run: () => controlToplevel(window.id, window.minimized ? "activate" : "minimize"),
     }, {
       label: t(window.maximized ? "window-menu-unmaximize" : "window-menu-maximize"),
-      run: () => controlToplevel(window.id, "maximize"),
+      run: () => controlToplevel(window.id, window.maximized ? "unmaximize" : "maximize"),
     });
   }
   const prefs = desktop();

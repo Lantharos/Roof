@@ -1,4 +1,4 @@
-import { spawn, tw } from "@lantharos/adler";
+import { open, tw } from "@lantharos/adler";
 
 import { t } from "../../../../../../../app/i18n/index.ts";
 import { center } from "../../frame/status.ts";
@@ -29,7 +29,7 @@ export function Details(props: { draft: Draft }) {
           style={join}
           onClick={() => {
             center.close();
-            spawn("xdg-open", event.joinUrl!);
+            open(event.joinUrl!);
           }}
         >
           {t("calendar-join")}

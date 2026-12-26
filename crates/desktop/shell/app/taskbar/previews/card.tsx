@@ -12,12 +12,12 @@ const focusedWindow = tw("p-0.5 rounded-[10px] bg-fill-16");
 
 export function Card(props: { group: Group; window: Toplevel; width: number; focused: () => boolean; activated: () => void }) {
   const { group, window: shown, width } = props;
-  const icon = group.app.icon || shown.windowIcon;
+  const icon = () => group.app.icon || shown.windowIcon || symbol("application-x-executable");
   return (
     <view style={{ direction: "column", gap: 4, width }}>
       <view style={header}>
-        <image style={{ width: 16, height: 16, shrink: 0, margin: [0, 6, 0, 0] }} src={icon || symbol("application-x-executable")} fit="contain" />
-        <view class="w-0 grow text-[13px] text-ink truncate">{shown.title || group.app.name}</view>
+        <image style={{ width: 16, height: 16, shrink: 0, margin: [0, 6, 0, 0] }} src={icon} fit="contain" />
+        <view class="w-0 grow text-[13px] text-ink truncate">{() => shown.title || group.app.name}</view>
         <view style={close} onClick={() => controlToplevel(shown.id, "close")}>
           <image class="size-4" src={symbol("window-close")} fit="contain" tint={palette.ink} />
         </view>

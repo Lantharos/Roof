@@ -1,9 +1,9 @@
 mod natives;
 mod timers;
 
-use std::sync::Once;
 use std::time::Instant;
 
+use adler_engine::{Interface, Tasks};
 pub use timers::Timers;
 
 use crate::Error;
@@ -17,17 +17,14 @@ pub(super) struct Callbacks {
 }
 
 pub struct Engine {
+    tasks: &'static Tasks,
     isolate: v8::OwnedIsolate,
     context: v8::Global<v8::Context>,
 }
 
 impl Engine {
-    pub fn new(runtime: &'static str, ops: Ops) -> Result<Self, Error> {
-        static PLATFORM: Once = Once::new();
-        PLATFORM.call_once(|| {
-            v8::V8::initialize_platform(v8::new_default_platform(0, false).make_shared());
-            v8::V8::initialize();
-        });
+    pub fn new(runtime: Interface, ops: Ops) -> Result<Self, Error> {
+        let tasks = adler_engine::start();
         let (heap_limit, code_limit) = if ops.isolated() {
             (192 << 20, 64 << 20)
         } else {
@@ -48,7 +45,11 @@ impl Engine {
             natives::install(scope, context);
             v8::Global::new(scope, context)
         };
-        let mut engine = Self { isolate, context };
+        let mut engine = Self {
+            tasks,
+            isolate,
+            context,
+        };
         engine.evaluate(runtime)?;
         {
             v8::scope!(let scope, &mut engine.isolate);
@@ -75,6 +76,17 @@ impl Engine {
             .get_slot::<Timers>()
             .expect("set at startup")
             .next_deadline()
+            .into_iter()
+            .chain(self.tasks.next_deadline())
+            .min()
+    }
+
+    pub fn tasks(&self) -> &'static Tasks {
+        self.tasks
+    }
+
+    pub fn run_tasks(&mut self) {
+        self.tasks.run_due(&mut self.isolate);
     }
 
     pub fn fire_due(&mut self) -> Result<(), Error> {
@@ -120,19 +132,12 @@ impl Engine {
         )
     }
 
-    fn evaluate(&mut self, source: &'static str) -> Result<(), Error> {
+    fn evaluate(&mut self, runtime: Interface) -> Result<(), Error> {
         v8::scope!(let scope, &mut self.isolate);
         let context = v8::Local::new(scope, &self.context);
         let scope = &mut v8::ContextScope::new(scope, context);
         v8::tc_scope!(let scope, scope);
-        let code = if source.is_ascii() {
-            v8::String::new_external_onebyte_static(scope, source.as_bytes())
-        } else {
-            v8::String::new(scope, source)
-        }
-        .ok_or("the runtime is too large")?;
-        let ran = v8::Script::compile(scope, code, None).and_then(|script| script.run(scope));
-        if ran.is_none() {
+        if runtime.run(scope).is_none() {
             return Err(exception(scope).into());
         }
         scope.perform_microtask_checkpoint();

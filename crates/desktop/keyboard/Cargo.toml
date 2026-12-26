@@ -20,5 +20,8 @@ settings.workspace = true
 wayland-client.workspace = true
 wayland-protocols-misc = { version = "0.3", features = ["client"] }
 
+[build-dependencies]
+adler-engine.workspace = true
+
 [lints]
 workspace = true

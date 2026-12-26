@@ -9,6 +9,7 @@ const BIAS = 0.1;
 
 interface WindowEntry extends Searchable {
   window: Toplevel;
+  title: string;
 }
 
 export class WindowResults {
@@ -19,9 +20,10 @@ export class WindowResults {
   find(search: Query): Ranked[] {
     this.entries = new Map(
       toplevels().map((window) => {
-        const known = this.entries.get(window.id);
-        if (known?.window.title === window.title) return [window.id, known] as const;
-        return [window.id, searchable({ window }, `window:${window.id}`, window.title, window.name ? [window.name] : [])] as const;
+        const { id, title, name } = window;
+        const known = this.entries.get(id);
+        if (known?.title === title) return [id, known] as const;
+        return [id, searchable({ window, title }, `window:${id}`, title, name ? [name] : [])] as const;
       }),
     );
     return rank([...this.entries.values()], search, BIAS, () => 0)

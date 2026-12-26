@@ -14,6 +14,7 @@ fn main() -> Result<(), adler::Error> {
     luft_dbus::panics::report();
     let mut input = KeyboardFeed::connect()?;
     input.wait_until_needed()?;
+    adler::report_script_errors(luft_dbus::panics::script_failed);
     run_script(
         AppOptions {
             role: Role::Layer(LayerOptions {
@@ -34,7 +35,7 @@ fn main() -> Result<(), adler::Error> {
             list_toplevels: false,
             reopen_lost: false,
         },
-        include_str!(concat!(env!("OUT_DIR"), "/main.js")),
+        adler::interface!("main"),
         vec![
             Box::new(LocaleFeed::new(&L10N)?),
             Box::new(DesktopFeed::new()?),

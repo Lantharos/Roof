@@ -5,7 +5,7 @@ use adler::{Feed, Update};
 use feeds::outbox::{Inbox, Outbox};
 use serde_json::Value;
 
-use crate::osd::brightness::{self, Brightness, Light, Shown, Step};
+use crate::osd::brightness::{self, Brightness, Light, Step};
 use crate::osd::desktop::{accessibility, devices, launch::Launcher};
 use crate::osd::idle;
 use crate::osd::keys::Shared;
@@ -105,9 +105,6 @@ impl Actions {
             "logout" => Job::End(Ending::Logout),
             "reboot" => Job::End(Ending::Restart),
             "shutdown" => Job::End(Ending::PowerOff),
-            "control-center" => {
-                return self.launcher.command(&["gio", "open", "luft-settings:"]);
-            }
             "play" | "pause" | "stop" | "previous" | "next" | "playback-rewind"
             | "playback-forward" | "playback-repeat" | "playback-random" => {
                 Job::Player(name.trim_start_matches("playback-").to_owned())
@@ -120,7 +117,7 @@ impl Actions {
             "rfkill" => Job::Radios(Radio::All),
             "rfkill-bluetooth" => Job::Radios(Radio::Bluetooth),
             "eject" => Job::Eject,
-            "www" | "email" | "calculator" | "media" | "home" | "terminal" => {
+            "www" | "email" | "calculator" | "media" | "home" | "terminal" | "control-center" => {
                 Job::Launch(name.to_owned())
             }
             "screensaver" => Job::Lock,
@@ -259,12 +256,7 @@ impl Feed for Actions {
                     .as_array()
                     .into_iter()
                     .flatten()
-                    .filter_map(|output| {
-                        Some(Shown {
-                            name: output["name"].as_str()?.to_owned(),
-                            color_mode: output["colorMode"].as_str()?.to_owned(),
-                        })
-                    })
+                    .filter_map(|name| Some(name.as_str()?.to_owned()))
                     .collect();
                 let _ = self.brightness.send(Brightness::Outputs(shown));
             }

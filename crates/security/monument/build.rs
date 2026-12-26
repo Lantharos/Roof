@@ -22,4 +22,7 @@ fn main() {
         .status()
         .expect("building the interface needs Bun");
     assert!(status.success(), "the interface failed to build");
+    for name in ["main", "greeter"] {
+        adler_engine::compile(&out, name);
+    }
 }

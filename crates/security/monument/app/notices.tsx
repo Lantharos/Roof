@@ -84,8 +84,7 @@ function Media() {
   const present = createMemo(() => !!player());
   return () => {
     if (!present()) return null;
-    let last = player()!;
-    const live = () => (last = player() ?? last);
+    const live = () => player()!;
     return (
       <view style={box}>
         <view class="size-12 shrink-0 items-center justify-center rounded-[10px] bg-fill-10 overflow-hidden">

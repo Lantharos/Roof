@@ -29,7 +29,7 @@ pub(crate) fn run() -> Result<(), adler::Error> {
             list_toplevels: false,
             reopen_lost: false,
         },
-        include_str!(concat!(env!("OUT_DIR"), "/main.js")),
+        adler::interface!("main"),
         vec![
             Box::new(LocaleFeed::new(&L10N)?),
             Box::new(DesktopFeed::new()?),

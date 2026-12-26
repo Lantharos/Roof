@@ -61,6 +61,10 @@ impl Part {
         self.child.as_ref().map(Pid::from_child)
     }
 
+    pub(crate) fn may_finish(&self) -> bool {
+        self.program.ends_with("ibus")
+    }
+
     pub(crate) fn exited(&mut self) {
         self.child = None;
     }
@@ -72,7 +76,7 @@ impl Part {
         }
     }
 
-    pub(crate) fn restart(&mut self) -> io::Result<bool> {
+    pub(crate) fn restart(&mut self) -> bool {
         let now = Instant::now();
         self.crashes
             .retain(|crashed| now.duration_since(*crashed) < CRASH_WINDOW);
@@ -82,7 +86,7 @@ impl Part {
                 "roof: {} keeps stopping, so it stays stopped",
                 self.program.display()
             );
-            return Ok(false);
+            return false;
         }
         eprintln!(
             "roof: {} stopped, so it's starting again",
@@ -93,8 +97,16 @@ impl Part {
         if self.program.ends_with("roof-extensions") {
             command.env("ROOF_EXTENSIONS_RESTARTED", "1");
         }
-        self.child = Some(command.args(self.args).spawn()?);
-        Ok(true)
+        match command.args(self.args).spawn() {
+            Ok(child) => {
+                self.child = Some(child);
+                true
+            }
+            Err(error) => {
+                eprintln!("roof: couldn't start {}: {error}", self.program.display());
+                self.restart()
+            }
+        }
     }
 }
 

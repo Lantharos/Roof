@@ -1,4 +1,4 @@
-import { app, createMemo, createSignal, For, spawn, tw, untrack } from "@lantharos/adler";
+import { app, createMemo, createSignal, For, open, tw, untrack } from "@lantharos/adler";
 
 import { t } from "../../../../../../app/i18n/index.ts";
 import { Glyph } from "../../glyph.tsx";
@@ -7,7 +7,7 @@ import { Field } from "./field.tsx";
 import { activate, invoke, reply, type Notice } from "./store.ts";
 import { whenActive, type Swipe } from "./swipe.ts";
 
-const open = tw("grow flex-col gap-1.5 p-1.5 rounded-lg hover:bg-fill-13 active:squeeze");
+const body = tw("grow flex-col gap-1.5 p-1.5 rounded-lg hover:bg-fill-13 active:squeeze");
 const dismissButton = tw("p-2 rounded-lg hover:bg-fill-13");
 const actionButton = tw("grow flex justify-center px-3 py-2.5 rounded-full bg-fill-8 hover:bg-fill-13 active:squeeze");
 const sendButton = tw("p-[9px] rounded-full bg-fill-10 hover:bg-fill-18");
@@ -87,7 +87,7 @@ export function Card(props: { notice: () => Notice; swipe: () => Swipe; moves: (
         label: t("notifications-settings"),
         run: () => {
           props.close();
-          spawn("gio", "open", `schelf:app?${encodeURIComponent(id)}`);
+          open(`schelf:app?${encodeURIComponent(id)}`);
         },
       });
     }
@@ -97,7 +97,7 @@ export function Card(props: { notice: () => Notice; swipe: () => Swipe; moves: (
   return (
     <view style={style} onDrag={whenActive(props.moves, () => props.swipe().drag)} onMenu={(x, y) => setMenu({ x, y, entries })}>
       <view class="flex items-start">
-        <view style={open} onClick={openNotice}>
+        <view style={body} onClick={openNotice}>
           <view class="text-[13px] font-semibold text-ink">{() => props.notice().title}</view>
           {() => props.notice().body && <view class="text-xs text-ink-65">{props.notice().body}</view>}
         </view>

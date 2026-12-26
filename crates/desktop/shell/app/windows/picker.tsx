@@ -21,7 +21,7 @@ const card = (index: number): Box => ({ x: 12 + (index % 3) * 142, y: 12 + Math.
 const frame = ({ x, y, width, height }: Box): Style => ({ position: "absolute", inset: [y, null, null, x], width, height });
 
 interface Choice { box: Box; id: number; target?: Box }
-interface Picker { window: Toplevel; choices: Choice[]; snap: boolean }
+interface Picker { output: number; area: Box; choices: Choice[]; snap: boolean }
 
 const [picker, setPicker] = createSignal<Picker | null>(null);
 const [selected, setSelected] = createSignal(0);
@@ -47,7 +47,7 @@ export function toggleSnap(window?: Toplevel) {
     box: portion(card(index), zone, 3), id: window.id, target: portion(area, zone),
   })));
   setSelected(0);
-  setPicker({ window, choices, snap: true });
+  setPicker({ output: window.output, area, choices, snap: true });
 }
 
 export function toggleOverview(window: Toplevel, space: Space) {
@@ -62,7 +62,7 @@ export function toggleOverview(window: Toplevel, space: Space) {
     width: box.width * scale, height: box.height * scale,
   } }));
   setSelected(choices.findIndex(choice => choice.id === window.id));
-  setPicker({ window, choices, snap: false });
+  setPicker({ output: window.output, area, choices, snap: false });
 }
 
 function choose({ id, target }: Choice) {
@@ -128,8 +128,8 @@ function ResizePopup() {
   );
 }
 
-function snapPosition({ workArea, output }: Toplevel): Style {
-  const { x, y, width, height } = workArea!;
+function snapPosition({ area, output }: Picker): Style {
+  const { x, y, width, height } = area;
   const edge = layout(output)?.edge;
   const left = edge === "left" ? x + 8 : edge === "right" ? x + width - WIDTH - 8 : x + (width - WIDTH) / 2;
   const top = edge === "top" ? y + 8 : edge === "left" || edge === "right" ? y + (height - HEIGHT) / 2 : y + height - HEIGHT - 8;
@@ -141,14 +141,14 @@ export function WindowTools() {
     const open = picker();
     if (!open) return null;
     const place: LayerPlace = {
-      output: open.window.output, level: "overlay", keyboard: "exclusive", exclusiveZone: -1,
+      output: open.output, level: "overlay", keyboard: "exclusive", exclusiveZone: -1,
       width: 0, height: 0, anchor: ["left", "right", "top", "bottom"],
     };
     return (
       <layer class="w-full h-full items-center justify-center" place={place}>
         <view style={{ position: "absolute", inset: [0, 0, 0, 0], background: open.snap ? undefined : palette.scrim, glass: !open.snap }} onClick={closePicker} />
         {open.snap ? (
-          <view class="rounded-2xl glass bg-glass-deep" style={snapPosition(open.window)}>
+          <view class="rounded-2xl glass bg-glass-deep" style={snapPosition(open)}>
             {LAYOUTS.map((_, i) => <view style={{ ...frame(card(i)), radius: 8, background: palette.button }} />)}
             <Choices {...open} />
           </view>

@@ -1,5 +1,4 @@
 use std::collections::HashMap;
-use std::process::Command;
 use std::sync::{Arc, Mutex, Once};
 use std::thread;
 
@@ -84,16 +83,8 @@ impl Notices {
                         continue;
                     };
                     let ours = self.sent.lock().expect("never poisoned").contains(&id);
-                    if ours
-                        && key == ACTION
-                        && let Ok(mut child) = Command::new("gio")
-                            .envs(::feeds::app_display())
-                            .args(["open", "--", SETTINGS])
-                            .spawn()
-                    {
-                        thread::spawn(move || {
-                            let _ = child.wait();
-                        });
+                    if ours && key == ACTION {
+                        adler_apps::open(SETTINGS, None);
                     }
                 }
                 Some("NotificationClosed") => {

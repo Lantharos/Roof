@@ -1,4 +1,4 @@
-import { createSignal, onKey, post, spawn, type Child } from "@lantharos/adler";
+import { createSignal, onKey, open, post, type Child } from "@lantharos/adler";
 
 import { t } from "../../../../../app/i18n/index.ts";
 import { Dialog, type Choice } from "../dialog.tsx";
@@ -145,7 +145,7 @@ export function Print(props: { prompt: PrintPrompt }) {
         {
           label: t("print-open-settings"),
           pick: () => {
-            spawn("gio", "open", "luft-settings:printers");
+            open("luft-settings:printers");
             post("answer", {});
           },
         },

@@ -23,5 +23,6 @@ fn main() {
             .status()
             .expect("building the runtime needs Bun");
         assert!(status.success(), "extension runtime failed to build");
+        adler_engine::compile(&out, name);
     }
 }

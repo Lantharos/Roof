@@ -228,6 +228,10 @@ impl Ops {
                         .unwrap_or_default(),
                 )
             }
+            "open" if self.buses.is_some() => {
+                adler_apps::open(&parse::<String>(json)?, None);
+                Value::Null
+            }
             "dconf" => self.dconf.read(&parse::<Vec<String>>(json)?),
             "translations" => self.translations.load(&parse::<String>(json)?),
             "forgetTranslations" => {

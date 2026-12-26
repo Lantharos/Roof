@@ -33,6 +33,7 @@ fn main() -> Result<(), adler::Error> {
     feeds.extend(companions);
     let lists_windows = prompt.lists_windows();
     feeds.push(Box::new(prompt));
+    adler::report_script_errors(luft_dbus::panics::script_failed);
     run_script(
         AppOptions {
             role: Role::Layer(LayerOptions {
@@ -48,7 +49,7 @@ fn main() -> Result<(), adler::Error> {
             list_toplevels: lists_windows,
             reopen_lost: false,
         },
-        include_str!(concat!(env!("OUT_DIR"), "/main.js")),
+        adler::interface!("main"),
         feeds,
     )
 }

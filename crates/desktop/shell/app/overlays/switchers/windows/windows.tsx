@@ -153,10 +153,10 @@ export function followWindowSwitcher() {
 
   onKeyRelease((key) => held.delete(key.key));
 
-  onScroll((delta) => {
+  onScroll((delta, sideways) => {
     if (!open) return;
     settleHover();
-    select(selected() + (delta > 0 ? 1 : -1));
+    select(selected() + Math.sign(delta || sideways));
   });
 
   const keys = createMemo(() => {

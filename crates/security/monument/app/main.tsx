@@ -70,7 +70,7 @@ render(() => (
         style={panel.space}
         onClick={() => { if (!held) wake(); }}
         onDrag={pull}
-        onScroll={(delta) => (delta > 0 ? wake() : sleep())}
+        onScroll={(delta) => delta && (delta > 0 ? wake() : sleep())}
       >
         {() =>
           ready() && (

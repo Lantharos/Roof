@@ -47,5 +47,8 @@ zbus.workspace = true
 [dev-dependencies]
 luft-dbus-macros = { git = "https://github.com/Lantharos/Luft" }
 
+[build-dependencies]
+adler-engine.workspace = true
+
 [lints]
 workspace = true

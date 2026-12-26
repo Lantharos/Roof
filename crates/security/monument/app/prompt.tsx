@@ -57,7 +57,7 @@ export interface PromptProps {
 }
 
 const MODIFIERS = ["Shift_L", "Shift_R", "Control_L", "Control_R", "Alt_L", "Alt_R", "Super_L", "Super_R", "Caps_Lock", "Num_Lock", "ISO_Level3_Shift"];
-const printable = (text: string | null) => !!text && /^\P{C}$/u.test(text) && text.trim() !== "";
+const printable = (text: string | null) => !!text && /^\P{C}+$/u.test(text) && text.trim() !== "";
 
 type RecoveryProps = Pick<PromptProps, "panel" | "conversation" | "sleep">;
 

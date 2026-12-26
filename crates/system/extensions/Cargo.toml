@@ -16,6 +16,7 @@ wayland-protocols.workspace = true
 url = "2"
 blocking = "1"
 adler-apps.workspace = true
+adler-engine.workspace = true
 async-channel.workspace = true
 async-executor.workspace = true
 async-io.workspace = true
@@ -49,6 +50,9 @@ uuid = { version = "1", features = ["v4"] }
 zbus.workspace = true
 zgvariant.workspace = true
 zvariant = { version = "5.9", default-features = false, features = ["gvariant"] }
+
+[build-dependencies]
+adler-engine.workspace = true
 
 [lints]
 workspace = true

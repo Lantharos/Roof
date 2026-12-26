@@ -1,4 +1,4 @@
-import { createMemo, feed, post, spawn } from "@lantharos/adler";
+import { createMemo, feed, open, post, spawn } from "@lantharos/adler";
 
 export interface Network {
   ssid: string;
@@ -97,5 +97,5 @@ export function writeSetting(key: string, value: string) {
 }
 
 export function openSettings(page = "") {
-  spawn("gio", "open", `luft-settings:${page}`);
+  open(`luft-settings:${page}`);
 }
