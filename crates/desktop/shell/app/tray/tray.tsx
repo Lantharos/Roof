@@ -5,7 +5,7 @@ import type { MenuEntry } from "../../../../../app/menu/entries.ts";
 import { Menu, type MenuProps } from "../../../../../app/menu/menu.tsx";
 import type { Slot } from "../taskbar/dock/dock.tsx";
 import { tray, trayMenu, type TrayEntry, type TrayItem, type TraySource } from "../feeds.ts";
-import { TrayButton, trayStyle } from "./button.tsx";
+import { TrayButton } from "./button.tsx";
 import { Preview } from "./preview.tsx";
 
 const send = (request: Record<string, unknown>) => post("tray", request);
@@ -84,16 +84,17 @@ function itemEntry(item: TrayItem): MenuEntry {
 export function Tray({ side, slot }: Pick<MenuProps, "side"> & { slot: Slot }) {
   const [open, setOpen] = createSignal(false);
   const items = createMemo(visibleItems);
+  const present = createMemo(() => items().length > 0);
   const close = () => {
     send({ action: "closeMenu" });
     setOpen(false);
   };
   return () =>
-    items().length > 0 && (
-      <TrayButton label={() => t("tray-apps")} side={side} style={() => trayStyle(slot, open())} open={open}
+    present() && (
+      <TrayButton slot={slot} name="tray" order={5} label={() => t("tray-apps")} side={side} open={open}
         press={() => (open() ? close() : setOpen(true))} menu={() => setOpen(true)}>
         <view class="group-active:squeeze">
-          <Preview icons={items().map((item) => item.icon)} />
+          <Preview icons={() => items().map((item) => item.icon)} />
         </view>
         {() => open() && <Menu side={side} entries={() => items().map(itemEntry)} onClose={close} />}
       </TrayButton>

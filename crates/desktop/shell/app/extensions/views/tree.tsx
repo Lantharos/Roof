@@ -7,7 +7,8 @@ import { Glyph } from "../../glyph.tsx";
 import { act, type Node, type Control } from "../state.ts";
 import { Spinner } from "../../../../../../app/spinner.tsx";
 import { Switch } from "../../../../../../app/switch.tsx";
-import { Entry, Text, editor } from "./text.tsx";
+import { editor, Entry } from "../../text/entry.tsx";
+import { Text } from "./text.tsx";
 
 function ringImage(size: number, stroke: number, value: number) {
   const radius = (size - stroke) / 2;

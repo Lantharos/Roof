@@ -7,7 +7,7 @@ import { palette } from "../../../../../../../app/palette.ts";
 import { Scroller } from "../../../../../../../app/scroller.tsx";
 import { Switch } from "../../../../../../../app/switch.tsx";
 import { wheelSteps } from "../../../../../../../app/wheel.ts";
-import { Entry, type editor, type Field } from "../../../extensions/views/text.tsx";
+import { Entry, type editor, type Field } from "../../../text/entry.tsx";
 import { Glyph } from "../../../glyph.tsx";
 import { suppliedPanel } from "../../frame/panel.ts";
 import type { Draft, Moment } from "./draft.ts";

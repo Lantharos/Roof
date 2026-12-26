@@ -32,7 +32,7 @@ export function buttonMenu({ edge, metrics }: Slot, entries: () => MenuEntry[], 
 export function taskbarMenu(output: number): MenuEntry[] {
   return [
     { label: t("taskbar-show-desktop"), run: toggleDesktop },
-    ...(unrestricted() && available() ? [{ label: t("widgets-add"), run: () => openWidgets(output) }] : []),
+    ...(unrestricted() && available() ? [{ label: t("widgets-add-menu"), run: () => openWidgets(output) }] : []),
     ...(systemMonitor() ? [{ label: t("taskbar-system-monitor"), run: openSystemMonitor }] : []),
     ...(unrestricted() ? [{ label: t("taskbar-settings"), run: () => openSettings("appearance/taskbar") }] : []),
   ];

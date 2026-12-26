@@ -5,11 +5,11 @@ import type { SearchItem } from "./search/item.ts";
 import { searchResults } from "./search/results.ts";
 import { desktop, type Folder } from "../feeds.ts";
 import { folder } from "./state.ts";
+import { bare } from "../taskbar/dock/groups.ts";
 
 export type Cell = { kind: "app"; app: AppInfo } | { kind: "folder"; id: string; folder: Folder; apps: AppInfo[] };
 export type Row = { kind: "result"; item: SearchItem } | { kind: "group"; title: string } | { kind: "app"; app: AppInfo };
 
-const bare = (id: string) => id.replace(/\.desktop$/, "");
 const byId = createMemo(() => new Map(installed().map((entry) => [bare(entry.id), entry])));
 const LETTER = /\p{L}/u;
 

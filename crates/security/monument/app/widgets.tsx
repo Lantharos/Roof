@@ -1,9 +1,8 @@
 import { createEffect, every, feed, onCleanup, post } from "@lantharos/adler";
 import { formats } from "../../../../app/i18n/index.ts";
 import { batterySvg } from "../../../../app/battery.ts";
-import { dial, lunarPhase, moonGlyph } from "../../../../app/time.ts";
+import { dial, lunarPhase, MINUTE, moonGlyph, wallClock } from "../../../../app/time.ts";
 import { battery, desktop } from "./feeds.ts";
-import { wallClock } from "./faces/clock.ts";
 
 const weather = feed<{ temperature: number; condition: string; sunrise: number; sunset: number } | null>("weather");
 const cities = ["Europe/Berlin", "America/New_York", "Asia/Tokyo"];
@@ -12,7 +11,7 @@ const sky: Record<string, string> = {
 };
 
 export function Widgets({ items }: { items: () => string[] }) {
-  const now = wallClock(() => false);
+  const now = wallClock(() => MINUTE);
   const time = (date: Date, timeZone?: string) => date.toLocaleTimeString(formats(), {
     timeZone, hour: "numeric", minute: "2-digit", hour12: desktop()?.twelveHour,
   });

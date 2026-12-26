@@ -1,7 +1,7 @@
 import { TaskbarDrop } from "../../share/drop.tsx";
 import { startupLayout } from "../../../../../../app/startup.ts";
 import { trackBar } from "../../extensions/surfaces.ts";
-import { outputs, createMemo, createSignal, type Accessor, type LayerPlace, type Style } from "@lantharos/adler";
+import { outputs, createMemo, createSignal, type Accessor, type AdlerNode, type LayerPlace, type Style } from "@lantharos/adler";
 
 import { palette } from "../../../../../../app/palette.ts";
 import { contextMenu } from "../../../../../../app/menu/anchor.tsx";
@@ -13,7 +13,7 @@ import { arrival, type Fade } from "./fade.ts";
 import { dockSize } from "../dock/overflow.tsx";
 import { Group } from "../dock/group.tsx";
 import { barHalo, withInk, withSurface } from "../ink/scope.ts";
-import { focusedOutput } from "../keyboard/focus.ts";
+import { layerFocus } from "../keyboard/focus.ts";
 import { extendsOverWallpaper, type TaskbarLayout } from "../frame/layout.ts";
 import { surfaceOf } from "./look.ts";
 import { taskbarMenu } from "../menu.ts";
@@ -25,7 +25,7 @@ import { scrollWorkspaces } from "../frame/scroll.ts";
 
 const PEEK = 8;
 const SLIDE_MS = 200;
-export const FRAME_KEY = "taskbar-frame";
+const FRAME_KEY = "taskbar-frame";
 
 function frameInset(edge: Edge, margin: number): Style["inset"] {
   switch (edge) {
@@ -175,14 +175,15 @@ function Bar(props: { output: number; current: TaskbarLayout; hide: AutoHide }) 
 export function JoinedSurface(props: { output: number; primary: boolean; current: Accessor<TaskbarLayout>; hide: AutoHide; fade: Fade }) {
   const { output, hide } = props;
   const tablet = createTablet(props.current, hide.active);
+  const focus = layerFocus((entry) => entry.output === output);
   const place = (): LayerPlace => {
     const current = props.current();
-    const keyboard = focusedOutput() === output ? "exclusive" : "none";
+    const keyboard = focus.keyboard();
     if (current.touch) return { output, anchor: ["bottom", "left", "right"], width: 0, height: tablet.height(), exclusiveZone: -1, keyboard };
     return alongEdge(output, current.edge, current.metrics.thickness, current.metrics.margin, { margin: [0, 0, 0, 0], input: hide.revealed(), keyboard });
   };
-  return (
-    <layer class="w-full h-full" place={place}>
+  return focus.follow(
+    <layer class="w-full h-full" place={place} onBlur={focus.leave}>
       <view style={() => ({ width: "100%", height: "100%", ...props.fade.style() })} onHover={hide.hover} onScroll={scrollWorkspaces}>
         {() => {
           const current = props.current();
@@ -193,6 +194,6 @@ export function JoinedSurface(props: { output: number; primary: boolean; current
           );
         }}
       </view>
-    </layer>
+    </layer> as AdlerNode,
   );
 }

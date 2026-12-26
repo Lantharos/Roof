@@ -7,7 +7,7 @@ import { formats, t } from "../../../../../app/i18n/index.ts";
 import { Reply } from "../panels/notifications/card.tsx";
 import { IconButton } from "../button.tsx";
 import { desktop } from "../feeds.ts";
-import { clock } from "../home/widgets/model.ts";
+import { MINUTE, wallClock } from "../../../../../app/time.ts";
 import { panelGap, panelSide } from "../panels/frame/placement.ts";
 import { blurBanner, focused, banners, closeBanner, editBanner, editing, hoverBanner, hoverStack } from "../panels/notifications/queue.ts";
 import { activate, CRITICAL, dismiss, invoke, notices, sourceOf, type Notice } from "../panels/notifications/store.ts";
@@ -72,7 +72,7 @@ function Banner(props: { id: number; leaving: () => boolean }) {
   let last = first;
   const notice = () => (last = found() ?? last);
   const active = () => focused() === props.id;
-  const now = clock();
+  const now = wallClock(() => MINUTE);
   const [choice, select] = createSignal(0);
   const selection = () => active() ? choice() : -1;
   onKey(key => {
@@ -107,7 +107,7 @@ function Banner(props: { id: number; leaving: () => boolean }) {
       }}
     >
       <view class="flex items-center gap-1.5 h-4 mb-2">
-        {() => source().icon && <image class="size-4" src={source().icon!} fit="contain" />}
+        {() => source().icon && <image class={source().icon!.endsWith("-symbolic.svg") ? "size-4 tint-ink" : "size-4"} src={source().icon!} fit="contain" />}
         <view class="text-xs font-medium text-ink-72 truncate">{() => source().title}</view>
         <view class="grow text-xs text-ink-50">{() => since(notice().time, now())}</view>
         <IconButton icon="window-close" label={t("notifications-dismiss")} style={close} run={() => closeBanner(props.id)} />

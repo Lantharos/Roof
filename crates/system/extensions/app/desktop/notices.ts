@@ -13,7 +13,7 @@ const update = () => [...changed].forEach(listener => listener());
 function watch(context: ApiContext, callback: () => void) {
   const listener = context.scope.guard(callback);
   changed.add(listener);
-  const sub = observe(context, s => s.banners)(listener);
+  const sub = observe(context, ['banners'], s => s.banners)(listener);
   return context.scope.disposable(() => { sub.dispose(); changed.delete(listener); });
 }
 
@@ -37,7 +37,7 @@ export function doNotDisturb(context: ApiContext): DoNotDisturb {
         ...disposable,
         get held() { return held(); },
         release() { disposable.dispose(); return held(); },
-        onHeld: observe(context, s => s.notices),
+        onHeld: observe(context, ['notices'], s => s.notices),
       };
     },
   };

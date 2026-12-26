@@ -22,14 +22,13 @@ function Glyph(props: { icon: TrayIcon; spot: Spot }) {
   );
 }
 
-export function Preview(props: { icons: TrayIcon[] }) {
-  const icons = props.icons.slice(0, LAYOUTS.length);
-  const layout = LAYOUTS[icons.length - 1]!;
+export function Preview(props: { icons: () => TrayIcon[] }) {
   return (
     <view class="relative size-[18px]">
-      {icons.map((icon, index) => (
-        <Glyph icon={icon} spot={layout[index]!} />
-      ))}
+      {() => {
+        const icons = props.icons().slice(0, LAYOUTS.length);
+        return icons.map((icon, index) => <Glyph icon={icon} spot={LAYOUTS[icons.length - 1]![index]!} />);
+      }}
     </view>
   );
 }

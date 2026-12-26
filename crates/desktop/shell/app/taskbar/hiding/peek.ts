@@ -1,5 +1,7 @@
-import { after, controlToplevel, peek, toplevels } from "@lantharos/adler";
+import { after, controlToplevel, peek } from "@lantharos/adler";
 
+import { recentWindows } from "../../../../../../app/windows.ts";
+import { onActiveWorkspace } from "../../overlays/switchers/switchable.ts";
 import { closePanels } from "../../panels/frame/close.ts";
 
 const PEEK_DELAY = 450;
@@ -16,15 +18,13 @@ function setPeeking(on: boolean) {
 
 export function toggleDesktop() {
   closePanels();
-  const shown = toplevels().filter((window) => !window.minimized);
-  if (shown.length > 0) {
-    hidden = shown.map((window) => window.id);
-    hidden.forEach((id) => controlToplevel(id, "minimize"));
-    return;
-  }
-  const open = new Set(toplevels().map((window) => window.id));
-  hidden.filter((id) => open.has(id)).forEach((id) => controlToplevel(id, "activate"));
-  hidden = [];
+  const windows = recentWindows();
+  const here = windows.filter(onActiveWorkspace);
+  const shown = here.filter((window) => !window.minimized).map((window) => window.id);
+  const elsewhere = hidden.filter((id) => windows.some((window) => window.id === id && !onActiveWorkspace(window)));
+  if (shown.length > 0) shown.forEach((id) => controlToplevel(id, "minimize"));
+  else hidden.filter((id) => here.some((window) => window.id === id)).reverse().forEach((id) => controlToplevel(id, "activate"));
+  hidden = [...elsewhere, ...shown];
 }
 
 export function hoverPeek(over: boolean) {

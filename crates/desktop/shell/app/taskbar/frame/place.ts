@@ -10,6 +10,7 @@ const SIDES: Record<Edge, Edge[]> = {
 };
 
 export const vertical = (edge: Edge) => edge === "left" || edge === "right";
+export const outward = (edge: Edge) => (edge === "bottom" || edge === "right" ? 1 : -1);
 
 const ORDER: Edge[] = ["top", "right", "bottom", "left"];
 

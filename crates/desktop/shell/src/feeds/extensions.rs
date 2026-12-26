@@ -5,14 +5,22 @@ use adler::{Feed, Update};
 use async_channel::{Receiver, Sender};
 use feeds::outbox;
 use futures_lite::future;
+use serde::Deserialize;
+use serde_json::{Map, Value, json};
 use status::bus;
 use status::signals::Signals;
 use zbus::message::Type;
 use zbus::{MatchRule, Message};
 
 const TOPIC: &str = "extensions";
+const CHANGES: &str = "{\"changes\":";
 const HOST: &str = "com.lantharos.Roof.Extensions";
 const PATH: &str = "/com/lantharos/Roof/Extensions";
+
+#[derive(Deserialize)]
+struct Told {
+    changes: Map<String, Value>,
+}
 
 pub(crate) struct Extensions {
     inbox: outbox::Inbox,
@@ -74,7 +82,8 @@ async fn serve(updates: outbox::Outbox, events: Receiver<String>) -> zbus::Resul
         .member("ViewsChanged")
         .build()?;
     let mut signals = Signals::follow(&session, [bus::owner(HOST)?, changed]).await?;
-    let mut state = None;
+    let mut state = Map::new();
+    let mut told = false;
     let mut previous = String::new();
     loop {
         let event = future::or(
@@ -87,18 +96,30 @@ async fn serve(updates: outbox::Outbox, events: Receiver<String>) -> zbus::Resul
             Event::Owner(false) => {
                 updates.send(TOPIC, "[]".into());
                 previous.clear();
+                told = false;
                 continue;
             }
             Event::Owner(true) => {
-                let Some(saved) = state.clone() else { continue };
-                saved
+                if state.is_empty() {
+                    continue;
+                }
+                told = true;
+                json!({ "state": state }).to_string()
             }
             Event::Refresh => "{}".to_string(),
             Event::FromShell(message) => {
-                if message.starts_with("{\"state\":") {
-                    state = Some(message.clone());
+                if message.starts_with(CHANGES)
+                    && let Ok(Told { changes }) = serde_json::from_str(&message)
+                {
+                    state.extend(changes);
+                    if std::mem::replace(&mut told, true) {
+                        message
+                    } else {
+                        json!({ "state": state }).to_string()
+                    }
+                } else {
+                    message
                 }
-                message
             }
         };
         let answer = signals
@@ -111,7 +132,10 @@ async fn serve(updates: outbox::Outbox, events: Receiver<String>) -> zbus::Resul
                 previous = views;
             }
             Ok(_) => (),
-            Err(error) => eprintln!("roof: extension controls: {error}"),
+            Err(error) => {
+                told = false;
+                eprintln!("roof: extension controls: {error}");
+            }
         }
     }
     Ok(())

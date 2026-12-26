@@ -1,5 +1,37 @@
+import { after, createEffect, createMemo, createSignal, displaysOn, feed, onCleanup, timeZoneChanged, type Accessor } from "@lantharos/adler";
+
+export const SECOND = 1000;
+export const MINUTE = 60_000;
 export const DIAL_SIZE = 132;
 
+const clock = feed<{ zone: boolean }>("clock");
+const changes = createMemo(() => {
+  const change = clock();
+  if (change?.zone) timeZoneChanged();
+  return change;
+});
+
+export const timeZone = createMemo(() => {
+  changes();
+  return Intl.DateTimeFormat().resolvedOptions().timeZone;
+});
+
+export function wallClock(period: () => number): Accessor<Date> {
+  const [now, setNow] = createSignal(new Date());
+  const step = createMemo(period);
+  createEffect(() => {
+    changes();
+    if (!displaysOn()) return;
+    let cancel = () => {};
+    const tick = () => {
+      setNow(new Date());
+      cancel = after(step() - (Date.now() % step()), tick);
+    };
+    tick();
+    onCleanup(() => cancel());
+  });
+  return now;
+}
 const TICKS = Array.from({ length: 60 }, (_, i) =>
   '<path transform="rotate(' + (6 * i) + ')" d="M0 -60v' + (i % 5 === 0 ? 8 : 3) + '" opacity="' + (i % 5 ? 0.4 : 1) + '"/>').join("");
 

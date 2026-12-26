@@ -82,6 +82,7 @@ export function Cycler() {
     height: 0,
     input: false,
     keyboard: "exclusive",
+    exclusiveZone: -1,
   });
   const open = createMemo(() => ids().length > 0);
   return () =>

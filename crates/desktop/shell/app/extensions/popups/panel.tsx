@@ -10,7 +10,7 @@ import { layout } from "../../taskbar/frame/screens.ts";
 import { surfaces } from "../surfaces.ts";
 import { act, controls, held, type Control } from "../state.ts";
 import { movingSurface } from "../views/drag.tsx";
-import { editor } from "../views/text.tsx";
+import { editor } from "../../text/entry.tsx";
 import { Tree } from "../views/tree.tsx";
 
 const popups = () => controls()?.filter(item => item.kind === "popup") ?? [];

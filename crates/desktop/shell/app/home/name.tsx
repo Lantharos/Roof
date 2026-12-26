@@ -1,7 +1,7 @@
 import { createSignal, spawn, untrack } from "@lantharos/adler";
 import { accent } from "../../../../../app/accent.ts";
 import { t } from "../../../../../app/i18n/index.ts";
-import { editor, Entry } from "../extensions/views/text.tsx";
+import { editor, Entry } from "../text/entry.tsx";
 import { remember, renamed } from "./places.ts";
 import { home, type File } from "./state.ts";
 import { isEnter } from "../../../../../app/keys.ts";

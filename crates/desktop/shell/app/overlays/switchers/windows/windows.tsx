@@ -1,6 +1,7 @@
 import { after, controlToplevel, createEffect, createMemo, createSignal, For, onCleanup, onKey, onKeyRelease, onModifiers, onScroll, screen, shortcut, toplevels, tw, type LayerPlace, type Toplevel } from "@lantharos/adler";
 
 import { hasModifiers, holdsAny, modifiersOf } from "../../../../../../../app/held.ts";
+import { wheelSteps } from "../../../../../../../app/wheel.ts";
 import { switchableWindows } from "../switchable.ts";
 import { Card, type Size } from "./card.tsx";
 import { desktop } from "./feeds.ts";
@@ -19,8 +20,6 @@ const FADE_MS = 150;
 const list = tw("flex gap-1 p-2 rounded-[22px] glass bg-glass-deep border border-ink/10");
 const fading = tw("flex gap-1 p-2 rounded-[22px] glass bg-glass-deep border border-ink/10 opacity-0");
 
-const PLACE: LayerPlace = { level: "overlay", anchor: ["left", "right"], width: 0, height: HEIGHT, keyboard: "exclusive" };
-
 const [ids, setIds] = createSignal<number[]>([]);
 const windows = createMemo<Toplevel[]>(() => {
   const open = toplevels();
@@ -32,6 +31,7 @@ let chosenIndex = 0;
 const [shown, setShown] = createSignal(false);
 const [opened, setOpened] = createSignal(false);
 const [leaving, setLeaving] = createSignal(false);
+const place = (): LayerPlace => ({ level: "overlay", anchor: ["left", "right"], width: 0, height: HEIGHT, keyboard: leaving() ? "none" : "exclusive", input: !leaving() });
 let open = false;
 let hovering = false;
 let mask = modifiersOf("");
@@ -47,7 +47,7 @@ const size = createMemo<Size>(() => {
 
 function select(index: number) {
   const listed = windows();
-  chosenIndex = (index + listed.length) % listed.length;
+  chosenIndex = ((index % listed.length) + listed.length) % listed.length;
   setChosen(listed[chosenIndex]?.id);
 }
 
@@ -143,8 +143,8 @@ export function followWindowSwitcher() {
     held.add(key.key);
     if (key.key === "Left") select(selected() - 1);
     else if (key.key === "Right") select(selected() + 1);
-    else if (key.key === "Escape" || key.key === "Tab") close();
-    else if (key.key === "Return" || key.key === "KP_Enter" || key.key === "ISO_Enter" || key.key === "space") finish();
+    else if (key.key === "Escape" || key.key === "Tab") return close();
+    else if (key.key === "Return" || key.key === "KP_Enter" || key.key === "ISO_Enter" || key.key === "space") return finish();
     else if (!repeated && closesWindow(key.key, key)) closeSelected();
     else return;
     timers.show();
@@ -153,10 +153,12 @@ export function followWindowSwitcher() {
 
   onKeyRelease((key) => held.delete(key.key));
 
-  onScroll((delta, sideways) => {
-    if (!open) return;
+  const wheel = wheelSteps((steps) => {
     settleHover();
-    select(selected() + Math.sign(delta || sideways));
+    select(selected() + steps);
+  });
+  onScroll((delta, sideways) => {
+    if (open) wheel(delta || sideways);
   });
 
   const keys = createMemo(() => {
@@ -180,7 +182,7 @@ export function followWindowSwitcher() {
 export function WindowSwitcher() {
   return () =>
     opened() && (
-      <layer class="w-full h-full items-center justify-center" place={PLACE}>
+      <layer class="w-full h-full items-center justify-center" place={place}>
         <view class="w-full h-full items-center justify-center" onClick={close}>
           {() =>
             shown() && (

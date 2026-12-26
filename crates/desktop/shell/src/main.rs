@@ -84,6 +84,7 @@ fn main() -> Result<(), adler::Error> {
             Box::new(LocaleFeed::new(&L10N)?),
             Box::new(::feeds::Startup::default()),
             Box::new(::feeds::DesktopFeed::new()?),
+            Box::new(::feeds::Clock::new()?),
             Box::new(appearance.ready()),
             Box::new(feeds::Status::start()?),
             Box::new(::feeds::Account),

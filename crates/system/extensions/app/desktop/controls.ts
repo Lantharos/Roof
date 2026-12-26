@@ -154,7 +154,7 @@ export function closePanels() { closePopup?.(); }
 export function popups(context: ApiContext): Popups {
   const close = new Set<() => void>();
   let panels = state().panels;
-  context.scope.disposable(watch(() => {
+  context.scope.disposable(watch(['active', 'panels'], () => {
     const next = state();
     if (!next.active) for (const dispose of close) dispose();
     else if (closePopup && close.has(closePopup) && next.panels.some(panel => !panels.some(old => old.kind === panel.kind))) closePanels();

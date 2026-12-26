@@ -4,6 +4,7 @@ import type { MenuEntry } from "../../../../../../app/menu/entries.ts";
 import { desktop } from "../../feeds.ts";
 import { MenuAnchor, type MenuAt } from "../../../../../../app/menu/anchor.tsx";
 import { bare } from "../../taskbar/dock/groups.ts";
+import { recentWindows } from "../../../../../../app/windows.ts";
 import { allowed } from "../search/access.ts";
 import { pinnedIds, type Cell } from "../apps.ts";
 import { open } from "../launch.ts";
@@ -39,8 +40,14 @@ export function context(index: number, entries: () => MenuEntry[]) {
 
 export function appEntries(app: AppInfo, inside = false, visible?: Toplevel[]): MenuEntry[] {
   const id = launcher(app.id);
-  const entries: MenuEntry[] = app.launchable ? [{ label: t("gust-open"), run: () => open(app) }] : [];
   const windows = visible ?? toplevels().filter(window => bare(window.appId) === bare(id));
+  const recent = recentWindows().find(window => windows.some(other => other.id === window.id));
+  const present = () => {
+    if (!recent) return open(app);
+    closeStart();
+    controlToplevel(recent.id, "activate");
+  };
+  const entries: MenuEntry[] = app.launchable ? [{ label: t("gust-open"), run: present }] : [];
   if (app.launchable && !app.actions.some(action => action.id === "new-window"))
     entries.push({ label: t("window-menu-new-window"), run: () => open(app) });
   for (const action of app.actions) entries.push({ label: action.name, run: () => {
@@ -69,7 +76,7 @@ export function appEntries(app: AppInfo, inside = false, visible?: Toplevel[]): 
       post("start", { favorites: pinned ? prefs.pinned.filter(other => bare(other) !== bare(id)) : [...prefs.pinned, id] }) });
   }
   if (!visible && !prefs?.startPalette) {
-    const pinned = pinnedIds().has(id.replace(/\.desktop$/, ""));
+    const pinned = pinnedIds().has(bare(id));
     entries.push({ label: t(pinned ? "gust-unpin" : "gust-pin"), run: () => pinned ? unpin(id) : move(id, null) });
     if (inside) entries.push({ label: t("gust-move-out-of-folder"), run: () => move(id, null) });
   }

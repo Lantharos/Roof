@@ -135,7 +135,7 @@ export function effects(context: ApiContext): ScreenEffects {
       filters.at(-1)?.();
       filters.push(updates.repaintOnce);
     }
-    const view = observe(context, s => [s.active, s.saving, 'surfaces' in options ? s.panels : null])(updates.repaintOnce);
+    const view = observe(context, ['active', 'saving', 'panels'], s => [s.active, s.saving, 'surfaces' in options ? s.panels : null])(updates.repaintOnce);
     const resting = () => !motion || updates.resting || state().saving;
     function stop(reason: ScreenEffectProblem, detail: string) {
       if (problem) return;

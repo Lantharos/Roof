@@ -1,11 +1,12 @@
 import { formats } from "../../../../../../app/i18n/index.ts";
+import { timeZone } from "../../../../../../app/time.ts";
 
 const formatters = new Map<string, Intl.DateTimeFormat>();
 const NARROW_TIME = new Set<Intl.DateTimeFormatPartTypes>(["hour", "minute"]);
 
 function formatter(options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
   const locale = formats();
-  const key = `${locale} ${JSON.stringify(options)}`;
+  const key = `${locale} ${timeZone()} ${JSON.stringify(options)}`;
   let found = formatters.get(key);
   if (!found) formatters.set(key, (found = new Intl.DateTimeFormat(locale, options)));
   return found;

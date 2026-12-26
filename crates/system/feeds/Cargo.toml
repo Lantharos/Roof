@@ -11,7 +11,7 @@ adler.workspace = true
 futures-lite.workspace = true
 i18n.workspace = true
 luft-i18n.workspace = true
-rustix.workspace = true
+rustix = { workspace = true, features = ["time"] }
 serde_json.workspace = true
 settings.workspace = true
 status.workspace = true

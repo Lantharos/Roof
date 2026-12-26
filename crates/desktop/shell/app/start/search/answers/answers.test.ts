@@ -180,6 +180,12 @@ describe('time zones', () => {
   });
 });
 
+describe('spans no date can hold', () => {
+  test.each(['in 300000 years', 'in 99999999 days', 'in 99999999999 hours'])('%s', text => {
+    expect(ask(text)).toBeNull();
+  });
+});
+
 describe('numbers', () => {
   test.each([
     ['what is 25% of 340', 85],

@@ -1,10 +1,12 @@
-import { createSignal, tw, type AdlerNode, type Key } from "@lantharos/adler";
+import { createSignal, tw, type AdlerNode, type Key, type Style } from "@lantharos/adler";
 
 import { addStop, focusOn } from "../../../../../../app/focus/focus.ts";
-import { Caret, textCursor } from "../../../../../../app/text-input.tsx";
-import { clipboardText } from "../../pickers/index.ts";
+import { textCursor } from "../../../../../../app/text-input.tsx";
+import { textLine } from "../../text/line.ts";
+import { lineView } from "../../text/view.tsx";
 
-const shell = tw("grow flex items-center px-4 py-3 rounded-full bg-fill-13");
+const PADDING = 16;
+const shell: Style = { ...tw("grow min-w-0 flex-col rounded-full bg-fill-13"), padding: [12, PADDING, 12, PADDING] };
 
 export interface FieldProps {
   placeholder: string;
@@ -13,27 +15,38 @@ export interface FieldProps {
 }
 
 export function Field(props: FieldProps) {
-  const [text, setText] = createSignal("");
   const [focused, light] = createSignal(false);
+  const line = textLine();
+  const { view, placing } = lineView({ line, fontSize: 14, focused, placeholder: () => props.placeholder });
   const type = (key: Key) => {
     if (["Tab", "ISO_Left_Tab", "Up", "Down"].includes(key.key)) return false;
     if (key.key === "Escape") props.cancel();
     else if (key.key === "Return" || key.key === "KP_Enter") {
-      const value = text().trim();
+      const value = line.text().trim();
       if (value) props.submit(value);
-    } else if (key.key === "BackSpace") setText([...text()].slice(0, -1).join(""));
-    else if (key.ctrl && key.key === "v") setText(text() + (clipboardText() ?? "").replace(/\s+/g, " "));
-    else if (key.text && key.text >= " " && !key.ctrl && !key.alt && !key.logo) setText(text() + key.text);
+    } else line.key(key);
     return true;
   };
+  const drag = placing(PADDING);
+  const focus = () => focusOn(node);
   const node = (
-    <view placed style={shell} onHover={textCursor()} onClick={() => focusOn(node)}>
-      {() => (text() ? <view class="text-sm text-ink">{text()}</view> : null)}
-      {() => focused() && <Caret watch={text} />}
-      {() => (text() ? null : <view class="text-sm text-ink-65 pl-px">{props.placeholder}</view>)}
+    <view
+      placed
+      style={shell}
+      onHover={textCursor()}
+      onClick={focus}
+      onDrag={{
+        ...drag,
+        start(...at) {
+          focus();
+          drag.start?.(...at);
+        },
+      }}
+    >
+      {view}
     </view>
   ) as AdlerNode;
   addStop(node, { light, type });
-  focusOn(node);
-  return { text, node };
+  focus();
+  return { text: line.text, node };
 }

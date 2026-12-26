@@ -17,7 +17,7 @@ function Desktop({ output }: { output: number }) {
   let point: [number, number] = [0, 0];
   const entries = () => [
     { label: t("home-appearance"), run: () => openSettings("appearance") },
-    { label: t("widgets-add"), run: () => openWidgets(output) },
+    { label: t("widgets-add-menu"), run: () => openWidgets(output) },
     { label: t("home-icons"), checked: !!pref("desktop/icons"), run: () => apply({ "desktop/icons": !pref("desktop/icons") }) },
     { label: t("gust-search-paste"), enabled: chosen.canPaste(), run: () => chosen.paste() },
     { label: t("home-new-folder"), enabled: !!folder(), run: () => name.show({ point }) },

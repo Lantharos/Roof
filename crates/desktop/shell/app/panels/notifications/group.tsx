@@ -35,7 +35,7 @@ export function Group(props: { group: () => GroupData; close: () => void }) {
   return (
     <view style={style} onDrag={whenActive(single, () => groupSwipe.drag)}>
       <view style={header}>
-        {() => props.group().icon && <image class="size-4" src={props.group().icon!} fit="contain" />}
+        {() => props.group().icon && <image class={props.group().icon!.endsWith("-symbolic.svg") ? "size-4 tint-ink" : "size-4"} src={props.group().icon!} fit="contain" />}
         <view class="grow text-xs text-ink-65 truncate">{() => props.group().title}</view>
         {() =>
           hidden() > 0 && (

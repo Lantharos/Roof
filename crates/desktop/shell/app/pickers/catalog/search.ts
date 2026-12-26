@@ -82,13 +82,8 @@ export class SearchIndex {
 
   constructor(private readonly items: readonly Item[]) {}
 
-  get complete(): boolean {
-    return this.entries.length === this.items.length;
-  }
-
-  extend(count: number): void {
-    const end = Math.min(this.items.length, this.entries.length + count);
-    for (let index = this.entries.length; index < end; index++) {
+  private extend(): void {
+    for (let index = this.entries.length; index < this.items.length; index++) {
       const added = entry(this.items[index]);
       this.entries.push(added);
       for (const initial of new Set(added.words.match(INITIALS))) {
@@ -100,7 +95,7 @@ export class SearchIndex {
   }
 
   search(text: string): Item[] {
-    this.extend(Infinity);
+    this.extend();
     const phrase = normalize(text.trim());
     const prefixes = phrase.split(SEPARATORS).filter(Boolean).map(token => ` ${token}`);
     if (!prefixes.length) return [];

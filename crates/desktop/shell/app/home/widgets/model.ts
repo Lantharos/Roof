@@ -1,4 +1,3 @@
-import { after, createEffect, createSignal, every, onCleanup } from "@lantharos/adler";
 import { formats, t } from "../../../../../../app/i18n/index.ts";
 import type { Control } from "../../extensions/state.ts";
 import { desktop } from "../../feeds.ts";
@@ -15,22 +14,4 @@ export const time = (value: Date, timeZone?: string) => value.toLocaleTimeString
   hour: "numeric", minute: "2-digit", hour12: desktop()?.twelveHour, timeZone,
 });
 export const date = (value: Date) => value.toLocaleDateString(formats(), { weekday: "short", day: "numeric", month: "short" });
-export function clock(seconds: () => boolean = () => false, fallbackPeriod = 60_000) {
-  const [now, set] = createSignal(new Date());
-  createEffect(() => {
-    const period = seconds() ? 1000 : fallbackPeriod;
-    let stop = () => {};
-    const start = after(period - (Date.now() % period), () => {
-      set(new Date());
-      stop = every(period, () => set(new Date()));
-    });
-    set(new Date());
-    onCleanup(() => {
-      start();
-      stop();
-    });
-  });
-  return now;
-}
-
 export const papers = { yellow: "#f6e27a", pink: "#f5b8c8", green: "#bfe3b0", blue: "#b8d8f2" } as const;

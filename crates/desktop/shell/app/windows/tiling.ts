@@ -11,11 +11,26 @@ import { closePicker, followPicker, toggleOverview, toggleSnap } from "./picker.
 type Preferences = Desktop["tiling"];
 const spaces = new Map<string, Space>();
 const spaceKey = (window: Toplevel) => `${window.workspace === null ? null : desktopNumber(window.workspace)}:${window.output}`;
+const outputOf = (key: string) => key.slice(key.indexOf(":") + 1);
 const active = () => toplevels().find(window => window.activated);
 const floating = new Map<number, boolean>();
 const [refloated, setRefloated] = createSignal(0);
 let managed = new Set<number>();
 let layout = "";
+
+function rehome(groups: Map<string, Toplevel[]>) {
+  const matches = [...groups].flatMap(([key, group]) => [...spaces].flatMap(([old, space]) => {
+    const shared = outputOf(old) === outputOf(key) ? group.filter(window => space.has(window.id)).length : 0;
+    return shared ? [{ key, space, shared, stayed: old === key }] : [];
+  })).sort((a, b) => b.shared - a.shared || Number(b.stayed) - Number(a.stayed));
+  spaces.clear();
+  const taken = new Set<Space>();
+  for (const { key, space } of matches) {
+    if (spaces.has(key) || taken.has(space)) continue;
+    spaces.set(key, space);
+    taken.add(space);
+  }
+}
 
 function sync() {
   const settings = desktop()?.tiling;
@@ -47,7 +62,7 @@ function sync() {
   }
   for (const id of managed) if (!next.has(id) && live.has(id)) controlToplevel(id, "float");
   managed = next;
-  for (const key of spaces.keys()) if (!groups.has(key)) spaces.delete(key);
+  rehome(groups);
   for (const [key, group] of groups) {
     const space = spaces.get(key) ?? new Space(settings, group[0]!.workArea!);
     spaces.set(key, space);

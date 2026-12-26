@@ -21,7 +21,7 @@ export function sounds(context: ApiContext): Sounds {
   const active = () => state().active || keepers.has(context);
   const { scope } = context;
   let previous = active();
-  scope.disposable(watch(() => {
+  scope.disposable(watch(['active'], () => {
     if (active() === previous) return;
     previous = active();
     playing.forEach(update => update(100));
@@ -113,7 +113,7 @@ function outputMonitor() {
 export function audioLevels(context: ApiContext): AudioLevels {
   return {
     get playing() { return !!outputMonitor(); },
-    onPlayingChanged: observe(context, () => !!outputMonitor()),
+    onPlayingChanged: observe(context, ['active', 'audio'], () => !!outputMonitor()),
     listen(bands) {
       if (!Number.isInteger(bands) || bands < 1 || bands > 64) throw new Error('Expected 1 to 64 bands');
       let id = 0;
@@ -130,7 +130,7 @@ export function audioLevels(context: ApiContext): AudioLevels {
         const monitor = outputMonitor();
         if (monitor) id = stream('spectrum', [monitor, bands], value => { reading = value as AudioReading; });
       };
-      const changed = observe(context, outputMonitor)(start);
+      const changed = observe(context, ['active', 'audio'], outputMonitor)(start);
       start();
       return { ...context.scope.disposable(() => { stop(); changed.dispose(); }), read: () => reading };
     },

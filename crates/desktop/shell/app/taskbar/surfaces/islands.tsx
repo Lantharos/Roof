@@ -1,7 +1,7 @@
 import { TaskbarDrop } from "../../share/drop.tsx";
 import { startupLayout } from "../../../../../../app/startup.ts";
 import { trackBar } from "../../extensions/surfaces.ts";
-import { createMemo, createSignal, For, outputs, type LayerPlace, type Style } from "@lantharos/adler";
+import { createMemo, createSignal, For, outputs, type AdlerNode, type LayerPlace, type Style } from "@lantharos/adler";
 
 import { contextMenu } from "../../../../../../app/menu/anchor.tsx";
 import { alongBar, panelSide } from "../../panels/frame/placement.ts";
@@ -12,7 +12,7 @@ import { arrival, type Fade } from "./fade.ts";
 import { dockSize } from "../dock/overflow.tsx";
 import { Group } from "../dock/group.tsx";
 import { barHalo, withInk, withSurface } from "../ink/scope.ts";
-import { focusedOutput } from "../keyboard/focus.ts";
+import { layerFocus } from "../keyboard/focus.ts";
 import type { TaskbarLayout } from "../frame/layout.ts";
 import { surfaceOf } from "./look.ts";
 import { taskbarMenu } from "../menu.ts";
@@ -52,7 +52,8 @@ function IslandLayer(props: { dock: ReturnType<typeof dockSize>; output: number;
   const padding = (metrics.thickness - metrics.button) / 2;
   const menu = contextMenu(() => taskbarMenu(output), { side: panelSide(edge) });
   const fallback: IslandBox = { spot: island.spot, edge, x: 0, y: 0, width: metrics.thickness, height: metrics.thickness };
-  const place = (): LayerPlace => ({ ...placed(output, props.box() ?? fallback, metrics.margin), input: !!props.box() && hide.revealed(), keyboard: focusedOutput() === output ? "exclusive" : "none" });
+  const focus = layerFocus((entry) => entry.output === output && entry.order[0] === props.index);
+  const place = (): LayerPlace => ({ ...placed(output, props.box() ?? fallback, metrics.margin), input: !!props.box() && hide.revealed(), keyboard: focus.keyboard() });
   const frame = (): Style => ({
     width: "100%",
     height: "100%",
@@ -71,8 +72,8 @@ function IslandLayer(props: { dock: ReturnType<typeof dockSize>; output: number;
     return { start: box.x <= 0, end: box.x + box.width >= (screen?.width ?? 0) };
   };
   const look = (): Style => ({ width: "100%", height: "100%", radius: metrics.radius, align: "center", justify: "center", ...barHalo() });
-  return (
-    <layer class="w-full h-full" place={place}>
+  return focus.follow(
+    <layer class="w-full h-full" place={place} onBlur={focus.leave}>
       <view style={frame} onHover={hide.hover} onScroll={scrollWorkspaces}>
         {withSurface(() => <view style={surface} />)}
         {withInk(() => (
@@ -92,7 +93,7 @@ function IslandLayer(props: { dock: ReturnType<typeof dockSize>; output: number;
           </view>
         ))}
       </view>
-    </layer>
+    </layer> as AdlerNode,
   );
 }
 

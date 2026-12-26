@@ -38,7 +38,7 @@ function Account(props: { style: Style }) {
         return icon ? (
           <image class="size-8 rounded-2xl" src={icon} fit="cover" />
         ) : (
-          <image class="size-8" src={symbol("avatar-default")} fit="contain" />
+          <image class="size-8 tint-ink" src={symbol("avatar-default")} fit="contain" />
         );
       }}
       <view class="text-[13px] text-ink">{() => account()?.name ?? ""}</view>

@@ -1,6 +1,7 @@
-import { after, createEffect, createMemo, createSignal, every, onCleanup, tw, type Style } from "@lantharos/adler";
+import { createSignal, tw, type Style } from "@lantharos/adler";
 
 import { palette } from "../../../../../../app/palette.ts";
+import { MINUTE, SECOND, wallClock } from "../../../../../../app/time.ts";
 import { center } from "../../panels/frame/status.ts";
 import type { Slot } from "../dock/dock.tsx";
 import { desktop } from "../../feeds.ts";
@@ -15,66 +16,35 @@ import { openSettings } from "../../panels/quick/state.ts";
 import { focusable } from "../keyboard/focus.ts";
 import { dateText, narrowDate, narrowText, timeText } from "./clockText.ts";
 
-const SECOND = 1000;
-const MINUTE = 60_000;
-
 const hover = tw("hover:bg-hover active:bg-pressed");
 const open = tw("bg-pressed hover:bg-pressed active:bg-pressed");
 const focused = tw("bg-focus hover:bg-focus active:bg-pressed");
 
-function ticking(step: () => number) {
-  const [now, setNow] = createSignal(new Date());
-  createEffect(() => {
-    const period = step();
-    let stop = () => {};
-    const start = after(period - (Date.now() % period), () => {
-      setNow(new Date());
-      stop = every(period, () => setNow(new Date()));
-    });
-    setNow(new Date());
-    onCleanup(() => {
-      start();
-      stop();
-    });
-  });
-  return now;
-}
-
-let sharedClock: (() => Date) | undefined;
-
-export function clockNow() {
-  if (!sharedClock) {
-    const step = createMemo(() => (desktop()?.taskbar.seconds ? SECOND : MINUTE));
-    sharedClock = ticking(step);
-  }
-  return sharedClock;
-}
+const now = wallClock(() => (desktop()?.taskbar.seconds ? SECOND : MINUTE));
 
 const twelveHour = () => desktop()?.twelveHour ?? false;
 const seconds = () => desktop()?.taskbar.seconds ?? false;
 const weekday = () => desktop()?.taskbar.weekday ?? false;
 
 export function TimeText(props: { size: number }) {
-  const now = clockNow();
   return <view style={{ fontSize: props.size, fontWeight: 500, color: palette.ink, tabular: true }}>{() => timeText(now(), twelveHour(), seconds())}</view>;
 }
 
-function NarrowText(props: { now: () => Date; size: number }) {
+function NarrowText(props: { size: number }) {
   const [room, setRoom] = createSignal(0);
   const [dateWidth, setDateWidth] = createSignal(0);
   const text: Style = { fontSize: props.size, fontWeight: 500, color: palette.ink, tabular: true, textAlign: "center" };
   return (
     <view style={{ direction: "column", align: "center", width: "100%" }} onLayout={(width) => setRoom(width)}>
       <view style={{ ...text, position: "absolute", opacity: 0 }} onLayout={(width) => setDateWidth(width)}>
-        {() => narrowDate(props.now())}
+        {() => narrowDate(now())}
       </view>
-      <view style={text}>{() => narrowText(props.now(), twelveHour(), seconds(), weekday(), dateWidth() <= room())}</view>
+      <view style={text}>{() => narrowText(now(), twelveHour(), seconds(), weekday(), dateWidth() <= room())}</view>
     </view>
   );
 }
 
 export function Clock(props: { slot: Slot; vertical: boolean }) {
-  const now = clockNow();
   const { metrics } = props.slot;
   const menu = buttonMenu(props.slot, () => !shownPage("language") ? [] : [
     { label: t("taskbar-date-time-settings"), run: () => openSettings("language") },
@@ -97,7 +67,7 @@ export function Clock(props: { slot: Slot; vertical: boolean }) {
     <view popupTarget="clock" style={frame} onMenu={menu.show} onClick={toggle} onDrag={pullPanel(props.slot, center)}>
       {menu.view}
       {props.vertical ? (
-        <NarrowText now={now} size={metrics.verticalClock} />
+        <NarrowText size={metrics.verticalClock} />
       ) : (
         <view style={{ fontSize: metrics.clock, fontWeight: 500, color: palette.ink, tabular: true, textAlign: "end" }}>{() => `${dateText(now(), weekday())}\n${timeText(now(), twelveHour(), seconds())}`}</view>
       )}

@@ -85,7 +85,7 @@ function taskbars() {
   lastTaskbar = JSON.stringify(state().taskbar);
   screens = screens.map(screen => ({ ...screen, taskbar: state().taskbar.filter(part => part.output === screen.id) }));
 }
-watch(() => {
+watch(['taskbar'], () => {
   if (!screens.length || JSON.stringify(state().taskbar) === lastTaskbar) return;
   taskbars();
   for (const change of [...changes]) change();
@@ -365,7 +365,7 @@ function addLayer(context: ApiContext, options: LayerOptions): Layer {
     animation = next;
     syncLayer();
   });
-  const visible = observe(context, s => [s.active, s.saving, above || s.wallpaperVisible])(() => syncLayer());
+  const visible = observe(context, ['active', 'saving', 'wallpaperVisible'], s => [s.active, s.saving, above || s.wallpaperVisible])(() => syncLayer());
   const drawingChanged = options.drawingChanged && context.scope.guard(options.drawingChanged);
   function syncLayer() {
     const wasDrawing = frames.delete(draw);

@@ -3,7 +3,7 @@ import { createSignal, tw, type Key, type Style } from "@lantharos/adler";
 import { accent } from "../../../../../../../app/accent.ts";
 import { t } from "../../../../../../../app/i18n/index.ts";
 import { Menu } from "../../../../../../../app/menu/menu.tsx";
-import { editor, Entry } from "../../../extensions/views/text.tsx";
+import { editor, Entry } from "../../../text/entry.tsx";
 import { Spinner } from "../../../../../../../app/spinner.tsx";
 import { calendarOf, calendarTitle, writable } from "../events.ts";
 import { Details } from "./details.tsx";

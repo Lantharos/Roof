@@ -1,6 +1,5 @@
 import { createSignal, tw, type AdlerNode, type Child, type Drag, type Style, type ViewProps } from "@lantharos/adler";
 
-import { palette } from "../palette.ts";
 import { addStop, leaveFocus, type Stop as Handlers } from "./focus.ts";
 
 type Text = string | (() => string);

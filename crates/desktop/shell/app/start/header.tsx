@@ -1,12 +1,17 @@
 import { symbol, tw } from "@lantharos/adler";
-import { Caret, textCursor } from "../../../../../app/text-input.tsx";
+import { textCursor } from "../../../../../app/text-input.tsx";
 
 import { IconButton } from "../button.tsx";
 import { t } from "../../../../../app/i18n/index.ts";
 import { palette } from "../../../../../app/palette.ts";
 import { context } from "./pins/menu.tsx";
-import { selecting, editEntries, editName } from "./search/edit.ts";
-import { query, renaming, setFolder, setHighlighted, setQuery, setScrolled, setShowingAll, showingAll } from "./state.ts";
+import { editEntries, editName } from "./search/edit.ts";
+import { lineView } from "../text/view.tsx";
+import { renaming, searchLine, setFolder, setHighlighted, setQuery, setScrolled, setShowingAll, showingAll } from "./state.ts";
+
+const PADDING = 16;
+const ICON = 16;
+const GAP = 12;
 
 const viewButton = tw("w-11 h-10 items-center justify-center rounded-full bg-field hover:bg-field-hover active:bg-field-pressed");
 
@@ -21,15 +26,13 @@ export function toggleView() {
 
 export function Field() {
   const menu = context(-2, editEntries);
+  const { view, placing } = lineView({ line: searchLine, fontSize: 14, focused: () => !renaming(), placeholder: () => t("gust-search-placeholder") });
   return (
-    <view class="h-10 grow min-w-0 flex items-center gap-3 px-4 rounded-full bg-field lens" onHover={textCursor()} onClick={() => editName(null)} onMenu={(x, y) => { if (renaming() !== null) editName(null); menu.show(x, y); }}>
+    <view class="h-10 grow min-w-0 flex items-center rounded-full bg-field lens" style={{ gap: GAP, padding: [0, PADDING, 0, PADDING] }} onHover={textCursor()}
+      onClick={() => editName(null)} onDrag={placing(PADDING + ICON + GAP)} onMenu={(x, y) => { editName(null); menu.show(x, y); }}>
       {menu.view}
-      <image class="size-4" src={symbol("system-search")} fit="contain" tint={palette.quiet} />
-      <view class="grow min-w-0 items-center overflow-hidden">
-        {() => query() && <view class="pb-0.5 text-sm text-ink truncate" style={() => ({ background: selecting() && renaming() === null ? palette.plate : undefined })}>{query}</view>}
-        {() => renaming() === null && !selecting() && <Caret watch={query} />}
-        {() => !query() && <view class="pb-0.5 text-sm text-quiet pl-px">{() => t("gust-search-placeholder")}</view>}
-      </view>
+      <image style={{ width: ICON, height: ICON, shrink: 0 }} src={symbol("system-search")} fit="contain" tint={palette.quiet} />
+      <view class="grow min-w-0 flex-col pb-0.5">{view}</view>
     </view>
   );
 }

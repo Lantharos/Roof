@@ -1,9 +1,9 @@
-import { DIAL_FACE, DIAL_SIZE, lunarPhase, moonGlyph } from "../../../../../../app/time.ts";
+import { DIAL_FACE, DIAL_SIZE, lunarPhase, MINUTE, moonGlyph, SECOND, wallClock } from "../../../../../../app/time.ts";
 import { createMemo, tw } from "@lantharos/adler";
 import { formats, t } from "../../../../../../app/i18n/index.ts";
 import { palette } from "../../../../../../app/palette.ts";
 import { profiles } from "../../panels/quick/state.ts";
-import { clock, date, time, type Widget } from "./model.ts";
+import { date, time, type Widget } from "./model.ts";
 
 export const defaultZones = "Europe/Berlin, America/New_York, Asia/Tokyo";
 export function cities(text: string) {
@@ -52,7 +52,7 @@ function Dial({ now, seconds, size }: { now: () => Date; seconds: () => boolean;
 export function Clock({ current }: Widget) {
   const { builtin, options, size } = current();
   const seconds = createMemo(() => builtin === "analog" && options?.seconds !== "off" && profiles()?.active !== "power-saver");
-  const now = clock(seconds);
+  const now = wallClock(() => (seconds() ? SECOND : MINUTE));
   const zones = cities(options?.cities || defaultZones);
   const large = size === "large";
   if (builtin === "world") return <World now={now} zones={zones.slice(0, size === "small" || size === "wide" ? 4 : 6)} />;
@@ -68,7 +68,7 @@ export function Clock({ current }: Widget) {
 }
 
 export function Moon() {
-  const now = clock(() => false, 1_800_000);
+  const now = wallClock(() => 30 * MINUTE);
   const period = 29.530588853;
   const phase = createMemo(() => lunarPhase(now()));
   const lit = () => Math.round(50 - 50 * Math.cos(2 * Math.PI * phase()));

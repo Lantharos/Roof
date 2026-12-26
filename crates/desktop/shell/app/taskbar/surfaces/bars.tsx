@@ -4,7 +4,7 @@ import { edgeOf, EDGES, type Edge } from "../frame/model.ts";
 import { createAutoHide, type AutoHide } from "../hiding/autohide.ts";
 import { StatusCorner } from "./corner.tsx";
 import { EdgeLayer } from "../hiding/edge.tsx";
-import { FADE_OUT, fadeOf, type Fade } from "./fade.ts";
+import { FADE_OUT_MS, fadeOf, type Fade } from "./fade.ts";
 import { Islands } from "./islands.tsx";
 import { JoinedSurface } from "./joined.tsx";
 import type { TaskbarLayout } from "../frame/layout.ts";
@@ -50,7 +50,7 @@ function OnOutput(props: { output: number }) {
       return;
     }
     setLeaving(true);
-    stopFade = after(FADE_OUT, () => {
+    stopFade = after(FADE_OUT_MS, () => {
       swapped = true;
       setLeaving(false);
       setHeld(currentLayout());

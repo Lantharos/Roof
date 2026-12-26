@@ -1,4 +1,4 @@
-import { createMemo, createSignal, onCleanup } from "@lantharos/adler";
+import { createEffect, createMemo, createSignal, focusLayer, onCleanup, type AdlerNode, type LayerPlace } from "@lantharos/adler";
 
 export interface Focusable {
   id: string;
@@ -52,4 +52,23 @@ export function moveFocus(step: number) {
 
 export function leaveFocus() {
   setFocusedId(null);
+}
+
+export function layerFocus(holds: (entry: Focusable) => boolean) {
+  const held = createMemo(() => {
+    const entry = focusedEntry();
+    return !!entry && holds(entry);
+  });
+  return {
+    keyboard: (): LayerPlace["keyboard"] => (held() ? "onDemand" : "none"),
+    leave: () => {
+      if (held()) leaveFocus();
+    },
+    follow(layer: AdlerNode) {
+      createEffect(() => {
+        if (held()) focusLayer(layer);
+      });
+      return layer;
+    },
+  };
 }

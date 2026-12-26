@@ -2,7 +2,7 @@ import type { Item, Section, Tab } from './catalog/catalog.ts';
 
 export const COLUMNS = 9;
 export const CELL_SIZE = 40;
-export const HEADER_HEIGHT = 32;
+const HEADER_HEIGHT = 32;
 const WIDE_SPAN = 3;
 
 export interface Cell {

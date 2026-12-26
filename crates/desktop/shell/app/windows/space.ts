@@ -113,6 +113,10 @@ export class Space {
     }
   }
 
+  has(id: number) {
+    return (this.strip ?? this.tiles!).has(id);
+  }
+
   position(id: number) {
     return this.boxes.get(id);
   }

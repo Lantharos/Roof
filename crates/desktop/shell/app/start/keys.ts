@@ -8,10 +8,10 @@ import { appRows, revealRow, scrollList } from "./list.tsx";
 import { choices, choose, columns, listing, pageRows, paletteGrid, paletteMode, sheet } from "./palette/model.ts";
 import { COLUMNS, maxScroll } from "./pins/drag.ts";
 import { enter, rename } from "./pins/layout.ts";
-import { editName, editText } from "./search/edit.ts";
+import { editName } from "./search/edit.ts";
 import { menuOpen, openMenu } from "./pins/menu.tsx";
 import {
-  category, closeStart, folder, highlighted, powerOpen, query, renaming, scrolled, setHighlighted,
+  category, closeStart, folder, folderLine, highlighted, powerOpen, query, renaming, scrolled, searchLine, setHighlighted,
   setQuery, setScrolled, setShowingAll, showingAll,
 } from "./state.ts";
 
@@ -32,7 +32,7 @@ function back() {
 }
 
 function activate(reveal: boolean) {
-  const at = Math.max(0, highlighted());
+  const at = highlighted();
   if (paletteGrid()) {
     const app = sheet()[at];
     if (app) open(app);
@@ -64,12 +64,11 @@ function move(step: number) {
 }
 
 function editFolder(key: Key) {
-  const name = renaming()!;
   if (key.key === "Escape") editName(null);
   else if (key.key === "Return" || key.key === "KP_Enter") {
-    if (folder()) rename(folder()!, name);
+    if (folder()) rename(folder()!, folderLine.text());
     editName(null);
-  } else editText(key);
+  } else folderLine.key(key);
 }
 
 export function listenToStartKeys() {
@@ -87,7 +86,7 @@ export function listenToStartKeys() {
   });
   onKey(key => {
     if (menuOpen()) return;
-    if (renaming() !== null) return editFolder(key);
+    if (renaming()) return editFolder(key);
     const tab = key.key === "Tab" || key.key === "ISO_Left_Tab";
     if (tab && !paletteMode()) {
       if (!focusing() && highlighted() < 0 && !key.shift && key.key === "Tab") return move(1);
@@ -109,8 +108,8 @@ export function listenToStartKeys() {
     const stride = paletteGrid() ? columns() : COLUMNS;
     const page = grid() ? stride * (paletteGrid() ? pageRows() : 4) : 5;
     const steps: Record<string, number> = { Up: grid() ? -stride : -1, Down: grid() ? stride : 1, Page_Up: -page, Page_Down: page };
-    if (grid()) Object.assign(steps, { Left: -1, Right: 1 });
+    if (grid() && !key.ctrl && !key.shift) Object.assign(steps, { Left: -1, Right: 1 });
     if (key.key in steps) return move(steps[key.key]!);
-    editText(key);
+    searchLine.key(key);
   });
 }
