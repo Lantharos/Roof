@@ -17,10 +17,23 @@ interface Change {
   to: Value;
 }
 
+interface MachineRequest {
+  machine: string;
+  action: keyof typeof questions;
+  detail: string;
+  account?: string | null;
+  folder?: string | null;
+  environment?: string[];
+}
+
 const questions = {
   stop: "machines-review-stop",
   delete: "machines-review-delete",
   run: "machines-review-run",
+  read: "machines-review-read",
+  write: "machines-review-write",
+  open: "machines-review-open",
+  copy: "machines-review-copy",
   drive: "machines-review-drive",
   restore: "machines-review-restore",
   change: "machines-review-change",
@@ -28,7 +41,7 @@ const questions = {
 
 export type ReviewPrompt = { launchers: Launcher[] } & (
   | { kind: "changes"; administrator: boolean; rows: Change[] }
-  | { kind: "machine"; machine: string; action: keyof typeof questions; detail: string }
+  | ({ kind: "machine" } & MachineRequest)
 );
 
 function words(value: Value, unit: Unit | null) {
@@ -53,6 +66,29 @@ function Setting({ change }: { change: Change }) {
   );
 }
 
+function MachineDetail({ request }: { request: MachineRequest }) {
+  const { action, detail, account, folder, environment } = request;
+  return (
+    <view class="shrink-0 flex-col px-3 py-2 gap-1 rounded-xl bg-row">
+      <view class="text-sm text-ink">{detail}</view>
+      {action === "run" && (
+        <view class="text-[13px] text-muted">
+          {account && account !== "root" ? t("machines-review-account", { account }) : t("machines-review-administrator")}
+        </view>
+      )}
+      {folder && <view class="text-[13px] text-muted">{t("machines-review-folder", { folder })}</view>}
+      {environment?.map((variable) => <view class="text-[13px] text-muted">{variable}</view>)}
+    </view>
+  );
+}
+
+function once(action: MachineRequest["action"]) {
+  const allowed = t("machines-review-once");
+  if (action === "write") return t("machines-review-replaces") + " " + allowed;
+  if (action === "copy") return t("machines-review-copied") + " " + allowed;
+  return allowed;
+}
+
 export function Review({ prompt }: { prompt: ReviewPrompt }) {
   const parent = prompt.launchers[0];
   const program = parent && ("program" in parent ? parent.program.split("/").pop() : parent.app);
@@ -69,11 +105,11 @@ export function Review({ prompt }: { prompt: ReviewPrompt }) {
         icon="computer"
         size="roomy"
         title={t(questions[prompt.action], { requester: requester || t("machines-review-program"), machine: prompt.machine })}
-        description={t("machines-review-once")}
+        description={once(prompt.action)}
         preferred={0}
         choices={choices}
       >
-        {prompt.detail && <List><view class="text-sm text-ink">{prompt.detail}</view></List>}
+        {prompt.detail && <List><MachineDetail request={prompt} /></List>}
       </Dialog>
     );
   }

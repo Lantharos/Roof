@@ -1,6 +1,7 @@
 mod apply;
 mod catalogue;
 mod keys;
+mod machine;
 
 use std::collections::{HashMap, VecDeque};
 use std::os::fd::AsFd;
@@ -175,28 +176,19 @@ impl Review {
         #[zbus(connection)] bus: &Connection,
     ) -> Result<bool, Error> {
         let request = self.admit(bus, &header).await?;
-        if !matches!(
-            action.as_str(),
-            "stop" | "delete" | "run" | "drive" | "restore" | "change"
-        ) {
-            return Err(Error::Invalid(i18n::t!(
-                crate::L10N,
-                "changes-error-action"
-            )));
-        }
         let machines = MachinesProxy::new(bus).await?;
-        let machine = machines
+        let described = machines
             .machine(&id)
             .await
             .map_err(|_| Error::Invalid(i18n::t!(crate::L10N, "changes-error-machine")))?;
-        let machine: Value =
-            serde_json::from_str(&machine).map_err(|e| Error::Failed(e.to_string()))?;
-        let name = machine["name"]
+        let described: Value =
+            serde_json::from_str(&described).map_err(|e| Error::Failed(e.to_string()))?;
+        let name = described["name"]
             .as_str()
             .ok_or_else(|| Error::Invalid(i18n::t!(crate::L10N, "changes-error-name")))?;
-        let (approved, _) = request
-            .ask(json!({"kind":"machine","machine":name,"action":action,"detail":detail}))
-            .await?;
+        let question = machine::asked(name, &action, &detail)
+            .ok_or_else(|| Error::Invalid(i18n::t!(crate::L10N, "changes-error-action")))?;
+        let (approved, _) = request.ask(question).await?;
         if approved {
             machines
                 .grant(&request.sender, &id, &action, &detail)
