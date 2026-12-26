@@ -52,6 +52,13 @@ migration-waiting-detail = Everyone needs a key before the upgrade. Still missin
 migration-encrypt-title = Encrypt this computer
 migration-encrypt-detail = The upgrade can take several hours and can’t be undone. After the restart, everyone needs their new recovery key.
 migration-personal-key-detail = Use the 12 words you saved earlier.
+# Makes a new recovery key for someone who lost the one they saved for the upgrade
+migration-new-key = Make a new key
+migration-settings-title = Some settings won’t come along
+# $names lists files, such as "/etc/sudoers, /etc/crontab"
+migration-settings-detail = The new system decides these itself: { $names }.
+# $names lists the first few files, and $count is how many there are besides
+migration-settings-more = { $names } and { $count } more
 migration-protect-title = Protect your files
 migration-protect-detail = The upgrade can take several hours and can’t be undone. After the restart, you need the original disk key and everyone’s new key.
 migration-key-title = Enter the original disk recovery key
