@@ -1,4 +1,5 @@
 mod files;
+mod pages;
 mod policy;
 mod rates;
 
@@ -26,6 +27,7 @@ struct Request {
     favorites: Option<Vec<String>>,
     history: Option<Value>,
     query: Option<String>,
+    language: Option<String>,
     #[serde(default)]
     prepare: bool,
     #[serde(default)]
@@ -75,6 +77,7 @@ async fn run(updates: Outbox, events: Receiver<Request>) -> zbus::Result<()> {
     let (want_rates, currencies) = async_channel::bounded(1);
     let (prepare, recent) = async_channel::bounded(1);
     let worker = async {
+        let mut listed = None;
         while let Ok(mut event) = events.recv().await {
             if let Some(query) = event.query.take() {
                 let _ = queries.force_send(query);
@@ -84,6 +87,15 @@ async fn run(updates: Outbox, events: Receiver<Request>) -> zbus::Result<()> {
             }
             if event.rates {
                 let _ = want_rates.try_send(());
+            }
+            if let Some(language) = event.language.take()
+                && listed.as_ref() != Some(&language)
+            {
+                listed = Some(language.clone());
+                match blocking::unblock(move || pages::read(&language)).await {
+                    Some(pages) => updates.send("settings-pages", pages),
+                    None => eprintln!("shell: Settings' list of pages can't be read"),
+                }
             }
             if let Some(entries) = event.history.take() {
                 let path = history.clone();

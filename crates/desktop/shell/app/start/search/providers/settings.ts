@@ -1,26 +1,32 @@
 import { shownPage } from "../access.ts";
-import { createMemo } from "@lantharos/adler";
-import { t } from "../../../../../../../app/i18n/index.ts";
+import { createEffect, createMemo, feed, post } from "@lantharos/adler";
+import { language, t } from "../../../../../../../app/i18n/index.ts";
 import { openSettings } from "../../../panels/quick/state.ts";
 import { recordLaunch } from "../history.ts";
 import { symbolIcon } from "../icons.ts";
 import type { Ranked, SearchItem } from "../item.ts";
-import { SETTINGS_PAGES, type SettingsPage } from "../pages.ts";
 import { rank, searchable, type Query } from "../ranking.ts";
+import { startShown } from "../../state.ts";
 
 const LIMIT = 4;
 const BIAS = 0.4;
 
-const keywords = (page: SettingsPage) =>
-  page.keywords
-    .split(",")
-    .map((word) => word.trim())
-    .filter(Boolean);
+interface SettingsPage {
+  id: string;
+  title: string;
+  symbol: string;
+  keywords: string[];
+}
 
-const pages = createMemo(() => SETTINGS_PAGES.map((page) => searchable({ page }, `setting:${page.id}`, t(page.title), keywords(page))));
+const listed = feed<SettingsPage[]>("settings-pages");
+const pages = createMemo(() => (listed() ?? []).map((page) => searchable({ page }, `setting:${page.id}`, page.title, page.keywords)));
 
 export class SettingsResults {
-  constructor(private readonly close: () => void) {}
+  constructor(private readonly close: () => void) {
+    createEffect(() => {
+      if (startShown()) post("start", { language: language() });
+    });
+  }
 
   find(search: Query, launches: (key: string) => number): Ranked[] {
     return rank(pages().filter(({ page }) => shownPage(page.id)), search, BIAS, launches)
@@ -31,7 +37,7 @@ export class SettingsResults {
   private item(page: SettingsPage, key: string): SearchItem {
     return {
       key,
-      title: t(page.title),
+      title: page.title,
       description: t("start-settings"),
       icon: symbolIcon(page.symbol),
       activate: () => {
