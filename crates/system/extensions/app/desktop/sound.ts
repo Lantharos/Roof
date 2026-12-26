@@ -35,8 +35,9 @@ export function sounds(context: ApiContext): Sounds {
       let stopping = false;
       const listeners = new Set<() => void>();
       const level = () => active() ? gain * volume : 0;
-      const update = (fade: number) => command('volume', id, { level: stopping ? 0 : level(), fade: ms(fade), stop: stopping });
-      const id = stream('play', { path, name: context.name, level: level(), fade: ms(options.fadeIn), repeat: !!options.loop }, error => {
+      const paused = () => !!options.loop && !active();
+      const update = (fade: number) => command('volume', id, { level: stopping ? 0 : level(), fade: ms(fade), stop: stopping, paused: paused() });
+      const id = stream('play', { path, name: context.name, level: level(), fade: ms(options.fadeIn), repeat: !!options.loop, paused: paused() }, error => {
         endStream(id);
         command('ended', id);
         if (error) console.warn(error);

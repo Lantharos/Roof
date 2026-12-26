@@ -1,5 +1,7 @@
 import { feed } from "@lantharos/adler";
 
+import type { Look } from "../../../../../../../app/scheme.ts";
+
 export interface Keys {
   switchWindows: string[];
   switchWindowsBackward: string[];
@@ -8,8 +10,7 @@ export interface Keys {
   closeInSwitcher: string[];
 }
 
-export interface Desktop {
-  dark: boolean;
+export interface Desktop extends Look {
   keys: Keys;
   windowsFromWorkspace: boolean;
   groupFromWorkspace: boolean;

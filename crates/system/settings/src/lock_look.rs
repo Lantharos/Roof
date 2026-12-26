@@ -26,7 +26,7 @@ impl Default for LockLook {
 }
 
 impl LockLook {
-    pub(crate) fn read(stored: &Snapshot) -> Self {
+    pub fn read(stored: &Snapshot) -> Self {
         let text = |key: &str, default: &str| {
             stored
                 .text(&format!("{KEYS}{key}"))

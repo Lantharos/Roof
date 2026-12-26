@@ -1,8 +1,25 @@
 import type { Color } from "@lantharos/adler";
 
-const ink = (light: number, dark: number = light): Color => ({ light: hex("#1b1b1f", light), dark: hex("#ffffff", dark) });
-const fill = (alpha: number): Color => ink(alpha * 0.7, alpha);
-const field = (light: number, dark: number): Color => ({ light: hex("#1b1b1f", light * 0.7), dark: hex("#000000", dark) });
+const clearer = (alpha: number) => (alpha >= 0.5 ? 1 : alpha * 2);
+const ink = (light: number, dark: number = light): Color => ({
+  light: hex("#1b1b1f", light),
+  dark: hex("#ffffff", dark),
+  lightContrast: hex("#000000", clearer(light)),
+  darkContrast: hex("#ffffff", clearer(dark)),
+});
+const fill = (alpha: number): Color => ({
+  light: hex("#1b1b1f", alpha * 0.7),
+  dark: hex("#ffffff", alpha),
+  lightContrast: hex("#000000", alpha),
+  darkContrast: hex("#ffffff", alpha * 1.4),
+});
+const field = (light: number, dark: number): Color => ({
+  light: hex("#1b1b1f", light * 0.7),
+  dark: hex("#000000", dark),
+  lightContrast: hex("#000000", light),
+  darkContrast: hex("#ffffff", light),
+});
+const solid = (light: string, dark: string): Color => ({ light, dark, lightContrast: "#ffffff", darkContrast: "#101113" });
 
 function hex(base: string, alpha: number): string {
   return base + Math.round(alpha * 255).toString(16).padStart(2, "0");
@@ -12,7 +29,7 @@ const FILLS = [5, 6, 7, 8, 10, 12, 13, 14, 15, 16, 18, 19, 20, 24, 26, 28, 32, 3
 const fills = Object.fromEntries(FILLS.map((percent) => [`fill-${percent}`, fill(percent / 100)])) as Record<`fill-${(typeof FILLS)[number]}`, Color>;
 
 export const palette = {
-  success: { light: "#1f8f4e", dark: "#30c46c" },
+  success: { light: "#1f8f4e", dark: "#30c46c", lightContrast: "#0f6a35", darkContrast: "#5fe394" },
   ...fills,
   ink: ink(1),
   quiet: ink(0.65, 0.72),
@@ -30,9 +47,9 @@ export const palette = {
   "field-hover": field(0.18, 0.38),
   "field-pressed": field(0.26, 0.5),
   paper: { light: "#ffffff", dark: "#15171a" },
-  glass: { light: "#fafafc57", dark: "#00000000" },
-  "glass-deep": { light: "#fafafc85", dark: "#1414184d" },
-  scrim: { light: "#f6f6f93d", dark: "#0a0a0e47" },
+  glass: solid("#fafafc57", "#00000000"),
+  "glass-deep": solid("#fafafc85", "#1414184d"),
+  scrim: { light: "#f6f6f93d", dark: "#0a0a0e47", lightContrast: "#f6f6f9d9", darkContrast: "#0a0a0ed9" },
   "power-pressed": fill(0.24),
   "power-checked": fill(0.14),
   action: fill(0.12),
@@ -44,7 +61,7 @@ export const palette = {
   "check-border": fill(0.22),
   checked: fill(0.22),
   "checked-hover": fill(0.28),
-  warning: { light: "#9c6e03", dark: "#cd9309" },
+  warning: { light: "#9c6e03", dark: "#cd9309", lightContrast: "#6f4d00", darkContrast: "#ffc94d" },
   "warning-wash": { light: "#9c6e031a", dark: "#cd93091a" },
   attention: "#ff96289e",
   lightbox: "#00000045",
@@ -70,7 +87,7 @@ export const palette = {
   "ink-85": ink(0.85),
   "ink-94": ink(0.94),
   lifted: { light: "#ffffffb8", dark: "#ffffff33" },
-  bubble: { light: "#fafafcf0", dark: "#1c1c20eb" },
+  bubble: solid("#fafafcf0", "#1c1c20eb"),
   danger: "#e5484d",
   "danger-wash": "#e5484d21",
   "danger-wash-hover": "#e5484d33",

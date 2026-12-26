@@ -3,9 +3,9 @@ use crate::Watcher;
 const SCREEN_READER: &str = "/org/gnome/desktop/a11y/applications/screen-reader-enabled";
 const ZOOM: &str = "/org/gnome/desktop/a11y/applications/screen-magnifier-enabled";
 const KEYBOARD: &str = "/org/gnome/desktop/a11y/applications/screen-keyboard-enabled";
-const HIGH_CONTRAST: &str = "/org/gnome/desktop/a11y/interface/high-contrast";
+pub(crate) const HIGH_CONTRAST: &str = "/org/gnome/desktop/a11y/interface/high-contrast";
 const DWELL_CLICK: &str = "/org/gnome/desktop/a11y/mouse/dwell-click-enabled";
-const TEXT_SCALE: &str = "/org/gnome/desktop/interface/text-scaling-factor";
+pub(crate) const TEXT_SCALE: &str = "/org/gnome/desktop/interface/text-scaling-factor";
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Accessibility {

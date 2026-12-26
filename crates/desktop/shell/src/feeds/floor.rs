@@ -99,7 +99,7 @@ fn preview(wallpaper: &Path) -> Option<(PathBuf, RgbaImage)> {
         let _ = picture::refresh(&kept);
         return Some((kept, preview.into_rgba8()));
     }
-    let preview = thumbnail(&Image::open(wallpaper, SVG_SIZE).ok()?)?;
+    let preview = thumbnail(&pictures::open(wallpaper, SVG_SIZE).ok()?)?;
     let mut png = Cursor::new(Vec::new());
     let written = preview
         .write_to(&mut png, ImageFormat::Png)

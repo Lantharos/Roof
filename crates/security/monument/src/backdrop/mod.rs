@@ -81,7 +81,7 @@ impl<'a> Picture<'a> {
     fn image(&self) -> Option<&Image> {
         self.image
             .get_or_init(|| {
-                Image::open(self.path, SVG_SIZE)
+                pictures::open(self.path, SVG_SIZE)
                     .inspect_err(|error| {
                         eprintln!("monument: couldn't open {}: {error}", self.path.display())
                     })

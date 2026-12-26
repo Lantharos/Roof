@@ -22,6 +22,6 @@ wayland-protocols-misc = { version = "0.3", features = ["client"] }
 
 [build-dependencies]
 adler-engine.workspace = true
-
+serde_json.workspace = true
 [lints]
 workspace = true

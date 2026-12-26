@@ -1,4 +1,4 @@
-import { createMemo, feed, type Color, type Scheme } from "@lantharos/adler";
+import { createMemo, feed, highContrast, type Color, type Scheme } from "@lantharos/adler";
 
 import { palette } from "./palette.ts";
 
@@ -105,7 +105,7 @@ export const accent = {
     return withAlpha(resolved.fill, resolved.alphas[2]);
   }, palette["fill-38"]),
   onTile: accented((look, scheme) => tile(look, scheme).ink, palette.ink),
-  onTileQuiet: accented((look, scheme) => withAlpha(tile(look, scheme).ink, 0.72), palette["ink-85"]),
+  onTileQuiet: accented((look, scheme) => withAlpha(tile(look, scheme).ink, highContrast() ? 1 : 0.72), palette["ink-85"]),
   taskbar: accented(
     (look, scheme) => withAlpha(neutral(look) ? look[scheme].surfaceContainerHighest : look[scheme].primaryContainer, TASKBAR_ACCENT_ALPHA),
     palette["fill-12"],

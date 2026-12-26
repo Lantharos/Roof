@@ -1,5 +1,5 @@
 use std::fs::File;
-use std::io::Write;
+use std::io::{self, Seek};
 use std::os::fd::AsFd;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -11,8 +11,47 @@ use wayland_client::protocol::wl_shm_pool::WlShmPool;
 use wayland_client::protocol::wl_surface::WlSurface;
 use wayland_client::{Connection, Dispatch, QueueHandle};
 
-use crate::wallpaper::pictures::Pixels;
 use crate::wallpaper::{Error, Wall};
+
+const BYTES: u64 = 4;
+
+/// A picture in memory shared with Kestrel.
+pub(crate) struct Frame {
+    pub(crate) size: (u32, u32),
+    memory: File,
+}
+
+impl Frame {
+    pub(crate) fn new(
+        size: (u32, u32),
+        fill: impl FnOnce(&mut File) -> io::Result<()>,
+    ) -> io::Result<Self> {
+        let mut memory = File::from(memfd_create(
+            "wallpaper",
+            MemfdFlags::CLOEXEC | MemfdFlags::ALLOW_SEALING,
+        )?);
+        fill(&mut memory)?;
+        let length = u64::from(size.0) * u64::from(size.1) * BYTES;
+        if length == 0 || memory.metadata()?.len() != length {
+            return Err(io::Error::other("the picture isn't complete"));
+        }
+        fcntl_add_seals(&memory, SealFlags::SHRINK)?;
+        Ok(Self { size, memory })
+    }
+
+    pub(crate) fn share(&self) -> io::Result<Self> {
+        Ok(Self {
+            size: self.size,
+            memory: self.memory.try_clone()?,
+        })
+    }
+
+    pub(crate) fn copy_to(&self, file: &mut File) -> io::Result<()> {
+        let mut memory = &self.memory;
+        memory.rewind()?;
+        io::copy(&mut memory, file).map(drop)
+    }
+}
 
 pub(crate) struct Buffer {
     wl: WlBuffer,
@@ -21,24 +60,18 @@ pub(crate) struct Buffer {
 }
 
 impl Buffer {
-    pub(crate) fn upload(wall: &Wall, pixels: &Pixels) -> Result<Self, Error> {
-        let mut file = File::from(memfd_create(
-            "wallpaper",
-            MemfdFlags::CLOEXEC | MemfdFlags::ALLOW_SEALING,
-        )?);
-        file.write_all(&pixels.data)?;
-        fcntl_add_seals(&file, SealFlags::SHRINK)?;
-        let length = i32::try_from(pixels.data.len())?;
+    pub(crate) fn new(wall: &Wall, frame: &Frame) -> Result<Self, Error> {
+        let length = i32::try_from(frame.memory.metadata()?.len())?;
         let pool = wall
             .desk
             .shm
-            .create_pool(file.as_fd(), length, &wall.handle, ());
+            .create_pool(frame.memory.as_fd(), length, &wall.handle, ());
         let attached = Arc::new(AtomicU32::new(0));
         let wl = pool.create_buffer(
             0,
-            pixels.size.0 as i32,
-            pixels.size.1 as i32,
-            pixels.size.0 as i32 * 4,
+            frame.size.0 as i32,
+            frame.size.1 as i32,
+            frame.size.0 as i32 * 4,
             Format::Xrgb8888,
             &wall.handle,
             attached.clone(),
@@ -46,7 +79,7 @@ impl Buffer {
         pool.destroy();
         Ok(Self {
             wl,
-            size: pixels.size,
+            size: frame.size,
             attached,
         })
     }

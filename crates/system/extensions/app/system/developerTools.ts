@@ -8,14 +8,14 @@ const SWITCH = 'DeveloperTools';
 export class DeveloperTools {
   private on: boolean | null = null;
   private readonly listeners = new Set<() => void>();
-  private readonly unsubscribe = subscribe('system', { sender: GREETER, path: GREETER_PATH, interface: PROPERTIES, member: 'PropertiesChanged' }, ({ args }) => {
-    const [name, changed, invalidated] = args as [string, Record<string, unknown>, string[]];
-    if (name !== GREETER) return;
-    if (SWITCH in changed) this.answer(changed[SWITCH] === true);
-    else if (invalidated.includes(SWITCH)) void this.read();
-  });
 
   constructor() {
+    subscribe('system', { sender: GREETER, path: GREETER_PATH, interface: PROPERTIES, member: 'PropertiesChanged' }, ({ args }) => {
+      const [name, changed, invalidated] = args as [string, Record<string, unknown>, string[]];
+      if (name !== GREETER) return;
+      if (SWITCH in changed) this.answer(changed[SWITCH] === true);
+      else if (invalidated.includes(SWITCH)) void this.read();
+    });
     void this.read();
   }
 
@@ -30,11 +30,6 @@ export class DeveloperTools {
   watch(changed: () => void): () => void {
     this.listeners.add(changed);
     return () => this.listeners.delete(changed);
-  }
-
-  destroy(): void {
-    this.unsubscribe();
-    this.listeners.clear();
   }
 
   private answer(on: boolean): void {

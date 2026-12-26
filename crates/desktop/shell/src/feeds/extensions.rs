@@ -16,6 +16,8 @@ const TOPIC: &str = "extensions";
 const CHANGES: &str = "{\"changes\":";
 const HOST: &str = "com.lantharos.Roof.Extensions";
 const PATH: &str = "/com/lantharos/Roof/Extensions";
+const GONE: &str = r#"{"whole":true,"changed":[],"removed":[],"actions":[]}"#;
+const NOTHING: &str = "null";
 
 #[derive(Deserialize)]
 struct Told {
@@ -83,8 +85,7 @@ async fn serve(updates: outbox::Outbox, events: Receiver<String>) -> zbus::Resul
         .build()?;
     let mut signals = Signals::follow(&session, [bus::owner(HOST)?, changed]).await?;
     let mut state = Map::new();
-    let mut told = false;
-    let mut previous = String::new();
+    let mut known = false;
     loop {
         let event = future::or(
             async { Ok(events.recv().await.map_or(Event::Closed, Event::FromShell)) },
@@ -94,47 +95,46 @@ async fn serve(updates: outbox::Outbox, events: Receiver<String>) -> zbus::Resul
         let request = match event {
             Event::Closed => break,
             Event::Owner(false) => {
-                updates.send(TOPIC, "[]".into());
-                previous.clear();
-                told = false;
+                updates.send(TOPIC, GONE.into());
+                known = false;
                 continue;
             }
             Event::Owner(true) => {
-                if state.is_empty() {
-                    continue;
-                }
-                told = true;
-                json!({ "state": state }).to_string()
+                known = false;
+                None
             }
-            Event::Refresh => "{}".to_string(),
+            Event::Refresh => known.then(|| "{}".into()),
             Event::FromShell(message) => {
                 if message.starts_with(CHANGES)
                     && let Ok(Told { changes }) = serde_json::from_str(&message)
                 {
                     state.extend(changes);
-                    if std::mem::replace(&mut told, true) {
-                        message
-                    } else {
-                        json!({ "state": state }).to_string()
-                    }
+                    known.then_some(message)
                 } else {
-                    message
+                    Some(message)
                 }
             }
         };
-        let answer = signals
-            .during(session.call_method(Some(HOST), PATH, Some(HOST), "Desktop", &(request,)))
-            .await
-            .and_then(|reply| reply.body().deserialize::<String>());
-        match answer {
-            Ok(views) if views != previous => {
-                updates.send(TOPIC, views.clone());
-                previous = views;
-            }
-            Ok(_) => (),
-            Err(error) => {
-                told = false;
-                eprintln!("roof: extension controls: {error}");
+        if state.is_empty() {
+            continue;
+        }
+        let whole = (!known).then(|| json!({ "state": state, "whole": true }).to_string());
+        for request in whole.into_iter().chain(request) {
+            let answer = signals
+                .during(session.call_method(Some(HOST), PATH, Some(HOST), "Desktop", &(request,)))
+                .await
+                .and_then(|reply| reply.body().deserialize::<String>());
+            match answer {
+                Ok(views) => {
+                    known = true;
+                    if views != NOTHING {
+                        updates.send(TOPIC, views);
+                    }
+                }
+                Err(error) => {
+                    known = false;
+                    eprintln!("roof: extension controls: {error}");
+                }
             }
         }
     }

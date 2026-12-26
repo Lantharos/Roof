@@ -8,3 +8,4 @@ pub mod screensaver;
 pub mod signals;
 pub mod socket;
 pub mod sounds;
+pub mod startup;

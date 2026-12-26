@@ -1,5 +1,6 @@
 import type { Manifest } from '@luft/extension-api';
 
+import { awaitHelper } from '../../api/v1/core/helper.ts';
 import { confinedPath } from '../../api/v1/core/confined.ts';
 import type { ApiContext } from '../../api/v1/core/context.ts';
 import { makeFolder } from '../../platform/files.ts';
@@ -24,10 +25,12 @@ function launch(path: string, manifest: Manifest, args: string[], events: Omit<S
   });
 }
 
-export const spawnHost = ({ path, manifest }: ApiContext, onLine: (line: string) => void, onExit: (code: number | null) => void) =>
+export const spawnHost = ({ path, manifest }: ApiContext, onLine: (line: string, bytes: number) => void, onExit: (code: number | null) => void) =>
   launch(path, manifest, [], { onLine, onExit });
 
-export function runSandboxedTurnedOffHelper(path: string, manifest: Manifest): void {
+export async function runSandboxedTurnedOffHelper(path: string, manifest: Manifest): Promise<void> {
   const helper = manifest.helper;
-  if (helper?.turnedOff) launch(path, manifest, [confinedPath([path], helper.path), ...helper.turnedOff], {});
+  if (!helper?.turnedOff) return;
+  const args = [confinedPath([path], helper.path), ...helper.turnedOff];
+  await awaitHelper(ended => launch(path, manifest, args, { onExit: ended }));
 }

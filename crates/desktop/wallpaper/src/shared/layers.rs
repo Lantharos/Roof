@@ -61,6 +61,8 @@ impl Drop for Layer {
     }
 }
 
+const UNKNOWN_REFRESH: u32 = 60_000;
+
 pub struct Screen {
     pub name: u32,
     output: WlOutput,
@@ -68,6 +70,7 @@ pub struct Screen {
     pub position: (i32, i32),
     pub logical: (i32, i32),
     mode: (i32, i32),
+    refresh: i32,
     transform: Transform,
     pub layer: Option<Layer>,
 }
@@ -159,6 +162,15 @@ impl Desk {
         Ok(desk)
     }
 
+    pub fn fastest_refresh(&self) -> u32 {
+        self.screens
+            .iter()
+            .filter_map(|screen| u32::try_from(screen.refresh).ok())
+            .max()
+            .filter(|&refresh| refresh > 0)
+            .unwrap_or(UNKNOWN_REFRESH)
+    }
+
     fn add_screen<S: Shell>(
         &mut self,
         registry: &wl_registry::WlRegistry,
@@ -175,6 +187,7 @@ impl Desk {
             position: (0, 0),
             logical: (0, 0),
             mode: (0, 0),
+            refresh: 0,
             transform: Transform::Normal,
             layer: None,
         });
@@ -273,8 +286,11 @@ impl<S: Shell> Dispatch<WlOutput, u32, S> for Desk {
                 flags: WEnum::Value(flags),
                 width,
                 height,
-                ..
-            } if flags.contains(wl_output::Mode::Current) => screen.mode = (width, height),
+                refresh,
+            } if flags.contains(wl_output::Mode::Current) => {
+                screen.mode = (width, height);
+                screen.refresh = refresh;
+            }
             wl_output::Event::Done => desk.changes.push(ScreenChange::Changed(*name)),
             _ => {}
         }

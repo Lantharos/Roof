@@ -100,7 +100,7 @@ impl Wall {
         main.commit();
     }
 
-    pub(crate) fn refocus(&mut self, name: u32, source: fit::Rect) {
+    pub(crate) fn reframe(&mut self, name: u32, source: Option<fit::Rect>) {
         let Some(layer) = self.layer(name) else {
             return;
         };
@@ -112,8 +112,8 @@ impl Wall {
         let Some(shown) = self.shown.get_mut(&name) else {
             return;
         };
-        shown.source = Some(source);
-        frame(&viewport, Some(source), size);
+        shown.source = source;
+        frame(&viewport, source, size);
         surface.commit();
     }
 

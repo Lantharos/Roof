@@ -5,7 +5,13 @@ import type { MenuEntry } from "./menu/entries.ts";
 
 const SUBSCRIPT_ONE = 0x2081;
 
-const languageNames = createMemo(() => new Intl.DisplayNames(shownLanguage(), { type: "language" }));
+let names: { language: string; table: Intl.DisplayNames } | undefined;
+
+function languageNames(): Intl.DisplayNames {
+  const language = shownLanguage();
+  if (names?.language !== language) names = { language, table: new Intl.DisplayNames(language, { type: "language" }) };
+  return names.table;
+}
 
 export interface LayoutName {
   layout: string;

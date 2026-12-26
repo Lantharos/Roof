@@ -6,8 +6,6 @@ use status::screencast;
 use crate::failure::Failure;
 
 pub(crate) enum Area {
-    Screen,
-    Display(String),
     Region([i32; 4]),
     OnDisplay(String, [i32; 4]),
 }
@@ -22,10 +20,6 @@ impl Source {
         let mut command = Command::new(screencast::program());
         let numbers = |rect: &[i32; 4]| rect.map(|number| number.to_string());
         match area {
-            Area::Screen => {}
-            Area::Display(name) => {
-                command.arg("--output").arg(name);
-            }
             Area::Region(rect) => {
                 command.arg("--region").args(numbers(rect));
             }

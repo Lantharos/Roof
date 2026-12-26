@@ -1,5 +1,5 @@
 import { watchDconf } from '../platform/dconf.ts';
-import { spawn } from '../platform/process.ts';
+import { sync } from '../platform/native.ts';
 
 const SCHEMAS = [
   'org.gnome.desktop.wm.keybindings',
@@ -17,7 +17,6 @@ const EDITING_KEYS = new Set(['left', 'right', 'up', 'down', 'home', 'end', 'pag
 const BARE_KEY = /^(f\d{1,2}|kp_.+)$/;
 const LABEL_ORDER = ['super', 'ctrl', 'alt', 'shift', 'meta', 'hyper'];
 const LABELS: Record<string, string> = { super: 'Super', ctrl: 'Ctrl', alt: 'Alt', shift: 'Shift', meta: 'Meta', hyper: 'Hyper' };
-const QUOTED = /'((?:[^'\\]|\\.)*)'/g;
 
 interface Parsed { modifiers: string[]; key: string }
 
@@ -47,35 +46,23 @@ export function claimable(accelerator: string): boolean {
   return !(held.every(modifier => modifier === 'ctrl' || modifier === 'alt') && EDITING_KEYS.has(name));
 }
 
-let reserved: ReadonlySet<string> = new Set();
-const listeners = new Set<() => void>();
+let reserved: ReadonlySet<string> | undefined;
 
-function readReserved(): void {
-  const found = new Set<string>();
-  let left = SCHEMAS.length;
-  for (const schema of SCHEMAS)
-    spawn({
-      argv: ['gsettings', 'list-recursively', schema],
-      onLine: line => {
-        for (const [, accelerator] of line.matchAll(QUOTED)) if (accelerator!.includes('<') || accelerator!.length > 1) found.add(canonical(accelerator!));
-      },
-      onExit: () => {
-        if (--left) return;
-        reserved = found;
-        listeners.forEach(listener => listener());
-      },
-    });
+function readReserved(): ReadonlySet<string> {
+  const bound = sync<string[]>('boundAccelerators', SCHEMAS);
+  return new Set(bound.filter(accelerator => accelerator.includes('<') || accelerator.length > 1).map(canonical));
 }
 
 export function reservedAccelerators(): ReadonlySet<string> {
-  return reserved;
+  return reserved ??= readReserved();
 }
 
 export function watchReserved(changed: () => void): () => void {
-  if (!listeners.size) {
-    readReserved();
-    watchDconf(readReserved);
-  }
-  listeners.add(changed);
-  return () => listeners.delete(changed);
+  return watchDconf(() => {
+    const next = readReserved();
+    const before = reservedAccelerators();
+    if (next.size === before.size && [...next].every(accelerator => before.has(accelerator))) return;
+    reserved = next;
+    changed();
+  });
 }

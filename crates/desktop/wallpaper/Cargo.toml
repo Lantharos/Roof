@@ -7,7 +7,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-fast_image_resize = "6.2"
+fast_image_resize = { version = "6.2", features = ["image"] }
 futures-lite.workspace = true
 gstreamer = { workspace = true, features = ["v1_26"] }
 gstreamer-allocators = { version = "0.25", features = ["v1_26"] }
@@ -24,10 +24,12 @@ wayland-protocols-wlr = { version = "0.3", features = ["client"] }
 adler-apps.workspace = true
 adler-scene.workspace = true
 image.workspace = true
+pictures.workspace = true
 png.workspace = true
 settings.workspace = true
 tones.workspace = true
 rustix.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 zbus.workspace = true
 zgvariant.workspace = true

@@ -126,7 +126,9 @@ impl Engine {
         };
         let (kind, id, json) = match message {
             Message::Graphics(socket) => {
-                self.ops().graphics = Some(socket);
+                let ops = self.ops();
+                ops.graphics = Some(socket);
+                ops.undrawn.clear();
                 ("event", self.ops().visuals, r#"{"connected":true}"#.into())
             }
             Message::Reply(id, json) => ("reply", id, json),

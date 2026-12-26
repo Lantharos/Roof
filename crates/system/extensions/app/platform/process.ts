@@ -11,14 +11,14 @@ export interface SpawnOptions {
   argv: string[];
   cwd?: string;
   env?: Record<string, string>;
-  onLine?(line: string): void;
+  onLine?(line: string, bytes: number): void;
   onExit?(code: number | null): void;
 }
 
 export function spawn({ argv, cwd, env, onLine, onExit }: SpawnOptions): Running {
   const id = stream('spawn', { argv, cwd, env }, event => {
-    const happened = event as { line?: string; exit?: number | null; error?: string };
-    if (happened.line !== undefined) return onLine?.(happened.line);
+    const happened = event as { line?: string; bytes?: number; exit?: number | null; error?: string };
+    if (happened.line !== undefined) return onLine?.(happened.line, happened.bytes!);
     endStream(id);
     command('exited', id);
     if (happened.error) console.warn(`${argv[0]} couldn't start: ${happened.error}`);
@@ -31,5 +31,3 @@ export function spawn({ argv, cwd, env, onLine, onExit }: SpawnOptions): Running
     stop: () => command('stop', id),
   };
 }
-
-export const run = (argv: string[]) => new Promise<number | null>(resolve => spawn({ argv, onExit: resolve }));

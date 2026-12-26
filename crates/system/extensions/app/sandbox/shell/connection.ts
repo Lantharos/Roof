@@ -1,7 +1,8 @@
-import { after, cancel } from '../../platform/native.ts';
+import { after, cancel, sync } from '../../platform/native.ts';
 import { monotonicMs } from '../../platform/system.ts';
 import type { Running } from '../../platform/process.ts';
 
+import { clockChanges, ZONE_FILE } from '../../api/v1/clock.ts';
 import type { ApiContext } from '../../api/v1/core/context.ts';
 import type { Capability } from '@luft/extension-api';
 import type { FromHost, Init, ToHost } from '../protocol.ts';
@@ -56,7 +57,7 @@ export class HostConnection {
   private started: { resolve(): void; reject(error: Error): void; timer: number } | null = null;
 
   constructor(private readonly api: Api, private readonly context: ApiContext, private readonly granted: ReadonlySet<Capability>, private readonly failed: (error: Error) => void) {
-    this.process = spawnHost(context, text => this.received(text, new TextEncoder().encode(text).length), code => {
+    this.process = spawnHost(context, (text, bytes) => this.received(text, bytes), code => {
       this.fail(new StoppedOutside(`sandbox exited with status ${code}`));
     });
   }
@@ -80,6 +81,9 @@ export class HostConnection {
     };
     this.send(init);
     mirrors.follow((area, value) => this.send({ t: 'mirror', area, value }));
+    this.context.scope.disposable(clockChanges.watch(cause => {
+      if (cause === 'time-zone') this.send({ t: 'zone', file: sync<string>('link', ZONE_FILE) });
+    }));
     this.api.settings.onChanged(key => this.send({ t: 'setting', key, value: this.api.settings.get(key) }));
     return ready;
   }

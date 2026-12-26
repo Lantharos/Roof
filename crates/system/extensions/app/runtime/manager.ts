@@ -4,6 +4,7 @@ import type { SettingValue } from '@luft/extension-api';
 import { runTurnedOffHelper } from '../api/v1/core/helper.ts';
 import { forgetSecrets } from '../api/v1/services/secrets.ts';
 import type { Desktop } from '../desktop/desktop.ts';
+import { watchReserved } from '../desktop/accelerators.ts';
 import { kindOf, removeTree } from '../platform/files.ts';
 import { whenStopped } from '../platform/native.ts';
 import { openSettings } from '../platform/open.ts';
@@ -32,6 +33,7 @@ export class ExtensionManager {
   private readonly listeners = new Set<() => void>();
   private readonly pageListeners = new Set<(id: string) => void>();
   private luft = rememberedLuftVersion();
+  private scannedUnreviewed = false;
 
   constructor(desktop: Desktop, desktopReady: Promise<void>) {
     this.services = {
@@ -49,7 +51,8 @@ export class ExtensionManager {
     });
     this.store.watchStates(() => this.sync());
     this.store.watchShortcuts(() => this.changed());
-    this.developerTools.watch(() => this.rescan());
+    this.developerTools.watch(() => this.unreviewedInShell === this.scannedUnreviewed ? this.sync() : this.rescan());
+    watchReserved(() => this.changed());
     this.policy.watch(() => {
       this.developerTools.refresh();
       this.sync();
@@ -60,8 +63,8 @@ export class ExtensionManager {
     this.rescan();
     for (const id of this.crashes.turnedOffLately)
       if (this.store.problem(id)?.kind === 'crash') this.notice(id, 'crash');
-    void askLuftVersion().then(version => {
-      if (!version || version === this.luft) return;
+    if (!this.luft) void askLuftVersion().then(version => {
+      if (!version) return;
       this.luft = version;
       this.sync();
     });
@@ -105,7 +108,8 @@ export class ExtensionManager {
   }
 
   rescan(): void {
-    this.installed = discover(this.unreviewedInShell);
+    this.scannedUnreviewed = this.unreviewedInShell;
+    this.installed = discover(this.scannedUnreviewed);
     for (const id of [...this.instances.keys()].filter(id => !this.installed.some(installed => installed.id === id))) this.drop(id);
     for (const installed of this.installed.filter(hasManifest)) {
       const instance = this.instances.get(installed.id);
@@ -137,28 +141,30 @@ export class ExtensionManager {
 
   disable(id: string): void {
     this.store.setDisabled(id, true);
-    this.undoElsewhere(id);
+    void this.undoElsewhere(id);
   }
 
   async remove(id: string): Promise<void> {
     const installed = this.installed.find(candidate => candidate.id === id);
     if (!installed) return;
-    this.undoElsewhere(id);
-    this.instances.get(id)?.stored.forget();
+    const undone = this.undoElsewhere(id);
+    const instance = this.instances.get(id);
+    this.store.setDisabled(id, true);
+    await undone;
     this.drop(id);
     if (installed.origin === 'copy') await removeUnreviewed(id);
     else if (installed.systemOwned) await removeFromStoreFolder(id);
     else removeTree(installed.path);
     if (installed.origin === 'folder') await removeUnreviewed(id);
+    instance?.stored.forget();
     this.erase(id);
     this.rescan();
   }
 
-  private undoElsewhere(id: string): void {
+  private async undoElsewhere(id: string): Promise<void> {
     const installed = this.installed.find(candidate => candidate.id === id);
     if (!installed || !hasManifest(installed) || !this.runs(installed)) return;
-    if (installed.inShell) runTurnedOffHelper(installed.path, installed.manifest);
-    else runSandboxedTurnedOffHelper(installed.path, installed.manifest);
+    await (installed.inShell ? runTurnedOffHelper : runSandboxedTurnedOffHelper)(installed.path, installed.manifest);
   }
 
   private erase(id: string): void {
@@ -202,7 +208,7 @@ export class ExtensionManager {
       if (wanted && !instance.started) this.start(instance);
       else if (!wanted && instance.started) instance.stop();
     }
-    this.crashes.running([...this.instances.values()].filter(instance => instance.started).map(instance => instance.id));
+    this.crashes.running([...this.instances.values()].filter(instance => instance.started && instance.installed.inShell).map(instance => instance.id));
     this.changed();
   }
 
@@ -217,6 +223,14 @@ export class ExtensionManager {
     console.warn(`The extension ${id} failed and was turned off: ${error instanceof Error ? `${error.message}\n${error.stack}` : error}`);
     this.keepOff(id, { kind: 'error', detail: error instanceof Error ? error.message : String(error) });
     this.notice(id, 'error');
+  }
+
+  desktopCrashed(drawing: string[]): void {
+    for (const id of this.crashes.desktopCrashed(drawing)) {
+      this.instances.get(id)?.stop();
+      this.keepOff(id, { kind: 'crash', detail: '' });
+      this.notice(id, 'crash');
+    }
   }
 
   private keepOff(id: string, problem: Problem): void {

@@ -7,6 +7,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+pictures.workspace = true
 adler.workspace = true
 feeds.workspace = true
 futures-util.workspace = true

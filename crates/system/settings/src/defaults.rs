@@ -23,7 +23,7 @@ struct Defaults {
 
 static SCHEMAS: LazyLock<Defaults> = LazyLock::new(Defaults::load);
 
-pub(crate) fn text(key: &str) -> Option<String> {
+pub fn text(key: &str) -> Option<String> {
     match key {
         crate::PICTURE => &SCHEMAS.light,
         crate::PICTURE_DARK => &SCHEMAS.dark,
@@ -68,7 +68,10 @@ impl Defaults {
     }
 }
 
-fn value<T: for<'a> TryFrom<Value<'a>>>(keys: &HashTable<'_, '_>, key: &str) -> Option<T> {
+pub(crate) fn value<T: for<'a> TryFrom<Value<'a>>>(
+    keys: &HashTable<'_, '_>,
+    key: &str,
+) -> Option<T> {
     let Value::Structure(entry) = keys.get_value(key).ok()? else {
         return None;
     };
@@ -107,7 +110,7 @@ fn clock_format(default: String) -> String {
     }
 }
 
-fn schema_folders() -> Vec<PathBuf> {
+pub(crate) fn schema_folders() -> Vec<PathBuf> {
     let value = env::var_os("XDG_DATA_DIRS")
         .filter(|value| !value.is_empty())
         .unwrap_or_else(|| DEFAULT_DATA_FOLDERS.into());

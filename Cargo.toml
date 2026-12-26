@@ -55,6 +55,7 @@ url = "2"
 v8 = "158.1"
 zbus = { version = "6.6", default-features = false, features = ["default-rt", "proxy", "service"] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
+pictures = { path = "crates/system/pictures" }
 png = "0.18"
 tiny-skia = "0.12"
 roxmltree = "0.21"
@@ -69,3 +70,9 @@ all = { level = "warn", priority = -1 }
 [profile.release]
 lto = "fat"
 codegen-units = 1
+
+[patch.crates-io]
+blocking = { git = "https://github.com/smol-rs/blocking", rev = "3886a395058267a2eb444be9f6f63425516b9ced" }
+
+[patch."https://github.com/Lantharos/Kestrel"]
+kestrel-protocols = { path = "../kestrel/crates/kestrel-protocols" }

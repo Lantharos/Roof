@@ -19,6 +19,7 @@ export type ToHost =
   | { t: 'ref'; ref: number; state: Record<string, unknown> }
   | { t: 'invoke'; id: number; fn: number; args: unknown[] }
   | { t: 'reply'; id: number; value?: unknown; error?: string }
+  | { t: 'zone'; file: string }
   | { t: 'disable' };
 
 export type FromHost =

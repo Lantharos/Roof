@@ -3,9 +3,11 @@ mod part;
 use std::env;
 use std::io;
 use std::path::Path;
+use std::time::Instant;
 
 use part::Part;
-use rustix::process::{WaitOptions, wait};
+use rustix::event::{PollFd, PollFlags, Timespec, poll};
+use rustix::io::Errno;
 
 const DESKTOP: [&str; 9] = [
     "wallpaper",
@@ -20,6 +22,7 @@ const DESKTOP: [&str; 9] = [
 ];
 const LOGIN_SCREEN: &str = "monument";
 const GREETER: &str = "--greeter";
+const FOREGROUND_FAILURES_ALLOWED: u32 = 3;
 
 fn main() -> io::Result<()> {
     luft_dbus::panics::report();
@@ -28,17 +31,14 @@ fn main() -> io::Result<()> {
         .expect("an executable lives in a folder")
         .to_owned();
     match env::args().nth(1).as_deref() {
-        Some(GREETER) => foreground(
-            Part::start(here.join(LOGIN_SCREEN), &[GREETER])?,
-            Vec::new(),
-        ),
+        Some(GREETER) => foreground(vec![Part::finishing(here.join(LOGIN_SCREEN), &[GREETER])]),
         Some("--setup") => foreground(
-            Part::start("setup".into(), &[])?,
-            vec![
-                Part::start(here.join("wallpaper"), &[])?,
-                Part::start(here.join("keyboard"), &[])?,
-                Part::start(here.join("guard"), &[])?,
-            ],
+            [Part::finishing("setup".into(), &[])]
+                .into_iter()
+                .chain(
+                    ["wallpaper", "keyboard", "guard"].map(|part| Part::lasting(here.join(part))),
+                )
+                .collect(),
         ),
         _ => desktop(&here),
     }
@@ -52,60 +52,52 @@ fn desktop(here: &Path) -> io::Result<()> {
     };
     let mut parts: Vec<Part> = programs
         .iter()
-        .map(|part| Part::start(here.join(part), &[]))
-        .chain([Part::start("ibus".into(), &["start", "--type", "wayland"])])
-        .collect::<io::Result<_>>()?;
-    while !parts.is_empty() {
-        let Some((index, finished)) = next_stopped(&mut parts)? else {
-            continue;
-        };
-        let ended = finished && parts[index].may_finish();
-        if ended || !parts[index].restart() {
-            parts.swap_remove(index);
-        }
-    }
-    Ok(())
-}
-
-fn foreground(app: Part, mut parts: Vec<Part>) -> io::Result<()> {
-    parts.insert(0, app);
+        .map(|part| Part::lasting(here.join(part)))
+        .chain([Part::finishing(
+            "ibus".into(),
+            &["start", "--type", "wayland"],
+        )])
+        .collect();
     loop {
-        let Some((index, finished)) = next_stopped(&mut parts)? else {
-            continue;
-        };
-        let ended = finished && index == 0;
-        if !ended && parts[index].restart() {
-            continue;
+        supervise(&mut parts)?;
+    }
+}
+
+fn foreground(mut parts: Vec<Part>) -> io::Result<()> {
+    loop {
+        supervise(&mut parts)?;
+        if parts[0].finished() {
+            return Ok(());
         }
-        parts.swap_remove(index);
-        if index == 0 {
-            parts.iter_mut().for_each(Part::stop);
-            return if finished {
-                Ok(())
-            } else {
-                Err(io::Error::other(
-                    "The foreground application stopped unexpectedly",
-                ))
-            };
+        if parts[0].failures() > FOREGROUND_FAILURES_ALLOWED {
+            return Err(io::Error::other(
+                "The foreground application stopped unexpectedly",
+            ));
         }
     }
 }
 
-fn next_stopped(parts: &mut [Part]) -> io::Result<Option<(usize, bool)>> {
-    let waited = loop {
-        match wait(WaitOptions::empty()) {
-            Err(rustix::io::Errno::INTR) => continue,
-            result => break result?,
+fn supervise(parts: &mut [Part]) -> io::Result<()> {
+    let now = Instant::now();
+    for part in &mut *parts {
+        if part.due().is_some_and(|due| due <= now) {
+            part.start();
         }
-    };
-    let Some((pid, status)) = waited else {
-        return Ok(None);
-    };
-    Ok(parts
+    }
+    let mut exits: Vec<PollFd> = parts
         .iter()
-        .position(|part| part.pid() == Some(pid))
-        .map(|index| {
-            parts[index].exited();
-            (index, status.exit_status() == Some(0))
-        }))
+        .filter_map(Part::exited)
+        .map(|exited| PollFd::from_borrowed_fd(exited, PollFlags::IN))
+        .collect();
+    let wait = parts
+        .iter()
+        .filter_map(Part::due)
+        .min()
+        .map(|due| due.saturating_duration_since(Instant::now()))
+        .map(|wait| Timespec::try_from(wait).expect("parts are due within seconds"));
+    match poll(&mut exits, wait.as_ref()) {
+        Ok(_) | Err(Errno::INTR) => {}
+        Err(error) => return Err(error.into()),
+    }
+    parts.iter_mut().try_for_each(Part::reap)
 }

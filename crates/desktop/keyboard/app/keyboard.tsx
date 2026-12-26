@@ -25,6 +25,7 @@ export function Keyboard(props: KeyboardProps) {
   const [choices, setChoices] = createSignal<string[]>([]);
   const [level, setLevel] = createSignal("default");
   const [latched, setLatched] = createSignal(false);
+  const [erasing, setErasing] = createSignal(false);
   const [choosingLanguage, setChoosingLanguage] = createSignal(false);
 
   const shown = createMemo<ModelLevel | undefined>(() => {
@@ -39,19 +40,24 @@ export function Keyboard(props: KeyboardProps) {
     setLevel(next);
   };
 
+  let lastHinted: string | null = null;
+  const followHints = (typed: string) => {
+    lastHinted = levelFromHints(field()?.hints ?? 0, (field()?.before ?? "") + typed, hasShift());
+    switchLevel(lastHinted ?? "default");
+  };
+
   createEffect(() => {
     levels();
     untrack(() => {
       setChoices([]);
       setLatched(false);
-      switchLevel("default");
+      followHints("");
     });
   });
 
-  let lastHinted: string | null = null;
   createEffect(() => {
     const current = field();
-    if (!current?.active) return;
+    if (!current?.active || erasing()) return;
     untrack(() => {
       const hinted = levelFromHints(current.hints, current.before, hasShift());
       const previous = lastHinted;
@@ -62,8 +68,8 @@ export function Keyboard(props: KeyboardProps) {
     });
   });
 
-  const typed = () => {
-    if (!latched() && level() === "shift" && !(field()?.hints ?? 0)) switchLevel("default");
+  const typed = (text: string) => {
+    if (!latched() && level() === "shift") followHints(text);
   };
 
   const heard = (key: ModelKey, handlers: KeyHandlers): KeyHandlers => {
@@ -91,18 +97,30 @@ export function Keyboard(props: KeyboardProps) {
         return { tap: () => toggleModifier(keyval) };
       case "delete":
         if (local) return { tap: local.erase };
-        return { tap: () => {}, down: () => keyDown(BACKSPACE), up: () => keyUp(BACKSPACE) };
+        return {
+          tap: () => {},
+          down: () => {
+            setErasing(true);
+            keyDown(BACKSPACE);
+          },
+          up: () => {
+            keyUp(BACKSPACE);
+            setErasing(false);
+          },
+        };
       case "levelSwitch":
         return {
           tap: () => {
             setLatched(false);
             switchLevel(key.level!);
           },
-          hold: () => {
-            if (key.level !== "shift") return;
-            switchLevel("shift");
-            setLatched(true);
-          },
+          hold:
+            key.level === "shift"
+              ? () => {
+                  switchLevel("shift");
+                  setLatched(true);
+                }
+              : undefined,
         };
     }
     if (keyval >= 0x1000000) return { tap: () => insert(String.fromCodePoint(keyval - 0x1000000)) };
@@ -111,8 +129,9 @@ export function Keyboard(props: KeyboardProps) {
     if (!local && keyval) return { tap: () => tapKeyval(keyval) };
     return {
       tap: () => {
-        insert(key.strings?.[0] ?? "");
-        typed();
+        const text = key.strings?.[0] ?? "";
+        insert(text);
+        typed(text);
       },
     };
   };
@@ -141,7 +160,7 @@ export function Keyboard(props: KeyboardProps) {
             chooseInline={local ? setChoices : undefined}
             onAlternate={(text) => {
               insert(text);
-              typed();
+              typed(text);
             }}
             handlers={heard(key, handlersFor(key))}
           />
@@ -160,7 +179,7 @@ export function Keyboard(props: KeyboardProps) {
                 class="m-1 w-12 h-12 items-center justify-center rounded-xl bg-button active:bg-button-pressed text-[20px] font-semibold text-ink"
                 onClick={() => {
                   insert(text);
-                  typed();
+                  typed(text);
                   setChoices([]);
                 }}
               >

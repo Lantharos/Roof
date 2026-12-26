@@ -13,6 +13,7 @@ import { appColor } from './colors.ts';
 import { panelsOn } from './panels.ts';
 import { graphicUpdates, graphicsProgram } from '../visuals.ts';
 import { samplers, shader } from './shader.ts';
+import { offKey, stayOff, wasInterrupted } from './trial.ts';
 
 const overlay = `
 uniform vec2 outline_size;
@@ -86,25 +87,42 @@ function cursorWarp({ scope, warps, shownAt }: DesktopFilterOptions) {
   return { Desktop: grid };
 }
 
-const key = '/com/lantharos/luft/screen-effects-off';
 const linesKey = '/com/lantharos/luft/app-lines';
 const shortcutKey = '/com/lantharos/luft/keybindings/screen-effects-off';
 
 const filters: (() => void)[] = [];
+let stayingOff = false;
 
 export function effects(context: ApiContext): ScreenEffects {
   const { scope } = context;
-  const readOff = () => readKeys([key])[key] === true;
+  const readOff = () => wasInterrupted() || readKeys([offKey])[offKey] === true;
   let motion = motionEnabled();
   let off = readOff();
   const notices = notifications(context);
-  const turnBackOn = () => void writeKey(key, false);
+  const turnBackOn = () => void writeKey(offKey, false);
   let lines: AppLines = 'none';
-  const keys = (readKeys([shortcutKey])[shortcutKey] ?? ['<Control><Alt>Escape']) as string[];
+  const readShortcut = () => (readKeys([shortcutKey])[shortcutKey] ?? ['<Control><Alt>Escape']) as string[];
+  let keys = readShortcut();
   const listeners = new Set<() => void>();
   const writeLines = () => void writeKey(linesKey, off ? 'none' : lines);
-  register(context, 'shortcut', () => ({ keys }), () => void writeKey(key, true));
+  function tellOff() {
+    const [title, body, label] = sync<[string, string, string]>('effectsOff');
+    notices.send({ title, body, urgent: true, actions: [{ label, onActivate: turnBackOn }] });
+  }
+  if (wasInterrupted() && !stayingOff) {
+    stayingOff = true;
+    tellOff();
+    void stayOff();
+  }
+  const holdShortcut = () => register(context, 'shortcut', () => ({ keys }), () => void writeKey(offKey, true));
+  let shortcut = holdShortcut();
   scope.disposable(watchDconf(() => {
+    const bound = readShortcut();
+    if (bound.join() !== keys.join()) {
+      keys = bound;
+      shortcut.dispose();
+      shortcut = holdShortcut();
+    }
     const value = readOff();
     const enabled = motionEnabled();
     if (value === off && enabled === motion) return;
@@ -112,10 +130,7 @@ export function effects(context: ApiContext): ScreenEffects {
     if (off !== value) {
       off = value;
       writeLines();
-      if (off) {
-        const [title, body, label] = sync<[string, string, string]>('effectsOff');
-        notices.send({ title, body, urgent: true, actions: [{ label, onActivate: turnBackOn }] });
-      }
+      if (off) tellOff();
     }
     for (const changed of listeners) changed();
   }));
@@ -140,6 +155,7 @@ export function effects(context: ApiContext): ScreenEffects {
     function stop(reason: ScreenEffectProblem, detail: string) {
       if (problem) return;
       problem = reason;
+      unstack();
       updates.pause();
       current?.dispose();
       pending?.dispose();
@@ -147,6 +163,12 @@ export function effects(context: ApiContext): ScreenEffects {
       const [title, body] = sync<[string, string]>('effectOff', [options.label, context.name, reason === 'slow']);
       notices.send({ title, body });
       options.onProblem?.(reason, detail);
+    }
+    function unstack() {
+      const at = filters.indexOf(updates.repaintOnce);
+      if (at < 0) return;
+      filters.splice(at, 1);
+      filters.at(-1)?.();
     }
     function compile(source: ShaderSource, passes?: readonly FilterPass[]) {
       if (passes && (!passes.length || passes.length > 9)) throw new Error('Invalid number of filter passes');
@@ -192,7 +214,7 @@ export function effects(context: ApiContext): ScreenEffects {
       if (play) { duration = play; started = time; play = 0; }
       const moving = !resting();
       if (!moving || time >= started + duration) duration = 0;
-      if (group === current && moving && (options.animated || duration) && time - previous + 0.0005 < 1 / pace) return;
+      if (group === current && moving && (options.animated || duration) && time - previous + 0.0005 < 1 / pace) return previous + 1 / pace;
       previous = time;
       const progress = duration ? (time - started) / duration : 0;
       const parts: object[] = [];
@@ -271,16 +293,14 @@ export function effects(context: ApiContext): ScreenEffects {
         pending = undefined;
       } else program.draw(parts);
       if (!moving || !parts.length || !(options.animated || duration)) updates.pause();
+      return time + 1 / pace;
     }
     listeners.add(updates.repaintOnce);
     return {
       ...scope.disposable(() => {
         listeners.delete(updates.repaintOnce);
         view.dispose();
-        if ('passes' in options) {
-          filters.splice(filters.indexOf(updates.repaintOnce), 1);
-          filters.at(-1)?.();
-        }
+        unstack();
         updates.dispose();
         current?.dispose();
         pending?.dispose();
@@ -291,6 +311,9 @@ export function effects(context: ApiContext): ScreenEffects {
       refresh: updates.repaintOnce,
       setCaptured(value: boolean) {
         if ('passes' in options) { options.captured = value; updates.repaintOnce(); }
+      },
+      setReach(value: number) {
+        if ('passes' in options && options.reach !== value) { options.reach = value; updates.repaintOnce(); }
       },
       setPasses(passes: readonly FilterPass[]) {
         if (problem) return;
@@ -307,7 +330,7 @@ export function effects(context: ApiContext): ScreenEffects {
 
   return {
     get off() { return off; },
-    shortcut: keys[0] ? label(keys[0]) : null,
+    get shortcut() { return keys[0] ? label(keys[0]) : null; },
     onOffChanged(callback) {
       const change = scope.guard(callback);
       listeners.add(change);

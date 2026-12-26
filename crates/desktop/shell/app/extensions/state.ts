@@ -88,7 +88,6 @@ export interface Control {
   plain?: boolean;
   fits?: boolean;
   kind: string;
-  request?: object;
   control: number;
   extension: string;
   keys: string[];
@@ -148,8 +147,4 @@ createEffect(() => {
   for (const binding of JSON.parse(bindings()) as Control[]) {
     for (const key of binding.keys) onCleanup(shortcut(key, { pressed: () => act(binding.control) }));
   }
-});
-
-createEffect(() => {
-  for (const item of controls() ?? []) if (item.kind === "quickAction") post("quick", item.request);
 });

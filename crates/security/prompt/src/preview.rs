@@ -41,11 +41,9 @@ impl Preview {
     }
 }
 
-fn shrink(source: &Path) -> Result<File, Box<dyn std::error::Error>> {
+fn shrink(source: &Path) -> Result<File, pictures::Error> {
     let mut shrunk = File::from(memfd_create("preview", MemfdFlags::CLOEXEC)?);
-    image::ImageReader::open(source)?
-        .with_guessed_format()?
-        .decode()?
+    pictures::decode(source)?
         .resize_to_fill(WIDTH, HEIGHT, FilterType::Triangle)
         .write_to(&mut BufWriter::new(&mut shrunk), ImageFormat::Png)?;
     Ok(shrunk)

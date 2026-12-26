@@ -1,9 +1,9 @@
 import { feed } from "@lantharos/adler";
 
 import type { LayoutName } from "../../../../../../../app/layouts.ts";
+import type { Look } from "../../../../../../../app/scheme.ts";
 
-export interface Desktop {
-  dark: boolean;
+export interface Desktop extends Look {
   layoutNames: LayoutName[];
   recentSources: [string, string][];
   keys: { nextLayout: string[]; previousLayout: string[] };

@@ -2,11 +2,11 @@ import { feed } from "@lantharos/adler";
 
 import type { Battery } from "../../../../app/battery.ts";
 import type { LayoutName } from "../../../../app/layouts.ts";
+import type { Look } from "../../../../app/scheme.ts";
 import type { Notice } from "../../../../app/osd.tsx";
 import type { LockLook } from "./faces/look.ts";
 
-export interface Desktop {
-  dark: boolean;
+export interface Desktop extends Look {
   twelveHour: boolean;
   showSeconds: boolean;
   wallpaper: string | null;

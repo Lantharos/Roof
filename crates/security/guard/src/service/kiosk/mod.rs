@@ -73,7 +73,11 @@ pub(super) fn start(
     let following = Box::pin(async move {
         let display = async {
             if let Some(policy) = policy {
-                shown::keep_open(policy, windows).await;
+                future::zip(
+                    shown::confirm_startup(windows.clone()),
+                    shown::keep_open(policy, windows),
+                )
+                .await;
             }
         };
         future::zip(

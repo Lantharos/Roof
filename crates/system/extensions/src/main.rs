@@ -107,7 +107,9 @@ fn main() -> Result<(), Error> {
                 fds.push(PollFd::from_borrowed_fd(clock.fd(), PollFlags::IN));
             }
             if let Some(socket) = &ops.graphics {
-                fds.push(PollFd::new(socket, PollFlags::IN));
+                let mut wanted = PollFlags::IN;
+                wanted.set(PollFlags::OUT, !ops.undrawn.is_empty());
+                fds.push(PollFd::new(socket, wanted));
             }
             poll(&mut fds, timeout.as_ref())?;
             let ready = |index: usize| fds.get(index).is_some_and(|fd| !fd.revents().is_empty());
@@ -137,6 +139,7 @@ fn main() -> Result<(), Error> {
         }
         if visual {
             let ops = engine.ops();
+            report(ops.flush_graphics().map_err(Error::from));
             let mut buf = [0u8; 65536];
             let socket = ops.graphics.as_ref().expect("polled");
             while let Ok(n) = socket.recv(&mut buf) {

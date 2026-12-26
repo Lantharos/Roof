@@ -11,7 +11,7 @@ export function quickSettings(context: ApiContext): QuickSettings {
   return { addToggle(options) {
     const { setting } = options;
     const checked = () => setting ? context.values.get(setting) === true : !!options.checked;
-    const unwatch = context.values.watch(refresh);
+    const unwatch = context.values.watch(() => refresh(context));
     const actions = new Map<string, (value: number) => void>();
     function menu() {
       actions.clear();
@@ -55,7 +55,7 @@ export function quickSettings(context: ApiContext): QuickSettings {
       options.onToggled?.(next);
     });
     const handle = context.scope.disposable(() => { unwatch(); control.dispose(); });
-    return { ...handle, update(changes) { options = { ...options, ...changes }; refresh(); } };
+    return { ...handle, update(changes) { options = { ...options, ...changes }; refresh(context); } };
   } };
 }
 
@@ -127,11 +127,11 @@ export function taskbar(context: ApiContext): Taskbar {
         else tree.act(action, value);
       });
       const element = {
-        dispose: handle.dispose, refresh,
+        dispose: handle.dispose, refresh: () => refresh(context),
         update(changes: Partial<typeof options>) {
           options = { ...options, ...changes };
           expand(expanded);
-          refresh();
+          refresh(context);
         },
       };
       anchors.set(element, id);
@@ -141,7 +141,7 @@ export function taskbar(context: ApiContext): Taskbar {
       const handle = register(context, 'item', () => ({
         label: options.label, icon: icon(context, options.icon), menu: menuEntries(options.menu), clickable: !!options.onClick,
       }), action => action === 'click' ? options.onClick?.() : menuAction(context, options.menu, action));
-      const item = { dispose: handle.dispose, update(changes: Partial<typeof options>) { options = { ...options, ...changes }; refresh(); } };
+      const item = { dispose: handle.dispose, update(changes: Partial<typeof options>) { options = { ...options, ...changes }; refresh(context); } };
       anchors.set(item, 'tray');
       return item;
     },
@@ -178,7 +178,7 @@ export function popups(context: ApiContext): Popups {
     let placement: Placement | undefined;
     let open = true;
     const anchored = element && state().barElements.includes(element) ? element : undefined;
-    const cancel = anchored && !window ? null : placePopup(point, at => { placement = at; refresh(); });
+    const cancel = anchored && !window ? null : placePopup(point, at => { placement = at; refresh(context); });
     const handle = register(context, 'popup', () => ({
       title, width, window, anchor: anchored, position, placement,
       chime: options.chime, content: tree.render(view),
@@ -193,13 +193,13 @@ export function popups(context: ApiContext): Popups {
     });
     close.add(popup.dispose);
     if (!window) closePopup = popup.dispose;
-    return { ...popup, get open() { return open; }, update(value) { if (open) { view = value; refresh(); } } };
+    return { ...popup, get open() { return open; }, update(value) { if (open) { view = value; refresh(context); } } };
   } };
 }
 
 export function shortcuts(context: ApiContext): Shortcuts {
   const keys = (key: string) => chosenShortcuts(context.manifest.id, context.manifest, context.store)[key] ?? [];
-  context.scope.disposable(context.store.watchShortcuts(refresh));
+  context.scope.disposable(context.store.watchShortcuts(() => refresh(context)));
   return {
     label(key) { const accelerator = keys(key)[0]; return accelerator ? label(accelerator) : null; },
     onActivated: (key, activated) => register(context, 'shortcut', () => ({ keys: keys(key) }), activated),

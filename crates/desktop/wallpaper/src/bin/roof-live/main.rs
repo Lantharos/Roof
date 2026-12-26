@@ -29,7 +29,7 @@ pub(crate) type Error = Box<dyn std::error::Error + Send + Sync>;
 
 const NAMESPACE: &str = "live-wallpaper";
 const RELEASE_AFTER: Duration = Duration::from_secs(10);
-const LONGEST_STEP: u32 = 100;
+const LONGEST_STEP: Duration = Duration::from_millis(100);
 const UNAVAILABLE: u8 = 69;
 
 pub(crate) struct Live {
@@ -37,7 +37,7 @@ pub(crate) struct Live {
     pub(crate) handle: QueueHandle<Live>,
     pub(crate) dmabuf: Option<ZwpLinuxDmabufV1>,
     pub(crate) modifiers: Vec<(u32, u64)>,
-    framed: Vec<(u32, u32)>,
+    framed: Vec<u32>,
 }
 
 wallpaper::desk_dispatch!(Live);
@@ -51,8 +51,8 @@ impl Dispatch<WlCallback, u32> for Live {
         _: &Connection,
         _: &QueueHandle<Self>,
     ) {
-        if let wl_callback::Event::Done { callback_data } = event {
-            live.framed.push((*name, callback_data));
+        if let wl_callback::Event::Done { .. } = event {
+            live.framed.push(*name);
         }
     }
 }
@@ -60,6 +60,7 @@ impl Dispatch<WlCallback, u32> for Live {
 #[derive(Default)]
 struct Out {
     frame: Option<Frame>,
+    alpha: Option<f64>,
     waiting: bool,
 }
 
@@ -72,7 +73,8 @@ struct App {
     current: Option<Frame>,
     next: Option<Frame>,
     position: gst::ClockTime,
-    last_time: Option<u32>,
+    advanced: Instant,
+    refreshed: Instant,
     last_seen: Instant,
     fade: Option<Fade>,
     leaving: Option<Instant>,
@@ -123,7 +125,8 @@ impl App {
             current: None,
             next: None,
             position: gst::ClockTime::ZERO,
-            last_time: None,
+            advanced: Instant::now(),
+            refreshed: Instant::now(),
             last_seen: Instant::now(),
             fade: None,
             leaving: None,
@@ -141,8 +144,43 @@ impl App {
     }
 
     fn release_at(&self) -> Option<Instant> {
-        let starting = self.current.is_none() && self.allowed();
-        (!starting && !self.player.released()).then(|| self.last_seen + RELEASE_AFTER)
+        let idle = !self.allowed() || self.hidden();
+        (idle && !self.player.released()).then(|| self.last_seen + RELEASE_AFTER)
+    }
+
+    fn playing(&self) -> bool {
+        self.allowed() && self.leaving.is_none()
+    }
+
+    fn hidden(&self) -> bool {
+        !self.outs.is_empty() && self.outs.values().all(|out| out.waiting)
+    }
+
+    fn next_frame_at(&self) -> Option<Instant> {
+        let next = self.next.as_ref()?;
+        if !self.playing() || self.hidden() {
+            return None;
+        }
+        let early = next.time.saturating_sub(self.position);
+        let due = self.advanced + Duration::from_nanos(early.nseconds());
+        let refresh = Duration::from_secs(1000) / self.live.desk.fastest_refresh();
+        let waits = due
+            .saturating_duration_since(self.refreshed)
+            .as_nanos()
+            .div_ceil(refresh.as_nanos());
+        Some(self.refreshed + refresh * waits as u32)
+    }
+
+    fn advance(&mut self) {
+        let mut now = Instant::now();
+        if self.hidden() {
+            now = now.min(self.last_seen + LONGEST_STEP);
+        }
+        let step = now.saturating_duration_since(self.advanced);
+        if self.playing() && self.current.is_some() {
+            self.position += gst::ClockTime::from_nseconds(step.as_nanos() as u64);
+        }
+        self.advanced += step;
     }
 
     fn run(mut self) -> Result<(), Error> {
@@ -167,7 +205,8 @@ impl App {
                 self.replace_all();
             }
             self.follow_screens();
-            if wayland || power {
+            self.advance();
+            if wayland {
                 self.follow_frames()?;
             }
             if self.release_at().is_some_and(|at| at <= Instant::now()) {
@@ -234,28 +273,18 @@ impl App {
         if framed.is_empty() {
             return Ok(());
         }
-        self.last_seen = Instant::now();
-        let playing = self.allowed() && self.leaving.is_none();
-        for (name, time) in framed {
+        for name in framed {
             if let Some(out) = self.outs.get_mut(&name) {
                 out.waiting = false;
             }
-            if !playing {
-                continue;
-            }
-            if self.player.released() {
-                self.player.resume()?;
-                self.position = gst::ClockTime::ZERO;
-                self.last_time = None;
-                self.next = None;
-            }
-            let step = self
-                .last_time
-                .map_or(0, |last| time.wrapping_sub(last).min(LONGEST_STEP));
-            if self.last_time.is_none_or(|last| time != last) {
-                self.position += gst::ClockTime::from_mseconds(u64::from(step));
-                self.last_time = Some(time);
-            }
+        }
+        self.refreshed = Instant::now();
+        self.last_seen = self.refreshed;
+        self.advanced = self.refreshed;
+        if self.playing() && self.player.released() {
+            self.player.resume()?;
+            self.position = gst::ClockTime::ZERO;
+            self.next = None;
         }
         Ok(())
     }
@@ -304,9 +333,9 @@ impl App {
             return;
         };
         let now = Instant::now();
-        let moving = self.allowed() && self.leaving.is_none()
-            || self.fade.is_some_and(|fade| !fade.done(now));
-        let alpha = self.fade.map(|fade| fade.at(now));
+        let playing = self.playing();
+        let fading = self.fade.is_some_and(|fade| !fade.done(now));
+        let alpha = self.fade.map_or(1.0, |fade| fade.at(now));
         if self
             .fade
             .is_some_and(|fade| fade.done(now) && fade.target() >= 1.0)
@@ -328,7 +357,8 @@ impl App {
                 .frame
                 .as_ref()
                 .is_none_or(|shown| shown.time != current.time || shown.size != current.size);
-            if !changed && !moving {
+            let fades = fading || out.alpha != Some(alpha);
+            if !changed && !fades {
                 continue;
             }
             if changed {
@@ -336,12 +366,14 @@ impl App {
                 placed::place(layer, &current, size, &self.snapshot);
                 out.frame = Some(current.clone());
             }
-            if let Some(alpha) = alpha {
+            if fades {
                 layer.set_alpha(alpha);
+                out.alpha = Some(alpha);
             }
-            if moving {
+            if playing || fading {
                 layer.surface.frame(&self.live.handle, screen.name);
                 out.waiting = true;
+                self.last_seen = now;
             }
             layer.surface.commit();
         }
@@ -364,7 +396,7 @@ impl App {
         ]
         .map(|fd| PollFd::from_borrowed_fd(fd, PollFlags::IN));
         let now = Instant::now();
-        let timeout = [self.release_at(), self.leaving]
+        let timeout = [self.release_at(), self.leaving, self.next_frame_at()]
             .into_iter()
             .flatten()
             .min()

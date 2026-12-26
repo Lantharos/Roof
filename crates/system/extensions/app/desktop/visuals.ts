@@ -2,13 +2,14 @@ import { placedPopup, type Placement } from "./popup-position.ts";
 import { observe, state, watch } from './state.ts';
 import type { Layer, LayerOptions, Rect } from '@luft/extension-api';
 import { samplers, shader } from './graphics/shader.ts';
-import type { DesktopPointerEvent, Disposable, PointerFollowOptions, Sprite, SpriteOptions, SpritePlace, SpriteSheet, Sprites, SurfaceDisplay, Wallpaper } from '@luft/extension-api';
+import type { DesktopPointerEvent, Disposable, EffectWindow, PointerFollowOptions, Sprite, SpriteOptions, SpritePlace, SpriteSheet, Sprites, SurfaceDisplay, Wallpaper } from '@luft/extension-api';
 import { confinedPath, reachableFolders } from '../api/v1/core/confined.ts';
 import type { ApiContext } from '../api/v1/core/context.ts';
 import { watchDconf } from '../platform/dconf.ts';
 import { motionEnabled } from './appearance.ts';
 import { notifications } from './notices.ts';
-import { after, command, stream, sync } from '../platform/native.ts';
+import { after, cancel, command, stream, sync } from '../platform/native.ts';
+import { finishTrial, startTrial } from './graphics/trial.ts';
 
 interface Graphic {
   id: number;
@@ -28,7 +29,10 @@ interface Input extends Omit<DesktopPointerEvent, 'sprite'> { sprite: number }
 interface Update { slow?: number; resting?: boolean; popup?: Placement; program?: number; error?: string;  connected?: boolean; screens?: SurfaceDisplay[]; time?: number; pointer?: Input }
 const send = (batch: object) => command('visual', 0, batch);
 const changes = new Set<() => void>();
-const frames = new Set<(time: number) => void>();
+type Step = (time: number) => number | void;
+const frames = new Map<Step, number>();
+const WAKE_AHEAD_MS = 5;
+const PROVEN_AFTER = 2;
 type Follow = PointerFollowOptions & { inside: Set<number>; owner: ApiContext };
 const pointers = new Set<Follow>();
 const handlers = new Map<number, { owner: ApiContext; input(event: Input): void }>();
@@ -41,9 +45,16 @@ let screens: SurfaceDisplay[] = [];
 let resting = false;
 const effects = new Set<() => void>();
 const slowPrograms = new Map<number, () => void>();
+const tried = new Map<number, string>();
+const proven = new Set<string>();
+const crashListeners = new Set<(owners: string[]) => void>();
+let connections = 0;
+let unproven = 0;
 let next = 0;
 let scheduled = 0;
 let pending = false;
+let wanted = false;
+let alarm = 0;
 let subscribers = 0;
 let ready = Promise.withResolvers<void>();
 
@@ -61,7 +72,8 @@ export function graphics(scope: ApiContext['scope']) {
 
 function paint() {
   scheduled = 0;
-  const frame = !pending && frames.size > 0;
+  const frame = wanted && !pending;
+  wanted = false;
   const sprites: Graphic[] = [];
   const remove: number[] = [];
   for (const id of dirty) {
@@ -77,6 +89,79 @@ function paint() {
 function schedule(id?: number) {
   if (id !== undefined) dirty.add(id);
   scheduled ||= after(0, paint);
+}
+
+function requestFrame() {
+  cancel(alarm);
+  wanted = true;
+  schedule();
+}
+
+function animate(step: Step) {
+  frames.set(step, 0);
+  requestFrame();
+}
+
+function waitForNext(time: number) {
+  if (unproven) return requestFrame();
+  if (!frames.size) return;
+  const wait = (Math.min(...frames.values()) - time) * 1000 - WAKE_AHEAD_MS;
+  if (wait > 0) alarm = after(wait, requestFrame);
+  else requestFrame();
+}
+
+function advance(time: number) {
+  pending = false;
+  cancel(alarm);
+  if (unproven && !--unproven) {
+    for (const source of tried.values()) proven.add(source);
+    finishTrial();
+  }
+  for (const [step, due] of [...frames]) {
+    if (due > time + 0.0005 || !frames.has(step)) continue;
+    frames.set(step, Infinity);
+    const next = step(time) ?? 0;
+    if (frames.get(step) === Infinity) frames.set(step, next);
+  }
+  waitForNext(time);
+}
+
+function tryProgram(id: number, source: string) {
+  if (tried.has(id)) return;
+  tried.set(id, source);
+  if (proven.has(source)) return;
+  if (!unproven) startTrial();
+  unproven = PROVEN_AFTER;
+  requestFrame();
+}
+
+function forgetProgram(id: number) {
+  tried.delete(id);
+  if (tried.size || !unproven) return;
+  unproven = 0;
+  finishTrial();
+}
+
+export function onDesktopCrash(listener: (owners: string[]) => void) {
+  crashListeners.add(listener);
+}
+
+const appIds = new Map<string, string | null>();
+let appsKnown = 0;
+/** Kestrel names windows as their apps do, which isn't always how their desktop files do. */
+function nameApps() {
+  if (appsKnown !== state()?.apps.length) {
+    appsKnown = state()?.apps.length ?? 0;
+    appIds.clear();
+  }
+  for (const screen of screens) for (const window of screen.windows) {
+    const { info } = window as typeof window & { info: EffectWindow };
+    const raw = info.appId;
+    if (!raw) continue;
+    let id = appIds.get(raw);
+    if (id === undefined) appIds.set(raw, id = sync<string | null>('appId', raw));
+    info.appId = id;
+  }
 }
 
 let lastTaskbar = '';
@@ -101,23 +186,26 @@ function update({ resting: idle, slow, popup, program, error, connected, screens
   if (program) programs.get(program)?.compiled(error);
   if (connected) {
     pending = false;
+    tried.clear();
+    proven.clear();
+    if (connections++) {
+      const owners = [...new Set(Array.from(programs.values(), program => program.owner))];
+      for (const crashed of crashListeners) crashed(owners);
+    }
     regions();
     for (const layer of programs.values()) layer.reconnect();
     send({ listen: subscribers > 0, sheets: [...sheets] });
     for (const id of placed.keys()) schedule(id);
-    if (frames.size) schedule();
+    if (frames.size || unproven) requestFrame();
   }
-  if (subscribers && layout) {
+  if (subscribers && layout?.length) {
     screens = layout;
+    nameApps();
     taskbars();
-    if (screens.length) ready.resolve();
+    ready.resolve();
     for (const change of [...changes]) change();
   }
-  if (time !== undefined) {
-    pending = false;
-    for (const step of [...frames]) if (frames.has(step)) step(time);
-    if (frames.size) schedule();
-  }
+  if (time !== undefined) advance(time);
   if (pointer) {
     const handler = handlers.get(pointer.sprite);
     handler?.input(pointer);
@@ -267,8 +355,7 @@ function collection(context: ApiContext): Sprites {
         if (!context.scope.run(() => step(elapsed))) handle.dispose();
       };
       const handle = own(() => frames.delete(callback));
-      frames.add(callback);
-      schedule();
+      animate(callback);
       return handle;
     },
   };
@@ -293,7 +380,7 @@ export function wallpaper(context: ApiContext): Wallpaper {
   };
 }
 
-const programs = new Map<number, { compiled(error?: string): void; reconnect(): void }>();
+const programs = new Map<number, { owner: string; compiled(error?: string): void; reconnect(): void }>();
 
 function addLayer(context: ApiContext, options: LayerOptions): Layer {
   const id = ++next;
@@ -373,8 +460,7 @@ function addLayer(context: ApiContext, options: LayerOptions): Layer {
       previous = undefined;
       send({ layers: [[id, []]] });
     } else if (compiled) {
-      frames.add(draw);
-      schedule();
+      animate(draw);
     } else if (!requested) {
       requested = true;
       send({ program: [id, program.source] });
@@ -386,6 +472,7 @@ function addLayer(context: ApiContext, options: LayerOptions): Layer {
     if (active) { displays = reshape(); syncLayer(); }
   });
   programs.set(id, {
+    owner: context.manifest.id,
     compiled: context.scope.guard(error => {
       if (error) throw new Error(error);
       compiled = true;
@@ -442,26 +529,23 @@ function addLayer(context: ApiContext, options: LayerOptions): Layer {
 export function graphicsProgram(context: ApiContext, source: string, ready: (error?: string) => void, slow: () => void, warp?: 'Screen' | { Desktop: [number, number][] }) {
   const id = ++next;
   const reconnect = () => send({ program: [id, source], warp });
-  programs.set(id, { reconnect, compiled: context.scope.guard(ready) });
+  programs.set(id, { owner: context.manifest.id, reconnect, compiled: context.scope.guard(ready) });
   slowPrograms.set(id, context.scope.guard(slow));
   reconnect();
   return {
     id,
     draw(parts: object[], previous?: number) {
+      if (parts.length) tryProgram(id, source);
       const layers = [[id, parts]];
       if (previous !== undefined) layers.push([previous, []]);
       send({ layers });
     },
-    dispose() { slowPrograms.delete(id); programs.delete(id); send({ unload: [id] }); },
+    dispose() { slowPrograms.delete(id); programs.delete(id); forgetProgram(id); send({ unload: [id] }); },
   };
 }
 
-export function graphicUpdates(repaint: (time: number) => void) {
-  const repaintOnce = () => {
-    frames.delete(repaint);
-    frames.add(repaint);
-    schedule();
-  };
+export function graphicUpdates(repaint: Step) {
+  const repaintOnce = () => animate(repaint);
   changes.add(repaintOnce);
   effects.add(repaintOnce);
   return {

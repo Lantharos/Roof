@@ -1,4 +1,4 @@
-import { createMemo, scheme, type Scheme, type Shadow } from "@lantharos/adler";
+import { createMemo, highContrast, scheme, type Scheme, type Shadow } from "@lantharos/adler";
 
 import type { TaskbarSettings } from "../../feeds.ts";
 import { layout } from "../frame/screens.ts";
@@ -102,19 +102,20 @@ function floorScheme(style: Scheme, opaque: boolean, under: Floor | null): Schem
 }
 
 function choose(settings: TaskbarSettings, style: Scheme, under: Floor | null): TaskbarInk {
-  const opaque = settings.look === "glass" && settings.pureBlack && style === "dark";
+  const look = highContrast() ? "solid" : settings.look;
+  const opaque = look === "glass" && settings.pureBlack && style === "dark";
   const chosen = floorScheme(style, opaque, under);
-  const transparent = settings.look === "transparent" || settings.look === "gradient-blur";
+  const transparent = look === "transparent" || look === "gradient-blur";
   const resting: TaskbarInk = { surface: chosen, ink: chosen, backing: null, halo: transparent ? "soft" : "none", status: transparent ? "soft" : "none", behind: null };
   if (!under) return { ...resting, surface: style, ink: style };
-  const surface = surfaceOf(settings.look, chosen, opaque)!;
+  const surface = surfaceOf(look, chosen, opaque)!;
   const over = (shown: Surface) => {
     const under_ = backdrops(shown, SHADING[chosen], under);
     const ink = inkFor(chosen, under_);
     return { under: under_, ink, contrast: worst(INK[ink], under_) };
   };
   const plain = over(surface);
-  const backed = settings.look === "glass" && !opaque && under.busy && plain.contrast < COMFORTABLE_CONTRAST;
+  const backed = look === "glass" && !opaque && under.busy && plain.contrast < COMFORTABLE_CONTRAST;
   const picked = backed ? over({ tint: TINTED[chosen], glass: true }) : plain;
   const readable = picked.contrast >= TEXT_CONTRAST;
   const status: Halo = readable ? resting.status : transparent ? (under.busy ? "strong" : resting.status) : "soft";

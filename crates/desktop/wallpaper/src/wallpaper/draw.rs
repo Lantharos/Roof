@@ -10,7 +10,7 @@ use settings::Snapshot;
 use wallpaper::{Mode, Style, fit, wake};
 
 use crate::wallpaper::buffers::Buffer;
-use crate::wallpaper::pictures::{self, Job, Look, Target};
+use crate::wallpaper::pictures::{self, Frames, Job, Look, Target};
 use crate::wallpaper::{Error, Wall};
 
 type Done = (Job, Result<Look, Error>);
@@ -41,6 +41,17 @@ fn same_targets(first: &[Target], second: &[Target]) -> bool {
                 && first.physical == second.physical
                 && first.rect == second.rect
         })
+}
+
+/// The one buffer of a zoomed or stretched picture only depends on the widest
+/// and the tallest display, so it stays through other changes to the displays.
+fn same_buffer(style: Style, first: &[Target], second: &[Target]) -> bool {
+    let largest = |targets: &[Target]| {
+        targets.iter().fold((0, 0), |(width, height), target| {
+            (width.max(target.physical.0), height.max(target.physical.1))
+        })
+    };
+    matches!(style, Style::Zoom | Style::Stretched) && largest(first) == largest(second)
 }
 
 fn targets(wall: &Wall) -> Vec<Target> {
@@ -91,21 +102,21 @@ impl Drawing {
         if targets.is_empty() {
             return;
         }
-        let current = self.drawn.as_ref().is_some_and(|drawn| {
-            drawn.path == path && drawn.style == style && same_targets(&drawn.targets, &targets)
-        });
-        if current {
-            self.failed = None;
-            let drawn = self.drawn.as_mut().expect("checked above");
-            if drawn.focus != focus && style == Style::Zoom {
-                drawn.focus = focus;
-                for target in &drawn.targets {
-                    if let Some(source) = source(drawn, target, wall) {
-                        wall.refocus(target.name, source);
-                    }
+        if let Some(drawn) = self.drawn.as_mut()
+            && drawn.path == path
+            && drawn.style == style
+        {
+            let moved = !same_targets(&drawn.targets, &targets);
+            if !moved || same_buffer(style, &drawn.targets, &targets) {
+                self.failed = None;
+                let refocused = drawn.focus != focus && style == Style::Zoom;
+                if moved || refocused {
+                    drawn.focus = focus;
+                    drawn.targets = targets;
+                    wall.place(drawn);
                 }
+                return;
             }
-            return;
         }
         if self.working
             || self
@@ -117,15 +128,22 @@ impl Drawing {
         }
         self.working = true;
         let (sender, wake) = (self.sender.clone(), self.wake.clone());
+        let first = self.drawn.is_none();
         let job = Job {
             path,
+            fallback: first
+                .then(|| settings::default_text(mode.picture_key()))
+                .flatten()
+                .and_then(|picture| settings::to_path(&picture)),
             style,
             targets,
+            first,
         };
         thread::spawn(move || {
-            let look = pictures::prepare(&job);
-            let _ = sender.send((job, look));
-            let _ = rustix::io::write(&*wake, &[1]);
+            pictures::prepare(job, |job, look| {
+                let _ = sender.send((job, look));
+                let _ = rustix::io::write(&*wake, &[1]);
+            });
         });
     }
 
@@ -158,20 +176,14 @@ impl Drawing {
                 composed: HashMap::new(),
                 focus: Mode::current(snapshot).focus(snapshot),
             };
-            let sample = match &look {
-                Look::Shared(pixels) => Some(pixels),
-                Look::Composed(frames) => frames.first().map(|(_, pixels)| pixels),
-            };
-            if let Some(pixels) = sample {
-                appearance.sample(pixels.size, &pixels.data);
-                appearance.update(snapshot);
-            }
-            let uploaded = match look {
-                Look::Shared(pixels) => Buffer::upload(wall, &pixels).map(|buffer| {
+            appearance.sample(&look.samples);
+            appearance.update(snapshot);
+            let uploaded = match look.frames {
+                Frames::Shared(frame) => Buffer::new(wall, &frame).map(|buffer| {
                     drawn.shared = Some(Rc::new(buffer));
                 }),
-                Look::Composed(composed) => composed.iter().try_for_each(|(name, pixels)| {
-                    let buffer = Buffer::upload(wall, pixels)?;
+                Frames::Composed(composed) => composed.iter().try_for_each(|(name, frame)| {
+                    let buffer = Buffer::new(wall, frame)?;
                     drawn.composed.insert(*name, Rc::new(buffer));
                     Ok(())
                 }),
@@ -193,6 +205,19 @@ impl Drawing {
                 }
             }
             self.drawn = Some(drawn);
+        }
+    }
+}
+
+impl Wall {
+    fn place(&mut self, drawn: &Drawn) {
+        for target in &drawn.targets {
+            let source = source(drawn, target, self);
+            if self.shows(target.name) {
+                self.reframe(target.name, source);
+            } else if let Some(buffer) = &drawn.shared {
+                self.show(target.name, buffer.clone(), source, false);
+            }
         }
     }
 }

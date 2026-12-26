@@ -1,4 +1,5 @@
 mod buffers;
+mod cache;
 mod draw;
 mod live;
 mod login;

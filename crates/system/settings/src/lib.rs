@@ -1,3 +1,4 @@
+mod accelerators;
 mod accessibility;
 mod account;
 mod databases;
@@ -15,9 +16,11 @@ mod snapshot;
 mod taskbar;
 mod uri;
 
+pub use accelerators::bound as bound_accelerators;
 pub use accessibility::Accessibility;
 pub use account::Person;
 pub use dconf::{Changes, change, remember_sources};
+pub use defaults::text as default_text;
 pub use keys::Keys;
 pub use layouts::LayoutName;
 pub use lock_look::LockLook;
@@ -33,6 +36,7 @@ use std::io;
 use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
 use std::path::PathBuf;
 
+use accessibility::{HIGH_CONTRAST, TEXT_SCALE};
 use rustix::fs::inotify::{self, CreateFlags, WatchFlags};
 use rustix::io::Errno;
 
@@ -80,6 +84,8 @@ pub struct Settings {
     pub board: bool,
     pub show_seconds: bool,
     pub dark: bool,
+    pub high_contrast: bool,
+    pub text_scale: f64,
     pub week_start: Option<String>,
     pub last_profile: String,
     pub lock_content: bool,
@@ -192,6 +198,8 @@ impl Settings {
             board: stored.flag("/com/lantharos/luft/board", true),
             show_seconds: stored.flag(CLOCK_SECONDS, false),
             dark,
+            high_contrast: stored.flag(HIGH_CONTRAST, false),
+            text_scale: stored.number(TEXT_SCALE, 1.0),
             week_start: stored.text(WEEK_START).filter(|start| start != "automatic"),
             last_profile: text(
                 "/com/lantharos/luft/last-selected-power-profile",
