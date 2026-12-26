@@ -1,8 +1,11 @@
 use std::collections::HashMap;
 use std::fs;
+use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 use roxmltree::{Document, Node, ParsingOptions};
+
+use crate::databases;
 
 const RULES: [&str; 2] = [
     "/usr/share/X11/xkb/rules/evdev.xml",
@@ -21,20 +24,34 @@ struct Described {
     short: String,
 }
 
+/// Where the layouts a person made themselves are listed.
+pub(crate) fn own_folder() -> Option<PathBuf> {
+    Some(databases::config_folder()?.join("xkb/rules"))
+}
+
 pub(crate) fn named(layouts: &[String]) -> Vec<LayoutName> {
     let registry = registry();
+    let mut own = HashMap::new();
+    if layouts.iter().any(|layout| !registry.contains_key(layout))
+        && let Some(folder) = own_folder()
+    {
+        add(&folder.join("evdev.xml"), &mut own);
+    }
     layouts
         .iter()
         .map(|layout| {
-            let (name, short) = registry.get(layout).map_or_else(
-                || {
-                    (
-                        layout.clone(),
-                        layout.split('+').next().unwrap_or(layout).to_owned(),
-                    )
-                },
-                |described| (described.name.clone(), described.short.clone()),
-            );
+            let (name, short) = registry
+                .get(layout)
+                .or_else(|| own.get(layout))
+                .map_or_else(
+                    || {
+                        (
+                            layout.clone(),
+                            layout.split('+').next().unwrap_or(layout).to_owned(),
+                        )
+                    },
+                    |described| (described.name.clone(), described.short.clone()),
+                );
             LayoutName {
                 layout: layout.clone(),
                 name,
@@ -49,20 +66,24 @@ fn registry() -> &'static HashMap<String, Described> {
     REGISTRY.get_or_init(|| {
         let mut registry = HashMap::new();
         for path in RULES {
-            if let Ok(text) = fs::read_to_string(path)
-                && let Ok(document) = Document::parse_with_options(
-                    &text,
-                    ParsingOptions {
-                        allow_dtd: true,
-                        ..ParsingOptions::default()
-                    },
-                )
-            {
-                read(&document, &mut registry);
-            }
+            add(Path::new(path), &mut registry);
         }
         registry
     })
+}
+
+fn add(path: &Path, registry: &mut HashMap<String, Described>) {
+    if let Ok(text) = fs::read_to_string(path)
+        && let Ok(document) = Document::parse_with_options(
+            &text,
+            ParsingOptions {
+                allow_dtd: true,
+                ..ParsingOptions::default()
+            },
+        )
+    {
+        read(&document, registry);
+    }
 }
 
 fn read(document: &Document, registry: &mut HashMap<String, Described>) {

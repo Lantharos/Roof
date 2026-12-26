@@ -115,16 +115,13 @@ fn prepare(input: Vec<(String, OwnedVariant)>) -> Result<Vec<Change>, Error> {
     let mut used = BTreeSet::new();
     let mut changes = Vec::new();
     for (id, sent) in input {
-        let setting = SETTINGS
-            .iter()
-            .find(|s| s.id == id && !s.developer)
-            .ok_or_else(|| {
-                Error::Invalid(i18n::t!(
-                    crate::L10N,
-                    "changes-error-unknown",
-                    setting = id.as_str()
-                ))
-            })?;
+        let setting = SETTINGS.iter().find(|s| s.id == id).ok_or_else(|| {
+            Error::Invalid(i18n::t!(
+                crate::L10N,
+                "changes-error-unknown",
+                setting = id.as_str()
+            ))
+        })?;
         if !ids.insert(&setting.id) {
             return Err(Error::Invalid(i18n::t!(
                 crate::L10N,

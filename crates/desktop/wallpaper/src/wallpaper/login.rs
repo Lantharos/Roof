@@ -20,7 +20,7 @@ fn record() -> PathBuf {
     env::var_os("XDG_STATE_HOME")
         .map(PathBuf::from)
         .unwrap_or_else(|| Path::new(&env::var_os("HOME").unwrap_or_default()).join(".local/state"))
-        .join("kestrel/login-wallpaper")
+        .join("roof/login-wallpaper")
 }
 
 fn lock_picture(snapshot: &Snapshot) -> Option<String> {

@@ -94,6 +94,7 @@ export interface Keys {
   switchMonitor: string[];
   switchPanels: string[];
   switchPanelsBackward: string[];
+  systemMonitor: string[];
 }
 
 export interface Account {

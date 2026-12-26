@@ -1,5 +1,3 @@
-use gvdb::read::File;
-
 use crate::{Snapshot, Watcher};
 
 const SHOWN: &str = "/org/gnome/desktop/notifications/show-in-lock-screen";
@@ -14,14 +12,8 @@ pub struct LockScreenNotice {
 
 impl Watcher {
     pub fn lock_screen_notice(&self, app: &str) -> LockScreenNotice {
-        let file = File::from_file(&self.database).ok();
-        let table = file.as_ref().and_then(|file| file.hash_table().ok());
-        let read = |key: &str, fallback: bool| {
-            table
-                .as_ref()
-                .and_then(|table| table.get::<bool>(key).ok())
-                .unwrap_or(fallback)
-        };
+        let stored = self.snapshot();
+        let read = |key: &str, fallback: bool| stored.flag(key, fallback);
         let id = canonical(app);
         let own = |key: &str, fallback: bool| {
             !id.is_empty() && read(&format!("{APPLICATIONS}/{id}/{key}"), fallback)

@@ -1,8 +1,9 @@
-import { createSignal, onKey, onKeyRelease, post, symbol, tw } from "@lantharos/adler";
+import { createSignal, onKey, onKeyRelease, post, symbol } from "@lantharos/adler";
 
 import { t } from "../../../../../../app/i18n/index.ts";
 import { palette } from "../../../../../../app/palette.ts";
 import { Checkbox } from "../../../../../../app/checkbox.tsx";
+import { Button, navigateChoices, type Choice } from "../choices.tsx";
 import { CONTENT, shownSeconds, updateLabel } from "./content.ts";
 import { countdown } from "./countdown.ts";
 import type { Kind, Session, Signal } from "./feeds.ts";
@@ -10,28 +11,8 @@ import { BusyApps, People } from "./lists.tsx";
 
 const INTERVAL = 10;
 
-const button = tw("h-[39px] grow items-center justify-center rounded-full border border-transparent bg-button hover:bg-button-hover active:bg-button-pressed");
-const focusedButton = tw("h-[39px] grow items-center justify-center rounded-full border border-ink/35 bg-button hover:bg-button-hover active:bg-button-pressed");
-
-const BACK = new Set(["ISO_Left_Tab", "Up", "Left"]);
-const FORWARD = new Set(["Tab", "Down", "Right"]);
-const ACTIVATE = new Set(["Return", "KP_Enter", "space"]);
-
-interface Choice {
-  label: string;
-  pick: () => void;
-}
-
 function kindOf(session: Session): Kind {
   return session.kind === "restart" && session.update?.scheduled ? "update-restart" : session.kind;
-}
-
-function Button(props: { choice: Choice; focused: () => boolean }) {
-  return (
-    <view style={() => (props.focused() ? focusedButton : button)} onClick={props.choice.pick}>
-      <view class="text-sm font-medium text-ink">{props.choice.label}</view>
-    </view>
-  );
 }
 
 export function Dialog(props: { session: Session }) {
@@ -69,16 +50,10 @@ export function Dialog(props: { session: Session }) {
   const choices = (): Choice[] =>
     kind === "power" ? [...powerChoices, cancelChoice] : [cancelChoice, offersBootOptions && alternate() ? bootChoice : confirmChoice];
 
-  const [focused, setFocused] = createSignal(choices().indexOf(cancelChoice));
-  const move = (step: number) => setFocused((focused() + step + choices().length) % choices().length);
-  const isFocused = (index: number) => () => focused() === index;
+  const isFocused = navigateChoices(choices, choices().indexOf(cancelChoice), cancel);
 
   onKey((key) => {
-    if (key.key === "Escape") return cancel();
-    if (key.key.startsWith("Alt")) return setAlternate(true);
-    if (BACK.has(key.key) || (key.key === "Tab" && key.shift)) return move(-1);
-    if (FORWARD.has(key.key)) return move(1);
-    if (ACTIVATE.has(key.key)) choices()[focused()].pick();
+    if (key.key.startsWith("Alt")) setAlternate(true);
   });
   onKeyRelease((key) => {
     if (key.key.startsWith("Alt")) setAlternate(false);

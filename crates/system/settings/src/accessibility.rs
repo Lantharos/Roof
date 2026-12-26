@@ -1,5 +1,3 @@
-use gvdb::read::File;
-
 use crate::Watcher;
 
 const SCREEN_READER: &str = "/org/gnome/desktop/a11y/applications/screen-reader-enabled";
@@ -21,20 +19,15 @@ pub struct Accessibility {
 
 impl Watcher {
     pub fn accessibility(&self) -> Accessibility {
-        let Ok(file) = File::from_file(&self.database) else {
-            return Accessibility::default();
-        };
-        let Ok(table) = file.hash_table() else {
-            return Accessibility::default();
-        };
-        let enabled = |key: &str| table.get::<bool>(key).unwrap_or(false);
+        let stored = self.snapshot();
+        let enabled = |key: &str| stored.flag(key, false);
         Accessibility {
             screen_reader: enabled(SCREEN_READER),
             zoom: enabled(ZOOM),
             keyboard: enabled(KEYBOARD),
             high_contrast: enabled(HIGH_CONTRAST),
             dwell_click: enabled(DWELL_CLICK),
-            larger_text: table.get::<f64>(TEXT_SCALE).is_ok_and(|scale| scale > 1.0),
+            larger_text: stored.number(TEXT_SCALE, 1.0) > 1.0,
         }
     }
 }

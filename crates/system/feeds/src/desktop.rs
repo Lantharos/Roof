@@ -11,8 +11,12 @@ pub struct DesktopFeed {
 
 impl DesktopFeed {
     pub fn new() -> Result<Self, adler::Error> {
+        let watcher = Watcher::new()?;
+        if let Err(error) = watcher.follow_layouts() {
+            eprintln!("settings: changes to own keyboard layouts won't show: {error}");
+        }
         Ok(Self {
-            watcher: Watcher::new()?,
+            watcher,
             shown: None,
         })
     }
@@ -53,6 +57,7 @@ impl Feed for DesktopFeed {
             "switchMonitor": settings.keys.switch_monitor,
             "switchPanels": settings.keys.switch_panels,
             "switchPanelsBackward": settings.keys.switch_panels_backward,
+            "systemMonitor": settings.keys.system_monitor,
             "screenshotUi": settings.keys.screenshot_ui,
             "screenRecordingUi": settings.keys.screen_recording_ui,
             "screenshotWindow": settings.keys.screenshot_window,

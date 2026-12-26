@@ -3,6 +3,19 @@
 # Row at the top of a submenu that goes back to the parent menu.
 context-menu-back = Back
 
+## Dialog after the displays change
+
+# Dialog title, keep it shorter than 30 characters
+display-change-title = Keep these display settings?
+display-change-countdown = { $seconds ->
+    [one] Your changes will be undone in { $seconds } second
+   *[other] Your changes will be undone in { $seconds } seconds
+}
+# Button, keep short so it isn't cut off
+display-change-revert = Revert settings
+# Button, keep short so it isn't cut off
+display-change-keep = Keep changes
+
 ## Alerts apps show and the dialog for an app that stopped responding
 
 # Toggle that shows more text an app gave with an alert

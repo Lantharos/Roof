@@ -1,5 +1,6 @@
 mod accessibility;
 mod account;
+mod databases;
 mod dconf;
 mod defaults;
 mod keys;
@@ -27,14 +28,13 @@ pub use snapshot::Snapshot;
 pub use taskbar::Taskbar;
 pub use uri::to_path;
 
-use std::env;
 use std::fs;
 use std::io;
 use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
-use gvdb::read::File;
 use rustix::fs::inotify::{self, CreateFlags, WatchFlags};
+use rustix::io::Errno;
 
 const COLOR_SCHEME: &str = "/org/gnome/desktop/interface/color-scheme";
 const CLOCK_FORMAT: &str = "/org/gnome/desktop/interface/clock-format";
@@ -105,21 +105,29 @@ pub struct Settings {
 
 pub struct Watcher {
     inotify: OwnedFd,
-    database: PathBuf,
 }
 
 impl Watcher {
     pub fn new() -> io::Result<Self> {
-        let database = database().ok_or_else(|| io::Error::other("there is no home folder"))?;
-        let folder = database.parent().expect("the database lives in a folder");
-        fs::create_dir_all(folder)?;
+        let folder =
+            databases::own_folder().ok_or_else(|| io::Error::other("there is no home folder"))?;
+        fs::create_dir_all(&folder)?;
         let inotify = inotify::init(CreateFlags::NONBLOCK | CreateFlags::CLOEXEC)?;
-        inotify::add_watch(
-            &inotify,
-            folder,
-            WatchFlags::CLOSE_WRITE | WatchFlags::MOVED_TO | WatchFlags::CREATE,
-        )?;
-        Ok(Self { inotify, database })
+        inotify::add_watch(&inotify, &folder, WatchFlags::MOVED_TO)?;
+        match inotify::add_watch(&inotify, databases::POLICY_FOLDER, WatchFlags::MOVED_TO) {
+            Ok(_) | Err(Errno::NOENT) => {}
+            Err(error) => return Err(error.into()),
+        }
+        Ok(Self { inotify })
+    }
+
+    /// Also notices when a layout the person made gets another name.
+    pub fn follow_layouts(&self) -> io::Result<()> {
+        if let Some(folder) = layouts::own_folder() {
+            fs::create_dir_all(&folder)?;
+            inotify::add_watch(&self.inotify, &folder, WatchFlags::MOVED_TO)?;
+        }
+        Ok(())
     }
 
     pub fn fd(&self) -> BorrowedFd<'_> {
@@ -132,115 +140,11 @@ impl Watcher {
     }
 
     pub fn settings(&self) -> Settings {
-        let Ok(file) = File::from_file(&self.database) else {
-            return Settings::defaults();
-        };
-        let Ok(table) = file.hash_table() else {
-            return Settings::defaults();
-        };
-        let string = |key: &str| {
-            table
-                .get::<String>(key)
-                .ok()
-                .or_else(|| defaults::text(key))
-        };
-        let xkb = |key: &str| -> Vec<String> {
-            table
-                .get::<Vec<(String, String)>>(key)
-                .unwrap_or_default()
-                .into_iter()
-                .filter(|(kind, _)| kind == "xkb")
-                .map(|(_, layout)| layout)
-                .collect()
-        };
-        let dark = string(COLOR_SCHEME).as_deref() == Some("prefer-dark");
-        let wallpaper = string(if dark { PICTURE_DARK } else { PICTURE })
-            .and_then(|picture| uri::to_path(&picture));
-        let chosen = xkb(INPUT_SOURCES);
-        Settings {
-            wallpaper,
-            wallpaper_focus: table
-                .get::<(f64, f64)>(if dark {
-                    "/com/lantharos/luft/wallpaper-focus-dark"
-                } else {
-                    "/com/lantharos/luft/wallpaper-focus"
-                })
-                .ok(),
-            pinned: table
-                .get::<Vec<String>>(PINNED)
-                .unwrap_or_else(|_| defaults::pinned()),
-            start: string(START).unwrap_or_default(),
-            start_palette: string("/com/lantharos/luft/gust-look").as_deref() == Some("palette"),
-            pin_new: table
-                .get::<bool>("/com/lantharos/luft/gust-pin-new-apps")
-                .unwrap_or(true),
-            known_apps: table
-                .get::<Vec<String>>("/com/lantharos/luft/gust-known-apps")
-                .unwrap_or_default(),
-            online_lookups: table
-                .get::<bool>("/com/lantharos/luft/online-lookups")
-                .unwrap_or(true),
-            emoji_tone: string("/com/lantharos/luft/emoji-skin-tone").unwrap_or_default(),
-            emoji_recent: table
-                .get::<Vec<String>>("/com/lantharos/luft/emoji-recent")
-                .unwrap_or_default(),
-            web_engine: string(WEB_ENGINE).unwrap_or_else(|| "duckduckgo".into()),
-            twelve_hour: string(CLOCK_FORMAT).as_deref() == Some("12h"),
-            orientation_locked: table
-                .get::<bool>("/com/lantharos/luft/touchscreen/orientation-lock")
-                .unwrap_or(false),
-            natural_scroll: table.get::<bool>(NATURAL_SCROLL).unwrap_or(true),
-            board: table
-                .get::<bool>("/com/lantharos/luft/board")
-                .unwrap_or(true),
-            show_seconds: table.get::<bool>(CLOCK_SECONDS).unwrap_or(false),
-            dark,
-            week_start: string(WEEK_START).filter(|start| start != "automatic"),
-            last_profile: table
-                .get::<String>("/com/lantharos/luft/last-selected-power-profile")
-                .unwrap_or_else(|_| "power-saver".into()),
-            lock_content: table
-                .get::<bool>("/com/lantharos/luft/lock-screen-content")
-                .unwrap_or(false),
-            show_banners: table.get::<bool>(SHOW_BANNERS).unwrap_or(true),
-            tile_order: table.get::<Vec<String>>(TILE_ORDER).unwrap_or_default(),
-            tiles_customized: table.get::<Vec<String>>(TILE_ORDER).is_ok()
-                || table.get::<Vec<String>>(TILES_REMOVED).is_ok(),
-            tiles_removed: table
-                .get::<Vec<String>>(TILES_REMOVED)
-                .unwrap_or_else(|_| default_removed()),
-            lock_look: LockLook::read(
-                string,
-                |key| table.get::<f64>(key).ok(),
-                |key| table.get::<Vec<String>>(key).ok(),
-            ),
-            keys: Keys::read(string, |key| table.get::<Vec<String>>(key).ok()),
-            layout_names: layouts::named(&chosen),
-            recent_sources: table
-                .get::<Vec<(String, String)>>(RECENT_SOURCES)
-                .unwrap_or_default(),
-            screen_keyboard: table.get::<bool>(SCREEN_KEYBOARD).unwrap_or(false),
-            enlarged_apps: table
-                .get::<Vec<String>>(ENLARGED_APPS)
-                .unwrap_or_else(|_| default_enlarged()),
-            tiling_mode: string("/com/lantharos/luft/window-tiling")
-                .unwrap_or_else(|| "off".into()),
-            tiling_layout: string("/com/lantharos/luft/tiling-layout")
-                .unwrap_or_else(|| "dwindle".into()),
-            tiling_gap: string("/com/lantharos/luft/tiling-gaps")
-                .unwrap_or_else(|| "medium".into()),
-            tiling_new: string("/com/lantharos/luft/tiling-new-windows")
-                .unwrap_or_else(|| "beside-focused".into()),
-            floating_apps: table
-                .get::<Vec<String>>("/com/lantharos/luft/floating-apps")
-                .unwrap_or_default(),
-            see_through_apps: table
-                .get::<Vec<String>>(SEE_THROUGH_APPS)
-                .unwrap_or_default(),
-            windows_from_workspace: table.get::<bool>(WINDOW_SWITCHER_WORKSPACE).unwrap_or(true),
-            group_from_workspace: table.get::<bool>(APP_SWITCHER_WORKSPACE).unwrap_or(false),
-            taskbar: Taskbar::read(Some(&table)),
-        }
+        Settings::read(&self.snapshot())
+    }
+
+    pub fn snapshot(&self) -> Snapshot {
+        Snapshot::current()
     }
 }
 
@@ -251,30 +155,67 @@ impl AsFd for Watcher {
 }
 
 impl Settings {
-    fn defaults() -> Self {
-        let dark = defaults::text(COLOR_SCHEME).as_deref() == Some("prefer-dark");
+    fn read(stored: &Snapshot) -> Self {
+        let dark = stored.text(COLOR_SCHEME).as_deref() == Some("prefer-dark");
+        let chosen: Vec<String> = stored
+            .couples(INPUT_SOURCES)
+            .into_iter()
+            .filter(|(kind, _)| kind == "xkb")
+            .map(|(_, layout)| layout)
+            .collect();
+        let text = |key: &str, fallback: &str| stored.text(key).unwrap_or_else(|| fallback.into());
+        let list = |key: &str| stored.list(key).unwrap_or_default();
         Self {
-            dark,
-            wallpaper_focus: None,
-            wallpaper: defaults::text(if dark { PICTURE_DARK } else { PICTURE })
+            wallpaper: stored
+                .text(if dark { PICTURE_DARK } else { PICTURE })
                 .and_then(|picture| uri::to_path(&picture)),
-            pinned: defaults::pinned(),
-            start: defaults::text(START).unwrap_or_default(),
-            twelve_hour: defaults::text(CLOCK_FORMAT).as_deref() == Some("12h"),
-            pin_new: true,
-            online_lookups: true,
-            tiling_mode: "off".into(),
-            orientation_locked: false,
-            natural_scroll: true,
-            board: true,
-            last_profile: "power-saver".into(),
-            lock_content: false,
-            show_banners: true,
-            tiles_removed: default_removed(),
-            enlarged_apps: default_enlarged(),
-            windows_from_workspace: true,
-            keys: Keys::read(|_| None, |_| None),
-            ..Self::default()
+            wallpaper_focus: stored.point(if dark {
+                "/com/lantharos/luft/wallpaper-focus-dark"
+            } else {
+                "/com/lantharos/luft/wallpaper-focus"
+            }),
+            pinned: stored.list(PINNED).unwrap_or_else(defaults::pinned),
+            start: text(START, ""),
+            start_palette: text("/com/lantharos/luft/gust-look", "") == "palette",
+            pin_new: stored.flag("/com/lantharos/luft/gust-pin-new-apps", true),
+            known_apps: list("/com/lantharos/luft/gust-known-apps"),
+            online_lookups: stored.flag("/com/lantharos/luft/online-lookups", true),
+            emoji_tone: text("/com/lantharos/luft/emoji-skin-tone", ""),
+            emoji_recent: list("/com/lantharos/luft/emoji-recent"),
+            web_engine: text(WEB_ENGINE, "duckduckgo"),
+            twelve_hour: stored.text(CLOCK_FORMAT).as_deref() == Some("12h"),
+            orientation_locked: stored
+                .flag("/com/lantharos/luft/touchscreen/orientation-lock", false),
+            natural_scroll: stored.flag(NATURAL_SCROLL, true),
+            board: stored.flag("/com/lantharos/luft/board", true),
+            show_seconds: stored.flag(CLOCK_SECONDS, false),
+            dark,
+            week_start: stored.text(WEEK_START).filter(|start| start != "automatic"),
+            last_profile: text(
+                "/com/lantharos/luft/last-selected-power-profile",
+                "power-saver",
+            ),
+            lock_content: stored.flag("/com/lantharos/luft/lock-screen-content", false),
+            show_banners: stored.flag(SHOW_BANNERS, true),
+            tile_order: list(TILE_ORDER),
+            tiles_customized: stored.list(TILE_ORDER).is_some()
+                || stored.list(TILES_REMOVED).is_some(),
+            tiles_removed: stored.list(TILES_REMOVED).unwrap_or_else(default_removed),
+            lock_look: LockLook::read(stored),
+            keys: Keys::read(stored),
+            layout_names: layouts::named(&chosen),
+            recent_sources: stored.couples(RECENT_SOURCES),
+            screen_keyboard: stored.flag(SCREEN_KEYBOARD, false),
+            enlarged_apps: stored.list(ENLARGED_APPS).unwrap_or_else(default_enlarged),
+            tiling_mode: text("/com/lantharos/luft/window-tiling", "off"),
+            tiling_layout: text("/com/lantharos/luft/tiling-layout", "dwindle"),
+            tiling_gap: text("/com/lantharos/luft/tiling-gaps", "medium"),
+            tiling_new: text("/com/lantharos/luft/tiling-new-windows", "beside-focused"),
+            floating_apps: list("/com/lantharos/luft/floating-apps"),
+            see_through_apps: list(SEE_THROUGH_APPS),
+            windows_from_workspace: stored.flag(WINDOW_SWITCHER_WORKSPACE, true),
+            group_from_workspace: stored.flag(APP_SWITCHER_WORKSPACE, false),
+            taskbar: Taskbar::read(stored),
         }
     }
 }
@@ -285,14 +226,4 @@ fn default_removed() -> Vec<String> {
 
 fn default_enlarged() -> Vec<String> {
     DEFAULT_ENLARGED.map(String::from).to_vec()
-}
-
-fn database() -> Option<PathBuf> {
-    Some(config_dir()?.join("dconf/user"))
-}
-
-fn config_dir() -> Option<PathBuf> {
-    env::var_os("XDG_CONFIG_HOME")
-        .map(PathBuf::from)
-        .or_else(|| env::var_os("HOME").map(|home| Path::new(&home).join(".config")))
 }

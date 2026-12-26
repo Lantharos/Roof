@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 use settings::{MediaKeys, Snapshot, Watcher};
 
 const ELSEWHERE: &[&str] = &["search"];
-const POWER: &[&str] = &["power", "suspend", "hibernate"];
+const POWER: &[&str] = &["power", "suspend"];
 const DESKTOP_ONLY: &[&str] = &[
     "battery-status",
     "rfkill",

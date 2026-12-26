@@ -30,7 +30,6 @@ const AVAILABLE: [&str; 5] = [
 #[derive(Clone, Copy)]
 pub(crate) enum Sleep {
     Suspend,
-    Hibernate,
     PowerOff,
 }
 
@@ -38,7 +37,6 @@ impl Sleep {
     fn name(self) -> &'static str {
         match self {
             Self::Suspend => "Suspend",
-            Self::Hibernate => "Hibernate",
             Self::PowerOff => "PowerOff",
         }
     }
@@ -118,10 +116,6 @@ impl Power {
         }
         match action.as_str() {
             "interactive" => ask(session, osd).await,
-            "hibernate" => {
-                self.sleep_or_ask(system, session, osd, Sleep::Hibernate)
-                    .await
-            }
             _ => {
                 self.sleep_or_ask(system, session, osd, Sleep::Suspend)
                     .await

@@ -126,7 +126,6 @@ impl Actions {
             "screensaver" => Job::Lock,
             "power" => Job::PowerButton,
             "suspend" => Job::Sleep(system::Sleep::Suspend),
-            "hibernate" => Job::Sleep(system::Sleep::Hibernate),
             custom => return self.custom(custom),
         };
         let _ = self.system.send(job);

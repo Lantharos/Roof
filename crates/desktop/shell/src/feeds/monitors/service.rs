@@ -1,6 +1,7 @@
 use std::sync::{Arc, Mutex};
 use zbus::runtime::traits::TaskHandle;
 
+use super::trial::{Question, Trial};
 use super::{Head, Layout, Manager, Resolution, head::AdaptiveSyncState};
 use luft_identity::caller;
 use wayland_client::{Connection, QueueHandle, protocol::wl_output::Transform};
@@ -14,7 +15,12 @@ type Mode = (String, i32, i32, i32, bool, bool, bool);
 type Position = (i32, i32, f64, u32);
 type Monitor = (Identity, bool, bool, bool, Position, Vec<Mode>);
 type Group = (i32, i32, f64, u32, Vec<(String, String)>);
-pub(super) type Reply = Option<async_channel::Sender<bool>>;
+pub(super) type Reply = Option<Applying>;
+
+pub(super) struct Applying {
+    pub(super) applied: async_channel::Sender<bool>,
+    pub(super) question: Option<Question>,
+}
 
 pub(super) struct Service {
     login: async_channel::Sender<()>,
@@ -27,6 +33,7 @@ struct Displays {
     queue: QueueHandle<Layout>,
     manager: Manager,
     connection: Connection,
+    trial: Trial,
 }
 
 impl Service {
@@ -34,6 +41,7 @@ impl Service {
         queue: QueueHandle<Layout>,
         manager: Manager,
         connection: Connection,
+        trial: Trial,
     ) -> zbus::Result<Self> {
         let layout = Arc::new(Mutex::new(Layout::default()));
         let displays = Displays {
@@ -41,6 +49,7 @@ impl Service {
             queue,
             manager,
             connection,
+            trial,
         };
         let bus = zbus::block_on(
             zbus::connection::Builder::session()
@@ -52,8 +61,12 @@ impl Service {
         Ok(Self { layout, bus, login })
     }
 
-    pub(super) fn publish(&self, layout: &Layout) {
+    pub(super) fn share_with_login(&self) {
         let _ = self.login.try_send(());
+    }
+
+    pub(super) fn publish(&self, layout: &Layout) {
+        self.share_with_login();
         self.layout
             .lock()
             .expect("display snapshot")
@@ -130,11 +143,32 @@ struct Enabled<'a> {
     scale: f64,
 }
 
+impl Enabled<'_> {
+    fn untried(&self) -> bool {
+        let head = self.head;
+        !head.enabled
+            || head.current.as_ref() != Some(self.mode)
+            || head.scale != self.scale
+            || head.transform != self.transform
+            || head.adaptive.unwrap_or(false) != self.variable
+    }
+}
+
 fn invalid() -> fdo::Error {
     fdo::Error::InvalidArgs(i18n::t!(crate::L10N, "displays-configuration-unavailable"))
 }
 
 impl Layout {
+    fn question_about(&self, enabled: &[Enabled]) -> Option<Question> {
+        let untried = enabled.iter().find(|item| item.untried());
+        let turned_off = self.heads.iter().any(|head| {
+            head.enabled && !enabled.iter().any(|item| item.head.display == head.display)
+        });
+        (untried.is_some() || turned_off).then(|| Question::Asked {
+            display: untried.map(|item| item.head.name.clone()),
+        })
+    }
+
     fn resolve(&self, serial: u32, groups: Vec<Group>) -> fdo::Result<Vec<Enabled<'_>>> {
         if self.serial != serial || groups.is_empty() {
             return Err(invalid());
@@ -195,13 +229,20 @@ impl Displays {
         #[zbus(connection)] bus: &zbus::Connection,
     ) -> fdo::Result<()> {
         caller::refuse_sandboxed(bus, &header).await?;
-        let (tx, rx) = async_channel::bounded(1);
+        let (applied, answer) = async_channel::bounded(1);
+        let mut began = false;
         {
             let layout = self.layout.lock().expect("display snapshot");
             let enabled = layout.resolve(serial, groups)?;
-            let config = self
-                .manager
-                .create_configuration(serial, &self.queue, Some(tx));
+            let question = layout.question_about(&enabled);
+            if question.is_some() {
+                began = self.trial.begin();
+            }
+            let config = self.manager.create_configuration(
+                serial,
+                &self.queue,
+                Some(Applying { applied, question }),
+            );
             for item in &enabled {
                 let head = config.enable_head(&item.head.display, &self.queue, ());
                 head.set_mode(item.mode);
@@ -226,7 +267,11 @@ impl Displays {
                 .flush()
                 .map_err(|error| fdo::Error::Failed(error.to_string()))?;
         }
-        if rx.recv().await != Ok(true) {
+        if answer.recv().await != Ok(true) {
+            if began {
+                self.trial.abandon();
+                let _ = self.connection.flush();
+            }
             return Err(invalid());
         }
         Ok(())
