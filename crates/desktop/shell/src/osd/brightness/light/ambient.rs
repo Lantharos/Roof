@@ -3,13 +3,13 @@ use std::time::{Duration, Instant};
 
 use zbus::{Connection, OwnedVariant};
 
-use super::light::{Light, PROPERTIES, SENSORS, SENSORS_PATH};
+use super::{Light, PROPERTIES, SENSORS, SENSORS_PATH};
 
 const BANDWIDTH_HZ: f64 = 0.1;
 const SEND_INTERVAL: Duration = Duration::from_millis(100);
 const HEADROOM: f64 = 1.5;
 
-pub(super) struct Ambient {
+pub(in crate::osd::brightness) struct Ambient {
     enabled: bool,
     present: bool,
     displays_on: bool,
@@ -24,7 +24,7 @@ pub(super) struct Ambient {
 }
 
 impl Ambient {
-    pub(super) fn new() -> Self {
+    pub(in crate::osd::brightness) fn new() -> Self {
         Self {
             enabled: false,
             present: false,
@@ -40,16 +40,16 @@ impl Ambient {
         }
     }
 
-    pub(super) fn adjust(&self, value: f64) -> f64 {
+    pub(in crate::osd::brightness) fn adjust(&self, value: f64) -> f64 {
         self.target
             .map_or(value, |target| (target + value - 0.5).clamp(0.0, 1.0))
     }
 
-    pub(super) fn recalibrate(&mut self) {
+    pub(in crate::osd::brightness) fn recalibrate(&mut self) {
         self.calibrate = true;
     }
 
-    pub(super) fn changed(&mut self, light: Light) -> bool {
+    pub(in crate::osd::brightness) fn changed(&mut self, light: Light) -> bool {
         match light {
             Light::Enabled(enabled) => self.enabled = enabled,
             Light::Present(present) => {
@@ -65,7 +65,11 @@ impl Ambient {
         false
     }
 
-    pub(super) fn claim(&mut self, system: &Connection, controlled: bool) -> bool {
+    pub(in crate::osd::brightness) fn claim(
+        &mut self,
+        system: &Connection,
+        controlled: bool,
+    ) -> bool {
         let following = controlled && self.enabled && self.present;
         let wanted = following && self.displays_on && self.session_active;
         if wanted == self.claimed {

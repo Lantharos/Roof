@@ -4,12 +4,12 @@ mod gather;
 mod update;
 
 use std::os::fd::BorrowedFd;
-use std::thread;
 
 use adler::{Feed, Update};
 use async_channel::Sender;
 use feeds::outbox::{self, Inbox};
 use serde_json::Value;
+use status::bus;
 use zbus::OwnedObjectPath;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -76,13 +76,9 @@ impl Session {
     pub(crate) fn start() -> Result<Self, adler::Error> {
         let (outbox, inbox) = outbox::channel()?;
         let (choices, chosen) = async_channel::unbounded();
-        thread::Builder::new()
-            .name("shell-session".into())
-            .spawn(move || {
-                if let Err(error) = zbus::block_on(dialog::serve(outbox, chosen)) {
-                    eprintln!("shell: the end-session dialog can't be shown: {error}");
-                }
-            })?;
+        bus::run("the end-session dialog can't be shown", move || {
+            dialog::serve(outbox, chosen)
+        });
         Ok(Self { inbox, choices })
     }
 }

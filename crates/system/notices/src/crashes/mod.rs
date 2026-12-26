@@ -4,8 +4,7 @@ use std::collections::HashSet;
 use std::path::PathBuf;
 
 use serde_json::{Value, json};
-use status::bus::owner;
-use status::signals::Signals;
+use status::bus::{Signals, owner};
 use zbus::message::Type;
 use zbus::{Connection, MatchRule, fdo};
 
@@ -55,10 +54,10 @@ impl CrashReports {
             .member("ActiveChanged")
             .path(SCREENSAVER_PATH)
             .build()?;
-        let mut signals = Signals::follow(&self.bus, [changes, owner(REPORTS)?, unlocks]).await?;
+        let signals = Signals::follow(&self.bus, [changes, owner(REPORTS)?, unlocks]).await?;
         loop {
-            if let Some(waiting) = signals.during(self.waiting()).await {
-                signals.during(self.ask(waiting)).await;
+            if let Some(waiting) = self.waiting().await {
+                self.ask(waiting).await;
                 continue;
             }
             signals.changed().await?;

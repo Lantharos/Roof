@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 
 use serde_json::{Value, json};
+use status::bus::Signals;
 use status::bus::property as fetch;
-use status::signals::Signals;
 use zbus::message::Type;
 use zbus::{Connection, MatchRule, ObjectPath, OwnedObjectPath, OwnedVariant};
 
@@ -197,10 +197,10 @@ async fn connects(connection: &Connection, active: &OwnedObjectPath) -> zbus::Re
         .sender(NAME)
         .path(active)
         .build()?;
-    let mut signals = Signals::follow(connection, [progress]).await?;
+    let signals = Signals::follow(connection, [progress]).await?;
     loop {
         let state = fetch::<u32>(connection, NAME, active.as_str(), ACTIVE, "State");
-        match signals.during(state).await {
+        match state.await {
             Some(CONNECTING) => signals.changed().await?,
             state => return Ok(state == Some(CONNECTED)),
         };

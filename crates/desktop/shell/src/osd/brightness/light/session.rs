@@ -1,9 +1,9 @@
 use std::collections::HashMap;
 use std::sync::mpsc::Sender;
 
-use futures_lite::StreamExt;
+use status::bus::{self, Signals};
 use zbus::message::Type;
-use zbus::{Connection, MatchRule, MessageStream, OwnedObjectPath, OwnedVariant};
+use zbus::{MatchRule, OwnedObjectPath, OwnedVariant};
 
 use super::{Brightness, Light};
 
@@ -13,8 +13,8 @@ const MANAGER: &str = "org.freedesktop.login1.Manager";
 const SESSION: &str = "org.freedesktop.login1.Session";
 const PROPERTIES: &str = "org.freedesktop.DBus.Properties";
 
-pub(super) async fn follow(sender: &Sender<Brightness>) -> zbus::Result<()> {
-    let system = Connection::system().await?;
+pub(super) async fn follow(sender: Sender<Brightness>) -> zbus::Result<()> {
+    let system = bus::system().await?;
     let path: OwnedObjectPath = system
         .call_method(
             Some(LOGIN),
@@ -33,7 +33,7 @@ pub(super) async fn follow(sender: &Sender<Brightness>) -> zbus::Result<()> {
         .interface(PROPERTIES)
         .member("PropertiesChanged")
         .build()?;
-    let mut changes = MessageStream::for_match_rule(rule, &system, None).await?;
+    let changes = Signals::follow(&system, [rule]).await?;
     let active: OwnedVariant = system
         .call_method(
             Some(LOGIN),
@@ -53,9 +53,9 @@ pub(super) async fn follow(sender: &Sender<Brightness>) -> zbus::Result<()> {
     if !send(bool::try_from(active).unwrap_or(true)) {
         return Ok(());
     }
-    while let Some(signal) = changes.next().await {
+    loop {
         let (_, changed, _): (String, HashMap<String, OwnedVariant>, Vec<String>) =
-            signal?.body().deserialize()?;
+            changes.next().await?.body().deserialize()?;
         let active = changed
             .get("Active")
             .and_then(|value| bool::try_from(value.try_clone().ok()?).ok());
@@ -65,5 +65,4 @@ pub(super) async fn follow(sender: &Sender<Brightness>) -> zbus::Result<()> {
             return Ok(());
         }
     }
-    Ok(())
 }

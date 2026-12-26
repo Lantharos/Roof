@@ -1,6 +1,7 @@
-use futures_lite::StreamExt;
 use zbus::message::Type;
-use zbus::{Connection, MatchRule, MessageStream};
+use zbus::{Connection, MatchRule};
+
+use crate::bus::Signals;
 
 const NAME: &str = "org.gnome.ScreenSaver";
 const PATH: &str = "/org/gnome/ScreenSaver";
@@ -12,7 +13,7 @@ pub async fn follow(connection: &Connection, mut changed: impl FnMut(bool)) -> z
         .interface(NAME)
         .member("ActiveChanged")
         .build()?;
-    let mut changes = MessageStream::for_match_rule(rule, connection, None).await?;
+    let changes = Signals::follow(connection, [rule]).await?;
     let active = connection
         .call_method(Some(NAME), PATH, Some(NAME), "GetActive", &())
         .await
@@ -20,12 +21,11 @@ pub async fn follow(connection: &Connection, mut changed: impl FnMut(bool)) -> z
         .and_then(|reply| reply.body().deserialize::<bool>().ok())
         .unwrap_or(false);
     changed(active);
-    while let Some(change) = changes.next().await {
-        if let Ok(active) = change?.body().deserialize::<bool>() {
+    loop {
+        if let Ok(active) = changes.next().await?.body().deserialize::<bool>() {
             changed(active);
         }
     }
-    Ok(())
 }
 
 pub async fn lock(connection: &Connection) -> zbus::Result<()> {

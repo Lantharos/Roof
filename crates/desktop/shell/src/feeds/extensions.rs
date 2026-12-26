@@ -1,5 +1,4 @@
 use std::os::fd::BorrowedFd;
-use std::thread;
 
 use adler::{Feed, Update};
 use async_channel::{Receiver, Sender};
@@ -7,8 +6,7 @@ use feeds::outbox;
 use futures_lite::future;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
-use status::bus;
-use status::signals::Signals;
+use status::bus::{self, Signals};
 use zbus::message::Type;
 use zbus::{MatchRule, Message};
 
@@ -33,13 +31,9 @@ impl Extensions {
     pub(crate) fn start() -> Result<Self, adler::Error> {
         let (updates, inbox) = outbox::channel()?;
         let (events, receiving) = async_channel::unbounded();
-        thread::Builder::new()
-            .name("roof-extensions".into())
-            .spawn(move || {
-                if let Err(e) = zbus::block_on(serve(updates, receiving)) {
-                    eprintln!("roof: extension controls stopped: {e}");
-                }
-            })?;
+        bus::run("extension controls stopped", move || {
+            serve(updates, receiving)
+        });
         Ok(Self { inbox, events })
     }
 }
@@ -74,8 +68,7 @@ fn heard(signal: &Message) -> Event {
 }
 
 async fn serve(updates: outbox::Outbox, events: Receiver<String>) -> zbus::Result<()> {
-    let session = bus::session().await?;
-    session.request_name("com.lantharos.Roof.Shell").await?;
+    let session = bus::own("com.lantharos.Roof.Shell").await?;
     let changed = MatchRule::builder()
         .msg_type(Type::Signal)
         .sender(HOST)
@@ -83,7 +76,7 @@ async fn serve(updates: outbox::Outbox, events: Receiver<String>) -> zbus::Resul
         .interface(HOST)
         .member("ViewsChanged")
         .build()?;
-    let mut signals = Signals::follow(&session, [bus::owner(HOST)?, changed]).await?;
+    let signals = Signals::follow(&session, [bus::owner(HOST)?, changed]).await?;
     let mut state = Map::new();
     let mut known = false;
     loop {
@@ -120,8 +113,8 @@ async fn serve(updates: outbox::Outbox, events: Receiver<String>) -> zbus::Resul
         }
         let whole = (!known).then(|| json!({ "state": state, "whole": true }).to_string());
         for request in whole.into_iter().chain(request) {
-            let answer = signals
-                .during(session.call_method(Some(HOST), PATH, Some(HOST), "Desktop", &(request,)))
+            let answer = session
+                .call_method(Some(HOST), PATH, Some(HOST), "Desktop", &(request,))
                 .await
                 .and_then(|reply| reply.body().deserialize::<String>());
             match answer {

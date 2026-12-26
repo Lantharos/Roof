@@ -13,6 +13,7 @@ adler-apps.workspace = true
 async-channel.workspace = true
 async-executor.workspace = true
 async-io.workspace = true
+async-lock.workspace = true
 feeds.workspace = true
 blocking = "1.7"
 gstreamer.workspace = true

@@ -1,11 +1,10 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::mpsc::{self, Receiver, Sender};
-use std::thread;
 
+use async_channel::{Receiver, Sender};
 use feeds::outbox::Outbox;
 use serde_json::{Map, Value, json};
-use status::screensaver;
+use status::{bus, screensaver};
 
 const NAME: &str = "com.lantharos.Roof.Osd";
 const PATH: &str = "/com/lantharos/Roof/Osd";
@@ -57,23 +56,21 @@ pub(crate) struct Osd {
 }
 
 impl Osd {
-    pub(crate) fn start(outbox: Outbox) -> Result<Self, adler::Error> {
-        let (lock_screen, shown) = mpsc::channel();
+    pub(crate) fn start(outbox: Outbox) -> Self {
+        let (lock_screen, shown) = async_channel::unbounded();
         let locked = Arc::new(AtomicBool::new(false));
         let following = locked.clone();
-        thread::Builder::new()
-            .name("osd-lock".into())
-            .spawn(move || {
-                if let Err(error) = serve(shown, following) {
-                    eprintln!("shell: the lock screen won't show notices: {error}");
-                }
-            })?;
-        Ok(Self {
+        bus::run("the lock state can't be followed", async move || {
+            let changed = |active| following.store(active, Ordering::Relaxed);
+            screensaver::follow(&bus::session().await?, changed).await
+        });
+        bus::run("the lock screen won't show notices", move || serve(shown));
+        Self {
             outbox,
             locked,
             lock_screen,
             serial: Arc::default(),
-        })
+        }
     }
 
     pub(crate) fn locked(&self) -> bool {
@@ -109,41 +106,33 @@ impl Osd {
         }
         let json = Value::Object(shown).to_string();
         if self.locked() {
-            let _ = self.lock_screen.send(LockScreen::Shown(json));
+            let _ = self.lock_screen.try_send(LockScreen::Shown(json));
         } else {
             self.outbox.send("osd", json);
         }
     }
 
     pub(crate) fn ask_power(&self) {
-        let _ = self.lock_screen.send(LockScreen::PowerMenu);
+        let _ = self.lock_screen.try_send(LockScreen::PowerMenu);
     }
 }
 
-fn serve(shown: Receiver<LockScreen>, locked: Arc<AtomicBool>) -> zbus::Result<()> {
-    let bus = zbus::block_on(zbus::connection::Builder::session().name(NAME).build())?;
-    let following = bus.clone();
-    thread::Builder::new()
-        .name("osd-locked".into())
-        .spawn(move || {
-            let followed = zbus::block_on(screensaver::follow(&following, |active| {
-                locked.store(active, Ordering::Relaxed)
-            }));
-            if let Err(error) = followed {
-                eprintln!("shell: the lock state can't be followed: {error}");
-            }
-        })
-        .expect("threads start");
-    for asked in shown {
-        let emitted = match asked {
+async fn serve(shown: Receiver<LockScreen>) -> zbus::Result<()> {
+    let session = bus::own(NAME).await?;
+    while let Ok(asked) = shown.recv().await {
+        match asked {
             LockScreen::Shown(json) => {
-                zbus::block_on(bus.emit_signal(None::<&str>, PATH, NAME, "Shown", &(json,)))
+                let shown = &(json,);
+                session
+                    .emit_signal(None::<&str>, PATH, NAME, "Shown", shown)
+                    .await?;
             }
             LockScreen::PowerMenu => {
-                zbus::block_on(bus.emit_signal(None::<&str>, PATH, NAME, "PowerMenu", &()))
+                session
+                    .emit_signal(None::<&str>, PATH, NAME, "PowerMenu", &())
+                    .await?;
             }
-        };
-        emitted?;
+        }
     }
     Ok(())
 }

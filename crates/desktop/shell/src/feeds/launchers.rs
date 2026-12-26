@@ -1,12 +1,10 @@
 use std::collections::{HashMap, HashSet};
 use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
-use std::thread;
 
 use adler::{Feed, Update};
 use feeds::Notifier;
 use serde_json::{Map, Value, json};
-use status::bus;
-use status::signals::Signals;
+use status::bus::{self, Signals};
 use zbus::message::Type;
 use zbus::{MatchRule, Message, OwnedVariant};
 
@@ -105,13 +103,7 @@ impl Launchers {
     pub(crate) fn start() -> Result<Self, adler::Error> {
         let (notifier, woken) = Notifier::new()?;
         let publisher = notifier.clone();
-        thread::Builder::new()
-            .name("roof-launchers".into())
-            .spawn(move || {
-                if let Err(error) = zbus::block_on(follow(publisher)) {
-                    eprintln!("roof: app badges stopped: {error}");
-                }
-            })?;
+        bus::run("app badges stopped", move || follow(publisher));
         Ok(Self { notifier, woken })
     }
 }
@@ -133,7 +125,7 @@ async fn follow(notifier: Notifier) -> zbus::Result<()> {
         .interface(ENTRY)
         .member("Update")
         .build()?;
-    let mut signals = Signals::follow(&connection, [updates, bus::departures()?]).await?;
+    let signals = Signals::follow(&connection, [updates, bus::departures()?]).await?;
     let mut entries = Entries::default();
     notifier.publish("launchers", entries.json());
     loop {

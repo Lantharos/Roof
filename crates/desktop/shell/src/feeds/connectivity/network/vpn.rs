@@ -17,7 +17,7 @@ pub(super) struct Profiles(HashMap<String, Option<String>>);
 
 impl Profiles {
     /// Reads the names of new connections.
-    pub(super) async fn refresh(&mut self, connection: &Connection, objects: &mut Objects) {
+    pub(super) async fn refresh(&mut self, connection: &Connection, objects: &Objects) {
         self.0
             .retain(|path, _| objects.get(path, PROFILE).is_some());
         let new: Vec<String> = objects
@@ -26,7 +26,7 @@ impl Profiles {
             .map(|(path, _)| path.to_owned())
             .collect();
         for path in new {
-            let name = objects.during(vpn(connection, &path)).await;
+            let name = vpn(connection, &path).await;
             self.0.insert(path, name);
         }
     }

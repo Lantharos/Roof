@@ -1,12 +1,11 @@
 use std::os::fd::BorrowedFd;
-use std::thread;
 
 use adler::{Feed, Update};
 use feeds::outbox::{self, Inbox, Outbox};
-use futures_lite::StreamExt;
 use serde_json::json;
+use status::bus::{self, Signals};
+use zbus::MatchRule;
 use zbus::message::Type;
-use zbus::{Connection, MatchRule, MessageStream};
 
 const IDLE_FADE_MS: u32 = 10_000;
 const FAREWELL_FADE_MS: u32 = 250;
@@ -57,13 +56,9 @@ impl Dim {
         }
         let fader = Fader(outbox);
         let following = fader.clone();
-        thread::Builder::new()
-            .name("shell-farewell".into())
-            .spawn(move || {
-                if let Err(error) = zbus::block_on(follow_farewell(&following)) {
-                    eprintln!("shell: the end of the session can't be followed: {error}");
-                }
-            })?;
+        bus::run("the end of the session can't be followed", move || {
+            follow_farewell(following)
+        });
         Ok(Self { inbox, fader })
     }
 
@@ -82,21 +77,26 @@ impl Feed for Dim {
     }
 }
 
-async fn follow_farewell(fader: &Fader) -> zbus::Result<()> {
-    let bus = Connection::session().await?;
+async fn follow_farewell(fader: Fader) -> zbus::Result<()> {
+    let session = bus::session().await?;
     let endings = MatchRule::builder()
         .msg_type(Type::Signal)
         .sender(SESSION_MANAGER)
         .interface(SESSION_MANAGER)
         .path(SESSION_MANAGER_PATH)
         .build()?;
-    let mut signals = MessageStream::for_match_rule(endings, &bus, None).await?;
-    while let Some(signal) = signals.next().await {
-        match signal?.header().member().map(|member| member.as_str()) {
+    let signals = Signals::follow(&session, [endings]).await?;
+    loop {
+        match signals
+            .next()
+            .await?
+            .header()
+            .member()
+            .map(|member| member.as_str())
+        {
             Some("SessionOver") => fader.farewell(true),
             Some("SessionRunning") => fader.farewell(false),
             _ => {}
         }
     }
-    Ok(())
 }

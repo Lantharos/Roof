@@ -1,13 +1,11 @@
 use std::collections::HashMap;
 use std::os::fd::BorrowedFd;
 use std::sync::mpsc::{self, Receiver, SyncSender};
-use std::thread;
 use std::time::Duration;
 
 use adler::{Feed, Update};
 use serde_json::json;
-use status::bus::{self, owner};
-use status::signals::Signals;
+use status::bus::{self, Signals, owner};
 use zbus::message::Type;
 use zbus::{Connection, MatchRule};
 
@@ -29,13 +27,9 @@ impl AppearanceFeed {
     pub fn start() -> Result<Self, adler::Error> {
         let (outbox, inbox) = outbox::channel()?;
         let (published, first) = mpsc::sync_channel(1);
-        thread::Builder::new()
-            .name("roof-appearance".into())
-            .spawn(move || {
-                if let Err(error) = zbus::block_on(follow(outbox, published)) {
-                    eprintln!("roof: the desktop's colours can't be followed: {error}");
-                }
-            })?;
+        bus::run("the desktop's colours can't be followed", move || {
+            follow(outbox, published)
+        });
         Ok(Self { inbox, first })
     }
 
@@ -71,10 +65,10 @@ async fn subscribe() -> zbus::Result<(Connection, Signals)> {
 }
 
 async fn follow(outbox: Outbox, published: SyncSender<()>) -> zbus::Result<()> {
-    let (connection, mut signals) = subscribe().await?;
+    let (connection, signals) = subscribe().await?;
     let mut sent = None;
     loop {
-        if let Some(colors) = signals.during(read(&connection)).await
+        if let Some(colors) = read(&connection).await
             && sent.as_ref() != Some(&colors)
         {
             outbox.send("appearance", colors.clone());

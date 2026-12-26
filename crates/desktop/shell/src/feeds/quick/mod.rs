@@ -7,12 +7,12 @@ use std::cell::Cell;
 use std::mem::{self, Discriminant};
 use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
 use std::sync::mpsc;
-use std::thread;
 
 use adler::{Feed, Update};
 use async_channel::Sender;
 use i18n::t;
 use serde_json::Value;
+use status::bus;
 use zbus::Connection;
 
 use super::connectivity::{self, vpn, wifi, wired};
@@ -63,12 +63,10 @@ impl Quick {
             night_light::follow,
         );
         let (commands, received) = async_channel::unbounded();
-        thread::Builder::new()
-            .name("roof-quick".into())
-            .spawn(move || match zbus::block_on(Changes::connect(browse)) {
-                Ok(changes) => lanes::serve(changes, received),
-                Err(error) => eprintln!("shell: quick settings stopped: {error}"),
-            })?;
+        bus::run("quick settings stopped", async move || {
+            lanes::serve(Changes::connect(browse).await?, received).await;
+            zbus::Result::Ok(())
+        });
         Ok(Self {
             notifier,
             woken,
@@ -155,8 +153,8 @@ struct Changes {
 impl Changes {
     async fn connect(browse: Sender<bool>) -> zbus::Result<Self> {
         Ok(Self {
-            system: Connection::system().await?,
-            session: Connection::session().await?,
+            system: bus::system().await?,
+            session: bus::session().await?,
             browse,
             awake: Cell::default(),
         })
@@ -227,7 +225,11 @@ impl Worker for Changes {
             }
             Command::Disconnect => wifi::disconnect(system).await,
             Command::Bluetooth(on) => connectivity::set_powered(system, session, on).await,
-            Command::Device(path, on) => connectivity::link(system, &path, on).await,
+            Command::Device(path, on) => {
+                if let Err(error) = connectivity::link(&path, on).await {
+                    eprintln!("shell: Bluetooth connection failed: {error}");
+                }
+            }
             Command::Profile(profile) => power::set_profile(system, &profile).await,
             Command::Backlight(level) => power::set_backlight(session, level).await,
             Command::Awake(on) => {

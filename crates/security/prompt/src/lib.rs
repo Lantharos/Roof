@@ -22,7 +22,7 @@ pub fn run() -> Result<(), adler::Error> {
         Box::new(LocaleFeed::new(&L10N)?),
         Box::new(DesktopFeed::new()?),
         Box::new(AppearanceFeed::start()?.ready()),
-        Box::new(Sounds::start()?),
+        Box::new(Sounds::start()),
     ];
     match prompt.kind() {
         "account" => feeds.push(Box::new(Account)),

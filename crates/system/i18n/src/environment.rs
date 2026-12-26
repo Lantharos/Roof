@@ -1,6 +1,6 @@
 use std::collections::HashMap;
-use std::thread;
 
+use status::bus;
 use zbus::Connection;
 
 use crate::Chosen;
@@ -42,23 +42,15 @@ pub fn share_with_apps() {
     crate::follow(move |language: &Chosen| {
         let _ = chosen.try_send(language.environment());
     });
-    thread::Builder::new()
-        .name("roof-language-share".into())
-        .spawn(move || {
-            let shared = zbus::block_on(async {
-                let session = Connection::session().await?;
-                while let Ok(environment) = changes.recv().await {
-                    if !environment.is_empty() {
-                        share(&session, &environment).await?;
-                    }
-                }
-                zbus::Result::Ok(())
-            });
-            if let Err(error) = shared {
-                eprintln!("roof: apps don't get the language: {error}");
+    bus::run("apps don't get the language", async move || {
+        let session = bus::session().await?;
+        while let Ok(environment) = changes.recv().await {
+            if !environment.is_empty() {
+                share(&session, &environment).await?;
             }
-        })
-        .expect("threads start");
+        }
+        zbus::Result::Ok(())
+    });
 }
 
 async fn share(session: &Connection, environment: &[(String, String)]) -> zbus::Result<()> {

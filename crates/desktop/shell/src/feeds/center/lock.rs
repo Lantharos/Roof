@@ -1,7 +1,7 @@
 use std::path::PathBuf;
-use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
 
+use async_channel::Sender;
 use serde_json::Value;
 use status::peer;
 use zbus::message::Header;
@@ -50,7 +50,9 @@ impl LockScreen {
         let media = self.media.lock().expect("never poisoned").clone();
         let player: Value = serde_json::from_str(&media).unwrap_or_default();
         if let Some(bus) = player["bus"].as_str() {
-            let _ = self.commands.send(Command::Media(bus.to_owned(), method));
+            let _ = self
+                .commands
+                .try_send(Command::Media(bus.to_owned(), method));
         }
         Ok(())
     }

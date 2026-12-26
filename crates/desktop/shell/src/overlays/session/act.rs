@@ -1,5 +1,5 @@
-use zbus::Proxy;
 use zbus::proxy::MethodFlags;
+use zbus::{Connection, Proxy};
 
 use super::Choice;
 use super::gather::{
@@ -60,12 +60,9 @@ pub(super) async fn carry_out(buses: &Buses, choice: Choice) -> String {
 
 /// Installs the update that's ready, which asks for a password where the
 /// computer's rules want one, and says whether it's installed.
-pub(super) async fn install_update(buses: &Buses) -> bool {
-    let Some(bus) = &buses.system else {
-        return false;
-    };
+pub(super) async fn install_update() -> bool {
     let applied = async {
-        Proxy::new(bus, UPDATER, UPDATER_PATH, UPDATER)
+        Proxy::new(&Connection::system().await?, UPDATER, UPDATER_PATH, UPDATER)
             .await?
             .call_with_flags::<_, _, ()>("Apply", MethodFlags::ALLOW_INTERACTIVE_AUTH, &())
             .await

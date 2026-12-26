@@ -1118,6 +1118,7 @@ name = "feeds"
 version = "0.1.0"
 dependencies = [
  "adler",
+ "async-channel",
  "futures-lite",
  "i18n",
  "luft-i18n",
@@ -4272,6 +4273,7 @@ dependencies = [
  "async-channel",
  "async-executor",
  "async-io",
+ "async-lock",
  "blocking",
  "feeds",
  "futures-lite",
@@ -4436,6 +4438,9 @@ checksum = "a2eb9349b6444b326872e140eb1cf5e7c522154d69e7a0ffb0fb81c06b37543f"
 name = "status"
 version = "0.1.0"
 dependencies = [
+ "async-channel",
+ "async-executor",
+ "async-lock",
  "futures-lite",
  "libc",
  "libpulse-binding",

@@ -56,7 +56,7 @@ pub(crate) fn run() -> Result<(), adler::Error> {
             Box::new(Notices::start()?),
             Box::new(BatteryFeed::start()?),
             Box::new(Osd::start()?),
-            Box::new(Sounds::start()?),
+            Box::new(Sounds::start()),
         ],
     )?;
     session::unlocked(edit.load(Ordering::Relaxed));

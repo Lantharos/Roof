@@ -2,9 +2,8 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, mpsc::Sender};
 
 use luft_identity::caller;
-use zbus::{
-    Connection, fdo, message::Header, object_server::SignalEmitter, runtime::traits::TaskHandle,
-};
+use status::bus;
+use zbus::{Connection, fdo, message::Header, object_server::SignalEmitter};
 
 use super::{Brightness, Displays, Step};
 
@@ -57,25 +56,36 @@ impl Control {
 }
 
 pub(super) struct Service {
-    bus: Connection,
     levels: Levels,
+    changed: async_channel::Sender<()>,
 }
 
 impl Service {
-    pub(super) fn start(sender: Sender<Brightness>) -> zbus::Result<Self> {
+    pub(super) fn start(sender: Sender<Brightness>) -> Self {
         let levels = Levels::default();
         let control = Control {
             levels: levels.clone(),
             sender,
         };
-        let bus = zbus::block_on(
-            zbus::connection::Builder::session()
-                .serve_at(PATH, control)
-                .name(NAME)
-                .build(),
-        )?;
-        Ok(Self { bus, levels })
+        let (changed, changes) = async_channel::bounded(1);
+        bus::run("the brightness of displays isn't offered", move || {
+            serve(control, changes)
+        });
+        Self { levels, changed }
     }
+}
+
+async fn serve(control: Control, changes: async_channel::Receiver<()>) -> zbus::Result<()> {
+    let session = bus::serve(NAME, PATH, control).await?;
+    let emitter = SignalEmitter::new(&session, PATH)?;
+    let control = session
+        .object_server()
+        .interface::<_, Control>(PATH)
+        .await?;
+    while changes.recv().await.is_ok() {
+        control.get().await.levels_changed(&emitter).await?;
+    }
+    Ok(())
 }
 
 impl Displays {
@@ -99,16 +109,6 @@ impl Displays {
             return;
         }
         *reported = next;
-        drop(reported);
-        let bus = self.service.bus.clone();
-        self.service
-            .bus
-            .spawn("display-brightness", async move {
-                if let Ok(interface) = bus.object_server().interface::<_, Control>(PATH).await {
-                    let emitter = SignalEmitter::new(&bus, PATH).expect("brightness path");
-                    let _ = interface.get().await.levels_changed(&emitter).await;
-                }
-            })
-            .detach();
+        let _ = self.service.changed.try_send(());
     }
 }

@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use zbus::Connection;
+use crate::bus;
 
 const ON_TRIAL: &str =
     "/sys/firmware/efi/efivars/LoaderBootCountPath-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f";
@@ -12,7 +12,7 @@ pub fn on_trial() -> bool {
 }
 
 pub async fn confirm() -> zbus::Result<()> {
-    Connection::system()
+    bus::system()
         .await?
         .call_method(
             Some(TRUST),

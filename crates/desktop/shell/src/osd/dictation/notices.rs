@@ -1,10 +1,10 @@
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex, Once};
-use std::thread;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 
-use futures_lite::StreamExt;
+use status::bus::{self, Signals};
 use zbus::message::Type;
-use zbus::{Connection, MatchRule, MessageStream, Variant};
+use zbus::{MatchRule, Variant};
 
 const NOTIFICATIONS: &str = "org.freedesktop.Notifications";
 const PATH: &str = "/org/freedesktop/Notifications";
@@ -12,38 +12,32 @@ const ICON: &str = "audio-input-microphone-symbolic";
 const ACTION: &str = "settings";
 const SETTINGS: &str = "luft-settings:input/dictation";
 
-#[derive(Clone)]
+#[derive(Clone, Default)]
 pub(super) struct Notices {
-    session: Connection,
     sent: Arc<Mutex<Vec<u32>>>,
-    following: Arc<Once>,
+    following: Arc<AtomicBool>,
 }
 
 impl Notices {
-    pub(super) fn new(session: Connection) -> Self {
-        Self {
-            session,
-            sent: Arc::default(),
-            following: Arc::new(Once::new()),
+    pub(super) fn show(&self, title: String, body: String, action: String) {
+        if !self.following.swap(true, Ordering::Relaxed) {
+            let following = self.clone();
+            bus::run(
+                "dictation can't follow its notifications",
+                async move || following.follow().await,
+            );
         }
+        let notices = self.clone();
+        bus::run("dictation's notification didn't show", async move || {
+            notices.send(title, body, action).await
+        });
     }
 
-    pub(super) fn show(&self, title: String, body: String, action: String) {
-        let following = self.clone();
-        self.following.call_once(|| {
-            thread::Builder::new()
-                .name("osd-dictation-notices".into())
-                .spawn(move || {
-                    if let Err(error) = zbus::block_on(following.follow()) {
-                        eprintln!("shell: dictation can't follow its notifications: {error}");
-                    }
-                })
-                .expect("threads start");
-        });
-        let notices = self.clone();
-        thread::spawn(move || {
-            let hints: HashMap<&str, Variant> = HashMap::new();
-            let sent = zbus::block_on(notices.session.call_method(
+    async fn send(&self, title: String, body: String, action: String) -> zbus::Result<()> {
+        let hints: HashMap<&str, Variant> = HashMap::new();
+        let id = bus::session()
+            .await?
+            .call_method(
                 Some(NOTIFICATIONS),
                 PATH,
                 Some(NOTIFICATIONS),
@@ -58,25 +52,24 @@ impl Notices {
                     hints,
                     -1i32,
                 ),
-            ))
-            .and_then(|reply| reply.body().deserialize::<u32>());
-            match sent {
-                Ok(id) => notices.sent.lock().expect("never poisoned").push(id),
-                Err(error) => eprintln!("shell: dictation's notification didn't show: {error}"),
-            }
-        });
+            )
+            .await?
+            .body()
+            .deserialize()?;
+        self.sent.lock().expect("never poisoned").push(id);
+        Ok(())
     }
 
     async fn follow(&self) -> zbus::Result<()> {
-        let rule = MatchRule::builder()
+        let answers = MatchRule::builder()
             .msg_type(Type::Signal)
             .sender(NOTIFICATIONS)
             .path(PATH)
             .interface(NOTIFICATIONS)
             .build()?;
-        let mut signals = MessageStream::for_match_rule(rule, &self.session, None).await?;
-        while let Some(signal) = signals.next().await {
-            let signal = signal?;
+        let signals = Signals::follow(&bus::session().await?, [answers]).await?;
+        loop {
+            let signal = signals.next().await?;
             match signal.header().member().map(|member| member.as_str()) {
                 Some("ActionInvoked") => {
                     let Ok((id, key)) = signal.body().deserialize::<(u32, String)>() else {
@@ -84,7 +77,7 @@ impl Notices {
                     };
                     let ours = self.sent.lock().expect("never poisoned").contains(&id);
                     if ours && key == ACTION {
-                        adler_apps::open(SETTINGS, None);
+                        blocking::unblock(|| adler_apps::open(SETTINGS, None)).await;
                     }
                 }
                 Some("NotificationClosed") => {
@@ -98,6 +91,5 @@ impl Notices {
                 _ => {}
             }
         }
-        Ok(())
     }
 }

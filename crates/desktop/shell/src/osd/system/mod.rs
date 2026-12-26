@@ -6,7 +6,6 @@ mod radios;
 
 use std::mem::{self, Discriminant};
 use std::sync::mpsc;
-use std::thread;
 
 use async_channel::Sender;
 use status::{bus, screensaver};
@@ -62,34 +61,27 @@ pub(crate) fn start(
     launcher: Launcher,
     sound: mpsc::Sender<super::Sound>,
     players: Players,
-) -> Result<Sender<Job>, adler::Error> {
+) -> Sender<Job> {
     let (sender, received) = async_channel::unbounded();
-    thread::Builder::new()
-        .name("osd-system".into())
-        .spawn(move || {
-            let connected = zbus::block_on(async {
-                let session = bus::session().await?;
-                super::sound::serve(&session, osd.clone(), sound).await?;
-                Ok::<_, zbus::Error>((session, bus::system().await?))
-            });
-            match connected {
-                Ok((session, system)) => {
-                    let worker = Worker {
-                        players,
-                        power: Power::follow(system.clone()),
-                        keyboard: Keyboard::default(),
-                        radios: Radios::default(),
-                        osd,
-                        launcher,
-                        session,
-                        system,
-                    };
-                    lanes::serve(worker, received);
-                }
-                Err(error) => eprintln!("shell: the hardware keys stopped: {error}"),
-            }
-        })?;
-    Ok(sender)
+    let sounds = osd.clone();
+    bus::run("apps can't play sounds", move || {
+        super::sound::serve(sounds, sound)
+    });
+    bus::run("the hardware keys stopped", async move || {
+        let worker = Worker {
+            players,
+            power: Power::follow(),
+            keyboard: Keyboard::default(),
+            radios: Radios::default(),
+            osd,
+            launcher,
+            session: bus::session().await?,
+            system: bus::system().await?,
+        };
+        lanes::serve(worker, received).await;
+        zbus::Result::Ok(())
+    });
+    sender
 }
 
 impl lanes::Worker for Worker {
@@ -150,7 +142,10 @@ impl lanes::Worker for Worker {
             Job::Battery => devices::battery(&self.system, &self.osd).await,
             Job::Radios(radio) => self.radios.toggle(&self.session, &self.osd, radio).await,
             Job::Eject => devices::eject(&self.osd).await,
-            Job::Launch(launcher) => self.launcher.open(&launcher),
+            Job::Launch(name) => {
+                let launcher = self.launcher.clone();
+                blocking::unblock(move || launcher.open(&name)).await;
+            }
             Job::Lock => {
                 if let Err(error) = screensaver::lock(&self.session).await {
                     eprintln!("shell: the screen didn't lock: {error}");

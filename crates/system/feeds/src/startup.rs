@@ -1,8 +1,7 @@
 use std::os::fd::BorrowedFd;
-use std::thread;
 
 use adler::{Feed, Update};
-use status::startup;
+use status::{bus, startup};
 
 pub struct Startup {
     pending: bool,
@@ -34,16 +33,7 @@ impl Feed for Startup {
 
     fn receive(&mut self, topic: &str, _: &str) -> bool {
         if topic == "startupReady" && std::mem::take(&mut self.pending) {
-            let spawned = thread::Builder::new()
-                .name("roof-startup".into())
-                .spawn(|| {
-                    if let Err(error) = zbus::block_on(startup::confirm()) {
-                        eprintln!("roof: this start of Luft couldn't be confirmed: {error}");
-                    }
-                });
-            if let Err(error) = spawned {
-                eprintln!("roof: couldn't start the startup check: {error}");
-            }
+            bus::run("this start of Luft couldn't be confirmed", startup::confirm);
         }
         false
     }

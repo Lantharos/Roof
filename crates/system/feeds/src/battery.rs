@@ -2,7 +2,7 @@ use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
 
 use adler::{Feed, Update};
 use serde_json::json;
-use status::signals::Signals;
+use status::bus::Signals;
 use std::collections::{BTreeMap, HashMap};
 use zbus::{Connection, MatchRule, OwnedObjectPath, OwnedVariant, message::Type};
 
@@ -158,13 +158,11 @@ pub async fn watch(connection: Connection, notifier: Notifier) -> zbus::Result<(
         .sender(UPOWER)
         .path_namespace("/org/freedesktop/UPower")
         .build()?;
-    let mut signals = Signals::follow(&connection, [rule]).await?;
+    let signals = Signals::follow(&connection, [rule]).await?;
     let mut devices = BTreeMap::new();
     let mut display = DisplayState::default();
-    display.apply(&mut signals.during(properties(&connection, DISPLAY)).await);
-    signals
-        .during(read_accessories(&connection, &mut devices))
-        .await?;
+    display.apply(&mut properties(&connection, DISPLAY).await);
+    read_accessories(&connection, &mut devices).await?;
     let mut previous = display.json(&devices).to_string();
     notifier.publish("battery", previous.clone());
     loop {
@@ -173,9 +171,7 @@ pub async fn watch(connection: Connection, notifier: Notifier) -> zbus::Result<(
         match header.member().map(|m| m.as_str()) {
             Some("DeviceAdded") => {
                 let path = message.body().deserialize::<OwnedObjectPath>()?;
-                signals
-                    .during(read_accessory(&connection, path.as_str(), &mut devices))
-                    .await;
+                read_accessory(&connection, path.as_str(), &mut devices).await;
             }
             Some("DeviceRemoved") => {
                 let path = message.body().deserialize::<OwnedObjectPath>()?;
@@ -216,7 +212,7 @@ pub async fn watch(connection: Connection, notifier: Notifier) -> zbus::Result<(
                 if path == DISPLAY {
                     if needs_refresh {
                         display = DisplayState::default();
-                        display.apply(&mut signals.during(properties(&connection, path)).await);
+                        display.apply(&mut properties(&connection, path).await);
                     } else {
                         display.apply(&mut changed);
                     }
@@ -226,9 +222,7 @@ pub async fn watch(connection: Connection, notifier: Notifier) -> zbus::Result<(
                             devices.remove(path);
                         }
                     } else {
-                        signals
-                            .during(read_accessory(&connection, path, &mut devices))
-                            .await;
+                        read_accessory(&connection, path, &mut devices).await;
                     }
                 }
             }

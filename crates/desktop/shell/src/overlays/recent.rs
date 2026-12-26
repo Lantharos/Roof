@@ -1,35 +1,29 @@
 use std::os::fd::BorrowedFd;
-use std::thread;
 
 use adler::{Feed, Update};
 use async_channel::Sender;
 use settings::remember_sources;
-use zbus::Connection;
+use status::bus;
+
+const FORGOTTEN: &str = "recent input sources aren't remembered";
 
 pub(crate) struct RecentFeed {
     remember: Sender<Vec<(String, String)>>,
 }
 
 impl RecentFeed {
-    pub(crate) fn start() -> Result<Self, adler::Error> {
+    pub(crate) fn start() -> Self {
         let (remember, received) = async_channel::unbounded::<Vec<(String, String)>>();
-        thread::Builder::new()
-            .name("shell-recent-sources".into())
-            .spawn(move || {
-                let remembered = zbus::block_on(async {
-                    let connection = Connection::session().await?;
-                    while let Ok(sources) = received.recv().await {
-                        if let Err(error) = remember_sources(&connection, &sources).await {
-                            eprintln!("shell: recent input sources aren't remembered: {error}");
-                        }
-                    }
-                    zbus::Result::Ok(())
-                });
-                if let Err(error) = remembered {
-                    eprintln!("shell: recent input sources aren't remembered: {error}");
+        bus::run(FORGOTTEN, async move || {
+            let session = bus::session().await?;
+            while let Ok(sources) = received.recv().await {
+                if let Err(error) = remember_sources(&session, &sources).await {
+                    eprintln!("roof: {FORGOTTEN}: {error}");
                 }
-            })?;
-        Ok(Self { remember })
+            }
+            zbus::Result::Ok(())
+        });
+        Self { remember }
     }
 }
 

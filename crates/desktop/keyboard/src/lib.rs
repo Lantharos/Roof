@@ -42,7 +42,7 @@ pub fn run() -> Result<(), adler::Error> {
             Box::new(DesktopFeed::new()?),
             Box::new(Layouts::default()),
             Box::new(input),
-            Box::new(Sounds::start()?),
+            Box::new(Sounds::start()),
         ],
     )
 }

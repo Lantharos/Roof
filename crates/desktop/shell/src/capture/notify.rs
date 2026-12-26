@@ -3,8 +3,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use i18n::t;
-use status::bus;
-use status::signals::Signals;
+use status::bus::{self, Signals};
 use zbus::message::Type;
 use zbus::{Connection, MatchRule, Variant};
 
@@ -36,17 +35,16 @@ impl Notifications {
             .interface(NAME)
             .path(PATH)
             .build()?;
-        let mut signals = Signals::follow(&notifications.bus, [rule]).await?;
+        let signals = Signals::follow(&notifications.bus, [rule]).await?;
         let following = notifications.clone();
-        std::thread::Builder::new()
-            .name("shell-capture-notices".into())
-            .spawn(move || {
-                zbus::block_on(async {
-                    while let Ok(signal) = signals.next().await {
-                        signals.during(following.heard(&signal)).await;
-                    }
-                });
-            })?;
+        bus::run(
+            "captures can't be opened",
+            async move || -> zbus::Result<()> {
+                loop {
+                    following.heard(&signals.next().await?).await;
+                }
+            },
+        );
         Ok(notifications)
     }
 
@@ -59,7 +57,7 @@ impl Notifications {
                 };
                 let file = self.saved().get(&id).cloned();
                 match (file, action.as_str()) {
-                    (Some(file), OPEN) => open(&file),
+                    (Some(file), OPEN) => open(file).await,
                     (Some(file), SHOW) => self.show(&file).await,
                     _ => {}
                 }
@@ -90,7 +88,7 @@ impl Notifications {
             )
             .await;
         if shown.is_err() {
-            open(file.parent().unwrap_or(file));
+            open(file.parent().unwrap_or(file).to_owned()).await;
         }
     }
 
@@ -159,6 +157,6 @@ impl Notifications {
     }
 }
 
-fn open(file: &Path) {
-    adler_apps::open(&file.to_string_lossy(), None);
+async fn open(file: PathBuf) {
+    blocking::unblock(move || adler_apps::open(&file.to_string_lossy(), None)).await;
 }

@@ -1,33 +1,21 @@
-use std::time::Duration;
+mod shared;
+mod signals;
 
 use serde::Serialize;
 use zbus::message::{Flags, Type};
-use zbus::{Connection, DynamicType, MatchRule, Message, OwnedVariant, connection};
+use zbus::{Connection, DynamicType, MatchRule, Message, OwnedVariant};
+
+pub use shared::{exposed, own, run, serve, session, spawn, start, system};
+pub use signals::Signals;
 
 const BUS: &str = "org.freedesktop.DBus";
-const REPLY_TIMEOUT: Duration = Duration::from_secs(25);
 
-/// A connection to the system bus on which a call fails when its reply takes too long.
-pub async fn system() -> zbus::Result<Connection> {
-    connection::Builder::system()
-        .method_timeout(REPLY_TIMEOUT)
-        .build()
-        .await
-}
-
-/// A connection to the session bus on which a call fails when its reply takes too long.
-pub async fn session() -> zbus::Result<Connection> {
-    connection::Builder::session()
-        .method_timeout(REPLY_TIMEOUT)
-        .build()
-        .await
-}
-
-/// Matches the changes of a service's properties.
-pub fn changes(name: &str) -> zbus::Result<MatchRule<'_>> {
+/// Matches the changes of the properties of a service's objects, which are all below a path.
+pub fn changes<'a>(name: &'a str, path: &'a str) -> zbus::Result<MatchRule<'a>> {
     MatchRule::builder()
         .msg_type(Type::Signal)
         .sender(name)
+        .path_namespace(path)
         .interface("org.freedesktop.DBus.Properties")
         .member("PropertiesChanged")
         .build()

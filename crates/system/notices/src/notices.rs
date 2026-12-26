@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use i18n::t;
-use status::signals::Signals;
+use status::bus::Signals;
 use zbus::message::Type;
 use zbus::{Connection, MatchRule, OwnedVariant};
 
@@ -70,14 +70,14 @@ impl Notices {
             .interface(NAME)
             .path(PATH)
             .build()?;
-        let mut signals = Signals::follow(&notices.bus, [rule]).await?;
+        let signals = Signals::follow(&notices.bus, [rule]).await?;
         let following = notices.clone();
         std::thread::Builder::new()
             .name("notices-notices".into())
             .spawn(move || {
                 zbus::block_on(async {
                     while let Ok(signal) = signals.next().await {
-                        signals.during(following.heard(&signal)).await;
+                        following.heard(&signal).await;
                     }
                 });
             })?;

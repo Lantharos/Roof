@@ -1,19 +1,21 @@
+mod ambient;
+mod session;
+
 use std::collections::HashMap;
 use std::sync::mpsc::Sender;
-use std::thread;
 
-use rustix::event::{PollFd, PollFlags, poll};
+use async_io::Async;
 use settings::Watcher;
-use status::bus::{self, owner};
-use status::signals::Signals;
+use status::bus::{self, Signals, owner};
 use zbus::message::Type;
 use zbus::{Connection, MatchRule, OwnedVariant};
 
-use super::{Brightness, session};
+use super::Brightness;
+pub(super) use ambient::Ambient;
 
-pub(super) const SENSORS: &str = "net.hadess.SensorProxy";
-pub(super) const SENSORS_PATH: &str = "/net/hadess/SensorProxy";
-pub(super) const PROPERTIES: &str = "org.freedesktop.DBus.Properties";
+const SENSORS: &str = "net.hadess.SensorProxy";
+const SENSORS_PATH: &str = "/net/hadess/SensorProxy";
+const PROPERTIES: &str = "org.freedesktop.DBus.Properties";
 const AMBIENT_ENABLED: &str = "/com/lantharos/luft/power/ambient-enabled";
 
 pub(crate) enum Light {
@@ -27,39 +29,23 @@ pub(crate) enum Light {
 pub(super) fn follow(sender: Sender<Brightness>) {
     let setting = sender.clone();
     let session = sender.clone();
-    thread::Builder::new()
-        .name("osd-light".into())
-        .spawn(move || {
-            if let Err(error) = zbus::block_on(follow_sensor(&sender)) {
-                eprintln!("shell: the light sensor can't be followed: {error}");
-            }
-        })
-        .expect("threads start");
-    thread::Builder::new()
-        .name("osd-light-setting".into())
-        .spawn(move || {
-            if let Err(error) = follow_setting(&setting) {
-                eprintln!("shell: automatic brightness can't follow its setting: {error}");
-            }
-        })
-        .expect("threads start");
-    thread::Builder::new()
-        .name("osd-light-session".into())
-        .spawn(move || {
-            if let Err(error) = zbus::block_on(session::follow(&session)) {
-                eprintln!(
-                    "shell: automatic brightness can't tell when the session is in front: {error}"
-                );
-            }
-        })
-        .expect("threads start");
+    bus::run("the light sensor can't be followed", move || {
+        follow_sensor(sender)
+    });
+    bus::run("automatic brightness can't follow its setting", move || {
+        follow_setting(setting)
+    });
+    bus::run(
+        "automatic brightness can't tell when the session is in front",
+        move || session::follow(session),
+    );
 }
 
-fn follow_setting(sender: &Sender<Brightness>) -> Result<(), adler::Error> {
-    let watcher = Watcher::new()?;
+async fn follow_setting(sender: Sender<Brightness>) -> Result<(), adler::Error> {
+    let watcher = Async::new(Watcher::new()?)?;
     let mut known = None;
     loop {
-        let enabled = watcher.snapshot().flag(AMBIENT_ENABLED, true);
+        let enabled = watcher.get_ref().snapshot().flag(AMBIENT_ENABLED, true);
         if known != Some(enabled) {
             known = Some(enabled);
             if sender
@@ -69,12 +55,12 @@ fn follow_setting(sender: &Sender<Brightness>) -> Result<(), adler::Error> {
                 return Ok(());
             }
         }
-        poll(&mut [PollFd::new(&watcher.fd(), PollFlags::IN)], None)?;
-        watcher.drain();
+        watcher.readable().await?;
+        watcher.get_ref().drain();
     }
 }
 
-async fn follow_sensor(sender: &Sender<Brightness>) -> zbus::Result<()> {
+async fn follow_sensor(sender: Sender<Brightness>) -> zbus::Result<()> {
     let system = bus::system().await?;
     let changes = MatchRule::builder()
         .msg_type(Type::Signal)
@@ -83,9 +69,9 @@ async fn follow_sensor(sender: &Sender<Brightness>) -> zbus::Result<()> {
         .interface(PROPERTIES)
         .member("PropertiesChanged")
         .build()?;
-    let mut signals = Signals::follow(&system, [owner(SENSORS)?, changes]).await?;
+    let signals = Signals::follow(&system, [owner(SENSORS)?, changes]).await?;
     let send = |light| sender.send(Brightness::Light(light)).is_ok();
-    if !send(Light::Present(signals.during(present(&system)).await)) {
+    if !send(Light::Present(present(&system).await)) {
         return Ok(());
     }
     loop {
@@ -95,8 +81,7 @@ async fn follow_sensor(sender: &Sender<Brightness>) -> zbus::Result<()> {
             .member()
             .is_some_and(|member| member == "NameOwnerChanged")
         {
-            send(Light::Present(false))
-                && send(Light::Present(signals.during(present(&system)).await))
+            send(Light::Present(false)) && send(Light::Present(present(&system).await))
         } else {
             let (_, changed, _): (String, HashMap<String, OwnedVariant>, Vec<String>) =
                 signal.body().deserialize()?;

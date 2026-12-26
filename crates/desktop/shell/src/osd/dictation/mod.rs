@@ -8,13 +8,10 @@ use adler::{Feed, Update};
 use feeds::outbox::{self, Inbox};
 use serde::Deserialize;
 use serde_json::json;
-use zbus::Connection;
 
 use notices::Notices;
 use speech::Speech;
 use typing::Typing;
-
-const DICTATION: &str = "com.lantharos.Roof.Dictation";
 
 #[derive(Deserialize)]
 #[serde(tag = "do", rename_all = "kebab-case")]
@@ -53,16 +50,11 @@ pub(crate) struct SpeechFeed {
 
 impl DictationFeed {
     pub(crate) fn connect() -> Result<(Self, SpeechFeed), adler::Error> {
-        let session = zbus::block_on(async {
-            let session = Connection::session().await?;
-            session.request_name(DICTATION).await?;
-            Ok::<_, zbus::Error>(session)
-        })?;
         let (outbox, heard) = outbox::channel()?;
         let dictation = Self {
             typing: Typing::connect()?,
-            speech: Speech::connect(session.clone(), outbox),
-            notices: Notices::new(session),
+            speech: Speech::new(outbox),
+            notices: Notices::default(),
         };
         Ok((dictation, SpeechFeed { heard }))
     }

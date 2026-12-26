@@ -1,9 +1,10 @@
 use std::rc::Rc;
 
 use async_channel::{Receiver, Sender};
-use async_executor::{LocalExecutor, Task};
+use async_executor::Task;
 use futures_lite::future;
 use serde_json::json;
+use status::bus;
 use zbus::Connection;
 
 use super::item;
@@ -26,11 +27,10 @@ pub(super) enum Command {
 struct Open {
     menu: Menu,
     submenus: Sender<i32>,
-    _shown: Task<zbus::Result<()>>,
+    _shown: Task<()>,
 }
 
 pub(super) async fn serve(
-    executor: Rc<LocalExecutor<'static>>,
     connection: Connection,
     items: Items,
     menus: Notifier,
@@ -51,7 +51,12 @@ pub(super) async fn serve(
                 let found = items.address(&id);
                 if let Some(menu) = found.and_then(|item| Menu::of(&connection, item)) {
                     let (submenus, opened) = async_channel::unbounded();
-                    let shown = executor.spawn(show(menu.clone(), menus.clone(), opened));
+                    let showing = show(menu.clone(), menus.clone(), opened);
+                    let shown = bus::spawn(async {
+                        if let Err(error) = showing.await {
+                            eprintln!("roof: a tray menu stopped: {error}");
+                        }
+                    });
                     open = Some(Open {
                         menu,
                         submenus,
@@ -86,11 +91,11 @@ enum Step {
 }
 
 async fn show(menu: Menu, menus: Notifier, submenus: Receiver<i32>) -> zbus::Result<()> {
-    let mut updates = menu.follow().await?;
-    updates.during(menu.about_to_show(ROOT)).await;
+    let updates = menu.follow().await?;
+    menu.about_to_show(ROOT).await;
     menu.event(ROOT, "opened").await;
     loop {
-        let entries = updates.during(menu.load()).await;
+        let entries = menu.load().await;
         menus.publish(
             MENU_TOPIC,
             json!({ "id": menu.id, "entries": entries }).to_string(),
@@ -103,7 +108,7 @@ async fn show(menu: Menu, menus: Notifier, submenus: Receiver<i32>) -> zbus::Res
             .await?;
             match step {
                 Step::Submenu(entry) => {
-                    let stale = updates.during(menu.about_to_show(entry)).await;
+                    let stale = menu.about_to_show(entry).await;
                     menu.event(entry, "opened").await;
                     if stale {
                         break;

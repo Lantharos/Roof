@@ -1,5 +1,4 @@
 use std::future::Future;
-use std::thread;
 
 use status::bus;
 use zbus::Connection;
@@ -15,7 +14,7 @@ pub enum Bus {
 pub fn watch<F, Fut>(name: &'static str, notifier: Notifier, watcher: F)
 where
     F: FnOnce(Connection, Notifier) -> Fut + Send + 'static,
-    Fut: Future<Output = zbus::Result<()>>,
+    Fut: Future<Output = zbus::Result<()>> + 'static,
 {
     watch_on(Bus::System, name, notifier, watcher);
 }
@@ -23,21 +22,13 @@ where
 pub fn watch_on<F, Fut>(bus: Bus, name: &'static str, notifier: Notifier, watcher: F)
 where
     F: FnOnce(Connection, Notifier) -> Fut + Send + 'static,
-    Fut: Future<Output = zbus::Result<()>>,
+    Fut: Future<Output = zbus::Result<()>> + 'static,
 {
-    thread::Builder::new()
-        .name(format!("roof-{name}"))
-        .spawn(move || {
-            let watched = zbus::block_on(async {
-                let connection = match bus {
-                    Bus::System => bus::system().await?,
-                    Bus::Session => bus::session().await?,
-                };
-                watcher(connection, notifier).await
-            });
-            if let Err(error) = watched {
-                eprintln!("roof: no {name} status: {error}");
-            }
-        })
-        .expect("threads start");
+    bus::run(format!("no {name} status"), async move || {
+        let connection = match bus {
+            Bus::System => bus::system().await?,
+            Bus::Session => bus::session().await?,
+        };
+        watcher(connection, notifier).await
+    });
 }

@@ -3,10 +3,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use rustix::pipe::{PipeFlags, pipe_with};
-use status::bus::{self, changes, property};
-use status::signals::Signals;
+use status::bus::{self, Signals, changes, property};
 use wallpaper::wake;
-use zbus::Connection;
 
 const UPOWER: &str = "org.freedesktop.UPower";
 const UPOWER_PATH: &str = "/org/freedesktop/UPower";
@@ -30,16 +28,9 @@ impl Conditions {
         let (power, wake) = (Arc::new(Power::default()), Arc::new(wake));
         for (sender, path) in [(UPOWER, UPOWER_PATH), (PROFILES, PROFILES_PATH)] {
             let (power, wake) = (power.clone(), wake.clone());
-            std::thread::Builder::new()
-                .name("roof-live-power".into())
-                .spawn(move || {
-                    if let Err(error) = zbus::block_on(async {
-                        let connection = bus::system().await?;
-                        watch(&connection, sender, path, &power, &wake).await
-                    }) {
-                        eprintln!("roof-live: {sender} can't be followed: {error}");
-                    }
-                })?;
+            bus::run(format!("{sender} can't be followed"), async move || {
+                watch(sender, path, &power, &wake).await
+            });
         }
         Ok(Self { power, woken })
     }
@@ -59,24 +50,23 @@ impl Conditions {
 }
 
 async fn watch(
-    connection: &Connection,
     sender: &'static str,
     path: &'static str,
     power: &Power,
     wake: &OwnedFd,
 ) -> zbus::Result<()> {
-    let mut signals = Signals::follow(connection, [changes(sender)?]).await?;
+    let connection = &bus::system().await?;
+    let signals = Signals::follow(connection, [changes(sender, path)?]).await?;
     loop {
         if sender == UPOWER {
             let on_battery = property::<bool>(connection, sender, path, UPOWER, "OnBattery");
-            power.on_battery.store(
-                signals.during(on_battery).await.unwrap_or(false),
-                Ordering::Relaxed,
-            );
+            power
+                .on_battery
+                .store(on_battery.await.unwrap_or(false), Ordering::Relaxed);
         } else {
             let profile = property::<String>(connection, sender, path, PROFILES, "ActiveProfile");
             power.saving.store(
-                signals.during(profile).await.as_deref() == Some("power-saver"),
+                profile.await.as_deref() == Some("power-saver"),
                 Ordering::Relaxed,
             );
         }

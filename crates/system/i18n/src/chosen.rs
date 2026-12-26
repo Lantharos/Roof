@@ -1,12 +1,11 @@
 use std::error::Error;
-use std::thread;
 
 use async_io::Async;
-use futures_lite::{StreamExt, future};
+use futures_lite::future;
 use luft_i18n::Localizer;
 use settings::Watcher;
-use status::bus::property;
-use zbus::{Connection, MatchRule, MessageStream, OwnedObjectPath};
+use status::bus::{self, Signals, property};
+use zbus::{Connection, MatchRule, OwnedObjectPath};
 
 use crate::{Chosen, Locale};
 
@@ -15,14 +14,9 @@ const ACCOUNTS_PATH: &str = "/org/freedesktop/Accounts";
 const USER: &str = "org.freedesktop.Accounts.User";
 
 pub fn follow(mut changed: impl FnMut(&Chosen) + Send + 'static) {
-    thread::Builder::new()
-        .name("roof-language".into())
-        .spawn(move || {
-            if let Err(error) = zbus::block_on(watch(&mut changed)) {
-                eprintln!("roof: the chosen language isn't followed: {error}");
-            }
-        })
-        .expect("threads start");
+    bus::run("the chosen language isn't followed", async move || {
+        watch(&mut changed).await
+    });
 }
 
 pub fn translate(localizer: &'static Localizer) {
@@ -33,12 +27,12 @@ pub fn translate(localizer: &'static Localizer) {
 struct Account {
     connection: Connection,
     path: OwnedObjectPath,
-    changes: MessageStream,
+    changes: Signals,
 }
 
 impl Account {
     async fn find() -> zbus::Result<Self> {
-        let connection = Connection::system().await?;
+        let connection = bus::system().await?;
         let path: OwnedObjectPath = connection
             .call_method(
                 Some(ACCOUNTS),
@@ -54,7 +48,7 @@ impl Account {
             .sender(ACCOUNTS)
             .path(path.clone())
             .build()?;
-        let changes = MessageStream::for_match_rule(rule, &connection, None).await?;
+        let changes = Signals::follow(&connection, [rule]).await?;
         Ok(Self {
             connection,
             path,
@@ -71,7 +65,7 @@ impl Account {
 
 async fn watch(changed: &mut impl FnMut(&Chosen)) -> Result<(), Box<dyn Error + Send + Sync>> {
     let settings = Async::new(Watcher::new()?)?;
-    let mut account = Account::find()
+    let account = Account::find()
         .await
         .inspect_err(|error| eprintln!("roof: no account language: {error}"))
         .ok();
@@ -93,9 +87,9 @@ async fn watch(changed: &mut impl FnMut(&Chosen)) -> Result<(), Box<dyn Error + 
             shown = Some(chosen.clone());
         }
         let account_changed = async {
-            match &mut account {
+            match &account {
                 Some(account) => {
-                    if account.changes.next().await.is_none() {
+                    if account.changes.next().await.is_err() {
                         future::pending::<Source>().await
                     } else {
                         Source::Account

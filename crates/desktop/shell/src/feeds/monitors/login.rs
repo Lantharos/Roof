@@ -3,12 +3,11 @@ use std::fs::File;
 use std::os::unix::fs::MetadataExt;
 use std::path::PathBuf;
 
-use zbus::Connection;
-use zbus::runtime::traits::TaskHandle;
+use status::bus;
 
-pub(super) fn follow(bus: &Connection) -> async_channel::Sender<()> {
+pub(super) fn follow() -> async_channel::Sender<()> {
     let (send, changed) = async_channel::bounded(1);
-    bus.spawn("login-displays", async move {
+    bus::start(async move || {
         let config = env::var_os("XDG_CONFIG_HOME")
             .map(PathBuf::from)
             .or_else(|| env::var_os("HOME").map(|home| PathBuf::from(home).join(".config")));
@@ -31,13 +30,12 @@ pub(super) fn follow(bus: &Connection) -> async_channel::Sender<()> {
                 ),
             }
         }
-    })
-    .detach();
+    });
     send
 }
 
 async fn share(file: File) -> zbus::Result<()> {
-    Connection::system()
+    bus::system()
         .await?
         .call_method(
             Some("com.lantharos.Greeter1"),

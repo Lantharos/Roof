@@ -40,7 +40,7 @@ pub fn run() -> Result<(), adler::Error> {
     let pickers = pickers::Pickers::start(share.texts())?;
     connections::watch(pickers.copier())?;
     let dim = overlays::Dim::start()?;
-    let notices = osd::Osd::start(outbox.clone())?;
+    let notices = osd::Osd::start(outbox.clone());
     let keys = osd::KeysFeed::new()?;
     let (dictation, speech) = osd::DictationFeed::connect()?;
     let sound = osd::sound::start(notices.clone())?;
@@ -107,7 +107,7 @@ pub fn run() -> Result<(), adler::Error> {
             Box::new(actions),
             Box::new(dictation),
             Box::new(speech),
-            Box::new(overlays::RecentFeed::start()?),
+            Box::new(overlays::RecentFeed::start()),
             Box::new(overlays::Session::start()?),
             Box::new(alerts),
             Box::new(dim),

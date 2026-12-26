@@ -82,7 +82,7 @@ impl Gtk {
     ) -> fdo::Result<()> {
         refuse_sandboxed(bus, &header).await?;
         let entry = entry(app.clone(), key.clone(), values)?;
-        let _ = self.0.commands.send(Command::Register(app.clone()));
+        let _ = self.0.commands.try_send(Command::Register(app.clone()));
         let mut store = self.0.store.lock().expect("never poisoned");
         let existing = store.gtk_id(&app, &key).unwrap_or_default();
         store.put(existing, entry);

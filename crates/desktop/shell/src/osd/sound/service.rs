@@ -4,6 +4,7 @@ use std::sync::mpsc::Sender;
 use std::time::{Duration, Instant};
 
 use luft_identity::caller;
+use status::bus;
 use zbus::message::Header;
 use zbus::{Connection, fdo, interface};
 
@@ -21,23 +22,13 @@ struct Sounds {
     recent: Mutex<HashMap<String, Vec<Instant>>>,
 }
 
-pub(in crate::osd) async fn serve(
-    bus: &Connection,
-    osd: Osd,
-    sender: Sender<Sound>,
-) -> zbus::Result<()> {
-    bus.object_server()
-        .at(
-            PATH,
-            Sounds {
-                osd,
-                sender,
-                recent: Mutex::default(),
-            },
-        )
-        .await?;
-    bus.request_name(NAME).await?;
-    Ok(())
+pub(in crate::osd) async fn serve(osd: Osd, sender: Sender<Sound>) -> zbus::Result<()> {
+    let sounds = Sounds {
+        osd,
+        sender,
+        recent: Mutex::default(),
+    };
+    bus::serve(NAME, PATH, sounds).await.map(drop)
 }
 
 fn validate(name: &str) -> fdo::Result<()> {

@@ -51,7 +51,7 @@ impl Actions {
         players: Players,
     ) -> Result<Self, adler::Error> {
         let launcher = Launcher::new(outbox.clone());
-        let system = system::start(osd.clone(), launcher.clone(), sound.clone(), players)?;
+        let system = system::start(osd.clone(), launcher.clone(), sound.clone(), players);
         let brightness = brightness::start(osd.clone(), outbox)?;
         let (dimming, dimming_screens) = (system.clone(), brightness.clone());
         idle::follow(move |dimmed| {

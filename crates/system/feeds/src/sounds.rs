@@ -1,8 +1,7 @@
 use std::os::fd::BorrowedFd;
-use std::sync::mpsc::{self, Receiver, Sender};
-use std::thread;
 
 use adler::{Feed, Update};
+use async_channel::{Receiver, Sender};
 use status::{bus, sounds};
 
 /// Plays what an interface outside the shell posts under `sound`, a name in
@@ -10,22 +9,16 @@ use status::{bus, sounds};
 pub struct Sounds(Sender<String>);
 
 impl Sounds {
-    pub fn start() -> Result<Self, adler::Error> {
-        let (asked, waiting) = mpsc::channel();
-        thread::Builder::new()
-            .name("roof-sounds".into())
-            .spawn(move || {
-                if let Err(error) = zbus::block_on(play(&waiting)) {
-                    eprintln!("roof: sounds can't be played: {error}");
-                }
-            })?;
-        Ok(Self(asked))
+    pub fn start() -> Self {
+        let (asked, waiting) = async_channel::unbounded();
+        bus::run("sounds can't be played", move || play(waiting));
+        Self(asked)
     }
 }
 
-async fn play(waiting: &Receiver<String>) -> zbus::Result<()> {
+async fn play(waiting: Receiver<String>) -> zbus::Result<()> {
     let session = bus::session().await?;
-    for sound in waiting {
+    while let Ok(sound) = waiting.recv().await {
         sounds::play(&session, &sound).await;
     }
     Ok(())
@@ -44,7 +37,7 @@ impl Feed for Sounds {
         if topic == "sound"
             && let Ok(sound) = serde_json::from_str(json)
         {
-            let _ = self.0.send(sound);
+            let _ = self.0.try_send(sound);
         }
         false
     }

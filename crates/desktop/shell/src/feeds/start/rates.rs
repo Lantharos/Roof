@@ -1,4 +1,5 @@
 use std::fs;
+use std::path::Path;
 use std::process::Command;
 use std::time::{Duration, Instant};
 
@@ -46,17 +47,29 @@ fn download() -> Option<String> {
     valid(&output.stdout)
 }
 
+fn download_to(cache: &Path) -> Option<String> {
+    let rates = download()?;
+    super::store(cache, &rates);
+    Some(rates)
+}
+
+/// The rates that were downloaded last, and how long ago.
+fn kept(cache: &Path) -> Option<(String, Option<Duration>)> {
+    let meta = cache.metadata().ok()?;
+    if meta.len() > MAX as u64 {
+        return None;
+    }
+    let rates = valid(&fs::read(cache).ok()?)?;
+    Some((rates, meta.modified().ok()?.elapsed().ok()))
+}
+
 pub(super) async fn watch(out: &Outbox, wanted: Receiver<()>) {
     let cache = glib::user_cache_dir().join("kestrel/currency-rates.json");
     let mut next = Instant::now();
-    if let Ok(meta) = cache.metadata()
-        && meta.len() <= MAX as u64
-        && let Some(saved) = fs::read(&cache).ok().and_then(|data| valid(&data))
-    {
+    let path = cache.clone();
+    if let Some((saved, age)) = blocking::unblock(move || kept(&path)).await {
         out.send("currency-rates", saved);
-        if let Some(age) = meta.modified().ok().and_then(|time| time.elapsed().ok()) {
-            next += FRESH.saturating_sub(age);
-        }
+        next += age.map_or(Duration::ZERO, |age| FRESH.saturating_sub(age));
     }
     while wanted.recv().await.is_ok() {
         if Instant::now() < next
@@ -64,8 +77,8 @@ pub(super) async fn watch(out: &Outbox, wanted: Receiver<()>) {
         {
             continue;
         }
-        if let Some(data) = blocking::unblock(download).await {
-            super::store(&cache, &data);
+        let path = cache.clone();
+        if let Some(data) = blocking::unblock(move || download_to(&path)).await {
             out.send("currency-rates", data);
             next = Instant::now() + FRESH;
         } else {
