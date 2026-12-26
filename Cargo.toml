@@ -28,20 +28,20 @@ feeds = { path = "crates/system/feeds" }
 i18n = { path = "crates/system/i18n" }
 internet = { path = "crates/system/internet" }
 keyboard = { path = "crates/desktop/keyboard" }
-luft-daylight = { git = "https://github.com/Lantharos/Luft" }
-luft-dbus = { git = "https://github.com/Lantharos/Luft" }
-luft-dbus-macros = { git = "https://github.com/Lantharos/Luft" }
-luft-i18n = { git = "https://github.com/Lantharos/Luft" }
+luft-daylight = { path = "../luft/packages/daylight" }
+luft-dbus = { path = "../luft/packages/dbus" }
+luft-dbus-macros = { path = "../luft/packages/dbus/macros" }
+luft-i18n = { path = "../luft/packages/i18n" }
 reqwest = { version = "0.13", default-features = false, features = ["native-tls", "gzip", "http2"] }
 rustix = { version = "1.1", features = ["event", "fs", "pipe", "process"] }
 fluent-bundle = "0.16"
 futures-lite = "2"
 futures-util = { version = "0.3", default-features = false, features = ["alloc"] }
 gstreamer = "0.25"
-luft-identity = { git = "https://github.com/Lantharos/Luft" }
-luft-recovery-key = { git = "https://github.com/Lantharos/Luft" }
-luft-sessions = { git = "https://github.com/Lantharos/Luft" }
-luft-shelter = { git = "https://github.com/Lantharos/Luft" }
+luft-identity = { path = "../luft/packages/identity" }
+luft-recovery-key = { path = "../luft/packages/system/recovery-key" }
+luft-sessions = { path = "../luft/packages/system/sessions" }
+luft-shelter = { path = "../luft/packages/shelter" }
 pipewire = "0.10.1"
 kestrel-protocols = { path = "../kestrel/crates/kestrel-protocols", features = ["client"] }
 libc = "0.2"
@@ -75,6 +75,3 @@ codegen-units = 1
 
 [patch.crates-io]
 blocking = { git = "https://github.com/smol-rs/blocking", rev = "3886a395058267a2eb444be9f6f63425516b9ced" }
-
-[patch."https://github.com/Lantharos/Kestrel"]
-kestrel-protocols = { path = "../kestrel/crates/kestrel-protocols" }

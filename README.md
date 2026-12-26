@@ -4,7 +4,7 @@ Roof is the shell of [Luft](https://luft.computer): the wallpaper, the taskbar, 
 
 ## Try it
 
-Roof builds against Kestrel, Adler and Luft’s extension API in sibling checkouts. Its TSX parts need Bun.
+Roof builds against Kestrel, Adler and Luft’s shared crates and extension API in sibling checkouts. Its TSX parts need Bun.
 
 ```sh
 git clone https://github.com/Lantharos/Kestrel ../kestrel

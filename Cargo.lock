@@ -2863,7 +2863,6 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 [[package]]
 name = "luft-daylight"
 version = "0.1.0"
-source = "git+https://github.com/Lantharos/Luft#f66ddba0d18fb0a092da70cd2068bd03277da710"
 dependencies = [
  "glib",
 ]
@@ -2871,7 +2870,6 @@ dependencies = [
 [[package]]
 name = "luft-dbus"
 version = "0.1.0"
-source = "git+https://github.com/Lantharos/Luft#f66ddba0d18fb0a092da70cd2068bd03277da710"
 dependencies = [
  "anyhow",
  "futures-util",
@@ -2885,7 +2883,6 @@ dependencies = [
 [[package]]
 name = "luft-dbus-macros"
 version = "0.1.0"
-source = "git+https://github.com/Lantharos/Luft#f66ddba0d18fb0a092da70cd2068bd03277da710"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -2896,7 +2893,6 @@ dependencies = [
 [[package]]
 name = "luft-i18n"
 version = "0.1.0"
-source = "git+https://github.com/Lantharos/Luft#f66ddba0d18fb0a092da70cd2068bd03277da710"
 dependencies = [
  "fluent-bundle",
  "unic-langid",
@@ -2905,7 +2901,6 @@ dependencies = [
 [[package]]
 name = "luft-identity"
 version = "0.1.0"
-source = "git+https://github.com/Lantharos/Luft#f66ddba0d18fb0a092da70cd2068bd03277da710"
 dependencies = [
  "futures-util",
  "libc",
@@ -2918,16 +2913,18 @@ dependencies = [
 [[package]]
 name = "luft-recovery-key"
 version = "0.1.0"
-source = "git+https://github.com/Lantharos/Luft#f66ddba0d18fb0a092da70cd2068bd03277da710"
 dependencies = [
  "getrandom 0.4.4",
  "sha2",
 ]
 
 [[package]]
+name = "luft-sessions"
+version = "0.1.0"
+
+[[package]]
 name = "luft-shelter"
 version = "0.1.0"
-source = "git+https://github.com/Lantharos/Luft#f66ddba0d18fb0a092da70cd2068bd03277da710"
 dependencies = [
  "libc",
  "seccompiler",
@@ -3010,6 +3007,7 @@ dependencies = [
  "keyboard",
  "luft-dbus",
  "luft-recovery-key",
+ "luft-sessions",
  "pictures",
  "rustix 1.1.7",
  "serde_json",
