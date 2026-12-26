@@ -90,7 +90,7 @@ function renderRow(entry: Row, index: number, pinned: (id: string) => boolean) {
     return (
       <view style={() => highlighted() === index ? lit : row} onClick={activate} onMenu={menu?.show} onMove={() => setHighlighted(index)}>
         {menu?.view}
-        {preview && preview !== "answer" && "glyph" in preview ? <view class="text-2xl w-8">{preview.glyph}</view> :
+        {preview && preview !== "answer" && "glyph" in preview ? <view class="text-2xl text-ink w-8">{preview.glyph}</view> :
         <image class="size-8" src={icon.src} fit="contain" tint={icon.symbolic ? palette.ink : undefined} />}
         <view class="grow min-w-0 flex-col">
           <view class="text-sm font-medium text-ink truncate">{title}</view>

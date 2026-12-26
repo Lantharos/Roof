@@ -72,7 +72,7 @@ function Preview() {
     return <view class="w-[248px] flex-col items-center gap-3 py-6 px-3">
       {data === "answer" ? null :
         "window" in data ? <preview class="w-[224px] h-[150px]" toplevel={data.window} /> :
-        "glyph" in data ? <view class="text-[82px]">{data.glyph}</view> :
+        "glyph" in data ? <view class="text-[82px] text-ink">{data.glyph}</view> :
         "src" in data ? <image class="w-[224px] h-[150px]" src={data.src} fit="contain" /> :
         <view class="text-sm text-ink">{data.text.slice(0, 600)}</view>}
       {(data === "answer" || !("text" in data)) && <>
