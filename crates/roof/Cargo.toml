@@ -9,6 +9,7 @@ repository.workspace = true
 [dependencies]
 luft-dbus.workspace = true
 rustix.workspace = true
+settings.workspace = true
 
 [lints]
 workspace = true

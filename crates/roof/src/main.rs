@@ -1,10 +1,13 @@
+mod input_methods;
 mod part;
 
 use std::env;
 use std::io;
+use std::os::fd::{AsFd, BorrowedFd};
 use std::path::Path;
 use std::time::Instant;
 
+use input_methods::InputMethods;
 use part::Part;
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use rustix::io::Errno;
@@ -53,19 +56,17 @@ fn desktop(here: &Path) -> io::Result<()> {
     let mut parts: Vec<Part> = programs
         .iter()
         .map(|part| Part::lasting(here.join(part)))
-        .chain([Part::finishing(
-            "ibus".into(),
-            &["start", "--type", "wayland"],
-        )])
         .collect();
+    let input_methods = InputMethods::follow()?;
     loop {
-        supervise(&mut parts)?;
+        input_methods.update(&mut parts);
+        supervise(&mut parts, Some(input_methods.as_fd()))?;
     }
 }
 
 fn foreground(mut parts: Vec<Part>) -> io::Result<()> {
     loop {
-        supervise(&mut parts)?;
+        supervise(&mut parts, None)?;
         if parts[0].finished() {
             return Ok(());
         }
@@ -77,17 +78,18 @@ fn foreground(mut parts: Vec<Part>) -> io::Result<()> {
     }
 }
 
-fn supervise(parts: &mut [Part]) -> io::Result<()> {
+fn supervise(parts: &mut [Part], changes: Option<BorrowedFd<'_>>) -> io::Result<()> {
     let now = Instant::now();
     for part in &mut *parts {
         if part.due().is_some_and(|due| due <= now) {
             part.start();
         }
     }
-    let mut exits: Vec<PollFd> = parts
+    let mut events: Vec<PollFd> = parts
         .iter()
         .filter_map(Part::exited)
-        .map(|exited| PollFd::from_borrowed_fd(exited, PollFlags::IN))
+        .chain(changes)
+        .map(|event| PollFd::from_borrowed_fd(event, PollFlags::IN))
         .collect();
     let wait = parts
         .iter()
@@ -95,7 +97,7 @@ fn supervise(parts: &mut [Part]) -> io::Result<()> {
         .min()
         .map(|due| due.saturating_duration_since(Instant::now()))
         .map(|wait| Timespec::try_from(wait).expect("parts are due within seconds"));
-    match poll(&mut exits, wait.as_ref()) {
+    match poll(&mut events, wait.as_ref()) {
         Ok(_) | Err(Errno::INTR) => {}
         Err(error) => return Err(error.into()),
     }

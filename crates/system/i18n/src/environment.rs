@@ -15,6 +15,13 @@ const FORMATS: [&str; 5] = [
 
 impl Chosen {
     pub fn environment(&self) -> Vec<(String, String)> {
+        let mut environment = self.locale();
+        let server = if self.input_methods { "@im=ibus" } else { "" };
+        environment.push(("XMODIFIERS".to_owned(), server.to_owned()));
+        environment
+    }
+
+    fn locale(&self) -> Vec<(String, String)> {
         if self.language.is_empty() {
             return Vec::new();
         }
@@ -43,19 +50,17 @@ pub fn share_with_apps() {
         let _ = chosen.try_send(language.environment());
     });
     thread::Builder::new()
-        .name("roof-language-share".into())
+        .name("roof-app-environment".into())
         .spawn(move || {
             let shared = zbus::block_on(async {
                 let session = Connection::session().await?;
                 while let Ok(environment) = changes.recv().await {
-                    if !environment.is_empty() {
-                        share(&session, &environment).await?;
-                    }
+                    share(&session, &environment).await?;
                 }
                 zbus::Result::Ok(())
             });
             if let Err(error) = shared {
-                eprintln!("roof: apps don't get the language: {error}");
+                eprintln!("roof: apps don't get the language and input methods: {error}");
             }
         })
         .expect("threads start");

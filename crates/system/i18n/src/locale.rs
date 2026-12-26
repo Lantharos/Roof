@@ -2,19 +2,22 @@ use std::env;
 use std::io;
 
 use luft_i18n::{PSEUDO_LOCALE, SOURCE_LOCALE, bcp47, negotiate, overridden, requested};
-use settings::Watcher;
+use settings::Snapshot;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Chosen {
     pub language: String,
     pub region: String,
+    pub input_methods: bool,
 }
 
 impl Chosen {
     pub fn before_account() -> io::Result<Self> {
+        let settings = Snapshot::current();
         Ok(Self {
             language: String::new(),
-            region: Watcher::new()?.region(),
+            region: settings.region(),
+            input_methods: settings.has_input_methods(),
         })
     }
 }

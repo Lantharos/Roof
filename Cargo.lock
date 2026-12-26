@@ -3924,6 +3924,7 @@ version = "0.1.0"
 dependencies = [
  "luft-dbus",
  "rustix 1.1.7",
+ "settings",
 ]
 
 [[package]]

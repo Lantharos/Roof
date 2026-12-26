@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 
+use crate::INPUT_SOURCES;
 use crate::databases::Databases;
 
 #[derive(Default)]
@@ -61,6 +62,12 @@ impl Snapshot {
 
     pub fn couples(&self, key: &str) -> Vec<(String, String)> {
         read!(self, key, Vec<(String, String)>).unwrap_or_default()
+    }
+
+    pub fn has_input_methods(&self) -> bool {
+        self.couples(INPUT_SOURCES)
+            .iter()
+            .any(|(kind, _)| kind == "ibus")
     }
 
     pub fn pairs(&self, key: &str) -> Vec<(String, String)> {
