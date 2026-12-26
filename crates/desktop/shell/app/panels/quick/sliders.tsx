@@ -1,5 +1,6 @@
 import { createMemo, For, post, tw } from "@lantharos/adler";
 
+import { t } from "../../../../../../app/i18n/index.ts";
 import { SoundMenu } from "./pages/sound.tsx";
 import { Slider } from "./slider.tsx";
 import { act, audio, brightness, type Sink } from "./state.ts";
@@ -27,6 +28,7 @@ export function VolumeSlider(props: { input: boolean; open: () => boolean; toggl
     <view class="flex-col">
       {() => (
         <Slider
+          label={() => t(props.input ? "volume-input-slider" : "volume-output-slider")}
           icon={() => volumeIcon(sink(), props.input)}
           value={() => (sink()?.muted ? 0 : (sink()?.percent ?? 0) / 100)}
           set={(value) => {
@@ -35,9 +37,12 @@ export function VolumeSlider(props: { input: boolean; open: () => boolean; toggl
             if (sink()?.muted) act("mute", { input: props.input, name, on: false });
             act("volume", { input: props.input, name, percent: value * 100 });
           }}
-          toggle={() => {
-            const target = sink();
-            if (target) act("mute", { input: props.input, name: target.name, on: !target.muted });
+          toggle={{
+            label: () => t(sink()?.muted ? "volume-unmute" : "volume-mute"),
+            run() {
+              const target = sink();
+              if (target) act("mute", { input: props.input, name: target.name, on: !target.muted });
+            },
           }}
           menu={hasMenu() ? { open: props.open, toggle: props.toggle } : undefined}
         />
@@ -59,6 +64,7 @@ export function BrightnessSlider(props: { open: () => boolean; toggle: () => voi
   return () => count() > 0 && (
     <view class="flex-col">
       <Slider
+        label={() => t("brightness-title")}
         icon={() => "display-brightness"}
         value={() => brightness()?.level ?? 0}
         set={(level) => post("brightness", { level })}
@@ -71,6 +77,7 @@ export function BrightnessSlider(props: { open: () => boolean; toggle: () => voi
               <view class="flex-col gap-1">
                 <view class="text-sm font-medium text-ink">{() => display().output}</view>
                 <Slider
+                  label={() => display().output}
                   value={() => display().level}
                   set={(level) => post("brightness", { output: display().output, level })}
                 />

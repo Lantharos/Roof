@@ -73,7 +73,7 @@ function part(context: Context, node: () => Node): Child {
     case "icon": return <view class="shrink-0">{glyph}</view>;
     case "image": return <Picture node={node} />;
     case "spinner": return <Spinner size={node().size ?? 16} />;
-    case "slider": return <Slider value={() => node().value ?? 0} set={value => send(node().onChanged, value)} />;
+    case "slider": return <Slider label={() => node().label ?? ""} value={() => node().value ?? 0} set={value => send(node().onChanged, value)} />;
     case "progress": return <ProgressBar progress={() => node().value ?? 0} />;
     case "ring": {
       const size = () => node().size ?? 48;

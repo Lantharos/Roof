@@ -42,7 +42,7 @@ function networkTile(): TileSpec {
     shown: () => wifi()?.available ?? false,
     press: () => act("wifi", { on: !wifi()?.enabled }),
     menu: () => <WifiMenu />,
-    settings: "wifi",
+    settings: "network/wifi",
   };
 }
 

@@ -1,4 +1,4 @@
-import { createMemo, For, spawn, untrack, type Style } from "@lantharos/adler";
+import { createMemo, For, forgetImage, onCleanup, post, spawn, symbol, untrack, type Style } from "@lantharos/adler";
 import { t } from "../../../../../app/i18n/index.ts";
 import { desktopMenu } from "./menu.tsx";
 import { selection } from "./selection.ts";
@@ -37,13 +37,21 @@ export function dropped(output: number, uris: string[], x: number, y: number) {
   return uris.filter(uri => !known.has(uri));
 }
 
+function moveInto(folder: Item, uris: string[]) {
+  const group = new Map(icons().map(item => [item.uri, item.group]));
+  const local = folder.group === "files" || folder.kind === "user-home";
+  const moved = local ? uris.filter(uri => group.get(uri) === "files") : [];
+  const copied = uris.filter(uri => !moved.includes(uri) && (group.get(uri) ?? "files") === "files");
+  if (moved.length) post("desktop-transfer", { folder: folder.uri, uris: moved, cut: true });
+  if (copied.length) post("desktop-transfer", { folder: folder.uri, uris: copied, cut: false });
+}
+
 function glyph(file: File) {
   if (file.group === "special") return file.kind;
   if (file.group === "drives") return "drive-harddisk";
   if (file.group === "network") return "folder-remote";
   if (file.kind === "folder") return "folder";
-  if (["jpg", "png", "webp", "jpeg", "svg"].includes(file.kind)) return "image-x-generic";
-  return "text-x-generic";
+  return file.symbols?.find(name => symbol(name)) ?? "text-x-generic";
 }
 
 export function iconSelection(output: number, rename: (file: File) => void) {
@@ -81,7 +89,7 @@ function Icon({ current, chosen }: { current: () => Item; chosen: Selection }) {
       drop(uris) {
         if (uris.length === 0 || uris.includes(current().uri)) return;
         if (current().kind === "user-trash") spawn("gio", "trash", "--", ...uris);
-        else spawn("gio", "copy", "--interactive", "--", ...uris, current().uri);
+        else moveInto(current(), uris);
       },
     } : undefined}
     givesFiles={() => ({ uris: selected() ? chosen.selected() : [current().uri] })}>
@@ -91,9 +99,18 @@ function Icon({ current, chosen }: { current: () => Item; chosen: Selection }) {
   </view>;
 }
 
+function Thumbnail({ path, size }: { path: string; size: number }) {
+  onCleanup(() => forgetImage(path));
+  return <image src={path} class="rounded-lg shrink-0" style={{ width: size, height: size }} fit="contain" />;
+}
+
 function Artwork({ current }: { current: () => Item }) {
+  const picture = createMemo(() => current().thumbnail && current().modified + ":" + current().thumbnail);
+  const drawing = createMemo(() => glyph(current()));
   return <>
-    <Glyph name={glyph(current())} size={current().size} tint="#ffffff" />
+    {() => picture()
+      ? <Thumbnail path={untrack(current).thumbnail!} size={untrack(current).size} />
+      : <Glyph name={drawing()} size={untrack(current).size} tint="#ffffff" />}
     <view class="rounded-lg py-0.5 px-1.5" style={{ background: "#00000060", maxWidth: current().width }}>
       <view class="truncate text-[13px]" style={{ color: "#ffffff" }}>{() => current().name}</view>
     </view>

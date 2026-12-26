@@ -1,6 +1,9 @@
 import { motion, tw } from "@lantharos/adler";
 
 import { accent } from "../../../../../../app/accent.ts";
+import { Stop } from "../../../../../../app/focus/stop.tsx";
+import { t } from "../../../../../../app/i18n/index.ts";
+import { IconButton } from "../../button.tsx";
 import { Glyph } from "../../glyph.tsx";
 
 const shapes = {
@@ -25,9 +28,10 @@ export interface TileProps {
   checked: () => boolean;
   lifted: () => boolean;
   open: () => boolean;
-  hasMenu: boolean;
+  hasMenu: () => boolean;
   press: () => void;
   more: () => void;
+  menu: (x: number, y: number) => void;
 }
 
 export function Tile(props: TileProps) {
@@ -37,20 +41,20 @@ export function Tile(props: TileProps) {
     return motion() === "full" ? { ...style, pressed: { ...style.pressed, squeeze: true } } : style;
   };
   return (
-    <view style={surface} onClick={props.press}>
+    <Stop role="switch" style={surface} label={() => `${props.title()}, ${props.subtitle()}`} checked={props.checked} press={props.press} menu={props.menu}>
       <view class="h-8 flex items-center justify-between">
         {() => <Glyph name={props.icon()} size={22} tint={props.checked() ? accent.onTile : undefined} />}
-        {props.hasMenu && (
-          <view style={more} onClick={props.more}>
+        {() => props.hasMenu() && (
+          <IconButton icon="go-next" label={t("quick-settings-show-options")} style={more} run={props.more}>
             <view style={() => (props.open() ? chevronOpen : chevron)}>
               {() => <Glyph name="go-next" size={14} tint={props.checked() ? accent.onTile : undefined} />}
             </view>
-          </view>
+          </IconButton>
         )}
       </view>
       <view style={() => (props.checked() ? titleChecked : title)}>{props.title}</view>
       <view style={() => (props.checked() ? subtitleChecked : subtitle)}>{props.subtitle}</view>
-    </view>
+    </Stop>
   );
 }
 

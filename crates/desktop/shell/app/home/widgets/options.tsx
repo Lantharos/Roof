@@ -6,6 +6,7 @@ import { editor, Entry } from "../../extensions/views/text.tsx";
 import { defaultZones, validZones } from "./clocks.tsx";
 import { Calendars, Moments, Papers } from "./choices.tsx";
 import { title, type Widget } from "./model.ts";
+import { isEnter } from "../../../../../../app/keys.ts";
 
 export const editable = (kind: string) => ["month", "agenda", "clock", "analog", "world", "sticky", "quick", "countdown", "photo", "stack"].includes(kind);
 
@@ -45,7 +46,7 @@ export function Options({ current, close }: Widget & { close: () => void }) {
     level: "overlay", keyboard: "exclusive",
   })} onKey={key => {
     if (key.key === "Escape") close();
-    else if (key.key === "Return") save();
+    else if (isEnter(key)) save();
     else fields.key(key);
   }}>
     <view class="absolute inset-0" onClick={close} />

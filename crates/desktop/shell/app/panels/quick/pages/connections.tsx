@@ -1,3 +1,5 @@
+import { For } from "@lantharos/adler";
+
 import { t } from "../../../../../../../app/i18n/index.ts";
 import { MenuItem, MenuSeparator, ToggleMenu } from "../menu.tsx";
 import { act, connections, openSettings, vpn, type LinkKind } from "../state.ts";
@@ -30,7 +32,9 @@ function tile(kind: Exclude<LinkKind, "wired"> | "vpn", id: string, icon: string
       for (const item of active.length ? active : items().slice(0, 1)) toggle(item);
     },
     menu: () => <ToggleMenu title={name()} icon={icon} on={checked}>
-      {() => items().map(item => <MenuItem label={() => item.name || name()} checked={() => !!item.active} run={() => toggle(item)} />)}
+      <For each={items} by={item => item.path}>
+        {item => <MenuItem label={() => item().name || name()} checked={() => !!item().active} run={() => toggle(item())} />}
+      </For>
       <MenuSeparator />
       <MenuItem label={() => t(tunnel ? "network-menu-vpn-settings" : "taskbar-network-settings")} run={() => openSettings(settings)} />
     </ToggleMenu>,

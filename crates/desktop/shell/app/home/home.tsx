@@ -14,12 +14,13 @@ function Desktop({ output }: { output: number }) {
   const name = naming(output);
   const chosen = iconSelection(output, name.show);
   const folder = () => home()?.files?.folder;
+  let point: [number, number] = [0, 0];
   const entries = () => [
     { label: t("home-appearance"), run: () => openSettings("appearance") },
     { label: t("widgets-add"), run: () => openWidgets(output) },
     { label: t("home-icons"), checked: !!pref("desktop/icons"), run: () => apply({ "desktop/icons": !pref("desktop/icons") }) },
     { label: t("gust-search-paste"), enabled: chosen.canPaste(), run: () => chosen.paste() },
-    { label: t("home-new-folder"), enabled: !!folder(), run: () => name.show("new") },
+    { label: t("home-new-folder"), enabled: !!folder(), run: () => name.show({ point }) },
     { label: t("home-open-folder"), enabled: !!folder(), run: () => open(folder()!) },
   ];
   const menu = desktopMenu(output, entries);
@@ -27,7 +28,10 @@ function Desktop({ output }: { output: number }) {
     output, level: "bottom", anchor: ["top", "left", "bottom", "right"], width: 0, height: 0, exclusiveZone: -1,
     keyboard: "onDemand",
   })} onKey={key => chosen.key(key)}>
-    <view class="absolute inset-0" onMenu={menu.open} onClick={chosen.clear} onDrag={chosen.drag} onFiles={{ drop(uris, x, y) {
+    <view class="absolute inset-0" onMenu={(x, y) => {
+      point = [x, y];
+      menu.open(x, y);
+    }} onClick={chosen.clear} onDrag={chosen.drag} onFiles={{ drop(uris, x, y) {
       const path = folder();
       const incoming = dropped(output, uris, x, y);
       if (path && incoming.length) post("desktop-transfer", { folder: path, uris: incoming, cut: false, output, point: [x, y] });

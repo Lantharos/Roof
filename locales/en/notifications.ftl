@@ -5,6 +5,8 @@ notifications-open = Open
 notifications-dismiss = Dismiss
 notifications-settings = Notification settings
 notifications-clear-all = Clear all
+# Tooltip of the button that clears one app’s notifications
+notifications-clear-app = Clear notifications from { $app }
 notifications-show-less = Show less
 # Button that expands a group of notifications; $count is how many are hidden
 notifications-more =
@@ -16,6 +18,11 @@ notifications-more =
 messages-reply = Reply
 # Placeholder of the reply field on a notification
 messages-reply-placeholder = Write a reply
+notifications-send-reply = Send reply
+notifications-media-previous = Previous track
+notifications-media-next = Next track
+notifications-media-play = Play
+notifications-media-pause = Pause
 # Shown instead of a time on notifications from the last few minutes
 date-just-now = Just now
 
@@ -24,6 +31,8 @@ date-just-now = Just now
 # $month is the month and year, such as "March 2026"; $week is the week number of the year
 calendar-month-week = { $month }, week { $week }
 calendar-all-day = All day
+calendar-previous-month = Previous month
+calendar-next-month = Next month
 # $start and $end are times of day, such as "9:30"
 calendar-event-hours = { $start } – { $end }
 # An event that goes on past midnight, from $start

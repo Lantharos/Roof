@@ -17,11 +17,11 @@ export const PANEL_ELEMENTS = ["gust", "tray", "status", "clock"];
 function PanelOf(props: { element: string; place: () => PanelPlace }) {
   switch (props.element) {
     case "gust":
-      return () => startShown() && <Start place={props.place()} />;
+      return () => startShown() && <Start place={untrack(props.place)} />;
     case "tray":
       return (
         <>
-          {() => privacy.shown() && <PrivacyPanel place={props.place()} />}
+          {() => privacy.shown() && <PrivacyPanel place={untrack(props.place)} />}
           <ExtensionPanel anchor="tray" place={props.place} />
           <PrintPanel place={props.place} />
         </>
@@ -43,7 +43,7 @@ function StatusPopup(props: { elements: string[]; place: (element: string) => Pa
   return () => {
     if (!shown()) return;
     let first = true;
-    const place = props.place(untrack(statusPage));
+    const place = untrack(() => props.place(statusPage()));
     return (
       <PanelPopup panel={statusPanel} place={place} onParentPress={paired ? press : undefined}>
         {() => {

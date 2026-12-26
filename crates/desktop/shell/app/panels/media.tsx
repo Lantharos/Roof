@@ -1,7 +1,9 @@
 import { app, createEffect, createMemo, feed, forgetImage, launch, onCleanup, post, symbol, tw } from "@lantharos/adler";
 
 import { palette } from "../../../../../app/palette.ts";
-import { Glyph } from "../glyph.tsx";
+import { Stop } from "../../../../../app/focus/stop.tsx";
+import { t } from "../../../../../app/i18n/index.ts";
+import { IconButton } from "../button.tsx";
 
 interface Player {
   bus: string;
@@ -56,11 +58,10 @@ function Cover(props: { player: () => Player }) {
   );
 }
 
-function Control(props: { icon: () => string; enabled: () => boolean; run: () => void }) {
+function Control(props: { icon: () => string; label: () => string; enabled: () => boolean; run: () => void }) {
   return (
-    <view style={() => (props.enabled() ? controlButton : disabledButton)} onClick={() => props.enabled() && props.run()}>
-      {() => <Glyph name={props.icon()} tint={props.enabled() ? palette.ink : palette["ink-30"]} />}
-    </view>
+    <IconButton icon={props.icon} label={props.label} style={() => (props.enabled() ? controlButton : disabledButton)}
+      tint={() => (props.enabled() ? palette.ink : palette["ink-30"])} run={() => props.enabled() && props.run()} />
   );
 }
 
@@ -71,16 +72,16 @@ export function Media() {
     const live = () => player()!;
     return (
       <view style={card}>
-        <view style={open} onClick={() => raise(live())}>
+        <Stop style={open} label={() => live().title} press={() => raise(live())}>
           <Cover player={live} />
           <view class="grow flex-col justify-center">
             <view class="text-sm font-semibold text-ink truncate">{() => live().title}</view>
             <view class="text-xs text-ink-62 truncate">{() => live().artists}</view>
           </view>
-        </view>
-        <Control icon={() => "media-skip-backward"} enabled={() => live().previous} run={() => command(live(), "previous")} />
-        <Control icon={() => (live().playing ? "media-playback-pause" : "media-playback-start")} enabled={() => true} run={() => command(live(), "toggle")} />
-        <Control icon={() => "media-skip-forward"} enabled={() => live().next} run={() => command(live(), "next")} />
+        </Stop>
+        <Control icon={() => "media-skip-backward"} label={() => t("notifications-media-previous")} enabled={() => live().previous} run={() => command(live(), "previous")} />
+        <Control icon={() => (live().playing ? "media-playback-pause" : "media-playback-start")} label={() => t(live().playing ? "notifications-media-pause" : "notifications-media-play")} enabled={() => true} run={() => command(live(), "toggle")} />
+        <Control icon={() => "media-skip-forward"} label={() => t("notifications-media-next")} enabled={() => live().next} run={() => command(live(), "next")} />
       </view>
     );
   };

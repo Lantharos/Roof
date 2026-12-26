@@ -4,6 +4,7 @@ import { desktop } from "../../feeds.ts";
 import { followSwipes } from "./swipes.ts";
 import { activate, closeWindow } from "./card.tsx";
 import { closeTaskView, focused, opened, placed, progress, setFocused, toggleTaskView } from "./state.ts";
+import { isEnter } from "../../../../../../app/keys.ts";
 
 const DIRECTIONS: Record<string, [number, number]> = { Left: [-1, 0], Right: [1, 0], Up: [0, -1], Down: [0, 1] };
 
@@ -39,7 +40,7 @@ export function followTaskViewKeys() {
     if (direction) setFocused(nearest(direction));
     else if (key.key === "Tab" || key.key === "ISO_Left_Tab") setFocused((focused() + (key.shift ? -1 : 1) + count) % Math.max(count, 1));
     else if (key.key === "Escape") closeTaskView();
-    else if ((key.key === "Return" || key.key === "space") && chosen) activate(chosen);
+    else if ((isEnter(key) || key.key === "space") && chosen) activate(chosen);
     else if (key.key === "Delete" && chosen) closeWindow(chosen);
   });
   const keys = createMemo(() => JSON.stringify(desktop()?.keys.taskView ?? []));

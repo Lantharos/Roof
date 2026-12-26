@@ -1,6 +1,7 @@
 import { symbol, tw } from "@lantharos/adler";
 import { Caret, textCursor } from "../../../../../app/text-input.tsx";
 
+import { IconButton } from "../button.tsx";
 import { t } from "../../../../../app/i18n/index.ts";
 import { palette } from "../../../../../app/palette.ts";
 import { context } from "./pins/menu.tsx";
@@ -37,14 +38,8 @@ export function Header() {
   return (
     <view class="flex items-center gap-2">
       <Field />
-      <view style={viewButton} onClick={toggleView}>
-        <image
-          class="size-4"
-          src={() => symbol(showingAll() ? "view-app-grid" : "view-list-bullet")}
-          fit="contain"
-          tint={palette.ink}
-        />
-      </view>
+      <IconButton icon={() => (showingAll() ? "view-app-grid" : "view-list-bullet")} label={() => t(showingAll() ? "gust-pinned" : "gust-all-apps")}
+        style={viewButton} run={toggleView} />
     </view>
   );
 }

@@ -7,8 +7,6 @@ const DETENTS = [SMALLEST, 48, LARGEST];
 const ANCHORS = {
   button: [34, 40, 48],
   icon: [26, 28, 32],
-  artwork: [21, 25, 30],
-  plate: [22, 28, 34],
   buttonRadius: [10, 12, 14],
   padding: [6, 8, 10],
   trayPadding: [6, 7, 10],
@@ -33,8 +31,6 @@ export function taskbarSize(stored: number): TaskbarSize {
     thickness,
     button: thickness - around * 2,
     icon: at(ANCHORS.icon),
-    artwork: at(ANCHORS.artwork),
-    plate: at(ANCHORS.plate),
     buttonRadius: at(ANCHORS.buttonRadius),
     padding: at(ANCHORS.padding),
     trayPadding: at(ANCHORS.trayPadding),

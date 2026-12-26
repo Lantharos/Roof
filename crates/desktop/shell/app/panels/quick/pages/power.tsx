@@ -60,26 +60,26 @@ export function PowerMenu() {
   );
 }
 
-const [awakeUntil, setAwakeUntil] = createSignal<number | null | undefined>(undefined);
+const [session, setSession] = createSignal<{ minutes: number; until: number | null } | undefined>(undefined);
 let stopTimer = () => {};
 
-export const awake = () => awakeUntil() !== undefined;
+export const awake = () => session() !== undefined;
 
 export function keepAwake(minutes: number | null) {
   stopTimer();
   stopTimer = () => {};
   if (minutes === null) {
-    setAwakeUntil(undefined);
+    setSession(undefined);
     return act("awake", { on: false });
   }
   const until = minutes === 0 ? null : Date.now() + minutes * 60_000;
-  setAwakeUntil(until);
+  setSession({ minutes, until });
   act("awake", { on: true });
   if (until !== null) stopTimer = after(until - Date.now(), () => keepAwake(null));
 }
 
 export function awakeSubtitle(): string {
-  const until = awakeUntil();
+  const until = session()?.until;
   if (until === undefined) return t("quick-settings-off");
   if (until === null) return t("caffeine-until-turned-off");
   const time = new Date(until).toLocaleTimeString(formats(), { hour: "numeric", minute: "2-digit", hour12: desktop()?.twelveHour ?? false });
@@ -87,15 +87,10 @@ export function awakeSubtitle(): string {
 }
 
 export function AwakeMenu() {
-  const chosen = (minutes: number) => {
-    const until = awakeUntil();
-    if (until === undefined) return false;
-    return minutes === 0 ? until === null : until !== null;
-  };
   return (
     <PlainMenu>
       {DURATIONS.map(([minutes, label]) => (
-        <MenuItem ornament label={() => t(label)} checked={() => chosen(minutes)} run={() => keepAwake(minutes)} />
+        <MenuItem label={() => t(label)} checked={() => session()?.minutes === minutes} run={() => keepAwake(minutes)} />
       ))}
     </PlainMenu>
   );
@@ -109,13 +104,13 @@ export function KeyboardMenu() {
     <ToggleMenu icon="keyboard-brightness" title={t("backlight-title")} on={() => level() > 0}>
       {() => steps() > 3 ? (
         <view class="flex px-2.5">
-          <Slider value={() => level() / 100} set={(value) => set(Math.round(value * 100))} />
+          <Slider label={() => t("backlight-title")} value={() => level() / 100} set={(value) => set(Math.round(value * 100))} />
         </view>
       ) : (
         <view class="flex-col">
-          <MenuItem ornament label={() => t("backlight-off")} checked={() => level() === 0} run={() => set(0)} />
-          {() => steps() === 3 && <MenuItem ornament label={() => t("backlight-low")} checked={() => level() === 50} run={() => set(50)} />}
-          <MenuItem ornament label={() => t("backlight-high")} checked={() => level() === 100} run={() => set(100)} />
+          <MenuItem label={() => t("backlight-off")} checked={() => level() === 0} run={() => set(0)} />
+          {() => steps() === 3 && <MenuItem label={() => t("backlight-low")} checked={() => level() === 50} run={() => set(50)} />}
+          <MenuItem label={() => t("backlight-high")} checked={() => level() === 100} run={() => set(100)} />
         </view>
       )}
     </ToggleMenu>

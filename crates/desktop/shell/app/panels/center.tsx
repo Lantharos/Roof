@@ -1,6 +1,7 @@
-import { createEffect, For, tw, type Style } from "@lantharos/adler";
+import { createEffect, createMemo, For, tw, type Style } from "@lantharos/adler";
 
 import { writeSetting } from "./quick/state.ts";
+import { Stop } from "../../../../../app/focus/stop.tsx";
 import { contextMenu } from "../../../../../app/menu/anchor.tsx";
 import { desktop, locked } from "../feeds.ts";
 import { t } from "../../../../../app/i18n/index.ts";
@@ -26,14 +27,17 @@ createEffect(() => {
   if (center.shown()) see((notices() ?? []).map((notice) => notice.id));
 });
 
+const clear = () => dismiss(shownNotices().map((notice) => notice.id));
+
 function Notifications() {
+  const any = createMemo(() => groups().length > 0);
   return () =>
-    groups().length > 0 && [
+    any() && [
       <view style={header}>
         <view class="text-[13px] font-semibold text-ink">{t("notifications-title")}</view>
-        <view style={clearAll} onClick={() => dismiss(shownNotices().map((notice) => notice.id))}>
+        <Stop style={clearAll} press={clear}>
           <view class="text-xs text-ink">{t("notifications-clear-all")}</view>
-        </view>
+        </Stop>
       </view>,
       <view style={list}>
         <Scroller>
@@ -49,8 +53,7 @@ function Notifications() {
 
 export function NotificationCenter(props: { entry?: Style; place: PanelPlace }) {
   const menu = contextMenu(() => [
-    { label: t("notifications-clear-all"), enabled: shownNotices().length > 0,
-      run: () => dismiss(shownNotices().map(notice => notice.id)) },
+    { label: t("notifications-clear-all"), enabled: shownNotices().length > 0, run: clear },
     { label: t("notifications-lock-screen-content"), checked: !!desktop()?.lockContent,
       run: () => writeSetting("/com/lantharos/luft/lock-screen-content", String(!desktop()?.lockContent)) },
   ]);

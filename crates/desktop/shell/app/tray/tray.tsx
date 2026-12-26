@@ -1,13 +1,12 @@
-import { app, createMemo, createSignal, post, tw } from "@lantharos/adler";
+import { app, createMemo, createSignal, post } from "@lantharos/adler";
 
 import { t } from "../../../../../app/i18n/index.ts";
 import type { MenuEntry } from "../../../../../app/menu/entries.ts";
 import { Menu, type MenuProps } from "../../../../../app/menu/menu.tsx";
+import type { Slot } from "../taskbar/dock/dock.tsx";
 import { tray, trayMenu, type TrayEntry, type TrayItem, type TraySource } from "../feeds.ts";
+import { TrayButton, trayStyle } from "./button.tsx";
 import { Preview } from "./preview.tsx";
-
-const button = tw("group h-10 flex items-center px-[7px] rounded-xl hover:bg-hover active:bg-pressed");
-const openButton = tw("group h-10 flex items-center px-[7px] rounded-xl bg-pressed");
 
 const send = (request: Record<string, unknown>) => post("tray", request);
 
@@ -82,7 +81,7 @@ function itemEntry(item: TrayItem): MenuEntry {
   };
 }
 
-export function Tray({ side }: Pick<MenuProps, "side">) {
+export function Tray({ side, slot }: Pick<MenuProps, "side"> & { slot: Slot }) {
   const [open, setOpen] = createSignal(false);
   const items = createMemo(visibleItems);
   const close = () => {
@@ -91,11 +90,12 @@ export function Tray({ side }: Pick<MenuProps, "side">) {
   };
   return () =>
     items().length > 0 && (
-      <view style={() => (open() ? openButton : button)} onClick={() => (open() ? close() : setOpen(true))} onMenu={() => setOpen(true)}>
+      <TrayButton label={() => t("tray-apps")} side={side} style={() => trayStyle(slot, open())} open={open}
+        press={() => (open() ? close() : setOpen(true))} menu={() => setOpen(true)}>
         <view class="group-active:squeeze">
           <Preview icons={items().map((item) => item.icon)} />
         </view>
         {() => open() && <Menu side={side} entries={() => items().map(itemEntry)} onClose={close} />}
-      </view>
+      </TrayButton>
     );
 }

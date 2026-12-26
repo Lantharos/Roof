@@ -2,6 +2,7 @@ import { createSignal, onModifiers, open, post, spawn, type Drag, type Key } fro
 
 import { clipboardFiles, copyFiles, hasFiles } from "../pickers/index.ts";
 import { home, screens, type File } from "./state.ts";
+import { isEnter } from "../../../../../app/keys.ts";
 
 export interface Item extends File {
   x: number;
@@ -60,7 +61,7 @@ export function selection(output: number, items: () => Item[], renameFile: (file
   }
   function key(event: Key) {
     if (event.key === "Escape") clear();
-    if (event.key === "Return") launch();
+    if (isEnter(event)) launch();
     if (event.key === "F2") rename();
     if (event.key === "Delete") trash();
     if (event.ctrl && event.key === "c") copy();
@@ -71,11 +72,11 @@ export function selection(output: number, items: () => Item[], renameFile: (file
     const direction: Record<string, [number, number]> = { Left: [-1, 0], Right: [1, 0], Up: [0, -1], Down: [0, 1] };
     const step = direction[event.key];
     if (!step || !items().length) return;
-    const from = chosen().at(-1);
+    const from = chosen().find(item => item.uri === last) ?? chosen().at(-1);
     const next = from ? items().filter(item => (item.x - from.x) * step[0] + (item.y - from.y) * step[1] > 0)
       .sort((a, b) => Math.hypot(a.x - from.x, a.y - from.y) - Math.hypot(b.x - from.x, b.y - from.y))[0] : items()[0];
     if (next) {
-      select(event.shift ? [...selected(), next.uri] : [next.uri]);
+      select(event.shift ? [...new Set([...selected(), next.uri])] : [next.uri]);
       last = next.uri;
     }
   }

@@ -1,4 +1,6 @@
-import { createEffect, createSignal, tw, untrack, type Child } from "@lantharos/adler";
+import { createEffect, createSignal, tw, untrack, type AdlerNode, type Child } from "@lantharos/adler";
+
+import { addViewport } from "./focus/focus.ts";
 
 const viewport = tw("flex-col min-h-0 overflow-hidden");
 const content = tw("flex-col shrink-0");
@@ -35,11 +37,13 @@ export function Scroller(props: { children: Child; start?: number; scroll?: (scr
       setOffset(clamp(revealOffset(offset(), room(), top, bottom)));
     },
   });
-  return (
-    <view style={() => ({ ...viewport, scrollFade: scrollFade(offset(), length() - room() - offset()) })} onLayout={(_, height) => setRoom(height)} onScroll={(delta) => setOffset(clamp(offset() + delta))}>
+  const node = (
+    <view placed style={() => ({ ...viewport, scrollFade: scrollFade(offset(), length() - room() - offset()) })} onLayout={(_, height) => setRoom(height)} onScroll={(delta) => setOffset(clamp(offset() + delta))}>
       <view style={() => ({ ...content, y: -offset() })} onLayout={(_, height) => setLength(height)}>
         {props.children}
       </view>
     </view>
   );
+  addViewport(node as AdlerNode, (top, bottom) => setOffset(clamp(revealOffset(offset(), room(), top + offset(), bottom + offset()))));
+  return node;
 }

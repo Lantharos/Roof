@@ -19,6 +19,8 @@ export interface File {
   group: string;
   modified: number;
   kind: string;
+  symbols?: string[];
+  thumbnail?: string | null;
 }
 interface Home extends Control {
   prefs: Values;

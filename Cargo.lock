@@ -3296,6 +3296,7 @@ dependencies = [
  "fluent-bundle",
  "fluent-syntax",
  "futures-lite",
+ "gio",
  "gstreamer",
  "gvdb",
  "i18n",

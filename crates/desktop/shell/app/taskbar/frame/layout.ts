@@ -9,7 +9,7 @@ export interface Metrics extends TaskbarSize {
   gap: number;
 }
 
-const TOUCH = { thickness: 64, button: 52, icon: 36, artwork: 32, plate: 36 };
+const TOUCH = { thickness: 64, button: 52, icon: 36 };
 const FLOATING_MARGIN = 8;
 const BAR_INSET = 4;
 const TOUCH_INSET = 12;

@@ -1,5 +1,6 @@
 import { createMemo, For, open, tw } from "@lantharos/adler";
 
+import { Stop } from "../../../../../../app/focus/stop.tsx";
 import { t } from "../../../../../../app/i18n/index.ts";
 import { Scroller } from "../../../../../../app/scroller.tsx";
 import { desktop } from "../../feeds.ts";
@@ -26,7 +27,7 @@ export function Agenda(props: { day: () => Date; close: () => void }) {
           <view class="flex-col gap-0.5">
             <For each={listed} by={(event) => event.id}>
               {(event) => (
-                <view style={() => (shown()?.event?.id === event().id ? opened : row)} onClick={() => openEvent(dayNumber(props.day()), event())}>
+                <Stop style={() => (shown()?.event?.id === event().id ? opened : row)} label={() => event().title} press={() => openEvent(dayNumber(props.day()), event())}>
                   <view style={() => ({ ...bar, background: event().color })} />
                   <view class="grow flex-col justify-center">
                     <view class="text-[13px] font-semibold text-ink truncate">{() => event().title}</view>
@@ -36,18 +37,18 @@ export function Agenda(props: { day: () => Date; close: () => void }) {
                   </view>
                   {() =>
                     event().joinUrl && (
-                      <view
+                      <Stop
                         style={join}
-                        onClick={() => {
+                        press={() => {
                           props.close();
                           open(event().joinUrl!);
                         }}
                       >
                         <view class="text-xs font-semibold text-ink">{t("calendar-join")}</view>
-                      </view>
+                      </Stop>
                     )
                   }
-                </view>
+                </Stop>
               )}
             </For>
           </view>

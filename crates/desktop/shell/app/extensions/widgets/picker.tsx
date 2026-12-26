@@ -2,16 +2,18 @@ import { Builtin } from "../../home/widgets/widget.tsx";
 import { title } from "../../home/widgets/model.ts";
 import { Entry, editor } from "../views/text.tsx";
 import { sizeName } from "./size.ts";
-import { createEffect, createMemo, createSignal, displaysOn, For, onCleanup, outputs, untrack } from "@lantharos/adler";
+import { createEffect, createMemo, createSignal, displaysOn, For, onCleanup, outputs, tw, untrack } from "@lantharos/adler";
 import { accent } from "../../../../../../app/accent.ts";
 import { t } from "../../../../../../app/i18n/index.ts";
 import { palette } from "../../../../../../app/palette.ts";
 import { Scroller } from "../../../../../../app/scroller.tsx";
 import { locked } from "../../feeds.ts";
-import { Glyph } from "../../glyph.tsx";
+import { IconButton } from "../../button.tsx";
 import { act, controls } from "../state.ts";
 import { Tree } from "../views/tree.tsx";
+import { isEnter } from "../../../../../../app/keys.ts";
 
+const closeButton = tw("size-7 items-center justify-center rounded-full hover:bg-fill-12");
 const [target, setTarget] = createSignal<number | undefined>(undefined);
 const close = () => setTarget(undefined);
 const catalog = () => controls()?.filter(item => item.kind === "catalog") ?? [];
@@ -51,15 +53,13 @@ export function WidgetPicker() {
     return <layer class="relative w-full h-full items-center justify-center" place={() => ({
       output: output.id, anchor: ["top", "left", "bottom", "right"], exclusiveZone: -1, width: 0, height: 0,
       level: "overlay", keyboard: "exclusive",
-    })} onKey={key => { if (key.key === "Escape") close(); else if (key.key === "Return") add(); else fields.key(key); }}>
+    })} onKey={key => { if (key.key === "Escape") close(); else if (isEnter(key)) add(); else fields.key(key); }}>
       <view class="absolute inset-0" onClick={close} />
       <view class="flex-col gap-4 rounded-3xl glass bg-glass p-5 border border-ink/10"
         style={{ maxHeight: output.height - 48, maxWidth: output.width - 48 }}>
         <view class="flex items-center gap-4">
           <view class="grow font-semibold text-lg text-ink">{t("widgets-title")}</view>
-          <view class="size-7 items-center justify-center rounded-full hover:bg-fill-12" onClick={close}>
-            <Glyph name="window-close" size={14} />
-          </view>
+          <IconButton icon="window-close" size={14} label={t("notifications-dismiss")} style={closeButton} run={close} />
         </view>
         <view class="flex gap-5 min-h-0">
           <view class="flex-col w-[180px] gap-2" style={{ height: Math.min(422, output.height - 170) }}>

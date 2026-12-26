@@ -1,23 +1,27 @@
-import { createEffect, createMemo, createSignal, every, forgetImage, onCleanup, untrack } from "@lantharos/adler";
+import { after, createEffect, createMemo, createSignal, forgetImage, onCleanup, untrack } from "@lantharos/adler";
 import { t } from "../../../../../../app/i18n/index.ts";
 import { act } from "../../extensions/state.ts";
 import { Calendar } from "./calendar.tsx";
 import { Clock, Moon } from "./clocks.tsx";
 import { Data } from "./data.tsx";
-import { papers, widgetsActive, type Widget } from "./model.ts";
+import { papers, type Widget } from "./model.ts";
 
 function Photo({ current }: Widget) {
   const { control, options, builtin, kind } = current();
-  const [index, set] = createSignal(0);
+  const period = Math.max(1, Number(options?.interval) || 5) * 60_000;
+  const slot = () => Math.floor(Date.now() / period);
+  const [index, set] = createSignal(builtin === "stack" ? slot() : 0);
   if (builtin === "stack" && kind === "widget") {
-    const minutes = Math.max(1, Number(options?.interval) || 5);
-    createEffect(() => {
-      if (!widgetsActive()) return;
-      onCleanup(every(minutes * 60_000, () => {
+    let stop = () => {};
+    const wait = () => {
+      stop = after(period - (Date.now() % period), () => {
         act(control, "sample");
-        set(i => i + 1);
-      }));
-    });
+        set(slot());
+        wait();
+      });
+    };
+    wait();
+    onCleanup(() => stop());
   }
   const pictures = () => (current().data as string[] | undefined) ?? [];
   const src = createMemo(() => {
