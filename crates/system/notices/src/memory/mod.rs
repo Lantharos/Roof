@@ -159,6 +159,7 @@ fn warning_notice(unit: &str, using: &Holder, bytes: u64, growing: bool) -> Noti
     notice
 }
 
+#[cfg_attr(test, luft_dbus_macros::introspect)]
 #[interface(name = "com.lantharos.Roof.Memory")]
 impl Memory {
     async fn running_low(

@@ -145,6 +145,7 @@ impl Request<'_> {
     }
 }
 
+#[cfg_attr(test, luft_dbus_macros::introspect)]
 #[interface(name = "com.lantharos.Roof.Changes1")]
 impl Review {
     async fn review(

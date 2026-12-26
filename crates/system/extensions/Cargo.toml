@@ -56,5 +56,8 @@ zvariant = { version = "5.9", default-features = false, features = ["gvariant"] 
 [build-dependencies]
 adler-engine.workspace = true
 
+[dev-dependencies]
+luft-dbus-macros.workspace = true
+
 [lints]
 workspace = true

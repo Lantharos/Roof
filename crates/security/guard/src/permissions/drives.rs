@@ -156,6 +156,7 @@ async fn mounted(uuid: &str) -> zbus::Result<Option<Drive>> {
     })
 }
 
+#[cfg_attr(test, luft_dbus_macros::introspect)]
 #[interface(name = "com.lantharos.Roof.DriveAccess")]
 impl DriveAccess {
     async fn ask(

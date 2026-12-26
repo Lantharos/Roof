@@ -28,6 +28,7 @@ impl FileActions {
     }
 }
 
+#[cfg_attr(test, luft_dbus_macros::introspect)]
 #[interface(name = "com.lantharos.Roof.FileActions")]
 impl FileActions {
     async fn list(

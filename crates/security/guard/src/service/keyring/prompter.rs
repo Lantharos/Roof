@@ -12,6 +12,7 @@ pub(super) const PATH: &str = "/com/lantharos/Roof/KeyringPrompter";
 
 pub(super) struct Prompter(pub(super) Queue);
 
+#[cfg_attr(test, luft_dbus_macros::introspect)]
 #[interface(name = "com.lantharos.Roof.KeyringPrompter")]
 impl Prompter {
     async fn access(

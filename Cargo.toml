@@ -30,6 +30,7 @@ internet = { path = "crates/system/internet" }
 keyboard = { path = "crates/desktop/keyboard" }
 luft-daylight = { git = "https://github.com/Lantharos/Luft" }
 luft-dbus = { git = "https://github.com/Lantharos/Luft" }
+luft-dbus-macros = { git = "https://github.com/Lantharos/Luft" }
 luft-i18n = { git = "https://github.com/Lantharos/Luft" }
 reqwest = { version = "0.13", default-features = false, features = ["native-tls", "gzip", "http2"] }
 rustix = { version = "1.1", features = ["event", "fs", "pipe", "process"] }

@@ -31,7 +31,7 @@ wayland-protocols.workspace = true
 zbus.workspace = true
 
 [dev-dependencies]
-luft-dbus-macros = { git = "https://github.com/Lantharos/Luft" }
+luft-dbus-macros.workspace = true
 
 [lints]
 workspace = true
