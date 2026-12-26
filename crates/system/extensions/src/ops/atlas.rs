@@ -5,14 +5,19 @@ use image::{
     imageops,
 };
 use serde_json::{Value, json};
-use std::{collections::HashMap, fs::File, io::BufReader};
+use std::{
+    collections::HashMap,
+    fs::File,
+    io::BufReader,
+    sync::{Arc, Mutex},
+};
 use tempfile::NamedTempFile;
 
 const CELL: u32 = 128;
 const CAP: usize = 64;
 
-#[derive(Default)]
-pub(super) struct Atlases(HashMap<u64, NamedTempFile>);
+#[derive(Clone, Default)]
+pub(super) struct Atlases(Arc<Mutex<HashMap<u64, NamedTempFile>>>);
 
 fn small(image: DynamicImage) -> RgbaImage {
     image
@@ -69,11 +74,12 @@ fn picture(path: &str, limit: usize) -> Result<Vec<(RgbaImage, f32)>, Error> {
     }
 }
 impl Atlases {
-    pub(super) fn pack(&mut self, id: u64, paths: Vec<String>) -> Result<Value, Error> {
+    pub(super) fn pack(&self, id: u64, paths: Vec<String>) -> Result<Value, Error> {
         let mut frames = Vec::new();
         let mut pictures = Vec::new();
-        for path in paths.iter().take(8) {
-            let images = picture(path, 16.min(CAP - frames.len()))?;
+        for (index, path) in paths.iter().enumerate() {
+            let after = paths.len() - index - 1;
+            let images = picture(path, 16.min(CAP - after - frames.len()))?;
             let Some((first, _)) = images.first() else {
                 continue;
             };
@@ -90,9 +96,6 @@ impl Atlases {
                 first.width() as f32 / first.height() as f32,
             ]);
             frames.extend(images);
-            if frames.len() == CAP {
-                break;
-            }
         }
         let count = pictures.len() / 4;
         if count == 0 {
@@ -112,10 +115,10 @@ impl Atlases {
         output.write_to(file.as_file_mut(), ImageFormat::Png)?;
         let result =
             json!({"file":file.path(),"pictures":pictures,"grid":[columns,rows],"count":count});
-        self.0.insert(id, file);
+        self.0.lock().expect("never poisoned").insert(id, file);
         Ok(result)
     }
-    pub(super) fn forget(&mut self, id: u64) {
-        self.0.remove(&id);
+    pub(super) fn forget(&self, id: u64) {
+        self.0.lock().expect("never poisoned").remove(&id);
     }
 }

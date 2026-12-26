@@ -97,10 +97,6 @@ impl Ops {
 
     pub fn sync(&mut self, op: &str, json: &str) -> Result<String, String> {
         let answer = match op {
-            "atlas" if self.buses.is_some() => {
-                let (id, paths) = parse(json)?;
-                self.atlases.pack(id, paths).map_err(|e| e.to_string())?
-            }
             "checkShader" if self.buses.is_some() => {
                 let source = parse::<String>(json)?;
                 let result = naga::front::glsl::Frontend::default().parse(
@@ -285,6 +281,20 @@ impl Ops {
             "spectrum" if self.buses.is_some() => {
                 let (source, bands) = parse(json)?;
                 self.levels.start(id, source, bands, self.outbox.clone());
+            }
+            "atlas" if self.buses.is_some() => {
+                let (atlas, paths) = parse(json)?;
+                let atlases = self.atlases.clone();
+                let outbox = self.outbox.clone();
+                thread::spawn(move || {
+                    let packed = atlases.pack(atlas, paths);
+                    outbox.answer(
+                        id,
+                        packed
+                            .map(|atlas| atlas.to_string())
+                            .map_err(|error| error.to_string()),
+                    );
+                });
             }
             "dropAtlas" => self.atlases.forget(id),
             "silence" => self.levels.stop(id),

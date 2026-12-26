@@ -1,6 +1,7 @@
 import { placedPopup, type Placement } from "./popup-position.ts";
 import { observe, state, watch } from './state.ts';
 import type { Layer, LayerOptions, Rect } from '@luft/extension-api';
+import { Atlases } from './graphics/atlases.ts';
 import { samplers, shader } from './graphics/shader.ts';
 import type { DesktopPointerEvent, Disposable, EffectWindow, PointerFollowOptions, Sprite, SpriteOptions, SpritePlace, SpriteSheet, Sprites, SurfaceDisplay, Wallpaper } from '@luft/extension-api';
 import { confinedPath, reachableFolders } from '../api/v1/core/confined.ts';
@@ -40,6 +41,16 @@ const regions = () => send({ areas: [...pointers].flatMap(p => p.areas) });
 const placed = new Map<number, Graphic>();
 const sprites = new Map<number, Sprite>();
 const sheets = new Map<number, string>();
+function loadSheet(file: string) {
+  const id = ++next;
+  sheets.set(id, file);
+  send({ sheets: [[id, file]] });
+  return id;
+}
+function forgetSheets(ids: number[]) {
+  for (const id of ids) sheets.delete(id);
+  send({ forget: ids });
+}
 const dirty = new Set<number>();
 let screens: SurfaceDisplay[] = [];
 let resting = false;
@@ -324,8 +335,7 @@ function collection(context: ApiContext): Sprites {
   return {
     ...context.scope.disposable(() => {
       for (const child of children) child.dispose();
-      send({ forget: [...loaded.values()] });
-      for (const id of loaded.values()) sheets.delete(id);
+      forgetSheets([...loaded.values()]);
       loaded.clear();
     }),
     loadSheet({ path, cell }) {
@@ -333,10 +343,7 @@ function collection(context: ApiContext): Sprites {
       const [width, height] = sync<[number, number]>('sheetSize', file);
       if (!Number.isInteger(cell) || cell <= 0 || width % cell || height % cell || !width || !height || width * height > 8388608) throw new Error('Invalid sprite dimensions');
       const sheet = { columns: width / cell, rows: height / cell, cell };
-      const id = ++next;
-      loaded.set(sheet, id);
-      sheets.set(id, file);
-      send({ sheets: [[id, file]] });
+      loaded.set(sheet, loadSheet(file));
       return sheet;
     },
     add,
@@ -391,17 +398,13 @@ function addLayer(context: ApiContext, options: LayerOptions): Layer {
   let previous: number | undefined;
   let started: number | undefined;
   const above = options.depth !== 'below-windows';
-  type Atlas = { file: string; pictures: number[]; count: number; grid: [number,number]; id: number; name: string };
-  const atlases = new Map<string, Atlas>();
-  function forget(name: string) {
-    const atlas = atlases.get(name);
-    if (!atlas) return;
-    sheets.delete(atlas.id);
-    send({ forget: [atlas.id] });
-    command('dropAtlas', atlas.id);
-    atlases.delete(name);
-  }
   const names = options.atlases ?? [];
+  const atlases = new Atlases(names, {
+    load: loadSheet,
+    forget: sheet => forgetSheets([sheet]),
+    changed: () => resize(),
+    failed: context.scope.guard(error => { throw error; }),
+  });
   const texture = names.length ? 'layout(set=0,binding=1) uniform sampler roof_sampler;\n' : '';
   const fields = names.map(name => `uniform vec2 ${name}_grid; uniform float ${name}_count; uniform vec4 ${name}_pictures[8];`).join('\n');
   const declarations = samplers(names) + (options.declarations ?? '');
@@ -420,11 +423,11 @@ function addLayer(context: ApiContext, options: LayerOptions): Layer {
         const buffer = program.buffer();
         buffer.uniform('layer_size', width, height);
         buffer.uniform('layer_area', ...rect);
-        for (const atlas of atlases.values()) {
-          buffer.uniform(atlas.name + '_grid', ...atlas.grid);
-          buffer.uniform(atlas.name + '_count', atlas.count);
-          buffer.uniformArray(atlas.name + '_pictures', 4, atlas.pictures);
-        }
+        atlases.each((name, atlas) => {
+          buffer.uniform(name + '_grid', ...atlas.grid);
+          buffer.uniform(name + '_count', atlas.count);
+          buffer.uniformArray(name + '_pictures', 4, atlas.pictures);
+        });
         const taskbarOutlines = state().taskbar.filter(part => part.output === screen.id);
         const bars = throughBar ? taskbarOutlines
           .filter(bar => x < bar.x + bar.width && x + w > bar.x && y < bar.y + bar.height && y + h > bar.y)
@@ -440,7 +443,7 @@ function addLayer(context: ApiContext, options: LayerOptions): Layer {
     started ??= time;
     options.frame({ time: (time - started) % 3600, elapsed, displays });
     if (!active) return;
-    const pictures = names.map(name => atlases.get(name)?.id);
+    const pictures = atlases.sheets();
     const crop = throughBar ? program.offset('roof_bar') : undefined;
     const parts = displays.map(({ index, rect, data, bars }) => ({ display: index, atlases: pictures, above, rect, data, bars, crop, watch: true }));
     send({ layers: [[id, parts]] });
@@ -497,7 +500,7 @@ function addLayer(context: ApiContext, options: LayerOptions): Layer {
       slowPrograms.delete(id);
       visible.dispose();
       movement();
-      for (const name of atlases.keys()) forget(name);
+      atlases.dispose();
       if (requested) send({ unload: [id] });
     }),
     get active() { return active; },
@@ -508,19 +511,7 @@ function addLayer(context: ApiContext, options: LayerOptions): Layer {
       syncLayer();
     },
     reshape: resize,
-    setPictures(name, paths) {
-      if (!names.includes(name)) throw new Error('Unknown atlas ' + name);
-      forget(name);
-      if (!paths.length) { resize(); return 0; }
-      const id = ++next;
-      const files = paths.map(path => confinedPath(reachableFolders(context), path));
-      const atlas = { ...sync<Omit<Atlas, 'id' | 'name'>>('atlas', [id, files]), name, id };
-      atlases.set(name, atlas);
-      sheets.set(id, atlas.file);
-      send({ sheets: [[id, atlas.file]] });
-      resize();
-      return atlas.count;
-    },
+    setPictures: (name, paths) => atlases.show(name, paths.map(path => confinedPath(reachableFolders(context), path))),
   };
   layer.active = options.active ?? true;
   return layer;
