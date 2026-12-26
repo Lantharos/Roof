@@ -4,6 +4,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
 
 use futures_lite::{StreamExt, future};
+use luft_dbus::idle::Idle;
 use settings::Snapshot;
 use status::peer;
 use status::policy::Policy;
@@ -27,13 +28,15 @@ type Recorders = Arc<Mutex<HashMap<OwnedUniqueName, recorder::Recorder>>>;
 pub(crate) struct Service {
     shell: PathBuf,
     recorders: Recorders,
+    idle: Arc<Idle>,
 }
 
 impl Service {
-    pub(crate) fn new(shell: PathBuf) -> Self {
+    pub(crate) fn new(shell: PathBuf, idle: Arc<Idle>) -> Self {
         Self {
             shell,
             recorders: Recorders::default(),
+            idle,
         }
     }
 
@@ -111,7 +114,13 @@ impl Service {
             Some(recorder) => recorder.recording(bus),
             None => return Err(Failure::recorder("Stopped before recording started")),
         }
-        watch(connection.clone(), sender, self.recorders.clone(), failures);
+        watch(
+            connection.clone(),
+            sender,
+            self.recorders.clone(),
+            failures,
+            self.idle.clone(),
+        );
         Ok((true, path.to_string_lossy().into_owned()))
     }
 }
@@ -121,8 +130,10 @@ fn watch(
     sender: OwnedUniqueName,
     recorders: Recorders,
     failures: async_channel::Receiver<Failure>,
+    idle: Arc<Idle>,
 ) {
     thread::spawn(move || {
+        let _recording = idle.hold();
         zbus::block_on(async {
             let failed = async { failures.recv().await.ok() };
             let vanished = async {
@@ -181,6 +192,7 @@ impl Service {
         #[zbus(header)] header: Header<'_>,
         #[zbus(connection)] connection: &Connection,
     ) -> Result<(bool, String), Failure> {
+        let _active = self.idle.hold();
         let rect = [x, y, width, height];
         let area = match options
             .get(DISPLAY)
@@ -198,6 +210,7 @@ impl Service {
         #[zbus(header)] header: Header<'_>,
         #[zbus(connection)] connection: &Connection,
     ) -> Result<bool, Failure> {
+        let _active = self.idle.hold();
         let sender = self.caller(&header, connection).await?;
         let Some(recorder) = self.recorders().remove(&sender) else {
             return Ok(false);
