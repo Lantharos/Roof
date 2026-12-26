@@ -1,4 +1,4 @@
-import { after, createSignal, onCleanup, tw, type Style } from "@lantharos/adler";
+import { after, createSignal, onCleanup, tw, type Child, type Style } from "@lantharos/adler";
 
 import { locked } from "../../feeds.ts";
 import { t } from "../../../../../../app/i18n/index.ts";
@@ -21,7 +21,15 @@ export const toggle = (checked: boolean, plate: "type" | "plain"): Style => {
   return { ...tw("flex items-center justify-center px-3 py-1.5 rounded-full"), background: checked ? lit : CLEAR, hover: { background: lit } };
 };
 
-export function Tip(props: { label: string; children: unknown }) {
+interface ToolProps {
+  label: string;
+  style: Style | (() => Style);
+  checked?: () => boolean;
+  press: () => void;
+  children: Child;
+}
+
+export function Tool(props: ToolProps) {
   const [showing, setShowing] = createSignal(false);
   let cancel = () => {};
   onCleanup(() => cancel());
@@ -32,7 +40,9 @@ export function Tip(props: { label: string; children: unknown }) {
   };
   return (
     <view class="relative items-center" onHover={hover}>
-      {props.children as never}
+      <view style={props.style} accessibility={() => ({ role: "button", label: props.label, checked: props.checked?.() })} onClick={props.press}>
+        {props.children}
+      </view>
       {() =>
         showing() && (
           <view style={{ position: "absolute", inset: [-44, -200, null, -200], direction: "column", align: "center" }}>
@@ -46,11 +56,9 @@ export function Tip(props: { label: string; children: unknown }) {
 
 export function Toggle(props: { icon: string; label: string; checked: () => boolean; set: () => void; plate: "type" | "plain" }) {
   return (
-    <Tip label={props.label}>
-      <view style={() => toggle(props.checked(), props.plate)} onClick={props.set}>
-        <Glyph name={props.icon} />
-      </view>
-    </Tip>
+    <Tool label={props.label} style={() => toggle(props.checked(), props.plate)} checked={props.checked} press={props.set}>
+      <Glyph name={props.icon} />
+    </Tool>
   );
 }
 
@@ -60,17 +68,25 @@ const TYPES: [Mode, string, string][] = [
   ["window", "screenshot-ui-window", "screenshot-window"],
 ];
 
+const shutter = tw("px-1");
+
 function Shutter() {
   const ring = tw("size-[26px] rounded-full border-2 border-ink p-0.5");
   const dot = (): Style => ({ ...tw("w-full h-full rounded-full"), background: cast() ? RECORD : palette.ink, hover: { opacity: 0.85 } });
   return (
-    <Tip label={t("screenshot-capture")}>
-      <view class="px-1" onClick={capture}>
-        <view style={ring}>
-          <view style={dot} />
-        </view>
+    <Tool label={t("screenshot-capture")} style={shutter} press={capture}>
+      <view style={ring}>
+        <view style={dot} />
       </view>
-    </Tip>
+    </Tool>
+  );
+}
+
+export function Close() {
+  return (
+    <Tool label={t("screenshot-close")} style={toggle(false, "plain")} press={close}>
+      <Glyph name="window-close" />
+    </Tool>
   );
 }
 
@@ -95,11 +111,7 @@ export function Panel(props: { measured: (width: number, height: number) => void
       {() => !cast() && <Toggle icon="screenshot-ui-pen" label={t("screenshot-draw")} checked={draw} set={() => setDraw(!draw())} plate="plain" />}
       <view style={separator} />
       <Shutter />
-      <Tip label={t("screenshot-close")}>
-        <view style={toggle(false, "plain")} onClick={close}>
-          <Glyph name="window-close" />
-        </view>
-      </Tip>
+      <Close />
     </view>
   );
 }

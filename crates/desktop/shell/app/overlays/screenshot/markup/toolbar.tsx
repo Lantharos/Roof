@@ -3,23 +3,31 @@ import { tw, type Style } from "@lantharos/adler";
 import { t } from "../../../../../../../app/i18n/index.ts";
 import { palette } from "../../../../../../../app/palette.ts";
 import { Glyph } from "../../../glyph.tsx";
-import { bar, group, separator, Tip, Toggle, toggle } from "../panel.tsx";
-import { close } from "../state.ts";
-import { color, paintWith, save, setTool, SWATCHES, tool, undo, undoable, type Tool } from "./state.ts";
+import { bar, Close, group, separator, Toggle, Tool } from "../panel.tsx";
+import { color, paintWith, save, setTool, tool, undo, undoable, type Tool as Kind } from "./state.ts";
 
 const CLEAR = "#00000000";
 const DIMMED = 110 / 255;
 
-const TOOLS: [Tool, string, string][] = [
+const TOOLS: [Kind, string, string][] = [
   ["pen", "screenshot-ui-pen", "screenshot-markup-pen"],
   ["highlighter", "screenshot-ui-highlighter", "screenshot-markup-highlighter"],
   ["eraser", "screenshot-ui-eraser", "screenshot-markup-eraser"],
   ["crop", "screenshot-ui-crop", "screenshot-markup-crop"],
 ];
 
+const COLORS: Record<string, string> = {
+  "#e62e33": "screenshot-markup-red",
+  "#ffd60a": "screenshot-markup-yellow",
+  "#33bf59": "screenshot-markup-green",
+  "#3d7afa": "screenshot-markup-blue",
+  "#1a1a1f": "screenshot-markup-black",
+  "#ffffff": "screenshot-markup-white",
+};
+
 const pill = tw("flex items-center justify-center py-2 px-3.5 rounded-full");
 
-function Swatch(props: { swatch: string }) {
+function Swatch(props: { swatch: string; label: string }) {
   const style = (): Style => {
     const painting = color();
     const checked = painting === props.swatch;
@@ -31,7 +39,7 @@ function Swatch(props: { swatch: string }) {
     };
   };
   return (
-    <view style={style} onClick={() => color() && paintWith(props.swatch)}>
+    <view style={style} accessibility={() => ({ role: "button", label: props.label, checked: color() === props.swatch, disabled: !color() })} onClick={() => color() && paintWith(props.swatch)}>
       <view style={{ ...tw("size-[20px] rounded-full"), background: props.swatch, borderWidth: 1, borderColor: palette["ink-18"] }} />
     </view>
   );
@@ -40,21 +48,19 @@ function Swatch(props: { swatch: string }) {
 function Undo() {
   const style = (): Style => ({ ...pill, background: CLEAR, hover: undoable() ? { background: palette.checked } : {} });
   return (
-    <Tip label={t("screenshot-markup-undo")}>
-      <view style={style} onClick={undo}>
-        {() => <Glyph name="edit-undo" tint={undoable() ? palette.ink : palette["ink-35"]} />}
-      </view>
-    </Tip>
+    <Tool label={t("screenshot-markup-undo")} style={style} press={undo}>
+      {() => <Glyph name="edit-undo" tint={undoable() ? palette.ink : palette["ink-35"]} />}
+    </Tool>
   );
 }
 
+const saveButton: Style = { ...pill, margin: [0, 2, 0, 2], background: palette.ink, hover: { background: palette["ink-82"] } };
+
 function Save() {
   return (
-    <Tip label={t("screenshot-markup-save")}>
-      <view style={{ ...pill, margin: [0, 2, 0, 2], background: palette.ink, hover: { background: palette["ink-82"] } }} onClick={save}>
-        <Glyph name="object-select" tint={palette.paper} />
-      </view>
-    </Tip>
+    <Tool label={t("screenshot-markup-save")} style={saveButton} press={save}>
+      <Glyph name="object-select" tint={palette.paper} />
+    </Tool>
   );
 }
 
@@ -68,18 +74,14 @@ export function Toolbar(props: { measured: (width: number, height: number) => vo
       </view>
       <view style={separator} />
       <view class="flex items-center gap-0.5 px-0.5">
-        {SWATCHES.map((swatch) => (
-          <Swatch swatch={swatch} />
+        {Object.entries(COLORS).map(([swatch, label]) => (
+          <Swatch swatch={swatch} label={t(label)} />
         ))}
       </view>
       <view style={separator} />
       <Undo />
       <Save />
-      <Tip label={t("screenshot-close")}>
-        <view style={toggle(false, "plain")} onClick={close}>
-          <Glyph name="window-close" />
-        </view>
-      </Tip>
+      <Close />
     </view>
   );
 }

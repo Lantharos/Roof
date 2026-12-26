@@ -26,6 +26,13 @@ screenshot-markup-highlighter = Highlighter
 screenshot-markup-eraser = Eraser
 screenshot-markup-crop = Crop
 screenshot-markup-undo = Undo
+# Screen-reader names of the colors to draw with
+screenshot-markup-red = Red
+screenshot-markup-yellow = Yellow
+screenshot-markup-green = Green
+screenshot-markup-blue = Blue
+screenshot-markup-black = Black
+screenshot-markup-white = White
 # Tooltip: copy the drawn-on screenshot and save it to Screenshots
 screenshot-markup-save = Copy and save
 # Screen-reader label of the button that closes the screenshot tool

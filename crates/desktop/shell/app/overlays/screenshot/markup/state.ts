@@ -23,7 +23,8 @@ export interface Shot {
   framed: boolean;
 }
 
-export const SWATCHES = ["#e62e33", "#ffd60a", "#33bf59", "#3d7afa", "#1a1a1f", "#ffffff"];
+const RED = "#e62e33";
+const YELLOW = "#ffd60a";
 
 const PEN_WIDTH = 4;
 const HIGHLIGHTER_WIDTH = 22;
@@ -40,7 +41,7 @@ interface Drawn {
 
 const [shot, setShot] = createSignal<Shot | null>(null);
 const [tool, setTool] = createSignal<Tool>("pen");
-const [colors, setColors] = createSignal<Record<"pen" | "highlighter", string>>({ pen: SWATCHES[0]!, highlighter: SWATCHES[1]! });
+const [colors, setColors] = createSignal<Record<"pen" | "highlighter", string>>({ pen: RED, highlighter: YELLOW });
 const [crop, setCropSignal] = createSignal<Rect>({ x: 0, y: 0, width: 1, height: 1 });
 const [undoable, setUndoable] = createSignal(false);
 const history: Undo[] = [];
