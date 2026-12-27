@@ -4,10 +4,11 @@ import { t } from "../../../../../app/i18n/index.ts";
 import { current, cycle, layoutEntries, listed, switchable } from "../../../../../app/input/layouts.ts";
 import type { LayoutName } from "../../../../../app/input/layouts.ts";
 import type { MenuEntry } from "../../../../../app/menu/entries.ts";
-import { Menu, type MenuProps } from "../../../../../app/menu/menu.tsx";
+import type { MenuProps } from "../../../../../app/menu/menu.tsx";
 import { wheelSteps } from "../../../../../app/input/wheel.ts";
 import { openSettings } from "../panels/quick/state.ts";
 import type { Slot } from "../taskbar/dock/dock.tsx";
+import { BarMenu } from "../taskbar/frame/edge.tsx";
 import { TrayButton } from "./button.tsx";
 import { modeSymbol, propertyEntries } from "./properties.ts";
 import { desktop } from "../feeds.ts";
@@ -48,7 +49,7 @@ export function Layouts({ side, slot }: Pick<MenuProps, "side"> & { slot: Slot }
       <TrayButton slot={slot} name="layouts" order={4} label={() => current(names())?.name ?? t("taskbar-keyboard-settings")} side={side} open={open}
         press={() => setOpen(!open())} onScroll={scrolled}>
         <view class="text-xs font-medium text-ink group-active:squeeze">{() => modeSymbol(inputSources()?.properties ?? []) ?? current(names())?.short ?? ""}</view>
-        {() => open() && <Menu side={side} entries={() => entries(names())} onClose={() => setOpen(false)} />}
+        {() => open() && <BarMenu slot={slot} side={side} entries={() => entries(names())} onClose={() => setOpen(false)} />}
       </TrayButton>
     );
 }

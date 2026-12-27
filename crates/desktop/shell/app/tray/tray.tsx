@@ -2,8 +2,9 @@ import { app, createMemo, createSignal, post } from "@lantharos/adler";
 
 import { t } from "../../../../../app/i18n/index.ts";
 import type { MenuEntry } from "../../../../../app/menu/entries.ts";
-import { Menu, type MenuProps } from "../../../../../app/menu/menu.tsx";
+import type { MenuProps } from "../../../../../app/menu/menu.tsx";
 import type { Slot } from "../taskbar/dock/dock.tsx";
+import { BarMenu } from "../taskbar/frame/edge.tsx";
 import { tray, trayMenu, type TrayEntry, type TrayItem, type TraySource } from "../feeds.ts";
 import { TrayButton } from "./button.tsx";
 import { Preview } from "./preview.tsx";
@@ -96,7 +97,7 @@ export function Tray({ side, slot }: Pick<MenuProps, "side"> & { slot: Slot }) {
         <view class="group-active:squeeze">
           <Preview icons={() => items().map((item) => item.icon)} />
         </view>
-        {() => open() && <Menu side={side} entries={() => items().map(itemEntry)} onClose={close} />}
+        {() => open() && <BarMenu slot={slot} side={side} entries={() => items().map(itemEntry)} onClose={close} />}
       </TrayButton>
     );
 }

@@ -1,9 +1,10 @@
 import { t } from "../../../../../../app/i18n/index.ts";
 import { createSignal } from "@lantharos/adler";
 
-import { Menu, type MenuProps } from "../../../../../../app/menu/menu.tsx";
+import type { MenuProps } from "../../../../../../app/menu/menu.tsx";
 import { Glyph } from "../../glyph.tsx";
 import type { Slot } from "../../taskbar/dock/dock.tsx";
+import { BarMenu } from "../../taskbar/frame/edge.tsx";
 import { TrayButton } from "../../tray/button.tsx";
 import { openSettings } from "../quick/state.ts";
 import { busy, reopen } from "./state.ts";
@@ -16,7 +17,7 @@ export function PrintIndicator({ side, slot }: Pick<MenuProps, "side"> & { slot:
         <view class="group-active:squeeze">
           <Glyph name="printer" />
         </view>
-        {() => menu() && <Menu side={side} entries={() => [{ label: t("printing-settings"), run: () => openSettings("printers") }]} onClose={() => setMenu(false)} />}
+        {() => menu() && <BarMenu slot={slot} side={side} entries={() => [{ label: t("printing-settings"), run: () => openSettings("printers") }]} onClose={() => setMenu(false)} />}
       </TrayButton>
     );
 }

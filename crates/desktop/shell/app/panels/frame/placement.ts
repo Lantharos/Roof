@@ -31,7 +31,7 @@ export function panelGap() {
 }
 
 export function onButton(edge: Edge): PanelPlace {
-  return { side: panelSide(edge), align: "center", shift: 0, gap: panelGap() };
+  return { side: panelSide(edge), align: "center", shift: 0, gap: GAP };
 }
 
 export function alongBar(edge: Edge, along: Along, touching: Touching): PanelPlace {

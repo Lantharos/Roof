@@ -1,8 +1,9 @@
 import { createSignal, symbol } from "@lantharos/adler";
 
 import { t } from "../../../../../app/i18n/index.ts";
-import { Menu, type MenuProps } from "../../../../../app/menu/menu.tsx";
+import type { MenuProps } from "../../../../../app/menu/menu.tsx";
 import type { Slot } from "../taskbar/dock/dock.tsx";
+import { BarMenu } from "../taskbar/frame/edge.tsx";
 import { recording, stopRecording } from "../overlays/screenshot/state.ts";
 import { Glyph } from "../glyph.tsx";
 import { TrayButton } from "./button.tsx";
@@ -19,7 +20,7 @@ export function Recording({ side, slot }: Pick<MenuProps, "side"> & { slot: Slot
         <view class="group-active:squeeze">
           <Glyph name="media-record" size={18} tint={RECORD} />
         </view>
-        {() => open() && <Menu side={side} entries={entries} onClose={() => setOpen(false)} />}
+        {() => open() && <BarMenu slot={slot} side={side} entries={entries} onClose={() => setOpen(false)} />}
       </TrayButton>
     );
 }

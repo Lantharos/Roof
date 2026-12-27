@@ -11,6 +11,7 @@ import { Privacy } from "../tray/privacy.tsx";
 import { Recording } from "../tray/recording.tsx";
 import { Tray } from "../tray/tray.tsx";
 import { panelOutput } from "./frame/anchors.ts";
+import { BarEdge } from "./frame/edge.tsx";
 import { vertical } from "./frame/place.ts";
 import { layout } from "./frame/screens.ts";
 import { Clock } from "./widgets/clock.tsx";
@@ -22,7 +23,11 @@ export function Anchored(props: { slot: Slot; element: string; children: Child }
   return (
     <view style={{ align: "center" }}>
       {props.children}
-      {vertical(slot.edge) && !slot.island && <PanelPopups output={slot.output} elements={[props.element]} place={() => onButton(slot.edge)} />}
+      {vertical(slot.edge) && !slot.island && (
+        <BarEdge slot={slot}>
+          <PanelPopups output={slot.output} elements={[props.element]} place={() => onButton(slot.edge)} />
+        </BarEdge>
+      )}
     </view>
   );
 }

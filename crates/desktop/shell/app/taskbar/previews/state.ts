@@ -4,7 +4,8 @@ import { afterFluid } from "../../../../../../app/look/motion.ts";
 import type { Group } from "../dock/groups.ts";
 import type { Slot } from "../dock/dock.tsx";
 
-const OPEN_DELAY = 280;
+const OPEN_DELAY = 500;
+const SWITCH_DELAY = 120;
 const CLOSE_DELAY = 180;
 
 export interface Shown {
@@ -80,7 +81,7 @@ export function previewState(group: () => Group, slot: Slot, beforeOpen: () => v
         if (leaving()) show();
         return;
       }
-      schedule(OPEN_DELAY, show);
+      schedule(shown() ? SWITCH_DELAY : OPEN_DELAY, show);
     },
     keep,
     open: mine,

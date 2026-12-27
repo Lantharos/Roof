@@ -4,6 +4,7 @@ import { Scroller } from "../../../../../../app/controls/scroller.tsx";
 import type { Slot } from "../dock/dock.tsx";
 import type { Group } from "../dock/groups.ts";
 import { closePanels } from "../../panels/frame/close.ts";
+import { BarEdge } from "../frame/edge.tsx";
 import { vertical } from "../frame/place.ts";
 import { layout } from "../frame/screens.ts";
 import { Card } from "./card.tsx";
@@ -42,30 +43,31 @@ export function Previews(props: { group: () => Group; slot: Slot; state: Preview
   });
   const open = createMemo(state.open);
   const count = createMemo(() => props.group().windows.length);
-  const gap = (slot.metrics.thickness - slot.metrics.button) / 2 + POPUP_GAP;
   return () => {
     if (!open() || count() === 0) return null;
     const ids = untrack(props.group).windows.map((window) => window.id);
     const size = createMemo(() => sizes(ids.length, slot));
     const columns = createMemo(() => size().columns);
     return (
-      <popup side={SIDES[slot.edge]} align="center" gap={gap} grab={false} fluid={() => !state.leaving()}>
-        {withScheme(null, () => (
-          <view style={() => ({ ...frame, maxHeight: size().room })} onHover={state.keep}>
-            <Scroller>
-              <view style={{ direction: "column", gap: ROW_GAP }}>
-                {() => rowsOf(ids, columns()).map((row) => (
-                  <view style={{ direction: "row", gap: ROW_GAP }}>
-                    {row.map((id) => (
-                      <Card group={props.group} window={id} width={() => size().width} focused={() => previewed()[cardFocus() ?? -1] === id} activated={closePreviews} />
-                    ))}
-                  </view>
-                ))}
-              </view>
-            </Scroller>
-          </view>
-        ))}
-      </popup>
+      <BarEdge slot={slot}>
+        <popup side={SIDES[slot.edge]} align="center" gap={POPUP_GAP} grab={false} fluid={() => !state.leaving()}>
+          {withScheme(null, () => (
+            <view style={() => ({ ...frame, maxHeight: size().room })} onHover={state.keep}>
+              <Scroller>
+                <view style={{ direction: "column", gap: ROW_GAP }}>
+                  {() => rowsOf(ids, columns()).map((row) => (
+                    <view style={{ direction: "row", gap: ROW_GAP }}>
+                      {row.map((id) => (
+                        <Card group={props.group} window={id} width={() => size().width} focused={() => previewed()[cardFocus() ?? -1] === id} activated={closePreviews} />
+                      ))}
+                    </view>
+                  ))}
+                </view>
+              </Scroller>
+            </view>
+          ))}
+        </popup>
+      </BarEdge>
     );
   };
 }

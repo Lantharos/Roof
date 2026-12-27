@@ -1,6 +1,5 @@
 import { For, createSignal, onCleanup, type Style } from "@lantharos/adler";
 import type { MenuEntry } from "../../../../../app/menu/entries.ts";
-import { Menu } from "../../../../../app/menu/menu.tsx";
 import { t } from "../../../../../app/i18n/index.ts";
 import { palette } from "../../../../../app/look/palette.ts";
 import type { Slot } from "../taskbar/dock/dock.tsx";
@@ -9,6 +8,7 @@ import { Glyph } from "../glyph.tsx";
 import { panelSide } from "../panels/frame/placement.ts";
 import { KeyStop } from "../taskbar/keyboard/stop.tsx";
 import { usePanelsOn } from "../taskbar/frame/anchors.ts";
+import { BarMenu } from "../taskbar/frame/edge.tsx";
 import { act, controls, type Control } from "./state.ts";
 import { Tree } from "./views/tree.tsx";
 
@@ -59,7 +59,7 @@ export function Elements({ slot, vertical, id }: { slot: Slot; vertical: boolean
         accessibility={() => ({ role: "button", label: label() })} onHover={hover} onClick={click} onMenu={open} onFiles={current().drops ? { hover: setOver, drop } : undefined}>
         <KeyStop slot={slot} name={`extension:${control}`} order={() => [0, elements().findIndex(item => item.control === control)]} activate={click} />
         {id ? <Tree current={current} /> : () => <Glyph name={current().icon} />}
-        {() => menu() ? <Menu side={panelSide(slot.edge)} entries={() => actions(current())} onClose={() => showMenu(false)} /> :
+        {() => menu() ? <BarMenu slot={slot} side={panelSide(slot.edge)} entries={() => actions(current())} onClose={() => showMenu(false)} /> :
           tip.view()}
       </view>;
     }}
