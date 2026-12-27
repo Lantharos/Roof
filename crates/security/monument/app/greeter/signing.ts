@@ -29,6 +29,8 @@ export function signing(talk: Conversation, person: Accessor<Person | null>, wan
   };
   const usable = (): Way[] => (recovering() ? ["password"] : usableWays(known(), lidClosed()));
   const allowsPassword = () => known().includes("password");
+  /** Whether a way is asked for, or the fingerprint is and only its reader can't be used. */
+  const asking = () => running !== null || way() === "fingerprint";
 
   const converse = (chosen: Way) => {
     running = chosen;
@@ -109,12 +111,12 @@ export function signing(talk: Conversation, person: Accessor<Person | null>, wan
     untrack(() => {
       const before = usable().join();
       setFresh(new Map(fresh()).set(told.uid, told.ways));
-      if (wanted() && running && person()?.uid === told.uid && usable().join() !== before) begin();
+      if (wanted() && asking() && person()?.uid === told.uid && usable().join() !== before) begin();
     });
   });
   createEffect(() => {
     lidClosed();
-    untrack(() => wanted() && running && !recovering() && begin());
+    untrack(() => wanted() && asking() && !recovering() && begin());
   });
 
   const reading = (): Reading => ({
