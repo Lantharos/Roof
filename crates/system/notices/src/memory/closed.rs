@@ -1,10 +1,10 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::thread;
 use std::time::Duration;
 
 use status::bus::{Signals, changes};
 use zbus::message::Type;
-use zbus::{Connection, MatchRule, OwnedVariant};
+use zbus::{Connection, MatchRule, OwnedObjectPath, OwnedVariant};
 
 use super::Memory;
 use super::units;
@@ -66,6 +66,7 @@ impl Memory {
             .member("UnitRemoved")
             .build()?;
         let signals = Signals::follow(bus, [changes(SYSTEMD, SYSTEMD_PATH)?, removals]).await?;
+        let mut reported = HashSet::new();
         loop {
             let signal = signals.next().await?;
             let header = signal.header();
@@ -73,10 +74,8 @@ impl Memory {
                 .member()
                 .is_some_and(|member| member == "UnitRemoved")
             {
-                if let Ok((unit, _)) = signal
-                    .body()
-                    .deserialize::<(String, zbus::OwnedObjectPath)>()
-                {
+                if let Ok((unit, path)) = signal.body().deserialize::<(String, OwnedObjectPath)>() {
+                    reported.remove(path.as_str());
                     self.unit_removed(&unit).await;
                 }
                 continue;
@@ -91,11 +90,18 @@ impl Memory {
             else {
                 continue;
             };
-            let killed = changed
+            if !interface.ends_with(".Scope") && !interface.ends_with(".Service") {
+                continue;
+            }
+            let Some(result) = changed
                 .get("Result")
                 .and_then(|result| String::try_from(result.try_clone().ok()?).ok())
-                .is_some_and(|result| result == OOM_KILL);
-            if killed && (interface.ends_with(".Scope") || interface.ends_with(".Service")) {
+            else {
+                continue;
+            };
+            if result != OOM_KILL {
+                reported.remove(&path);
+            } else if reported.insert(path.clone()) {
                 self.oom_killed(bus, &path, &interface).await;
             }
         }
