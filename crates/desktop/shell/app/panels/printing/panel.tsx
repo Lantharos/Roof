@@ -20,7 +20,7 @@ const textButton = tw("px-3.5 py-[7px] rounded-full bg-fill-10 hover:bg-fill-16 
 const BADGES: Record<Look, [string, Color]> = {
   printing: ["printer", palette.ink],
   done: ["object-select", palette.success],
-  failed: ["dialog-error", palette.danger],
+  failed: ["dialog-error", palette["danger-ink"]],
 };
 
 function Header(props: { view: () => View }) {
@@ -58,17 +58,12 @@ function Progress(props: { view: () => View }) {
 function Warnings(props: { list: [string, boolean][] }) {
   return (
     <view class="flex-col gap-1.5">
-      {props.list.map(([text, serious]) => {
-        const tint = serious ? palette.danger : palette.warning;
-        return (
-          <view class="flex gap-2 px-3 py-2.5 rounded-xl bg-fill-7">
-            <Glyph name="dialog-warning" tint={tint} />
-            <view class="grow w-0 text-[13px] font-medium" style={{ color: tint }}>
-              {text}
-            </view>
-          </view>
-        );
-      })}
+      {props.list.map(([text, serious]) => (
+        <view class="flex gap-2 px-3 py-2.5 rounded-xl" style={{ background: palette[serious ? "danger-wash" : "fill-7"] }}>
+          <Glyph name="dialog-warning" tint={palette[serious ? "danger-ink" : "warning"]} />
+          <view class="grow w-0 text-[13px] font-medium text-ink">{text}</view>
+        </view>
+      ))}
     </view>
   );
 }

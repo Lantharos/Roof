@@ -1,4 +1,4 @@
-import { createSignal, tw, type Key, type Style } from "@lantharos/adler";
+import { createSignal, tw, type Key } from "@lantharos/adler";
 
 import { accent } from "../../../../../../../app/look/accent.ts";
 import { t } from "../../../../../../../app/i18n/index.ts";
@@ -33,7 +33,7 @@ const PROBLEMS: Record<string, string> = {
 const REMINDERS = [null, 0, 10, 60, 1440];
 const choice = tw("text-[13px] text-ink max-w-[170px] truncate");
 const quiet = tw("rounded-full px-4 py-2 text-sm text-ink hover:bg-fill-12 active:squeeze");
-const destructive: Style = { ...tw("rounded-full px-3.5 py-1.5 text-sm text-danger hover:bg-danger-wash active:squeeze"), margin: [0, 0, 0, -16] };
+const destructive = tw("rounded-full px-4 py-2 text-sm font-medium text-danger-ink bg-danger-wash hover:bg-danger-wash-hover active:squeeze");
 const primary = tw("flex items-center justify-center min-w-[72px] h-[35px] rounded-full px-4 text-sm font-medium active:squeeze");
 
 function reminderText(minutes: number | null): string {
@@ -142,7 +142,7 @@ export function Form(props: { draft: Draft; keys: (listener: (key: Key) => void)
       {draft.access === "full" ? fields() : <><Details draft={draft} />{reminder()}</>}
       {() => {
         const found = problem();
-        return found && <view class="text-[13px] text-danger">{t(PROBLEMS[found] ?? "calendar-problem-failed")}</view>;
+        return found && <view class="px-3 py-2 rounded-xl text-[13px] text-danger-ink bg-danger-wash">{t(PROBLEMS[found] ?? "calendar-problem-failed")}</view>;
       }}
       <view class="flex items-center gap-1 pt-1">
         {event && (

@@ -23,7 +23,7 @@ const labels: Record<Role, Style> = {
   normal: tw("text-sm font-medium text-ink"),
   cancel: tw("text-sm font-medium text-ink"),
   default: { ...tw("text-sm font-semibold"), color: accent.onButton },
-  destructive: tw("text-sm font-medium text-danger"),
+  destructive: tw("text-sm font-medium text-danger-ink"),
 };
 
 export function answer(alert: Alert, index: number | null, field = "") {

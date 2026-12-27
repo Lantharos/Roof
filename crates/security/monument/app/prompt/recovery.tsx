@@ -82,7 +82,7 @@ export function RecoveryBox(props: { talk: Talk; entry: Entry }) {
         background: slot().invalid ? palette["danger-wash"] : active() ? palette["fill-16"] : "#00000000",
       })} onHover={textCursor()} onClick={select}>
         <view class="w-7 pl-1.5 text-[13px] font-medium" style={() => ({
-          color: slot().invalid ? palette.danger : active() ? accent.focus : palette["ink-55"],
+          color: slot().invalid ? palette["danger-ink"] : active() ? accent.focus : palette["ink-55"],
         })}>{`${index + 1}.`}</view>
         <view class="text-[14px] font-medium text-ink">{() => slot().shown}</view>
         {() => active() && !talk.busy() && !entry.recoveryPaused() && <Caret watch={() => slot().shown} />}

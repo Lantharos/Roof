@@ -133,7 +133,7 @@ export function FingerprintGlyph(props: { state: Accessor<string>; size: number 
       {ridges.map((ridge, index) => (
         <view style={() => ridgeStyle(index)}>
           <image style={() => base(index, false)} src={ridge} fit="contain" tint={palette.ink} />
-          <image style={() => base(index, true)} src={ridge} fit="contain" tint={palette.danger} />
+          <image style={() => base(index, true)} src={ridge} fit="contain" tint={palette["danger-ink"]} />
           <image style={() => shine(index)} src={ridge} fit="contain" tint={palette.ink} />
         </view>
       ))}

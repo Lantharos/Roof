@@ -21,7 +21,7 @@ export function Agenda(props: { day: () => Date; close: () => void }) {
   });
   const empty = createMemo(() => listed().length === 0);
   return (
-    <view class="flex-col h-[118px]">
+    <view class="flex-col min-h-[45px] max-h-[118px]">
       {() => empty() ? <view class="grow flex items-center justify-center text-[13px] text-ink-55">{t("calendar-no-events")}</view> : (
         <Scroller>
           <view class="flex-col gap-0.5">
