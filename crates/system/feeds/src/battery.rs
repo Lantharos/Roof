@@ -12,7 +12,9 @@ const UPOWER: &str = "org.freedesktop.UPower";
 const DISPLAY: &str = "/org/freedesktop/UPower/devices/DisplayDevice";
 const DEVICE: &str = "org.freedesktop.UPower.Device";
 const CHARGING: u32 = 1;
+const DISCHARGING: u32 = 2;
 const FULL: u32 = 4;
+const LINE_POWER: u32 = 1;
 
 pub struct BatteryFeed {
     notifier: Notifier,
@@ -68,24 +70,96 @@ impl DisplayState {
         }
     }
 
-    fn json(&self, devices: &BTreeMap<String, AccessoryState>) -> serde_json::Value {
-        let seconds = if self.state == CHARGING {
+    fn state(&self, chargers: &BTreeMap<String, bool>) -> u32 {
+        if chargers.is_empty() {
+            return self.state;
+        }
+        match chargers.values().any(|&online| online) {
+            true if self.state == DISCHARGING => CHARGING,
+            true => self.state,
+            false => DISCHARGING,
+        }
+    }
+
+    fn json(&self, devices: &Devices) -> serde_json::Value {
+        let state = self.state(&devices.chargers);
+        let seconds = if state != self.state {
+            0
+        } else if state == CHARGING {
             self.time_to_full
         } else {
             self.time_to_empty
         };
         let peripherals: Vec<serde_json::Value> = devices
+            .accessories
             .iter()
             .map(|(path, accessory)| accessory.json(path))
             .collect();
         json!({
             "present": self.present,
             "percent": self.percent.round(),
-            "charging": self.state == CHARGING || self.state == FULL,
-            "state": self.state,
+            "charging": state == CHARGING || state == FULL,
+            "state": state,
             "seconds": seconds,
             "peripherals": peripherals,
         })
+    }
+}
+
+#[derive(Default)]
+struct Devices {
+    accessories: BTreeMap<String, AccessoryState>,
+    chargers: BTreeMap<String, bool>,
+}
+
+impl Devices {
+    async fn read_all(&mut self, connection: &Connection) -> zbus::Result<()> {
+        let Ok(list) = connection
+            .call_method(
+                Some(UPOWER),
+                "/org/freedesktop/UPower",
+                Some(UPOWER),
+                "EnumerateDevices",
+                &(),
+            )
+            .await
+        else {
+            return Ok(());
+        };
+        for path in list.body().deserialize::<Vec<OwnedObjectPath>>()? {
+            self.read(connection, path.as_str()).await;
+        }
+        Ok(())
+    }
+
+    async fn read(&mut self, connection: &Connection, path: &str) {
+        let mut map = properties(connection, path).await;
+        self.remove(path);
+        if map.get("Type").and_then(|kind| u32::try_from(kind).ok()) == Some(LINE_POWER) {
+            self.chargers.insert(path.into(), take(&mut map, "Online"));
+        } else if let Some(accessory) = AccessoryState::from_map(&mut map) {
+            self.accessories.insert(path.into(), accessory);
+        }
+    }
+
+    fn remove(&mut self, path: &str) {
+        self.accessories.remove(path);
+        self.chargers.remove(path);
+    }
+
+    fn apply(&mut self, path: &str, changed: &mut HashMap<String, OwnedVariant>) -> bool {
+        if let Some(online) = self.chargers.get_mut(path) {
+            if changed.contains_key("Online") {
+                *online = take(changed, "Online");
+            }
+        } else if let Some(accessory) = self.accessories.get_mut(path) {
+            if !accessory.apply(changed) {
+                self.accessories.remove(path);
+            }
+        } else {
+            return false;
+        }
+        true
     }
 }
 
@@ -159,10 +233,10 @@ pub async fn watch(connection: Connection, notifier: Notifier) -> zbus::Result<(
         .path_namespace("/org/freedesktop/UPower")
         .build()?;
     let signals = Signals::follow(&connection, [rule]).await?;
-    let mut devices = BTreeMap::new();
+    let mut devices = Devices::default();
     let mut display = DisplayState::default();
     display.apply(&mut properties(&connection, DISPLAY).await);
-    read_accessories(&connection, &mut devices).await?;
+    devices.read_all(&connection).await?;
     let mut previous = display.json(&devices).to_string();
     notifier.publish("battery", previous.clone());
     loop {
@@ -171,7 +245,7 @@ pub async fn watch(connection: Connection, notifier: Notifier) -> zbus::Result<(
         match header.member().map(|m| m.as_str()) {
             Some("DeviceAdded") => {
                 let path = message.body().deserialize::<OwnedObjectPath>()?;
-                read_accessory(&connection, path.as_str(), &mut devices).await;
+                devices.read(&connection, path.as_str()).await;
             }
             Some("DeviceRemoved") => {
                 let path = message.body().deserialize::<OwnedObjectPath>()?;
@@ -192,6 +266,7 @@ pub async fn watch(connection: Connection, notifier: Notifier) -> zbus::Result<(
                     matches!(
                         key,
                         "IsPresent"
+                            | "Online"
                             | "PowerSupply"
                             | "State"
                             | "TimeToEmpty"
@@ -216,14 +291,10 @@ pub async fn watch(connection: Connection, notifier: Notifier) -> zbus::Result<(
                     } else {
                         display.apply(&mut changed);
                     }
-                } else if path.starts_with("/org/freedesktop/UPower/devices/") {
-                    if !needs_refresh && let Some(accessory) = devices.get_mut(path) {
-                        if !accessory.apply(&mut changed) {
-                            devices.remove(path);
-                        }
-                    } else {
-                        read_accessory(&connection, path, &mut devices).await;
-                    }
+                } else if path.starts_with("/org/freedesktop/UPower/devices/")
+                    && (needs_refresh || !devices.apply(path, &mut changed))
+                {
+                    devices.read(&connection, path).await;
                 }
             }
             _ => continue,
@@ -234,28 +305,6 @@ pub async fn watch(connection: Connection, notifier: Notifier) -> zbus::Result<(
             notifier.publish("battery", previous.clone());
         }
     }
-}
-
-async fn read_accessories(
-    connection: &Connection,
-    devices: &mut BTreeMap<String, AccessoryState>,
-) -> zbus::Result<()> {
-    let Ok(list) = connection
-        .call_method(
-            Some(UPOWER),
-            "/org/freedesktop/UPower",
-            Some(UPOWER),
-            "EnumerateDevices",
-            &(),
-        )
-        .await
-    else {
-        return Ok(());
-    };
-    for path in list.body().deserialize::<Vec<OwnedObjectPath>>()? {
-        read_accessory(connection, path.as_str(), devices).await;
-    }
-    Ok(())
 }
 
 async fn properties(connection: &Connection, path: &str) -> HashMap<String, OwnedVariant> {
@@ -281,17 +330,4 @@ fn take<T: TryFrom<OwnedVariant> + Default>(
     map.remove(key)
         .and_then(|v| v.try_into().ok())
         .unwrap_or_default()
-}
-
-async fn read_accessory(
-    connection: &Connection,
-    path: &str,
-    devices: &mut BTreeMap<String, AccessoryState>,
-) {
-    let mut map = properties(connection, path).await;
-    if let Some(accessory) = AccessoryState::from_map(&mut map) {
-        devices.insert(path.into(), accessory);
-    } else {
-        devices.remove(path);
-    }
 }
