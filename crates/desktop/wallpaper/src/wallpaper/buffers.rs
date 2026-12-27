@@ -1,10 +1,14 @@
 use std::fs::File;
 use std::io::{self, Seek};
+use std::ops::{Deref, DerefMut};
 use std::os::fd::AsFd;
+use std::ptr::{self, NonNull};
+use std::slice;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use rustix::fs::{MemfdFlags, SealFlags, fcntl_add_seals, memfd_create};
+use rustix::mm::{MapFlags, ProtFlags, mmap, munmap};
 use wayland_client::protocol::wl_buffer::{self, WlBuffer};
 use wayland_client::protocol::wl_shm::Format;
 use wayland_client::protocol::wl_shm_pool::WlShmPool;
@@ -14,6 +18,73 @@ use wayland_client::{Connection, Dispatch, QueueHandle};
 use crate::wallpaper::{Error, Wall};
 
 const BYTES: u64 = 4;
+
+fn memory() -> io::Result<File> {
+    Ok(File::from(memfd_create(
+        "wallpaper",
+        MemfdFlags::CLOEXEC | MemfdFlags::ALLOW_SEALING,
+    )?))
+}
+
+fn length((width, height): (u32, u32)) -> u64 {
+    u64::from(width) * u64::from(height) * BYTES
+}
+
+/// A picture that is drawn where Kestrel will read it.
+pub(crate) struct Canvas {
+    pub(crate) size: (u32, u32),
+    memory: File,
+    pixels: NonNull<u8>,
+    length: usize,
+}
+
+impl Canvas {
+    pub(crate) fn new(size: (u32, u32)) -> io::Result<Self> {
+        let memory = memory()?;
+        memory.set_len(length(size))?;
+        let length = length(size) as usize;
+        let pixels = unsafe {
+            mmap(
+                ptr::null_mut(),
+                length,
+                ProtFlags::READ | ProtFlags::WRITE,
+                MapFlags::SHARED,
+                &memory,
+                0,
+            )
+        }?;
+        Ok(Self {
+            size,
+            memory,
+            pixels: NonNull::new(pixels.cast()).expect("a mapping has an address"),
+            length,
+        })
+    }
+
+    pub(crate) fn frame(&self) -> io::Result<Frame> {
+        Frame::sealed(self.size, self.memory.try_clone()?)
+    }
+}
+
+impl Deref for Canvas {
+    type Target = [u8];
+
+    fn deref(&self) -> &[u8] {
+        unsafe { slice::from_raw_parts(self.pixels.as_ptr(), self.length) }
+    }
+}
+
+impl DerefMut for Canvas {
+    fn deref_mut(&mut self) -> &mut [u8] {
+        unsafe { slice::from_raw_parts_mut(self.pixels.as_ptr(), self.length) }
+    }
+}
+
+impl Drop for Canvas {
+    fn drop(&mut self) {
+        let _ = unsafe { munmap(self.pixels.as_ptr().cast(), self.length) };
+    }
+}
 
 /// A picture in memory shared with Kestrel.
 pub(crate) struct Frame {
@@ -26,15 +97,15 @@ impl Frame {
         size: (u32, u32),
         fill: impl FnOnce(&mut File) -> io::Result<()>,
     ) -> io::Result<Self> {
-        let mut memory = File::from(memfd_create(
-            "wallpaper",
-            MemfdFlags::CLOEXEC | MemfdFlags::ALLOW_SEALING,
-        )?);
+        let mut memory = memory()?;
         fill(&mut memory)?;
-        let length = u64::from(size.0) * u64::from(size.1) * BYTES;
-        if length == 0 || memory.metadata()?.len() != length {
+        if length(size) == 0 || memory.metadata()?.len() != length(size) {
             return Err(io::Error::other("the picture isn't complete"));
         }
+        Self::sealed(size, memory)
+    }
+
+    fn sealed(size: (u32, u32), memory: File) -> io::Result<Self> {
         fcntl_add_seals(&memory, SealFlags::SHRINK)?;
         Ok(Self { size, memory })
     }
