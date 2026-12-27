@@ -16,15 +16,13 @@ use crate::osd::sound::{Change, Chime, Origin, Sound, Volume};
 use crate::osd::system::{self, Ending, Job, Radio};
 use crate::overlays::Fader;
 
-const LOCK_KEYS: [(&str, &str, [&str; 2]); 2] = [
+const LOCK_KEYS: [(&str, [&str; 2]); 2] = [
     (
         "capsLock",
-        "caps-lock",
         ["media-keys-caps-lock-off", "media-keys-caps-lock-on"],
     ),
     (
         "numLock",
-        "num-lock",
         ["media-keys-num-lock-off", "media-keys-num-lock-on"],
     ),
 ];
@@ -174,14 +172,12 @@ impl Actions {
         let Some(previous) = previous.filter(|_| notices) else {
             return;
         };
-        for (key, icon, labels) in LOCK_KEYS {
+        for (key, names) in LOCK_KEYS {
             let on = locks[key].as_bool().unwrap_or(false);
             if previous[key].as_bool().unwrap_or(false) != on {
-                let state = if on { "on" } else { "off" };
-                self.osd.show(Notice::labelled(
-                    format!("{icon}-{state}"),
-                    crate::L10N.t(labels[usize::from(on)]),
-                ));
+                let name = names[usize::from(on)];
+                self.osd
+                    .show(Notice::labelled(name.to_owned(), crate::L10N.t(name)));
             }
         }
     }
