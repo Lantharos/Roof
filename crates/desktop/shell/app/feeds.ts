@@ -3,6 +3,7 @@ import { feed } from "@lantharos/adler";
 import type { Battery } from "../../../../app/session/battery.ts";
 import type { LayoutName } from "../../../../app/input/layouts.ts";
 import type { Look } from "../../../../app/look/scheme.ts";
+import type { Bars } from "./taskbar/frame/model.ts";
 
 export interface Folder {
   name: string;
@@ -55,10 +56,7 @@ export interface TaskbarSettings {
   shown: boolean;
   startButton: boolean;
   arrangement: [string, string[]][];
-  look: "glass" | "solid" | "gradient-blur" | "transparent" | "accent";
-  style: "bar" | "floating" | "separate";
-  size: number;
-  autoHide: "never" | "always" | "windows" | "typing";
+  bars: Bars;
   showPinned: boolean;
   displays: "all" | "primary";
   windowsPerDisplay: boolean;

@@ -7,6 +7,7 @@ import type { Slot } from "../dock/dock.tsx";
 import { desktop } from "../../feeds.ts";
 import { pullPanel } from "../../panels/frame/pull.ts";
 import { opened } from "../../panels/frame/panel.ts";
+import { SMALLEST } from "../frame/model.ts";
 import { usePanelsOn } from "../frame/anchors.ts";
 import { statusHalo } from "../ink/scope.ts";
 import { t } from "../../../../../../app/i18n/index.ts";
@@ -46,6 +47,7 @@ function NarrowText(props: { size: number }) {
 
 export function Clock(props: { slot: Slot; vertical: boolean }) {
   const { metrics } = props.slot;
+  const between = metrics.thickness < SMALLEST ? "\u2002" : "\n";
   const menu = buttonMenu(props.slot, () => !shownPage("language") ? [] : [
     { label: t("taskbar-date-time-settings"), run: () => openSettings("language") },
   ]);
@@ -53,10 +55,10 @@ export function Clock(props: { slot: Slot; vertical: boolean }) {
     usePanelsOn(props.slot.output);
     center.toggle();
   };
-  const keyed = focusable({ id: `${props.slot.output}:clock`, output: props.slot.output, order: props.slot.order, activate: toggle });
+  const keyed = focusable({ id: `${props.slot.output}:clock`, output: props.slot.output, edge: props.slot.edge, order: props.slot.order, activate: toggle });
   const frame = (): Style => ({
     ...(opened(center) ? open : keyed() ? focused : hover),
-    ...statusHalo(),
+    ...statusHalo(props.slot.edge),
     direction: "column",
     justify: "center",
     align: props.vertical ? "center" : "end",
@@ -69,7 +71,7 @@ export function Clock(props: { slot: Slot; vertical: boolean }) {
       {props.vertical ? (
         <NarrowText size={metrics.verticalClock} />
       ) : (
-        <view style={{ fontSize: metrics.clock, fontWeight: 500, color: palette.ink, tabular: true, textAlign: "end" }}>{() => `${dateText(now(), weekday())}\n${timeText(now(), twelveHour(), seconds())}`}</view>
+        <view style={{ fontSize: metrics.clock, fontWeight: 500, color: palette.ink, tabular: true, textAlign: "end" }}>{() => `${dateText(now(), weekday())}${between}${timeText(now(), twelveHour(), seconds())}`}</view>
       )}
     </view>
   );

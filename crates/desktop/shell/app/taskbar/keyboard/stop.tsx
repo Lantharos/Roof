@@ -16,6 +16,7 @@ export function KeyStop({ slot, name, order, activate }: KeyStopProps) {
   const focused = focusable({
     id: `${slot.output}:${name}`,
     output: slot.output,
+    edge: slot.edge,
     get order() {
       return [...slot.order, ...order()];
     },

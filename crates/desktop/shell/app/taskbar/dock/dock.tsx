@@ -139,7 +139,7 @@ function AppButton(props: { group: () => Group; slot: Slot; index: number }) {
   const previews = previewsFor(group, slot);
   const menu = buttonMenu(slot, () => appEntries(group().app, false, group().windows), closePreviews);
   const click = () => activate(group(), previews.openNow);
-  const keyed = focusable({ id: `${slot.output}:app:${initial.key}`, output: slot.output, order: [...slot.order, props.index], activate: click, open: previews.openNow });
+  const keyed = focusable({ id: `${slot.output}:app:${initial.key}`, output: slot.output, edge: slot.edge, order: [...slot.order, props.index], activate: click, open: previews.openNow });
   return (
     <view
       style={() => rounded({ ...(keyed() ? focusedButton : button), width: size, height: size })}
@@ -189,7 +189,7 @@ export function StartButton(props: { slot: Slot }) {
     usePanelsOn(props.slot.output);
     toggleStart();
   };
-  const keyed = focusable({ id: `${props.slot.output}:start`, output: props.slot.output, order: props.slot.order, activate: open });
+  const keyed = focusable({ id: `${props.slot.output}:start`, output: props.slot.output, edge: props.slot.edge, order: props.slot.order, activate: open });
   return (
     <view style={() => sized(startShown() && !startLeaving() ? startButtonOpen : keyed() ? startButtonFocused : startButton)} onClick={open} onDrag={pullPanel(props.slot, start, preparePull)}>
       <view class="size-5 group-active:squeeze">

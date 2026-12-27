@@ -208,11 +208,15 @@ impl Batch {
 
 fn row(change: &Change) -> Value {
     let s = change.setting;
-    let title = s
+    let name = s
         .name
         .clone()
         .or_else(|| s.title.as_deref().map(|id| LABELS.t(id)))
         .unwrap_or_else(|| s.id.clone());
+    let title = match &s.group {
+        Some(group) => format!("{} · {name}", LABELS.t(group)),
+        None => name,
+    };
     let page = s
         .page
         .as_deref()

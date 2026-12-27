@@ -1,7 +1,6 @@
 import { after, createEffect, createMemo, createSignal, onCleanup, toplevels, untrack, type Accessor, type Drag } from "@lantharos/adler";
 
-import type { TaskbarLayout } from "../frame/layout.ts";
-import { STRIP_HEIGHT } from "../frame/layout.ts";
+import { STRIP_HEIGHT, type Bar } from "../frame/layout.ts";
 
 const IDLE_COLLAPSE = 5000;
 const FLICK_SPEED = 300;
@@ -23,7 +22,7 @@ export interface Tablet {
   drag: Drag;
 }
 
-export function createTablet(current: Accessor<TaskbarLayout>, panelShown: Accessor<boolean>): Tablet {
+export function createTablet(current: Accessor<Bar>, panelShown: Accessor<boolean>): Tablet {
   const thickness = () => current().metrics.thickness;
   const travel = () => thickness() - STRIP_HEIGHT;
   const [expanded, setExpanded] = createSignal(false);

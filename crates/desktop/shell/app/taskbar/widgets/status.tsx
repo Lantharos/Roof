@@ -78,10 +78,10 @@ export function Status(props: { slot: Slot; vertical: boolean }) {
     usePanelsOn(props.slot.output);
     quick.toggle();
   };
-  const keyed = focusable({ id: `${props.slot.output}:status`, output: props.slot.output, order: props.slot.order, activate: toggle });
+  const keyed = focusable({ id: `${props.slot.output}:status`, output: props.slot.output, edge: props.slot.edge, order: props.slot.order, activate: toggle });
   const frame = (): Style => ({
     ...(opened(quick) ? open : keyed() ? focused : hover),
-    ...statusHalo(),
+    ...statusHalo(props.slot.edge),
     align: "center",
     justify: "center",
     radius: metrics.buttonRadius,

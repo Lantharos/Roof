@@ -3,7 +3,7 @@ import { createMemo, highContrast, outputs, windowsOver, type Area, type Style }
 import type { Edge } from "../frame/model.ts";
 import { toneOf } from "../ink/color.ts";
 import { taskbarInk } from "../ink/ink.ts";
-import type { TaskbarLayout } from "../frame/layout.ts";
+import type { Bar } from "../frame/layout.ts";
 import { OUTLINE } from "./look.ts";
 import { vertical } from "../frame/place.ts";
 
@@ -47,26 +47,29 @@ function merged(spans: Span[]): Span[] {
   return joined;
 }
 
-export function BarOutline(props: { output: number; current: TaskbarLayout }) {
-  const { output, current } = props;
-  const { edge } = current;
+export function BarOutline(props: { output: number; bar: Bar }) {
+  const { output, bar } = props;
+  const { edge, ends } = bar;
   const across = vertical(edge);
   const screen = createMemo(() => outputs().find((candidate) => candidate.id === output));
   const area = createMemo(() => {
     const shown = screen();
-    return shown ? reach(shown, edge, current.metrics.thickness + RESTING_REACH) : null;
+    return shown ? reach(shown, edge, bar.metrics.thickness + RESTING_REACH) : null;
   });
   const touching = windowsOver(() => output, area);
   const length = () => {
     const shown = screen();
-    return shown ? (across ? shown.height : shown.width) : 0;
+    return shown ? (across ? shown.height : shown.width) - ends[0] - ends[1] : 0;
   };
   const spans = createMemo(() =>
-    merged(touching().map(({ x, y, width, height }): Span => (across ? [Math.max(0, y), Math.min(length(), y + height)] : [Math.max(0, x), Math.min(length(), x + width)]))),
+    merged(touching().map(({ x, y, width, height }): Span => {
+      const [start, span] = across ? [y - ends[0], height] : [x - ends[0], width];
+      return [Math.max(0, start), Math.min(length(), start + span)];
+    })),
   );
   const shaded = (): Style => {
     if (highContrast()) return neutral;
-    const behind = taskbarInk().behind;
+    const behind = taskbarInk(edge).behind;
     return { glass: true, glassShade: 1 + (behind && toneOf(behind) > BRIGHT_TONE ? -DIM : LIFT) };
   };
   const neutral: Style = { background: OUTLINE };

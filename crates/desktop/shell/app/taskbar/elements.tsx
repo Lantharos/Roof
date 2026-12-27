@@ -35,7 +35,7 @@ export function Anchored(props: { slot: Slot; element: string; children: Child }
 function TrayElement(props: { vertical: boolean; slot: Slot }) {
   const side = panelSide(props.slot.edge);
   return (
-    <view style={() => ({ direction: props.vertical ? "column" : "row", align: "center", ...statusHalo() })}>
+    <view style={() => ({ direction: props.vertical ? "column" : "row", align: "center", ...statusHalo(props.slot.edge) })}>
       <Elements slot={props.slot} vertical={props.vertical} />
       <Privacy side={side} slot={props.slot} />
       <PrintIndicator side={side} slot={props.slot} />

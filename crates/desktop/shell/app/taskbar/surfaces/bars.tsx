@@ -1,74 +1,64 @@
-import { after, createEffect, createMemo, createSignal, For, onCleanup, untrack, type Accessor } from "@lantharos/adler";
+import { createMemo, For, untrack } from "@lantharos/adler";
 
-import { edgeOf, EDGES, type Edge } from "../frame/model.ts";
-import { createAutoHide, type AutoHide } from "../hiding/autohide.ts";
-import { StatusCorner } from "./corner.tsx";
+import { barOn, layout, primaryOutput, shownOutputs } from "../frame/screens.ts";
+import type { Bar } from "../frame/layout.ts";
+import { EDGES, type Edge } from "../frame/model.ts";
+import { createAutoHide } from "../hiding/autohide.ts";
 import { EdgeLayer } from "../hiding/edge.tsx";
-import { FADE_OUT_MS, fadeOf, type Fade } from "./fade.ts";
+import { StatusCorner } from "./corner.tsx";
+import { held } from "./held.ts";
 import { Islands } from "./islands.tsx";
 import { JoinedSurface } from "./joined.tsx";
-import type { TaskbarLayout } from "../frame/layout.ts";
-import { layout, primaryOutput, shownOutputs } from "../frame/screens.ts";
+import { layOut, type Laying } from "./laying.ts";
 
-function edgesOf(current: TaskbarLayout): Edge[] {
-  if (current.joined) return [current.edge];
-  return EDGES.filter((edge) => current.arrangement.some((island) => edgeOf(island.spot) === edge));
+const kindOf = (bar: Bar) => (bar.joined ? "joined" : "separate");
+
+function OnEdge(props: { output: number; edge: Edge; primary: () => boolean; laying: Laying }) {
+  const { output, edge, laying } = props;
+  const stored = createMemo(() => (layout(output) ? JSON.stringify(barOn(output, edge) ?? null) : undefined));
+  const bar = held(() => {
+    const text = stored();
+    return text === undefined ? undefined : (JSON.parse(text) as Bar | null);
+  }, kindOf);
+  const key = createMemo(() => {
+    const current = bar.shown();
+    return current?.joined ? kindOf(current) : current;
+  });
+  return () => {
+    if (!key()) return null;
+    const live = () => bar.shown()!;
+    const current = untrack(live);
+    const hide = createAutoHide(output, edge);
+    const fade = bar.fade();
+    return [
+      <EdgeLayer output={output} edge={edge} hide={hide} />,
+      current.joined ? (
+        <JoinedSurface output={output} primary={props.primary()} current={live} hide={hide} fade={fade} />
+      ) : (
+        <Islands output={output} bar={current} laying={laying} hide={hide} fade={fade} />
+      ),
+    ];
+  };
 }
 
-function shapeOf(current: TaskbarLayout): string {
-  if (!current.shown) return "corner";
-  return current.joined ? `joined:${current.edge}` : "islands";
-}
-
-function Shown(props: { output: number; primary: boolean; current: TaskbarLayout; live: Accessor<TaskbarLayout>; fade: Fade }) {
-  const { output, current, fade } = props;
-  const hides = new Map<Edge, AutoHide>(edgesOf(current).map((edge) => [edge, createAutoHide(output, edge)]));
-  const hideOn = (edge: Edge) => hides.get(edge)!;
-  return [
-    ...[...hides].map(([edge, hide]) => <EdgeLayer output={output} edge={edge} hide={hide} />),
-    current.joined ? (
-      <JoinedSurface output={output} primary={props.primary} current={props.live} hide={hideOn(current.edge)} fade={fade} />
-    ) : (
-      <Islands output={output} current={current} hideOn={hideOn} fade={fade} />
-    ),
-  ];
+function Corner(props: { output: number; primary: () => boolean }) {
+  const corner = held(() => {
+    const current = layout(props.output);
+    return current && (current.shown || !props.primary() ? null : current);
+  }, ({ main }) => main.edge);
+  return () => {
+    const current = corner.shown();
+    return current ? <StatusCorner output={props.output} current={current} fade={corner.fade()} /> : null;
+  };
 }
 
 function OnOutput(props: { output: number }) {
   const primary = () => primaryOutput()?.id === props.output;
-  const currentLayout = createMemo(() => layout(props.output));
-  const [held, setHeld] = createSignal(untrack(currentLayout));
-  const [leaving, setLeaving] = createSignal(false);
-  let swapped = false;
-  let stopFade = () => {};
-  createEffect(() => {
-    const next = currentLayout();
-    if (untrack(leaving)) return;
-    const shown = untrack(held);
-    if (!next || !shown || shapeOf(shown) === shapeOf(next)) {
-      setHeld(next);
-      return;
-    }
-    setLeaving(true);
-    stopFade = after(FADE_OUT_MS, () => {
-      swapped = true;
-      setLeaving(false);
-      setHeld(currentLayout());
-    });
-  });
-  onCleanup(() => stopFade());
-  const key = createMemo(() => {
-    const current = held();
-    return current && (current.joined && current.shown ? shapeOf(current) : current);
-  });
-  const live = () => held()!;
-  return () => {
-    if (!key()) return null;
-    const current = untrack(live);
-    const fade = fadeOf(leaving, swapped);
-    if (current.shown) return <Shown output={props.output} primary={primary()} current={current} live={live} fade={fade} />;
-    return primary() && <StatusCorner output={props.output} current={current} fade={fade} />;
-  };
+  const laying = layOut(props.output);
+  return [
+    ...EDGES.map((edge) => <OnEdge output={props.output} edge={edge} primary={primary} laying={laying} />),
+    <Corner output={props.output} primary={primary} />,
+  ];
 }
 
 export function Taskbars() {

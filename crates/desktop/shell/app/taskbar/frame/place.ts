@@ -1,6 +1,6 @@
 import type { LayerPlace } from "@lantharos/adler";
 
-import type { Edge } from "./model.ts";
+import type { Edge, Ends } from "./model.ts";
 
 const SIDES: Record<Edge, Edge[]> = {
   bottom: ["bottom", "left", "right"],
@@ -28,6 +28,10 @@ export function onEdge(edge: Edge, margin: number): [number, number, number, num
 
 export function above(edge: Edge): [number, number, number, number] {
   return onEdge(OPPOSITE[edge], HEADROOM);
+}
+
+export function within(edge: Edge, [start, end]: Ends): [number, number, number, number] {
+  return vertical(edge) ? [start, 0, end, 0] : [0, end, 0, start];
 }
 
 export function alongEdge(output: number, edge: Edge, depth: number, margin: number, extra: Partial<LayerPlace> = {}): LayerPlace {

@@ -2,7 +2,6 @@ import { controlToplevel, onKey } from "@lantharos/adler";
 
 import type { Edge } from "../frame/model.ts";
 import { closePreviews, cardFocus, previewed, setCardFocus } from "../previews/state.ts";
-import { layout } from "../frame/screens.ts";
 import { focusedEntry, leaveFocus, moveFocus } from "./focus.ts";
 
 const OPEN_KEYS: Record<Edge, string> = { bottom: "Up", top: "Down", left: "Right", right: "Left" };
@@ -30,8 +29,8 @@ function onCard(key: string, edge: Edge, index: number) {
 export function navigateWithKeyboard() {
   onKey((key) => {
     const current = focusedEntry();
-    const edge = layout(current?.output)?.edge;
-    if (!current || !edge) return;
+    if (!current) return;
+    const { edge } = current;
     const card = cardFocus();
     if (card !== null) return onCard(key.key, edge, card);
     const tab = key.key === "Tab" || key.key === "ISO_Left_Tab";

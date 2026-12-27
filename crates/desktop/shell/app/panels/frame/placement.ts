@@ -2,6 +2,7 @@ import { outputs } from "@lantharos/adler";
 
 import { panelOutput } from "../../taskbar/frame/anchors.ts";
 import type { Along, Edge } from "../../taskbar/frame/model.ts";
+import { barWith } from "../../taskbar/frame/layout.ts";
 import { layout } from "../../taskbar/frame/screens.ts";
 
 const GAP = 12;
@@ -21,13 +22,15 @@ export interface Touching {
   end: boolean;
 }
 
-export function panelSide(edge: Edge = layout(panelOutput() ?? undefined)?.edge ?? "bottom") {
+export function panelSide(edge: Edge) {
   return SIDES[edge];
 }
 
-export function panelGap() {
+export function besideClock(): { side: Edge; gap: number } {
   const current = layout(panelOutput() ?? undefined);
-  return current?.shown ? GAP + (current.metrics.thickness - current.metrics.button) / 2 : GAP;
+  if (!current) return { side: "top", gap: GAP };
+  const { edge, metrics } = barWith(current, "clock");
+  return { side: panelSide(edge), gap: current.shown ? GAP + (metrics.thickness - metrics.button) / 2 : GAP };
 }
 
 export function onButton(edge: Edge): PanelPlace {
@@ -52,5 +55,7 @@ export function besidePanel(place: PanelPlace): PanelPlace {
 
 export function panelRoom() {
   const screen = outputs().find((output) => output.id === panelOutput());
-  return Math.max(0, (screen?.height ?? 0) - (layout(panelOutput() ?? undefined)?.reserved ?? 0) - GAP - FAR_MARGIN);
+  const bars = layout(panelOutput() ?? undefined)?.bars.filter(({ vertical }) => !vertical) ?? [];
+  const reserved = bars.reduce((sum, bar) => sum + bar.reserved, 0);
+  return Math.max(0, (screen?.height ?? 0) - reserved - GAP - FAR_MARGIN);
 }

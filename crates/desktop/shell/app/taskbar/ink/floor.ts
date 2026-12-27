@@ -1,7 +1,7 @@
 import { createMemo, feed, outputs } from "@lantharos/adler";
 
 import type { Edge } from "../frame/model.ts";
-import { layout, primaryOutput } from "../frame/screens.ts";
+import { primaryOutput } from "../frame/screens.ts";
 import { contrast, toneOf, type Rgb } from "./color.ts";
 
 const FLOOR_SHARE = 0.07;
@@ -53,10 +53,9 @@ const grid = createMemo<Rgb[][]>(() => {
   );
 });
 
-export const floor = createMemo<Floor | null>(() => {
+export function floorOn(edge: Edge): Floor | null {
   const cells = grid();
   const screen = outputs().find((output) => output.id === primaryOutput()?.id);
-  const edge = layout()?.edge ?? "bottom";
   if (!cells.length || !screen) return null;
   const share = edge === "left" || edge === "right" ? (FLOOR_SHARE * screen.height) / screen.width : FLOOR_SHARE;
   const band = along(cells, edge, share);
@@ -66,4 +65,4 @@ export const floor = createMemo<Floor | null>(() => {
     extremes: extremes(band),
     busy: band.filter((sample) => contrast(sample, color) >= BUSY_CONTRAST).length > band.length * BUSY_SHARE,
   };
-});
+}

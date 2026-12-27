@@ -131,7 +131,7 @@ function ResizePopup() {
 
 function snapPosition({ area, output }: Picker): Style {
   const { x, y, width, height } = area;
-  const edge = layout(output)?.edge;
+  const edge = layout(output)?.main.edge;
   const left = edge === "left" ? x + 8 : edge === "right" ? x + width - WIDTH - 8 : x + (width - WIDTH) / 2;
   const top = edge === "top" ? y + 8 : edge === "left" || edge === "right" ? y + (height - HEIGHT) / 2 : y + height - HEIGHT - 8;
   return frame({ x: Math.round(left), y: Math.round(top), width: WIDTH, height: HEIGHT });

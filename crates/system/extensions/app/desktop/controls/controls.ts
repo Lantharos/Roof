@@ -113,7 +113,7 @@ export function taskbar(context: ApiContext): Taskbar {
       }
       const handle = register(context, 'element', () => {
         const view = expanded ? options.expanded! : options.content;
-        const layout = { ...state().element, vertical: state().vertical.includes(id) };
+        const layout = state().barElements[id] ?? state().element;
         return {
           id, shown: options.shown !== false, label: options.label, expandable: !!options.expanded,
           menu: menuEntries(options.menu), drops: !!options.onDrop,
@@ -177,7 +177,7 @@ export function popups(context: ApiContext): Popups {
     let view = options.content;
     let placement: Placement | undefined;
     let open = true;
-    const anchored = element && state().barElements.includes(element) ? element : undefined;
+    const anchored = element && state().barElements[element] ? element : undefined;
     const cancel = anchored && !window ? null : placePopup(point, at => { placement = at; refresh(context); });
     const handle = register(context, 'popup', () => ({
       title, width, window, anchor: anchored, position, placement,

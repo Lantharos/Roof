@@ -1,9 +1,10 @@
 import { createMemo, highContrast, scheme, type Scheme, type Shadow } from "@lantharos/adler";
 
-import type { TaskbarSettings } from "../../feeds.ts";
-import { layout } from "../frame/screens.ts";
+import type { Bar } from "../frame/layout.ts";
+import { EDGES, type Edge, type Look } from "../frame/model.ts";
+import { layout, shownOutputs } from "../frame/screens.ts";
 import { clampUnit, contrast, fromHex, luma, mix, toneOf, type Channels, type Rgb } from "./color.ts";
-import { floor, type Floor } from "./floor.ts";
+import { floorOn, type Floor } from "./floor.ts";
 
 const TEXT_CONTRAST = 4.5;
 const COMFORTABLE_CONTRAST = 5;
@@ -79,7 +80,7 @@ function inkFor(chosen: Scheme, under: Rgb[]): Scheme {
   return worst(INK[OTHER[chosen]], under) > own ? OTHER[chosen] : chosen;
 }
 
-function surfaceOf(look: TaskbarSettings["look"], chosen: Scheme, opaque: boolean): Surface | null {
+function surfaceOf(look: Look, chosen: Scheme, opaque: boolean): Surface | null {
   switch (look) {
     case "glass":
       return opaque ? { tint: "#000000", glass: false } : { tint: CLEAR[chosen], glass: true };
@@ -101,9 +102,9 @@ function floorScheme(style: Scheme, opaque: boolean, under: Floor | null): Schem
   return style;
 }
 
-function choose(settings: TaskbarSettings, style: Scheme, under: Floor | null): TaskbarInk {
-  const look = highContrast() ? "solid" : settings.look;
-  const opaque = look === "glass" && settings.pureBlack && style === "dark";
+function choose(bar: Bar, style: Scheme, under: Floor | null): TaskbarInk {
+  const look = highContrast() ? "solid" : bar.look;
+  const opaque = look === "glass" && bar.pureBlack && style === "dark";
   const chosen = floorScheme(style, opaque, under);
   const transparent = look === "transparent" || look === "gradient-blur";
   const resting: TaskbarInk = { surface: chosen, ink: chosen, backing: null, halo: transparent ? "soft" : "none", status: transparent ? "soft" : "none", behind: null };
@@ -122,12 +123,15 @@ function choose(settings: TaskbarSettings, style: Scheme, under: Floor | null): 
   return { surface: chosen, ink: picked.ink, backing: backed ? TINTED[chosen] : null, halo: resting.halo, status, behind: picked.under[0]! };
 }
 
-export const taskbarInk = createMemo<TaskbarInk>(() => {
-  const settings = layout()?.settings;
+function inkOn(edge: Edge): TaskbarInk {
+  const bar = [layout(), ...shownOutputs().map(({ id }) => layout(id))].flatMap((shown) => shown?.bars ?? []).find((shown) => shown.edge === edge);
   const style = scheme();
-  if (!settings) return { surface: style, ink: style, backing: null, halo: "none", status: "none", behind: null };
-  return choose(settings, style, floor());
-});
+  if (!bar) return { surface: style, ink: style, backing: null, halo: "none", status: "none", behind: null };
+  return choose(bar, style, floorOn(edge));
+}
+
+const inks = new Map(EDGES.map((edge) => [edge, createMemo(() => inkOn(edge))] as const));
+export const taskbarInk = (edge: Edge) => inks.get(edge)!();
 
 const HALO: Record<Scheme, string> = { light: "#ffffff", dark: "#000000" };
 const alpha = (ink: Scheme, amount: number) => HALO[ink] + Math.round(amount * 255).toString(16).padStart(2, "0");

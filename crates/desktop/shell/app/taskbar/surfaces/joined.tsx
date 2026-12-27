@@ -1,25 +1,25 @@
 import { TaskbarDrop } from "../../share/drop.tsx";
 import { startupLayout } from "../../../../../../app/session/startup.ts";
 import { trackBar } from "../../extensions/surfaces.ts";
-import { outputs, createMemo, createSignal, type Accessor, type AdlerNode, type LayerPlace, type Style } from "@lantharos/adler";
+import { outputs, createMemo, createSignal, untrack, type Accessor, type AdlerNode, type LayerPlace, type Style } from "@lantharos/adler";
 
 import { palette } from "../../../../../../app/look/palette.ts";
 import { contextMenu } from "../../../../../../app/menu/anchor.tsx";
 import { alongBar, panelSide } from "../../panels/frame/placement.ts";
 import { PanelPopups } from "../../panels/frame/popups.tsx";
-import { ALONGS, joinedGroups, type Along, type Edge, placeAlong } from "../frame/model.ts";
+import { ALONGS, boxOf, islandAt, placeAlong, spotAt, SPOTS, type Along, type Edge } from "../frame/model.ts";
 import type { AutoHide } from "../hiding/autohide.ts";
 import { arrival, type Fade } from "./fade.ts";
 import { dockSize } from "../dock/overflow.tsx";
 import { Group } from "../dock/group.tsx";
 import { barHalo, withInk, withSurface } from "../ink/scope.ts";
 import { layerFocus } from "../keyboard/focus.ts";
-import { extendsOverWallpaper, type TaskbarLayout } from "../frame/layout.ts";
+import { extendsOverWallpaper, frameOf, type Bar } from "../frame/layout.ts";
 import { surfaceOf } from "./look.ts";
 import { taskbarMenu } from "../menu.ts";
 import { BarOutline } from "./outline.tsx";
 import { clickPeek, hoverPeek } from "../hiding/peek.ts";
-import { above, alongEdge, away, HEADROOM, vertical } from "../frame/place.ts";
+import { above, alongEdge, away, HEADROOM, within } from "../frame/place.ts";
 import { createTablet, TabletContent } from "../tablet/tablet.tsx";
 import { scrollWorkspaces } from "../frame/scroll.ts";
 
@@ -40,17 +40,15 @@ function frameInset(edge: Edge, margin: number): Style["inset"] {
   }
 }
 
-function frameBox(current: TaskbarLayout): Style {
-  const { edge, metrics } = current;
-  return { position: "absolute", inset: frameInset(edge, metrics.margin), ...(vertical(edge) ? { width: metrics.thickness } : { height: metrics.thickness }) };
+function frameBox({ edge, vertical, metrics }: Bar): Style {
+  return { position: "absolute", inset: frameInset(edge, metrics.margin), ...(vertical ? { width: metrics.thickness } : { height: metrics.thickness }) };
 }
 
-export function BarContent(props: { output: number; current: TaskbarLayout; style?: () => Style }) {
-  const { output, current } = props;
-  const { edge, metrics } = current;
-  const across = vertical(edge);
-  const groups = joinedGroups(current.arrangement, edge);
-  const peek = current.touch ? 0 : PEEK;
+export function BarContent(props: { output: number; bar: Bar; style?: () => Style }) {
+  const { output, bar } = props;
+  const { edge, vertical: across, metrics } = bar;
+  const groups = Object.fromEntries(ALONGS.map((along) => [along, islandAt(bar.islands, spotAt(edge, along))?.elements ?? []])) as Record<Along, string[]>;
+  const peek = bar.apps && !bar.touch ? PEEK : 0;
   const [length, setLength] = createSignal(0);
   const [lengths, setLengths] = createSignal<Record<Along, number>>({ start: 0, center: 0, end: 0 });
   const menu = contextMenu(() => taskbarMenu(output), { side: panelSide(edge) });
@@ -84,7 +82,7 @@ export function BarContent(props: { output: number; current: TaskbarLayout; styl
   const panels = (along: Along) => !across && <PanelPopups output={output} elements={groups[along]} place={() => alongBar(edge, along, touching)} />;
   return (
     <view
-      style={() => ({ width: "100%", height: "100%", radius: metrics.radius, clip: current.touch, ...barHalo() })}
+      style={() => ({ width: "100%", height: "100%", radius: metrics.radius, clip: bar.touch, ...barHalo(edge) })}
       onLayout={(width, height) => {
         startupLayout(width, height);
         setLength(across ? height : width);
@@ -100,7 +98,7 @@ export function BarContent(props: { output: number; current: TaskbarLayout; styl
       <view style={() => ({ width: "100%", height: "100%", ...props.style?.() })}>
         {present.map((along) => (
           <view style={groupStyle(along)} onLayout={measure(along)}>
-            <Group elements={groups[along]} slot={{ ...slot, order: [ALONGS.indexOf(along)] }} touch={current.touch} />
+            <Group elements={groups[along]} slot={{ ...slot, order: [SPOTS.indexOf(spotAt(edge, along))] }} touch={bar.touch} />
             {along === "center" && panels("center")}
           </view>
         ))}
@@ -112,20 +110,20 @@ export function BarContent(props: { output: number; current: TaskbarLayout; styl
   );
 }
 
-export function Frame(props: { current: TaskbarLayout; style: () => Style }) {
-  const outlined = props.current.style !== "bar";
-  return withSurface(() => (
-    <view style={() => ({ ...props.style(), layoutId: FRAME_KEY, morph: "bottom", settle: "smooth", ...surfaceOf(props.current.settings, props.current.edge, outlined) })} />
+export function Frame(props: { output: number; bar: Bar; style: () => Style }) {
+  const { output, bar } = props;
+  return withSurface(bar.edge, () => (
+    <view style={() => ({ ...props.style(), layoutId: `${FRAME_KEY}-${output}-${bar.edge}`, morph: "bottom", settle: "smooth", ...surfaceOf(bar, bar.shape !== "bar") })} />
   ));
 }
 
-function WallpaperBlur(props: { output: number; current: TaskbarLayout; hide: AutoHide }) {
-  const { output, current, hide } = props;
-  const depth = Math.round(current.metrics.thickness * 1.5);
-  const place = () => alongEdge(output, current.edge, depth, 0, { level: "bottom", input: false });
+function WallpaperBlur(props: { output: number; bar: Bar; hide: AutoHide }) {
+  const { output, bar: { edge, ends, metrics }, hide } = props;
+  const depth = Math.round(metrics.thickness * 1.5);
+  const place = () => alongEdge(output, edge, depth, 0, { level: "bottom", input: false, margin: within(edge, ends) });
   return (
     <layer class="w-full h-full" place={place}>
-      <view style={() => ({ ...slide(current.edge, depth, hide), glass: true, glassFade: current.edge })} />
+      <view style={() => ({ ...slide(edge, depth, hide), glass: true, glassFade: edge })} />
     </layer>
   );
 }
@@ -141,60 +139,57 @@ function slide(edge: Edge, distance: number, hide: AutoHide): Style {
   };
 }
 
-function Bar(props: { output: number; current: TaskbarLayout; hide: AutoHide }) {
-  const { output, current, hide } = props;
-  const box = frameBox(current);
-  const { margin, thickness, radius } = current.metrics;
-  trackBar(output, "joined", current.edge, radius, () => {
+function RegularBar(props: { output: number; bar: Bar; hide: AutoHide }) {
+  const { output, bar, hide } = props;
+  const { edge, ends, look, metrics } = bar;
+  const box = frameBox(bar);
+  trackBar(output, `joined-${edge}`, edge, metrics.radius, () => {
     const screen = outputs().find(item => item.id === output);
     if (!screen || !hide.revealed()) return;
-    return {
-      x: current.edge === "right" ? screen.width - margin - thickness : margin,
-      y: current.edge === "bottom" ? screen.height - margin - thickness : margin,
-      width: current.vertical ? thickness : screen.width - 2 * margin,
-      height: current.vertical ? screen.height - 2 * margin : thickness,
-    };
+    const length = bar.vertical ? screen.height : screen.width;
+    return boxOf(frameOf(bar), { start: ends[0] + metrics.margin, end: length - ends[1] - metrics.margin }, screen);
   });
-  const blurred = current.settings.look === "glass" || current.settings.look === "accent";
-  const extended = () => extendsOverWallpaper(current) && !hide.overlapping();
+  const blurred = look === "glass" || look === "accent";
+  const extended = () => extendsOverWallpaper(bar) && !hide.overlapping();
   return (
-    <view style={() => slide(current.edge, current.clearance, hide)}>
+    <view style={() => slide(edge, bar.clearance, hide)}>
       {() => extended()
-        ? <WallpaperBlur output={output} current={current} hide={hide} />
-        : <Frame current={current} style={() => ({ ...box, radius: current.metrics.radius })} />}
-      {withInk(() => (
+        ? <WallpaperBlur output={output} bar={bar} hide={hide} />
+        : <Frame output={output} bar={bar} style={() => ({ ...box, radius: metrics.radius })} />}
+      {withInk(edge, () => (
         <view style={box}>
-          <BarContent output={output} current={current} />
+          <BarContent output={output} bar={bar} />
         </view>
       ))}
-      {current.style === "bar" && blurred && (
+      {bar.shape === "bar" && blurred && (
         <view style={box}>
-          <BarOutline output={output} current={current} />
+          <BarOutline output={output} bar={bar} />
         </view>
       )}
     </view>
   );
 }
 
-export function JoinedSurface(props: { output: number; primary: boolean; current: Accessor<TaskbarLayout>; hide: AutoHide; fade: Fade }) {
+export function JoinedSurface(props: { output: number; primary: boolean; current: Accessor<Bar>; hide: AutoHide; fade: Fade }) {
   const { output, hide } = props;
   const tablet = createTablet(props.current, hide.active);
-  const focus = layerFocus((entry) => entry.output === output);
+  const { edge } = untrack(props.current);
+  const focus = layerFocus((entry) => entry.output === output && entry.edge === edge);
   const place = (): LayerPlace => {
-    const current = props.current();
+    const { touch, metrics, ends } = props.current();
     const keyboard = focus.keyboard();
-    if (current.touch) return { output, anchor: ["bottom", "left", "right"], width: 0, height: tablet.height(), exclusiveZone: -1, keyboard };
-    return alongEdge(output, current.edge, current.metrics.thickness + HEADROOM, current.metrics.margin, { margin: [0, 0, 0, 0], input: hide.revealed(), passive: above(current.edge), keyboard });
+    if (touch) return { output, anchor: ["bottom", "left", "right"], width: 0, height: tablet.height(), exclusiveZone: -1, keyboard };
+    return alongEdge(output, edge, metrics.thickness + HEADROOM, metrics.margin, { margin: within(edge, ends), input: hide.revealed(), passive: above(edge), keyboard });
   };
   return focus.follow(
     <layer class="w-full h-full" place={place} onBlur={focus.leave}>
       <view style={() => ({ width: "100%", height: "100%", ...props.fade.style() })} onHover={hide.hover} onScroll={scrollWorkspaces}>
         {() => {
-          const current = props.current();
-          return current.touch ? (
-            <TabletContent output={output} primary={props.primary} current={current} tablet={tablet} />
+          const bar = props.current();
+          return bar.touch ? (
+            <TabletContent output={output} primary={props.primary} bar={bar} tablet={tablet} />
           ) : (
-            <Bar output={output} current={current} hide={hide} />
+            <RegularBar output={output} bar={bar} hide={hide} />
           );
         }}
       </view>

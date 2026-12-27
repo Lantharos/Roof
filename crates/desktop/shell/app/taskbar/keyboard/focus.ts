@@ -1,8 +1,11 @@
 import { createEffect, createMemo, createSignal, focusLayer, onCleanup, type AdlerNode, type LayerPlace } from "@lantharos/adler";
 
+import type { Edge } from "../frame/model.ts";
+
 export interface Focusable {
   id: string;
   output: number;
+  edge: Edge;
   order: number[];
   activate(): void;
   open?(): boolean;
@@ -26,7 +29,6 @@ const ordered = createMemo(() => {
 });
 
 export const focusedEntry = createMemo(() => ordered().find((entry) => entry.id === focusedId()) ?? null);
-export const focusedOutput = () => focusedEntry()?.output ?? null;
 
 export function focusable(entry: Focusable): () => boolean {
   registered.add(entry);

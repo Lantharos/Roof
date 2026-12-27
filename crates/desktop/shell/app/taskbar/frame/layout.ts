@@ -1,6 +1,9 @@
 import { highContrast } from "@lantharos/adler";
 
-import { BUILT_IN_ELEMENTS, completeArrangement, presentIn, isVerticalEdge, mainEdge, moveBar, parseArrangement, type Arrangement, type Edge } from "./model.ts";
+import {
+  BUILT_IN_ELEMENTS, completeArrangement, DEFAULT_BAR, edgeOf, edgesIn, elementsOn, endsOf, gatherOn, isVerticalEdge, mainEdge, marginOf, parseArrangement, presentIn, sizeOf,
+  type Arrangement, type AutoHide, type BarFrame, type Edge, type Ends, type Look, type Shape,
+} from "./model.ts";
 import { taskbarSize, type TaskbarSize } from "./size.ts";
 import type { TaskbarSettings } from "../../feeds.ts";
 
@@ -12,72 +15,119 @@ export interface Metrics extends TaskbarSize {
 }
 
 const TOUCH = { thickness: 64, button: 52, icon: 36 };
-const FLOATING_MARGIN = 8;
 const BAR_INSET = 4;
 const TOUCH_INSET = 12;
 const SLOT_GAP = 2;
 const TOUCH_SLOT_GAP = 10;
 export const STRIP_HEIGHT = 24;
 
-export interface TaskbarLayout {
-  settings: TaskbarSettings;
-  touch: boolean;
-  arrangement: Arrangement;
+export interface Bar {
   edge: Edge;
   vertical: boolean;
-  style: TaskbarSettings["style"];
+  touch: boolean;
+  shape: Shape;
   joined: boolean;
-  autoHide: TaskbarSettings["autoHide"];
-  shown: boolean;
-  startButton: boolean;
+  look: Look;
+  pureBlack: boolean;
+  autoHide: AutoHide;
+  islands: Arrangement;
+  apps: boolean;
+  ends: Ends;
   metrics: Metrics;
   clearance: number;
-  gap: number;
   reserved: number;
 }
 
-export function extendsOverWallpaper(current: TaskbarLayout) {
-  return !current.touch && current.style === "bar" && current.settings.look === "gradient-blur" && !highContrast();
+export interface TaskbarLayout {
+  shown: boolean;
+  startButton: boolean;
+  arrangement: Arrangement;
+  bars: Bar[];
+  main: Bar;
 }
 
-function metricsOf(settings: TaskbarSettings, touch: boolean, style: TaskbarSettings["style"]): Metrics {
-  const size = taskbarSize(settings.size);
-  if (touch) return { ...size, ...TOUCH, margin: 0, radius: 0, inset: TOUCH_INSET, gap: TOUCH_SLOT_GAP };
-  const lifted = style !== "bar";
+export function extendsOverWallpaper(bar: Bar) {
+  return !bar.touch && bar.shape === "bar" && bar.look === "gradient-blur" && !highContrast();
+}
+
+export function frameOf({ edge, shape, metrics, autoHide }: Bar): BarFrame {
+  return { edge, shape, thickness: metrics.thickness, margin: metrics.margin, hides: autoHide !== "never" };
+}
+
+export const barWith = ({ bars, main }: TaskbarLayout, element: string) => bars.find(({ islands }) => islands.some(({ elements }) => elements.includes(element))) ?? main;
+
+function metricsOf(thickness: number, shape: Shape, rounded: boolean): Metrics {
+  const size = taskbarSize(thickness);
+  const lifted = shape !== "bar";
   const around = (size.thickness - size.button) / 2;
   return {
     ...size,
-    margin: lifted ? FLOATING_MARGIN : 0,
-    radius: lifted && settings.roundedCorners ? size.buttonRadius + around : 0,
-    inset: style === "floating" ? around : style === "separate" ? 0 : BAR_INSET,
+    margin: marginOf(shape),
+    radius: lifted && rounded ? size.buttonRadius + around : 0,
+    inset: shape === "floating" ? around : shape === "separate" ? 0 : BAR_INSET,
     gap: SLOT_GAP,
   };
 }
 
-export function taskbarLayout(settings: TaskbarSettings, touch: boolean, extensions: string[]): TaskbarLayout {
-  const elements = [...BUILT_IN_ELEMENTS, ...extensions];
-  const stored = completeArrangement(presentIn(parseArrangement(settings.arrangement), id => elements.includes(id)), elements);
-  const edge: Edge = touch ? "bottom" : mainEdge(stored);
-  const style = touch ? "bar" : settings.style;
-  const joined = style !== "separate";
-  const shown = touch || settings.shown;
-  const metrics = metricsOf(settings, touch, style);
-  const clearance = shown ? metrics.thickness + metrics.margin : 0;
-  const gap = shown && !touch ? metrics.margin : 0;
+function barOn(settings: TaskbarSettings, arrangement: Arrangement, edge: Edge): Omit<Bar, "ends"> {
+  const { shape, look, autoHide } = settings.bars[edge];
+  const metrics = metricsOf(sizeOf(settings.bars, arrangement, edge), shape, settings.roundedCorners);
+  const clearance = metrics.thickness + metrics.margin;
   return {
-    settings,
-    touch,
-    arrangement: joined ? moveBar(stored, edge) : stored,
     edge,
     vertical: isVerticalEdge(edge),
-    style,
-    joined,
-    autoHide: touch ? "never" : settings.autoHide,
-    shown,
-    startButton: touch || settings.startButton,
+    touch: false,
+    shape,
+    joined: shape !== "separate",
+    look,
+    pureBlack: settings.pureBlack,
+    autoHide,
+    islands: arrangement.filter(({ spot }) => edgeOf(spot) === edge),
+    apps: elementsOn(arrangement, edge).includes("dock"),
     metrics,
     clearance,
-    gap,
-    reserved: touch ? STRIP_HEIGHT : clearance + gap,
+    reserved: clearance + metrics.margin,
+  };
+}
+
+function touchBar(settings: TaskbarSettings, arrangement: Arrangement): Bar {
+  return {
+    edge: "bottom",
+    vertical: false,
+    touch: true,
+    shape: "bar",
+    joined: true,
+    look: settings.bars[mainEdge(arrangement)].look,
+    pureBlack: settings.pureBlack,
+    autoHide: "never",
+    islands: gatherOn(arrangement, "bottom"),
+    apps: true,
+    ends: [0, 0],
+    metrics: { ...taskbarSize(DEFAULT_BAR.size), ...TOUCH, margin: 0, radius: 0, inset: TOUCH_INSET, gap: TOUCH_SLOT_GAP },
+    clearance: TOUCH.thickness,
+    reserved: STRIP_HEIGHT,
+  };
+}
+
+function regularBars(settings: TaskbarSettings, arrangement: Arrangement): Bar[] {
+  const bars = edgesIn(arrangement).map((edge) => ({ ...barOn(settings, arrangement, edge), ends: [0, 0] as Ends }));
+  const frames = bars.map(frameOf);
+  return bars.map((bar, index) => ({ ...bar, ends: endsOf(frames[index]!, frames) }));
+}
+
+export function taskbarLayout(settings: TaskbarSettings, touch: boolean, extensions: string[]): TaskbarLayout {
+  const elements = [...BUILT_IN_ELEMENTS, ...extensions];
+  const startButton = touch || settings.startButton;
+  const complete = completeArrangement(presentIn(parseArrangement(settings.arrangement), id => elements.includes(id)), elements);
+  const stored = presentIn(complete, id => startButton || id !== "gust");
+  const bars = touch ? [touchBar(settings, stored)] : regularBars(settings, stored);
+  const main = bars.find(({ apps }) => apps)!;
+  const shown = touch || settings.shown;
+  return {
+    shown,
+    startButton,
+    arrangement: bars.flatMap(({ islands }) => islands),
+    bars: shown ? bars : [],
+    main,
   };
 }

@@ -8,7 +8,7 @@ import { Reply } from "../panels/notifications/card.tsx";
 import { IconButton } from "../button.tsx";
 import { desktop } from "../feeds.ts";
 import { MINUTE, wallClock } from "../../../../../app/session/time.ts";
-import { panelGap, panelSide } from "../panels/frame/placement.ts";
+import { besideClock } from "../panels/frame/placement.ts";
 import { blurBanner, focused, banners, closeBanner, editBanner, editing, hoverBanner, hoverStack } from "../panels/notifications/queue.ts";
 import { activate, CRITICAL, dismiss, invoke, notices, sourceOf, type Notice } from "../panels/notifications/store.ts";
 import { createSwipe } from "../panels/notifications/swipe.ts";
@@ -135,7 +135,7 @@ export function Banners() {
   });
   return () =>
     any() && (
-      <popup side={panelSide()} align="end" gap={panelGap()} grab={editing() !== null || focused() !== null} onClose={() => { blurBanner(); editBanner(null); }}>
+      <popup {...besideClock()} align="end" grab={editing() !== null || focused() !== null} onClose={() => { blurBanner(); editBanner(null); }}>
         <view class="flex-col items-end gap-2" onHover={hoverStack}>
           <For each={banners} by={(banner) => banner.id}>
             {(banner) => <Banner id={banner().id} leaving={() => banner().leaving} />}

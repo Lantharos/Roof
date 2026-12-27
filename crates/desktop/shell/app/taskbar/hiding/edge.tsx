@@ -1,17 +1,16 @@
 import type { AutoHide } from "./autohide.ts";
 import type { Edge } from "../frame/model.ts";
 import { alongEdge } from "../frame/place.ts";
-import { layout } from "../frame/screens.ts";
+import { barOn } from "../frame/screens.ts";
 
 const SENSOR = 1;
 
 export function EdgeLayer(props: { output: number; edge: Edge; hide: AutoHide }) {
   const { output, edge, hide } = props;
   const place = () => {
-    const current = layout(output)!;
-    const strut = current.autoHide === "never" && current.shown && current.edge === edge;
+    const bar = barOn(output, edge);
     const sensing = hide.hiding() && !hide.revealed();
-    return alongEdge(output, edge, SENSOR, 0, { exclusiveZone: strut ? current.reserved : -1, input: sensing });
+    return alongEdge(output, edge, SENSOR, 0, { exclusiveZone: bar?.autoHide === "never" ? bar.reserved : -1, input: sensing });
   };
   return (
     <layer class="w-full h-full" place={place}>

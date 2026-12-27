@@ -3,7 +3,8 @@ import { createMemo, feed, inputMode, outputs, type Output } from "@lantharos/ad
 
 import { taskbarKeys } from "../../extensions/catalog.ts";
 import { desktop, type TaskbarSettings } from "../../feeds.ts";
-import { taskbarLayout, type TaskbarLayout } from "./layout.ts";
+import { taskbarLayout, type Bar, type TaskbarLayout } from "./layout.ts";
+import type { Edge } from "./model.ts";
 
 interface Monitors {
   primary: string;
@@ -52,19 +53,19 @@ const touchOutputs = createMemo(() => new Set(outputs().filter(usesTouch).map((o
 
 export function layout(output = primaryOutput()?.id) {
   const bar = touchOutputs().has(output) ? touchBar() : regularBar();
-  if (bar && boardShown()) return { ...bar, shown: false, startButton: true, edge: "bottom" as const, vertical: false };
+  if (bar && boardShown()) return { ...bar, shown: false, startButton: true, bars: [], main: { ...bar.main, edge: "bottom" as const, vertical: false } };
   return bar;
+}
+
+export function barOn(output: number, edge: Edge): Bar | undefined {
+  return layout(output)?.bars.find((bar) => bar.edge === edge);
 }
 
 export function workArea(screen: Output) {
   const { width, height } = screen;
-  const bar = layout(screen.id);
-  if (!bar?.shown || bar.autoHide !== "never" || !shownOutputs().includes(screen)) return { x: 0, y: 0, width, height };
-  const { edge, reserved, vertical } = bar;
-  return {
-    x: edge === "left" ? reserved : 0,
-    y: edge === "top" ? reserved : 0,
-    width: vertical ? width - reserved : width,
-    height: vertical ? height : height - reserved,
-  };
+  const taken = { top: 0, bottom: 0, left: 0, right: 0 };
+  if (shownOutputs().includes(screen)) {
+    for (const bar of layout(screen.id)?.bars ?? []) if (bar.autoHide === "never") taken[bar.edge] = bar.reserved;
+  }
+  return { x: taken.left, y: taken.top, width: width - taken.left - taken.right, height: height - taken.top - taken.bottom };
 }

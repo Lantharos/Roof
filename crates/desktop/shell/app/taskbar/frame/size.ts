@@ -1,17 +1,17 @@
+import { LARGEST, SMALLEST, THINNEST } from "./model.ts";
+
 export const TRAY_ICON_SIZE = 16;
 
-const SMALLEST = 40;
-const LARGEST = 56;
-const DETENTS = [SMALLEST, 48, LARGEST];
+const DETENTS = [THINNEST, SMALLEST, 48, LARGEST];
 
 const ANCHORS = {
-  button: [34, 40, 48],
-  icon: [26, 28, 32],
-  buttonRadius: [10, 12, 14],
-  padding: [6, 8, 10],
-  trayPadding: [6, 7, 10],
-  clock: [12, 12, 13],
-  verticalClock: [11, 11, 12],
+  button: [24, 34, 40, 48],
+  icon: [18, 26, 28, 32],
+  buttonRadius: [7, 10, 12, 14],
+  padding: [6, 6, 8, 10],
+  trayPadding: [4, 6, 7, 10],
+  clock: [12, 12, 12, 13],
+  verticalClock: [11, 11, 11, 12],
 };
 
 export type TaskbarSize = { thickness: number } & Record<keyof typeof ANCHORS, number>;
@@ -24,7 +24,7 @@ function between(values: number[], thickness: number): number {
 }
 
 export function taskbarSize(stored: number): TaskbarSize {
-  const thickness = Math.min(LARGEST, Math.max(SMALLEST, Math.round(stored)));
+  const thickness = Math.min(LARGEST, Math.max(THINNEST, Math.round(stored)));
   const at = (values: number[]) => Math.round(between(values, thickness));
   const around = Math.round((thickness - between(ANCHORS.button, thickness)) / 2);
   return {

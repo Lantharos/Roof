@@ -10,8 +10,7 @@ interface State {
   taskbar: (Surface & TaskbarOutline & { output: string })[];
   panels: { kind: "quick-settings" | "gust" | "notifications"; width: number; height: number; output: string; radius: number }[];
   element: ElementLayout;
-  vertical: string[];
-  barElements: string[];
+  barElements: Record<string, ElementLayout>;
   apps: { id: string; name: string; icon: string }[];
   players: Playing[];
   audio: { monitor?: string | null; output: string; outputs: { name: string; description: string; percent: number; muted: boolean }[] } | null;

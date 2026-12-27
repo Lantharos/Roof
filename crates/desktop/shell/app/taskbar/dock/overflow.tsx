@@ -40,7 +40,7 @@ export function MoreApps({ slot, items }: { slot: Slot; items: () => Group[] }) 
     children: () => appEntries(group.app, false, group.windows),
   })), closePreviews);
   const open = () => menu.show(size / 2, size / 2);
-  const focused = focusable({ id: slot.output + ":overflow", output: slot.output, order: [...slot.order, Number.MAX_SAFE_INTEGER], activate: open });
+  const focused = focusable({ id: slot.output + ":overflow", output: slot.output, edge: slot.edge, order: [...slot.order, Number.MAX_SAFE_INTEGER], activate: open });
   return <view class="items-center justify-center hover:bg-hover active:bg-pressed"
     style={() => ({ width: size, height: size, radius: buttonRadius, background: focused() ? palette.focus : undefined })}
     onClick={open} onMenu={menu.show}>

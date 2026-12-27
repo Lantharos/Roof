@@ -3,6 +3,7 @@ use serde_json::{Value, json};
 use crate::Snapshot;
 
 const KESTREL: &str = "/com/lantharos/luft/";
+const EDGES: [&str; 4] = ["bottom", "left", "top", "right"];
 const INTERFACE: &str = "/org/gnome/desktop/interface/";
 const DEFAULT_ARRANGEMENT: [(&str, &[&str]); 2] = [
     ("bottom-center", &["gust", "dock"]),
@@ -10,14 +11,47 @@ const DEFAULT_ARRANGEMENT: [(&str, &[&str]); 2] = [
 ];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Bar {
+    pub edge: &'static str,
+    pub shape: String,
+    pub look: String,
+    pub size: i32,
+    pub auto_hide: String,
+}
+
+impl Bar {
+    fn read(stored: &Snapshot, edge: &'static str) -> Self {
+        let path = |key: &str| format!("{KESTREL}taskbar/{edge}/{key}");
+        let text = |key: &str, fallback: &str| {
+            stored
+                .text(&path(key))
+                .unwrap_or_else(|| fallback.to_owned())
+        };
+        Self {
+            edge,
+            shape: text("shape", "bar"),
+            look: text("look", "glass"),
+            size: stored.integer(&path("size"), 48),
+            auto_hide: text("auto-hide", "never"),
+        }
+    }
+
+    fn json(&self) -> Value {
+        json!({
+            "shape": self.shape,
+            "look": self.look,
+            "size": self.size,
+            "autoHide": self.auto_hide,
+        })
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Taskbar {
     pub shown: bool,
     pub start_button: bool,
     pub arrangement: Vec<(String, Vec<String>)>,
-    pub look: String,
-    pub style: String,
-    pub size: i32,
-    pub auto_hide: String,
+    pub bars: [Bar; 4],
     pub show_pinned: bool,
     pub displays: String,
     pub windows_per_display: bool,
@@ -64,10 +98,7 @@ impl Taskbar {
             shown: flag("taskbar-shown", true),
             start_button: flag("taskbar-gust-button", true),
             arrangement,
-            look: text("taskbar-look", "glass"),
-            style: text("taskbar-style", "bar"),
-            size: stored.integer(&format!("{KESTREL}taskbar-size"), 48),
-            auto_hide: text("taskbar-auto-hide", "never"),
+            bars: EDGES.map(|edge| Bar::read(stored, edge)),
             show_pinned: flag("taskbar-show-pinned", true),
             displays: text("taskbar-displays", "all"),
             windows_per_display: flag("taskbar-windows-per-display", false),
@@ -90,10 +121,11 @@ impl Taskbar {
             "shown": self.shown,
             "startButton": self.start_button,
             "arrangement": self.arrangement,
-            "look": self.look,
-            "style": self.style,
-            "size": self.size,
-            "autoHide": self.auto_hide,
+            "bars": self
+                .bars
+                .iter()
+                .map(|bar| (bar.edge.to_owned(), bar.json()))
+                .collect::<serde_json::Map<_, _>>(),
             "showPinned": self.show_pinned,
             "displays": self.displays,
             "windowsPerDisplay": self.windows_per_display,

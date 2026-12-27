@@ -50,12 +50,13 @@ function Pill(props: { panel: Panel; output: number; children: Child }) {
 
 export function StatusCorner(props: { output: number; current: TaskbarLayout; fade: Fade }) {
   const { output, current } = props;
-  const across = vertical(current.edge);
+  const { edge, metrics } = current.main;
+  const across = vertical(edge);
   const [size, setSize] = createSignal<[number, number]>([1, 1]);
-  const slot = { output, edge: current.edge, metrics: { ...current.metrics, button: PILL, buttonRadius: PILL / 2 }, order: [] as number[] };
+  const slot = { output, edge, metrics: { ...metrics, button: PILL, buttonRadius: PILL / 2 }, order: [] as number[] };
   const place = () => ({
     output,
-    anchor: CORNERS[current.edge],
+    anchor: CORNERS[edge],
     width: size()[0],
     height: size()[1],
     exclusiveZone: -1,
@@ -64,9 +65,9 @@ export function StatusCorner(props: { output: number; current: TaskbarLayout; fa
   const panelPlace = (element: string) => {
     const width = outputs().find((screen) => screen.id === output)?.width ?? 0;
     const middle = width - MARGIN - size()[0] / 2;
-    return element === "gust" ? centredOnScreen(current.edge, middle, width) : alongBar(current.edge, "end", { start: false, end: false });
+    return element === "gust" ? centredOnScreen(edge, middle, width) : alongBar(edge, "end", { start: false, end: false });
   };
-  const row = (): Style => ({ position: "absolute", inset: [0, null, null, 0], direction: across ? "column" : "row", align: across ? (current.edge === "left" ? "start" : "end") : "stretch", gap: 8, ...props.fade.style() });
+  const row = (): Style => ({ position: "absolute", inset: [0, null, null, 0], direction: across ? "column" : "row", align: across ? (edge === "left" ? "start" : "end") : "stretch", gap: 8, ...props.fade.style() });
   return (
     <layer class="w-full h-full" place={place}>
       <view
@@ -88,7 +89,7 @@ export function StatusCorner(props: { output: number; current: TaskbarLayout; fa
             </Pill>
           </view>
         ) : (
-          <view style={{ direction: across ? "column" : "row", gap: 8, align: across ? (current.edge === "left" ? "start" : "end") : "center" }}>
+          <view style={{ direction: across ? "column" : "row", gap: 8, align: across ? (edge === "left" ? "start" : "end") : "center" }}>
             {current.startButton && <Anchored slot={slot} element="gust">
               <view style={round}>
                 <StartButton slot={slot} />

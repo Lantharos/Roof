@@ -2,7 +2,7 @@ import type { WidgetSize } from "./widgets/size.ts";
 import { watchWallpaper } from "./coverage.ts";
 import { surfaces, panels } from "./surfaces.ts";
 import { installed } from "../start/installed.ts";
-import { edgeOf, isVerticalEdge } from "../taskbar/frame/model.ts";
+import { barWith, type Bar } from "../taskbar/frame/layout.ts";
 import { TRAY_ICON_SIZE } from "../taskbar/frame/size.ts";
 import { controls } from "./catalog.ts";
 import { layout, primaryOutput, workArea } from "../taskbar/frame/screens.ts";
@@ -40,14 +40,12 @@ export function followExtensions() {
     () => ({ taskbar: surfaces() }),
     () => ({ panels: panels() }),
     () => {
-      const bar = layout();
-      if (!bar) return;
-      const tray = bar.arrangement.find(island => island.elements.includes("tray"))!;
-      const { button } = bar.metrics;
+      const current = layout();
+      if (!current) return;
+      const layoutIn = ({ vertical, metrics: { button } }: Bar) => ({ vertical, thickness: button, icon: TRAY_ICON_SIZE, button });
       return {
-        barElements: bar.shown ? bar.arrangement.flatMap(island => island.elements) : [],
-        vertical: bar.arrangement.filter(island => isVerticalEdge(edgeOf(island.spot))).flatMap(island => island.elements),
-        element: { vertical: isVerticalEdge(edgeOf(tray.spot)), thickness: button, icon: TRAY_ICON_SIZE, button },
+        barElements: Object.fromEntries(current.bars.flatMap(bar => bar.islands.flatMap(({ elements }) => elements.map(id => [id, layoutIn(bar)])))),
+        element: layoutIn(barWith(current, "tray")),
       };
     },
   ];

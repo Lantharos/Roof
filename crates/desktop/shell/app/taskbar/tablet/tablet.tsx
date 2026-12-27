@@ -3,8 +3,7 @@ import { type Style } from "@lantharos/adler";
 import { palette } from "../../../../../../app/look/palette.ts";
 import { barHalo, withInk } from "../ink/scope.ts";
 import { BarContent, Frame } from "../surfaces/joined.tsx";
-import type { TaskbarLayout } from "../frame/layout.ts";
-import { STRIP_HEIGHT } from "../frame/layout.ts";
+import { STRIP_HEIGHT, type Bar } from "../frame/layout.ts";
 import { TimeText } from "../widgets/clock.tsx";
 import { StatusIcons } from "../widgets/status.tsx";
 import { clampUnit, type Tablet } from "./state.ts";
@@ -16,14 +15,14 @@ const HANDLE_WIDTH = 64;
 const HANDLE_STRETCH = 0.6;
 const HANDLE_FADE = 0.35;
 
-export function TabletContent(props: { output: number; primary: boolean; current: TaskbarLayout; tablet: Tablet }) {
-  const { output, current, tablet } = props;
+export function TabletContent(props: { output: number; primary: boolean; bar: Bar; tablet: Tablet }) {
+  const { output, bar, tablet } = props;
   tablet.arrive();
   const settle = () => (tablet.dragging() ? "follow" : "snappy");
   const carriage = (): Style => ({
     position: "absolute",
     inset: [null, 0, 0, 0],
-    height: current.metrics.thickness + tablet.lift(),
+    height: bar.metrics.thickness + tablet.lift(),
     y: tablet.offset(),
     settle: settle(),
   });
@@ -37,7 +36,7 @@ export function TabletContent(props: { output: number; primary: boolean; current
     align: "center",
     justify: "end",
     opacity: clampUnit(1 - tablet.progress() * 2),
-    ...barHalo(),
+    ...barHalo(bar.edge),
   });
   const handle = (): Style => ({
     width: HANDLE_WIDTH * (1 + tablet.progress() * HANDLE_STRETCH),
@@ -49,9 +48,9 @@ export function TabletContent(props: { output: number; primary: boolean; current
   });
   return (
     <view style={carriage}>
-      <Frame current={current} style={() => ({ position: "absolute", inset: [0, 0, 0, 0], radius: 0 })} />
-      {withInk(() => [
-        <BarContent output={output} current={current} style={content} />,
+      <Frame output={output} bar={bar} style={() => ({ position: "absolute", inset: [0, 0, 0, 0], radius: 0 })} />
+      {withInk(bar.edge, () => [
+        <BarContent output={output} bar={bar} style={content} />,
         () =>
           !tablet.expanded() && (
             <view style={strip} onClick={tablet.expand} onDrag={tablet.drag}>

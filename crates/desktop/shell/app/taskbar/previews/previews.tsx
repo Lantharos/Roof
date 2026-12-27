@@ -6,7 +6,6 @@ import type { Group } from "../dock/groups.ts";
 import { closePanels } from "../../panels/frame/close.ts";
 import { BarEdge } from "../frame/edge.tsx";
 import { vertical } from "../frame/place.ts";
-import { layout } from "../frame/screens.ts";
 import { Card } from "./card.tsx";
 import { cardFocus, closePreviews, previewed, previewState, type PreviewState } from "./state.ts";
 
@@ -27,7 +26,7 @@ function sizes(count: number, slot: Slot) {
   const screen = outputs().find((output) => output.id === slot.output) ?? { width: 0, height: 0 };
   const width = Math.min(CARD_WIDTH, Math.floor((screen.width - 40) / Math.min(count, MOST_COLUMNS)) - 12);
   const columns = Math.max(1, Math.floor((screen.width - 24) / (width + 12)));
-  const room = screen.height - (vertical(slot.edge) ? 24 : (layout(slot.output)?.clearance ?? 0) + 36);
+  const room = screen.height - (vertical(slot.edge) ? 24 : slot.metrics.thickness + slot.metrics.margin + 36);
   return { width, columns, room };
 }
 
