@@ -1,4 +1,3 @@
-use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use fast_image_resize::{FilterType, ResizeAlg, ResizeOptions, Resizer};
@@ -6,64 +5,50 @@ use image::{DynamicImage, RgbaImage};
 use tones::color::Rgb;
 use wallpaper::{Style, fit};
 
-use crate::wallpaper::buffers::Frame;
+use crate::wallpaper::buffers::{Canvas, Frame};
 use crate::wallpaper::{Error, cache};
 
 const BYTES: usize = 4;
 
-struct Pixels {
-    size: (u32, u32),
-    data: Vec<u8>,
-}
-
-impl From<DynamicImage> for Pixels {
-    fn from(picture: DynamicImage) -> Self {
-        let size = (picture.width(), picture.height());
+impl Canvas {
+    fn of(picture: DynamicImage) -> Result<Self, Error> {
+        let mut canvas = Self::new((picture.width(), picture.height()))?;
+        let pixels = canvas.as_chunks_mut::<BYTES>().0.iter_mut();
         if !picture.color().has_alpha() {
             let rgb = picture.into_rgb8();
-            let mut data = vec![u8::MAX; rgb.len() / 3 * BYTES];
-            let pixels = data.as_chunks_mut::<BYTES>().0;
-            for (pixel, &[red, green, blue]) in pixels.iter_mut().zip(rgb.as_chunks::<3>().0) {
+            for (pixel, &[red, green, blue]) in pixels.zip(rgb.as_chunks::<3>().0) {
                 *pixel = [blue, green, red, u8::MAX];
             }
-            return Self { size, data };
+            return Ok(canvas);
         }
-        let mut data = picture.into_rgba8().into_raw();
-        for pixel in data.as_chunks_mut::<BYTES>().0 {
-            let alpha = u16::from(pixel[3]);
-            let over_black = |channel: u8| ((u16::from(channel) * alpha + 127) / 255) as u8;
+        let rgba = picture.into_rgba8();
+        for (pixel, &[red, green, blue, alpha]) in pixels.zip(rgba.as_chunks::<BYTES>().0) {
+            let over_black =
+                |channel: u8| ((u16::from(channel) * u16::from(alpha) + 127) / 255) as u8;
             *pixel = [
-                over_black(pixel[2]),
-                over_black(pixel[1]),
-                over_black(pixel[0]),
+                over_black(blue),
+                over_black(green),
+                over_black(red),
                 u8::MAX,
             ];
         }
-        Self { size, data }
+        Ok(canvas)
     }
-}
 
-impl Pixels {
-    fn black(size: (u32, u32)) -> Self {
-        let mut data = vec![0; size.0 as usize * size.1 as usize * BYTES];
-        for pixel in data.as_chunks_mut::<BYTES>().0 {
+    fn black(size: (u32, u32)) -> Result<Self, Error> {
+        let mut canvas = Self::new(size)?;
+        for pixel in canvas.as_chunks_mut::<BYTES>().0 {
             pixel[3] = u8::MAX;
         }
-        Self { size, data }
+        Ok(canvas)
     }
 
     fn samples(&self) -> Vec<Rgb> {
-        let mut samples = tones::samples(self.size.0, self.size.1, &self.data);
+        let mut samples = tones::samples(self.size.0, self.size.1, self);
         for pixel in &mut samples {
             pixel.swap(0, 2);
         }
         samples
-    }
-
-    fn frame(&self) -> Result<Frame, Error> {
-        Ok(Frame::new(self.size, |memory| {
-            memory.write_all(&self.data)
-        })?)
     }
 
     fn blit(&mut self, picture: &Self, at: (i64, i64)) {
@@ -78,7 +63,7 @@ impl Pixels {
         for y in at.1.max(0)..(at.1 + i64::from(picture.size.1)).min(height) {
             let from = (((y - at.1) * i64::from(picture.size.0) + left - at.0) as usize) * BYTES;
             let to = ((y * width + left) as usize) * BYTES;
-            self.data[to..to + row].copy_from_slice(&picture.data[from..from + row]);
+            self[to..to + row].copy_from_slice(&picture[from..from + row]);
         }
     }
 
@@ -173,13 +158,13 @@ fn drawn(job: &Job, path: &Path) -> Result<Look, Error> {
     let content = (f64::from(picture.width()), f64::from(picture.height()));
     if shared(job.style) {
         let layout = layout_size(&job.targets);
-        let pixels = Pixels::from(match fit::reduced(content, job.style, &displays, layout) {
+        let canvas = Canvas::of(match fit::reduced(content, job.style, &displays, layout) {
             Some((width, height)) => resized(&picture, (width as u32, height as u32))?,
             None => picture,
-        });
+        })?;
         return Ok(Look {
-            samples: pixels.samples(),
-            frames: Frames::Shared(pixels.frame()?),
+            samples: canvas.samples(),
+            frames: Frames::Shared(canvas.frame()?),
         });
     }
     if job.style == Style::Scaled {
@@ -187,11 +172,11 @@ fn drawn(job: &Job, path: &Path) -> Result<Look, Error> {
             let area = (f64::from(page.size.0), f64::from(page.size.1));
             let (width, height) = fit::contain(content, area);
             let size = ((width as u32).max(1), (height as u32).max(1));
-            page.blit_centered(&resized(&picture, size)?.into());
+            page.blit_centered(&Canvas::of(resized(&picture, size)?)?);
             Ok(())
         });
     }
-    let whole = Pixels::from(picture);
+    let whole = Canvas::of(picture)?;
     composed(&job.targets, |page| {
         if job.style == Style::Centered {
             page.blit_centered(&whole);
@@ -208,12 +193,12 @@ fn drawn(job: &Job, path: &Path) -> Result<Look, Error> {
 
 fn composed(
     targets: &[Target],
-    draw: impl Fn(&mut Pixels) -> Result<(), Error>,
+    draw: impl Fn(&mut Canvas) -> Result<(), Error>,
 ) -> Result<Look, Error> {
     let mut samples = Vec::new();
     let mut frames = Vec::with_capacity(targets.len());
     for target in targets {
-        let mut page = Pixels::black(target.physical);
+        let mut page = Canvas::black(target.physical)?;
         draw(&mut page)?;
         if samples.is_empty() {
             samples = page.samples();

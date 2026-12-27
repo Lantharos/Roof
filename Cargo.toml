@@ -37,7 +37,7 @@ luft-dbus-macros = { path = "../luft/packages/dbus/macros" }
 luft-i18n = { path = "../luft/packages/i18n" }
 reqwest = { version = "0.13", default-features = false, features = ["native-tls", "gzip", "http2"] }
 resvg = { version = "0.51", default-features = false }
-rustix = { version = "1.1", features = ["event", "fs", "pipe", "process"] }
+rustix = { version = "1.1", features = ["event", "fs", "mm", "pipe", "process"] }
 fluent-bundle = "0.16"
 futures-lite = "2"
 futures-util = { version = "0.3", default-features = false, features = ["alloc"] }
