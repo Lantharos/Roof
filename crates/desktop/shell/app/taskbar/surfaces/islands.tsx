@@ -8,7 +8,7 @@ import { alongBar, panelSide } from "../../panels/frame/placement.ts";
 import { PanelPopups } from "../../panels/frame/popups.tsx";
 import { alongOf, idOf, SPOTS, type Island, type IslandBox } from "../frame/model.ts";
 import type { AutoHide } from "../hiding/autohide.ts";
-import { arrival, type Fade } from "./fade.ts";
+import { slide, type Fade } from "./fade.ts";
 import { dockSize } from "../dock/overflow.tsx";
 import { Group } from "../dock/group.tsx";
 import { barHalo, withInk, withSurface } from "../ink/scope.ts";
@@ -17,10 +17,8 @@ import type { Bar } from "../frame/layout.ts";
 import type { Laying } from "./laying.ts";
 import { surfaceOf } from "./look.ts";
 import { taskbarMenu } from "../menu.ts";
-import { above, away, HEADROOM, onEdge, vertical } from "../frame/place.ts";
+import { above, HEADROOM, onEdge, vertical } from "../frame/place.ts";
 import { scrollWorkspaces } from "../frame/scroll.ts";
-
-const SLIDE_MS = 200;
 
 function placed(output: number, box: IslandBox, margin: number): LayerPlace {
   const grown = { ...box };
@@ -53,13 +51,8 @@ function IslandLayer(props: { dock: ReturnType<typeof dockSize>; output: number;
   const place = (): LayerPlace => ({ ...placed(output, props.box() ?? fallback, metrics.margin), input: !!props.box() && hide.revealed(), passive: above(edge), keyboard: focus.keyboard() });
   const room = onEdge(edge, metrics.margin).map((margin, side) => margin + above(edge)[side]!) as [number, number, number, number];
   const frame = (): Style => ({
-    width: "100%",
-    height: "100%",
+    ...slide(edge, clearance, hide),
     padding: room,
-    ...away(edge, hide.revealed() ? 0 : clearance),
-    starting: arrival(edge, clearance),
-    settle: "smooth",
-    settleDuration: SLIDE_MS,
     ...(props.box() ? props.fade.style() : { opacity: 0 }),
   });
   const surface = (): Style => ({ position: "absolute", inset: room, radius: metrics.radius, ...surfaceOf(bar, true) });

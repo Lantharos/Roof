@@ -5,7 +5,7 @@ import { statusPage, statusPanel } from "../../panels/frame/status.ts";
 import { onActiveWorkspace } from "../../overlays/switchers/switchable.ts";
 import { startShown } from "../../start/state.ts";
 import { panelOutput } from "../frame/anchors.ts";
-import { extendsOverWallpaper } from "../frame/layout.ts";
+import { fades } from "../frame/layout.ts";
 import { elementsOn, type Edge } from "../frame/model.ts";
 import { focusedEntry } from "../keyboard/focus.ts";
 import { barOn } from "../frame/screens.ts";
@@ -41,7 +41,7 @@ export function createAutoHide(output: number, edge: Edge): AutoHide {
   const watched = createMemo(() => {
     const shown = screen();
     const current = bar();
-    if (!current || !shown || (current.autoHide !== "windows" && !extendsOverWallpaper(current))) return null;
+    if (!current || !shown || (current.autoHide !== "windows" && !fades(current))) return null;
     return band(shown, edge, current.clearance);
   });
   const windows = windowsOver(() => output, watched);

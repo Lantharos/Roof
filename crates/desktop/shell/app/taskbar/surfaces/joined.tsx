@@ -9,22 +9,21 @@ import { alongBar, panelSide } from "../../panels/frame/placement.ts";
 import { PanelPopups } from "../../panels/frame/popups.tsx";
 import { alongOf, boxOf, idOf, placeAlong, SPOTS, type Along, type Edge, type Island } from "../frame/model.ts";
 import type { AutoHide } from "../hiding/autohide.ts";
-import { arrival, type Fade } from "./fade.ts";
+import { slide, type Fade } from "./fade.ts";
 import { dockSize } from "../dock/overflow.tsx";
 import { Group } from "../dock/group.tsx";
 import { barHalo, withInk, withSurface } from "../ink/scope.ts";
 import { layerFocus } from "../keyboard/focus.ts";
-import { extendsOverWallpaper, frameOf, type Bar } from "../frame/layout.ts";
+import { frameOf, type Bar } from "../frame/layout.ts";
 import { surfaceOf } from "./look.ts";
 import { taskbarMenu } from "../menu.ts";
 import { BarOutline } from "./outline.tsx";
 import { clickPeek, hoverPeek } from "../hiding/peek.ts";
-import { above, alongEdge, away, HEADROOM, within } from "../frame/place.ts";
+import { above, alongEdge, HEADROOM, within } from "../frame/place.ts";
 import { createTablet, TabletContent } from "../tablet/tablet.tsx";
 import { scrollWorkspaces } from "../frame/scroll.ts";
 
 const PEEK = 8;
-const SLIDE_MS = 200;
 const FRAME_KEY = "taskbar-frame";
 
 function frameInset(edge: Edge, margin: number): Style["inset"] {
@@ -116,28 +115,6 @@ export function Frame(props: { output: number; bar: Bar; style: () => Style }) {
   ));
 }
 
-function WallpaperBlur(props: { output: number; bar: Bar; hide: AutoHide }) {
-  const { output, bar: { edge, ends, metrics }, hide } = props;
-  const depth = Math.round(metrics.thickness * 1.5);
-  const place = () => alongEdge(output, edge, depth, 0, { level: "bottom", input: false, margin: within(edge, ends) });
-  return (
-    <layer class="w-full h-full" place={place}>
-      <view style={() => ({ ...slide(edge, depth, hide), glass: true, glassFade: edge })} />
-    </layer>
-  );
-}
-
-function slide(edge: Edge, distance: number, hide: AutoHide): Style {
-  return {
-    width: "100%",
-    height: "100%",
-    ...away(edge, hide.revealed() ? 0 : distance),
-    starting: arrival(edge, distance),
-    settle: "smooth",
-    settleDuration: SLIDE_MS,
-  };
-}
-
 function RegularBar(props: { output: number; bar: Bar; hide: AutoHide }) {
   const { output, bar, hide } = props;
   const { edge, ends, look, metrics } = bar;
@@ -149,12 +126,9 @@ function RegularBar(props: { output: number; bar: Bar; hide: AutoHide }) {
     return boxOf(frameOf(bar), { start: ends[0] + metrics.margin, end: length - ends[1] - metrics.margin }, screen);
   });
   const blurred = look === "glass" || look === "accent";
-  const extended = () => extendsOverWallpaper(bar) && !hide.overlapping();
   return (
     <view style={() => slide(edge, bar.clearance, hide)}>
-      {() => extended()
-        ? <WallpaperBlur output={output} bar={bar} hide={hide} />
-        : <Frame output={output} bar={bar} style={() => ({ ...box, radius: metrics.radius })} />}
+      <Frame output={output} bar={bar} style={() => ({ ...box, radius: metrics.radius })} />
       {withInk(edge, () => (
         <view style={box}>
           <BarContent output={output} bar={bar} />

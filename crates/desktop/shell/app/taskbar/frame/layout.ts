@@ -46,9 +46,7 @@ export interface TaskbarLayout {
   main: Bar;
 }
 
-export function extendsOverWallpaper(bar: Bar) {
-  return !bar.touch && bar.shape === "bar" && bar.look === "gradient-blur" && !highContrast();
-}
+export const fades = (bar: Bar) => !bar.touch && bar.look === "gradient" && !highContrast();
 
 export function frameOf({ edge, shape, metrics, autoHide }: Bar): BarFrame {
   return { edge, shape, thickness: metrics.thickness, margin: metrics.margin, hides: autoHide !== "never" };

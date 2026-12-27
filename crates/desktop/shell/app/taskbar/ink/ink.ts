@@ -1,7 +1,7 @@
 import { createMemo, highContrast, scheme, type Scheme, type Shadow } from "@lantharos/adler";
 
 import type { Bar } from "../frame/layout.ts";
-import { EDGES, type Edge, type Look } from "../frame/model.ts";
+import { EDGES, FADE, fadeDepth, type Edge, type Look } from "../frame/model.ts";
 import { layout, shownOutputs } from "../frame/screens.ts";
 import { clampUnit, contrast, fromHex, luma, mix, toneOf, type Channels, type Rgb } from "./color.ts";
 import { floorOn, type Floor } from "./floor.ts";
@@ -30,6 +30,7 @@ interface Shading {
 
 interface Surface {
   tint: string;
+  strength?: number;
   glass: boolean;
 }
 
@@ -67,7 +68,7 @@ function backdrops(surface: Surface, shading: Shading, under: Floor): Rgb[] {
   const over = rgb.map((channel) => channel / 255) as Channels;
   return [under.color, ...under.extremes].map((color) => {
     const behind = color.map((channel) => channel / 255) as Channels;
-    const shown = mix(surface.glass ? shadeLikeGlass(behind, shading) : behind, over, alpha);
+    const shown = mix(surface.glass ? shadeLikeGlass(behind, shading) : behind, over, alpha * (surface.strength ?? 1));
     return shown.map((channel) => Math.round(channel * 255)) as Rgb;
   });
 }
@@ -80,7 +81,11 @@ function inkFor(chosen: Scheme, under: Rgb[]): Scheme {
   return worst(INK[OTHER[chosen]], under) > own ? OTHER[chosen] : chosen;
 }
 
-function surfaceOf(look: Look, chosen: Scheme, opaque: boolean): Surface | null {
+function fadeBehind({ touch, clearance, metrics }: Bar): number {
+  return touch ? 1 : (1 - (metrics.margin + metrics.thickness / 2) / fadeDepth(clearance)) ** 2;
+}
+
+function surfaceOf(bar: Bar, look: Look, chosen: Scheme, opaque: boolean): Surface {
   switch (look) {
     case "glass":
       return opaque ? { tint: "#000000", glass: false } : { tint: CLEAR[chosen], glass: true };
@@ -88,7 +93,8 @@ function surfaceOf(look: Look, chosen: Scheme, opaque: boolean): Surface | null 
       return { tint: SOLID[chosen], glass: false };
     case "accent":
       return { tint: ACCENT[chosen], glass: true };
-    case "gradient-blur":
+    case "gradient":
+      return { tint: FADE[chosen], strength: fadeBehind(bar), glass: false };
     case "transparent":
       return { tint: "#00000000", glass: false };
   }
@@ -105,14 +111,15 @@ function floorScheme(style: Scheme, opaque: boolean, under: Floor | null): Schem
 function choose(bar: Bar, style: Scheme, under: Floor | null): TaskbarInk {
   const look = highContrast() ? "solid" : bar.look;
   const opaque = look === "glass" && bar.pureBlack && style === "dark";
-  const chosen = floorScheme(style, opaque, under);
-  const transparent = look === "transparent" || look === "gradient-blur";
+  const gradient = look === "gradient";
+  const chosen = floorScheme(style, opaque || gradient, under);
+  const transparent = look === "transparent" || gradient;
   const resting: TaskbarInk = { surface: chosen, ink: chosen, backing: null, halo: transparent ? "soft" : "none", status: transparent ? "soft" : "none", behind: null };
   if (!under) return { ...resting, surface: style, ink: style };
-  const surface = surfaceOf(look, chosen, opaque)!;
+  const surface = surfaceOf(bar, look, chosen, opaque);
   const over = (shown: Surface) => {
     const under_ = backdrops(shown, SHADING[chosen], under);
-    const ink = inkFor(chosen, under_);
+    const ink = gradient ? chosen : inkFor(chosen, under_);
     return { under: under_, ink, contrast: worst(INK[ink], under_) };
   };
   const plain = over(surface);

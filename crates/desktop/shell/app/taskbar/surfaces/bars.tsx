@@ -1,17 +1,18 @@
 import { createMemo, For, untrack } from "@lantharos/adler";
 
 import { barOn, layout, primaryOutput, shownOutputs } from "../frame/screens.ts";
-import type { Bar } from "../frame/layout.ts";
+import { fades, type Bar } from "../frame/layout.ts";
 import { EDGES, type Edge } from "../frame/model.ts";
 import { createAutoHide } from "../hiding/autohide.ts";
 import { EdgeLayer } from "../hiding/edge.tsx";
 import { StatusCorner } from "./corner.tsx";
+import { EdgeGradient } from "./gradient.tsx";
 import { held } from "./held.ts";
 import { Islands } from "./islands.tsx";
 import { JoinedSurface } from "./joined.tsx";
 import { layOut, type Laying } from "./laying.ts";
 
-const kindOf = (bar: Bar) => (bar.joined ? "joined" : "separate");
+const kindOf = (bar: Bar) => `${bar.joined ? "joined" : "separate"} ${fades(bar)}`;
 
 function OnEdge(props: { output: number; edge: Edge; primary: () => boolean; laying: Laying }) {
   const { output, edge, laying } = props;
@@ -32,6 +33,7 @@ function OnEdge(props: { output: number; edge: Edge; primary: () => boolean; lay
     const fade = bar.fade();
     return [
       <EdgeLayer output={output} edge={edge} hide={hide} />,
+      fades(current) && <EdgeGradient output={output} bar={live} hide={hide} fade={fade} />,
       current.joined ? (
         <JoinedSurface output={output} primary={props.primary()} current={live} hide={hide} fade={fade} />
       ) : (
