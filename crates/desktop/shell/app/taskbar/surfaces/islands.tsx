@@ -16,23 +16,19 @@ import { layerFocus } from "../keyboard/focus.ts";
 import type { TaskbarLayout } from "../frame/layout.ts";
 import { surfaceOf } from "./look.ts";
 import { taskbarMenu } from "../menu.ts";
-import { away, onEdge, vertical } from "../frame/place.ts";
+import { above, away, HEADROOM, onEdge, vertical } from "../frame/place.ts";
 import { scrollWorkspaces } from "../frame/scroll.ts";
 
 const SLIDE_MS = 200;
 
 function placed(output: number, box: IslandBox, margin: number): LayerPlace {
   const grown = { ...box };
-  if (box.edge === "bottom") grown.height += margin;
-  if (box.edge === "right") grown.width += margin;
-  if (box.edge === "top") {
-    grown.y -= margin;
-    grown.height += margin;
-  }
-  if (box.edge === "left") {
-    grown.x -= margin;
-    grown.width += margin;
-  }
+  if (vertical(box.edge)) grown.width += margin + HEADROOM;
+  else grown.height += margin + HEADROOM;
+  if (box.edge === "bottom") grown.y -= HEADROOM;
+  if (box.edge === "right") grown.x -= HEADROOM;
+  if (box.edge === "top") grown.y -= margin;
+  if (box.edge === "left") grown.x -= margin;
   return {
     output,
     anchor: ["top", "left"],
@@ -53,18 +49,19 @@ function IslandLayer(props: { dock: ReturnType<typeof dockSize>; output: number;
   const menu = contextMenu(() => taskbarMenu(output), { side: panelSide(edge) });
   const fallback: IslandBox = { spot: island.spot, edge, x: 0, y: 0, width: metrics.thickness, height: metrics.thickness };
   const focus = layerFocus((entry) => entry.output === output && entry.order[0] === props.index);
-  const place = (): LayerPlace => ({ ...placed(output, props.box() ?? fallback, metrics.margin), input: !!props.box() && hide.revealed(), keyboard: focus.keyboard() });
+  const place = (): LayerPlace => ({ ...placed(output, props.box() ?? fallback, metrics.margin), input: !!props.box() && hide.revealed(), passive: above(edge), keyboard: focus.keyboard() });
+  const room = onEdge(edge, metrics.margin).map((margin, side) => margin + above(edge)[side]!) as [number, number, number, number];
   const frame = (): Style => ({
     width: "100%",
     height: "100%",
-    padding: onEdge(edge, metrics.margin),
+    padding: room,
     ...away(edge, hide.revealed() ? 0 : current.clearance),
     starting: arrival(edge, current.clearance),
     settle: "smooth",
     settleDuration: SLIDE_MS,
     ...(props.box() ? props.fade.style() : { opacity: 0 }),
   });
-  const surface = (): Style => ({ position: "absolute", inset: onEdge(edge, metrics.margin), radius: metrics.radius, ...surfaceOf(current.settings, edge, true) });
+  const surface = (): Style => ({ position: "absolute", inset: room, radius: metrics.radius, ...surfaceOf(current.settings, edge, true) });
   const touching = () => {
     const box = props.box() ?? fallback;
     const screen = outputs().find((candidate) => candidate.id === output);

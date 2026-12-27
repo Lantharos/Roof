@@ -9,8 +9,12 @@ const SIDES: Record<Edge, Edge[]> = {
   right: ["right", "top", "bottom"],
 };
 
+const OPPOSITE: Record<Edge, Edge> = { bottom: "top", top: "bottom", left: "right", right: "left" };
+
 export const vertical = (edge: Edge) => edge === "left" || edge === "right";
 export const outward = (edge: Edge) => (edge === "bottom" || edge === "right" ? 1 : -1);
+
+export const HEADROOM = 20;
 
 const ORDER: Edge[] = ["top", "right", "bottom", "left"];
 
@@ -20,6 +24,10 @@ export function aside(edge: Edge, margin: number): [number, number, number, numb
 
 export function onEdge(edge: Edge, margin: number): [number, number, number, number] {
   return ORDER.map((side) => (side === edge ? margin : 0)) as [number, number, number, number];
+}
+
+export function above(edge: Edge): [number, number, number, number] {
+  return onEdge(OPPOSITE[edge], HEADROOM);
 }
 
 export function alongEdge(output: number, edge: Edge, depth: number, margin: number, extra: Partial<LayerPlace> = {}): LayerPlace {

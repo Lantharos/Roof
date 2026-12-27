@@ -32,7 +32,6 @@ import { followWorkspaceSwitcher, WorkspaceSwitcher } from "./overlays/workspace
 import { bindShortcuts } from "./shortcuts.ts";
 import { followSounds } from "./sounds.ts";
 import { navigateWithKeyboard } from "./taskbar/keyboard/keys.ts";
-import { bounceLaunches } from "./taskbar/dock/launches.ts";
 import { Taskbars } from "./taskbar/surfaces/bars.tsx";
 import { Titlebars } from "./titlebars/titlebar.tsx";
 
@@ -45,7 +44,6 @@ followReminders();
 followBatteries();
 followSounds();
 bindShortcuts();
-bounceLaunches();
 navigateWithKeyboard();
 followOsd();
 followLayoutSwitcher();

@@ -18,7 +18,7 @@ import { buttonMenu } from "../menu.ts";
 import { closePreviews } from "../previews/state.ts";
 import { type dockSize, MoreApps, split } from "./overflow.tsx";
 import { pinDrop } from "./pins.ts";
-import { lifted } from "./launches.ts";
+import { opening } from "./launches.ts";
 import { MARK_PARTS, markPart, type MarkPart } from "./mark.ts";
 import { pullPanel } from "../../panels/frame/pull.ts";
 import { preparePull, toggleStart } from "../../start/start.tsx";
@@ -27,13 +27,12 @@ import { closeStart, start, startLeaving, startShown } from "../../start/state.t
 const DOT = 4;
 const DOT_GAP = 3;
 const MOST_DOTS = 4;
-const LIFT = 6;
+const JUMP = 0.75;
 
 const button = tw("group relative hover:bg-hover active:bg-pressed");
 const focusedButton = tw("group relative bg-focus hover:bg-focus active:bg-pressed");
 const squeeze = tw("group-active:squeeze");
 const HOVER_LIFT = 4;
-const hop = { settle: "thrown" as const };
 const plate = { ...tw("absolute inset-0 bg-plate"), layoutId: "plate" };
 const dropping = tw("absolute inset-0 bg-hover");
 const startButton = tw("group items-center justify-center hover:bg-hover active:bg-pressed");
@@ -135,7 +134,7 @@ function AppButton(props: { group: () => Group; slot: Slot; index: number }) {
     inset: [(size - iconSize) / 2 + (vertical(slot.edge) ? 0 : nudge), null, null, (size - iconSize) / 2 + (vertical(slot.edge) ? nudge : 0)],
   };
   const toward = (distance: number) => (vertical(slot.edge) ? { x: -outward(slot.edge) * distance } : { y: -outward(slot.edge) * distance });
-  const lift = toward(LIFT);
+  const jump = (): Style["jump"] => ({ id: `${slot.output}:${initial.key}`, ...toward(Math.round(iconSize * JUMP)), going: opening().has(initial.key) });
   const icon: Style = { ...squeeze, groupHover: toward(HOVER_LIFT), width: iconSize, height: iconSize };
   const previews = previewsFor(group, slot);
   const menu = buttonMenu(slot, () => appEntries(group().app, false, group().windows), closePreviews);
@@ -160,7 +159,7 @@ function AppButton(props: { group: () => Group; slot: Slot; index: number }) {
         });
       }}
       {() => focused() && <view style={rounded(plate)} />}
-      <view style={() => ({ ...centred, ...hop, ...(lifted().includes(group().key) ? lift : {}) })}>
+      <view style={() => ({ ...centred, jump: jump() })}>
         {() =>
           hasSource() ? (
             <image style={icon} src={() => source()!} fit="contain" />

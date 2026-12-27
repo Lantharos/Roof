@@ -19,7 +19,7 @@ import { surfaceOf } from "./look.ts";
 import { taskbarMenu } from "../menu.ts";
 import { BarOutline } from "./outline.tsx";
 import { clickPeek, hoverPeek } from "../hiding/peek.ts";
-import { alongEdge, away, vertical } from "../frame/place.ts";
+import { above, alongEdge, away, HEADROOM, vertical } from "../frame/place.ts";
 import { createTablet, TabletContent } from "../tablet/tablet.tsx";
 import { scrollWorkspaces } from "../frame/scroll.ts";
 
@@ -84,7 +84,7 @@ export function BarContent(props: { output: number; current: TaskbarLayout; styl
   const panels = (along: Along) => !across && <PanelPopups output={output} elements={groups[along]} place={() => alongBar(edge, along, touching)} />;
   return (
     <view
-      style={() => ({ width: "100%", height: "100%", radius: metrics.radius, clip: true, ...barHalo() })}
+      style={() => ({ width: "100%", height: "100%", radius: metrics.radius, clip: current.touch, ...barHalo() })}
       onLayout={(width, height) => {
         startupLayout(width, height);
         setLength(across ? height : width);
@@ -92,6 +92,11 @@ export function BarContent(props: { output: number; current: TaskbarLayout; styl
       onMenu={menu.show}
     >
       <TaskbarDrop radius={metrics.radius} />
+      {peek > 0 && (
+        <view style={{ position: "absolute", inset: [0, 0, 0, 0], radius: metrics.radius, clip: true }}>
+          <view style={peekStyle} onHover={hoverPeek} onClick={clickPeek} />
+        </view>
+      )}
       <view style={() => ({ width: "100%", height: "100%", ...props.style?.() })}>
         {present.map((along) => (
           <view style={groupStyle(along)} onLayout={measure(along)}>
@@ -100,7 +105,6 @@ export function BarContent(props: { output: number; current: TaskbarLayout; styl
           </view>
         ))}
       </view>
-      {peek > 0 && <view style={peekStyle} onHover={hoverPeek} onClick={clickPeek} />}
       {panels("start")}
       {panels("end")}
       {menu.view}
@@ -180,7 +184,7 @@ export function JoinedSurface(props: { output: number; primary: boolean; current
     const current = props.current();
     const keyboard = focus.keyboard();
     if (current.touch) return { output, anchor: ["bottom", "left", "right"], width: 0, height: tablet.height(), exclusiveZone: -1, keyboard };
-    return alongEdge(output, current.edge, current.metrics.thickness, current.metrics.margin, { margin: [0, 0, 0, 0], input: hide.revealed(), keyboard });
+    return alongEdge(output, current.edge, current.metrics.thickness + HEADROOM, current.metrics.margin, { margin: [0, 0, 0, 0], input: hide.revealed(), passive: above(current.edge), keyboard });
   };
   return focus.follow(
     <layer class="w-full h-full" place={place} onBlur={focus.leave}>
