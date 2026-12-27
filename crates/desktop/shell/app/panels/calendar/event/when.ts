@@ -1,4 +1,4 @@
-import { formats } from "../../../../../../../app/i18n/index.ts";
+import { formats, t } from "../../../../../../../app/i18n/index.ts";
 import { desktop } from "../../../feeds.ts";
 import { dateOf, dayNumber } from "../days.ts";
 
@@ -30,6 +30,11 @@ export function dayText(day: number): string {
   const date = dateOf(day);
   const year = date.getFullYear() === new Date().getFullYear() ? undefined : "numeric";
   return date.toLocaleDateString(formats(), { weekday: "short", month: "short", day: "numeric", year });
+}
+
+export function whenText(start: number, allDay: boolean): string {
+  const [day, today] = [dayAt(start), dayAt(Date.now())];
+  return [day !== today && dayText(day), allDay ? t("calendar-all-day") : timeText(minutesAt(start))].filter(Boolean).join(" · ");
 }
 
 export function timeText(minutes: number): string {

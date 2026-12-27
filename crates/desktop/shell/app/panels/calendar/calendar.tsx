@@ -1,4 +1,4 @@
-import { after, createMemo, createSignal, For, onCleanup, tw, untrack, type AdlerNode } from "@lantharos/adler";
+import { after, createEffect, createMemo, createSignal, For, onCleanup, tw, untrack, type AdlerNode } from "@lantharos/adler";
 
 import { accent } from "../../../../../../app/look/accent.ts";
 import { addViewport } from "../../../../../../app/focus/focus.ts";
@@ -11,7 +11,7 @@ import { IconButton } from "../../button.tsx";
 import { Agenda } from "./agenda.tsx";
 import { dateOf, dayNumber, firstOfMonth, isoWeek, localWeekStart, monthIndex, Weeks } from "./days.ts";
 import { marks, writable } from "./events.ts";
-import { closeEvent, newEvent, shown as editing } from "./event/state.ts";
+import { closeEvent, land, newEvent, shown as editing } from "./event/state.ts";
 
 const ROWS = 6;
 const PITCH = 33;
@@ -80,14 +80,26 @@ export function Calendar(props: { close: () => void }) {
     settle = after(SETTLE_MS, () => setSpan([untrack(target), untrack(target)]));
   };
 
-  const pick = (day: number) => {
+  const go = (day: number) => {
     setPicked(day);
-    const draft = editing();
-    if (draft?.access === "full") draft.pickDay(draft.picking(), day);
-    else closeEvent();
     const month = monthIndex(dateOf(day));
     if (month !== shown()) show(month);
   };
+
+  const pick = (day: number) => {
+    const draft = editing();
+    if (draft?.access === "full") draft.pickDay(draft.picking(), day);
+    else closeEvent();
+    go(day);
+  };
+
+  createEffect(() => {
+    const draft = editing();
+    if (draft?.access !== "full") return;
+    const day = draft.day(draft.picking());
+    untrack(() => go(day));
+  });
+  createEffect(() => land(go));
 
   const showToday = () => {
     setPicked(null);

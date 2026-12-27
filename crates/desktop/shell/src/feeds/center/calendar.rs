@@ -50,7 +50,7 @@ pub(super) fn watch(notifier: Notifier, requests: Receiver<Request>) {
         notifier,
         async move |connection, notifier| {
             future::or(
-                follow(&connection, &notifier),
+                future::or(follow(&connection, &notifier), ring(&connection, &notifier)),
                 answer(&connection, &notifier, requests),
             )
             .await
@@ -122,6 +122,21 @@ async fn follow(connection: &Connection, notifier: &Notifier) -> zbus::Result<()
     loop {
         if let Some(json) = load(connection).await {
             notifier.publish("calendar", json);
+        }
+        signals.changed().await?;
+    }
+}
+
+async fn ring(connection: &Connection, notifier: &Notifier) -> zbus::Result<()> {
+    let ringing = MatchRule::builder()
+        .msg_type(Type::Signal)
+        .interface(NAME)
+        .member("Ringing")
+        .build()?;
+    let signals = Signals::follow(connection, [ringing, owner(NAME)?]).await?;
+    loop {
+        if let Some(alerts) = ask(connection, "Alerts", &()).await {
+            notifier.publish("calendar-alerts", alerts.to_string());
         }
         signals.changed().await?;
     }

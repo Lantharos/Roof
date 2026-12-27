@@ -5,7 +5,7 @@ const CYRILLIC: Record<string, string> = {
 };
 const LETTERS: Record<string, string> = { đ: 'dj', ß: 'ss', ø: 'o', œ: 'oe', æ: 'ae', ł: 'l', ı: 'i', þ: 'th', ð: 'd', ħ: 'h' };
 
-const TOKEN = /\d+(?:[.,:/-]\d+)*\.?|[\p{L}][\p{L}']*|%/gu;
+export const TOKEN = /\d+(?:[.,:/-]\d+)*\.?|[\p{L}][\p{L}']*|%/gu;
 
 export function fold(text: string): string {
   return text.toLowerCase()
@@ -60,14 +60,14 @@ export class Cursor {
     return this.tokens[this.at++];
   }
 
-  word(set: ReadonlySet<string>): string | null {
+  word(set: { has(token: string): boolean }): string | null {
     const token = this.peek();
     if (token === undefined || !set.has(token)) return null;
     this.at++;
     return token;
   }
 
-  attempt<T>(parse: (cursor: Cursor) => T | null): T | null {
+  attempt<T>(parse: (cursor: this) => T | null): T | null {
     const start = this.at;
     const parsed = parse(this);
     if (parsed === null) this.at = start;

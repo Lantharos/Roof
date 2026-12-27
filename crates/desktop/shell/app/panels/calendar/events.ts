@@ -108,7 +108,7 @@ export const events = createMemo(() => {
 });
 
 export function between(from: number, to: number): CalendarEvent[] {
-  return events().filter((event) => event.start < to && event.end > from);
+  return events().filter((event) => event.start < to && Math.max(event.end, event.start + 1) > from);
 }
 
 export function marks(first: number, last: number, include: (event: CalendarEvent) => boolean = () => true): Map<number, string> {

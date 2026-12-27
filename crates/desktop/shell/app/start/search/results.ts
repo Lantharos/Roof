@@ -10,6 +10,7 @@ import { calculate } from "./calculate.ts";
 import { mentionsCurrency, parseRates, useRates } from "./calculator/currencies.ts";
 import { launchWeigher } from "./history.ts";
 import type { Ranked, SearchItem } from "./item.ts";
+import { plannedItem } from "./planned.ts";
 import { ActionResults } from "./providers/actions.ts";
 import { AppResults } from "./providers/apps.ts";
 import { CommandResults } from "./providers/commands.ts";
@@ -67,6 +68,7 @@ export function searchResults(installed: () => AppInfo[]) {
     return value;
   });
   const calculation = createMemo(() => { currencies(); return calculate(active()); });
+  const planned = createMemo(() => { const text = active(); return text.length >= 2 ? plannedItem(text) : undefined; });
   let indexed: AppInfo[] = [];
   const instant = createMemo(() => {
     const text = active();
@@ -98,13 +100,15 @@ export function searchResults(installed: () => AppInfo[]) {
     const hits = [...groups.flatMap(([, hits]) => hits), ...ranked];
     const match = hits.reduce<Ranked | undefined>((best, hit) => !best || hit.score < best.score ? hit : best, undefined);
     const web = unrestricted() ? webItem(text, closeStart) : undefined;
-    const best = calculation() ?? match?.item ?? web;
+    const event = planned();
+    const best = calculation() ?? (event?.asked ? event.item : undefined) ?? match?.item ?? event?.item ?? web;
     const rows: Row[] = [];
     if (best) group(rows, t("gust-search-best-match"), [best]);
     const without = (hits: Ranked[]) => hits.filter(hit => hit.item !== best);
     const ordered = groups.map(([name, hits]) => [name, without(hits)] as const)
       .filter(([, hits]) => hits.length).sort(([, a], [, b]) => a[0]!.score - b[0]!.score);
     for (const [name, hits] of ordered) group(rows, t(name), hits.map(hit => hit.item));
+    if (event && event.item !== best && !calculation()) group(rows, t("calendar-source"), [event.item]);
     group(rows, t("gust-search-group-files"), without(ranked).map(hit => hit.item));
     group(rows, t("gust-search-group-contents"), snippets);
     for (const provider of controls() ?? []) {

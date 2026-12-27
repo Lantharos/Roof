@@ -45,6 +45,11 @@ calendar-no-events = No events
 calendar-event-new = New event
 calendar-event-edit = Edit event
 calendar-event-title = Title
+# In the empty title field: it understands days, times and repeats, so write it the way people would say it
+calendar-event-title-example = Call Mum tomorrow at 9
+# In search, for a reminder that doesn't say when yet
+calendar-event-pick-time = Pick a time
+calendar-reminder-new = New reminder
 calendar-event-starts = Starts
 calendar-event-ends = Ends
 calendar-event-repeat = Repeat
@@ -65,6 +70,46 @@ calendar-repeat-monthly = Every month
 calendar-repeat-yearly = Every year
 # An event that repeats some other way, such as every second Tuesday
 calendar-repeat-custom = Custom
+calendar-repeat-every-days =
+    { $count ->
+        [one] Every day
+       *[other] Every { $count } days
+    }
+calendar-repeat-every-weeks =
+    { $count ->
+        [one] Every week
+       *[other] Every { $count } weeks
+    }
+calendar-repeat-every-months =
+    { $count ->
+        [one] Every month
+       *[other] Every { $count } months
+    }
+calendar-repeat-every-years =
+    { $count ->
+        [one] Every year
+       *[other] Every { $count } years
+    }
+# Monday to Friday
+calendar-repeat-working-days = Every weekday
+# $days lists weekdays, such as "Mon and Thu"
+calendar-repeat-on = Every { $days }
+calendar-repeat-weeks-on =
+    { $count ->
+        [one] Every week on { $days }
+       *[other] Every { $count } weeks on { $days }
+    }
+# $day is a weekday
+calendar-repeat-nth =
+    { $week ->
+        [1] First { $day } of the month
+        [2] Second { $day } of the month
+        [3] Third { $day } of the month
+        [4] Fourth { $day } of the month
+       *[last] Last { $day } of the month
+    }
+# $repeat is how often, such as "Every day"
+calendar-repeat-until = { $repeat } until { $date }
 calendar-reminder-none = None
 calendar-reminder-start = At the start
 calendar-reminder-minutes =
@@ -81,6 +126,24 @@ calendar-reminder-days =
     { $count ->
         [one] { $count } day before
        *[other] { $count } days before
+    }
+# An all-day event's reminder; $time is a time of day
+calendar-reminder-same-day = That day at { $time }
+calendar-reminder-days-at =
+    { $count ->
+        [one] The day before at { $time }
+       *[other] { $count } days before at { $time }
+    }
+# Buttons on a reminder's notification that bring it back later
+calendar-snooze-minutes =
+    { $count ->
+        [one] In { $count } minute
+       *[other] In { $count } minutes
+    }
+calendar-snooze-hours =
+    { $count ->
+        [one] In { $count } hour
+       *[other] In { $count } hours
     }
 calendar-problem-offline = You’re offline. Try again once you’re connected.
 calendar-problem-read-only = This calendar can’t be changed anymore.

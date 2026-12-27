@@ -1,4 +1,4 @@
-import { createSignal, tw, type Key } from "@lantharos/adler";
+import { createSignal, tw, untrack, type Key } from "@lantharos/adler";
 
 import { accent } from "../../../../../../../app/look/accent.ts";
 import { t } from "../../../../../../../app/i18n/index.ts";
@@ -10,15 +10,8 @@ import { Details } from "./details.tsx";
 import type { Draft, Repeat } from "./draft.ts";
 import { Choice, Day, Pressable, Row, Time, Toggle } from "./fields.tsx";
 import { busy, closeEvent, problem, remove, save, type Scope } from "./state.ts";
+import { reminderText, REPEATS, repeatText } from "./text.ts";
 
-const REPEATS: Record<Repeat, string> = {
-  never: "calendar-repeat-never",
-  daily: "calendar-repeat-daily",
-  weekly: "calendar-repeat-weekly",
-  monthly: "calendar-repeat-monthly",
-  yearly: "calendar-repeat-yearly",
-  custom: "calendar-repeat-custom",
-};
 const PROBLEMS: Record<string, string> = {
   offline: "calendar-problem-offline",
   unavailable: "calendar-problem-unavailable",
@@ -31,18 +24,11 @@ const PROBLEMS: Record<string, string> = {
   fixedRepeat: "calendar-problem-fixed-repeat",
 };
 const REMINDERS = [null, 0, 10, 60, 1440];
+const ALL_DAY_REMINDERS = [null, -540, 900, 9540];
 const choice = tw("text-[13px] text-ink max-w-[170px] truncate");
 const quiet = tw("rounded-full px-4 py-2 text-sm text-ink hover:bg-fill-12 active:squeeze");
 const destructive = tw("rounded-full px-4 py-2 text-sm font-medium text-danger-ink bg-danger-wash hover:bg-danger-wash-hover active:squeeze");
 const primary = tw("flex items-center justify-center min-w-[72px] h-[35px] rounded-full px-4 text-sm font-medium active:squeeze");
-
-function reminderText(minutes: number | null): string {
-  if (minutes === null) return t("calendar-reminder-none");
-  if (minutes === 0) return t("calendar-reminder-start");
-  if (minutes % 1440 === 0) return t("calendar-reminder-days", { count: minutes / 1440 });
-  if (minutes % 60 === 0) return t("calendar-reminder-hours", { count: minutes / 60 });
-  return t("calendar-reminder-minutes", { count: minutes });
-}
 
 export function Form(props: { draft: Draft; keys: (listener: (key: Key) => void) => void }) {
   const { draft } = props;
@@ -81,14 +67,14 @@ export function Form(props: { draft: Draft; keys: (listener: (key: Key) => void)
   props.keys(keys);
 
   const repeatEntries = () =>
-    (Object.keys(REPEATS) as Repeat[]).filter((repeat) => repeat !== "custom" || event?.repeat === "custom").map((repeat) => ({
-      label: t(REPEATS[repeat]),
+    (Object.keys(REPEATS) as Repeat[]).filter((repeat) => repeat !== "custom" || draft.pattern() || event?.repeat === "custom").map((repeat) => ({
+      label: repeatText(repeat, draft.pattern()),
       checked: draft.repeat() === repeat,
-      run: () => draft.setRepeat(repeat),
+      run: () => repeat !== draft.repeat() && draft.chooseRepeat(repeat),
     }));
   const reminderEntries = () =>
-    [...new Set([...REMINDERS, event?.reminder ?? null])].map((minutes) => ({
-      label: reminderText(minutes),
+    [...new Set([...(draft.allDay() ? ALL_DAY_REMINDERS : REMINDERS), draft.reminder()])].map((minutes) => ({
+      label: reminderText(minutes, draft.allDay()),
       checked: draft.reminder() === minutes,
       run: () => draft.setReminder(minutes),
     }));
@@ -102,14 +88,19 @@ export function Form(props: { draft: Draft; keys: (listener: (key: Key) => void)
   const reminder = () => (
     <Row label={t("calendar-event-reminder")}>
       <Choice edit={edit} entries={reminderEntries}>
-        <view style={choice}>{() => reminderText(draft.reminder())}</view>
+        <view style={choice}>{() => reminderText(draft.reminder(), draft.allDay())}</view>
       </Choice>
     </Row>
   );
   const fields = () => (
     <>
       <view class="text-lg font-semibold text-ink">{t(event ? "calendar-event-edit" : "calendar-event-new")}</view>
-      <Entry edit={edit} node={() => ({ type: "entry", text: event?.title ?? "", placeholder: t("calendar-event-title") })} change={draft.setTitle} />
+      <Entry
+        edit={edit}
+        node={() => ({ type: "entry", text: draft.title(), placeholder: t(event ? "calendar-event-title" : "calendar-event-title-example") })}
+        change={draft.read}
+        onFocus={(entered) => !entered && untrack(draft.settle)}
+      />
       <view class="flex-col">
         <Row label={t("calendar-all-day")}>
           <Toggle edit={edit} on={draft.allDay} toggle={draft.toggleAllDay} />
@@ -122,7 +113,7 @@ export function Form(props: { draft: Draft; keys: (listener: (key: Key) => void)
         ))}
         <Row label={t("calendar-event-repeat")}>
           <Choice edit={edit} entries={repeatEntries}>
-            <view style={choice}>{() => t(REPEATS[draft.repeat()])}</view>
+            <view style={choice}>{() => repeatText(draft.repeat(), draft.pattern())}</view>
           </Choice>
         </Row>
         {reminder()}

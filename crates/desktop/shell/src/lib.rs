@@ -89,7 +89,7 @@ pub fn run() -> Result<(), adler::Error> {
             Box::new(::feeds::Account),
             Box::new(feeds::Tray::start()?),
             Box::new(feeds::Center::start(players)?),
-            Box::new(feeds::Alarms::start()?),
+            Box::new(feeds::Notices::start()),
             Box::new(feeds::Sharing::connect()?),
             Box::new(feeds::Extensions::start()?),
             Box::new(feeds::Printing::start()?),

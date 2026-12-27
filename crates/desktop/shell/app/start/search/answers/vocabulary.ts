@@ -40,7 +40,7 @@ export const WITHIN = words('in within za per pas');
 export const NEXT = words('next coming nachsten nachster nachste kommenden kommender tjeter ardhshme sljedeci sljedeca sljedece iduci iduca iduce sledeci sledeca sledece');
 export const LAST = words('last previous letzten letzter vergangenen kaluar kaluare prosli prosla prosle protekli');
 export const TODAY = words('today now heute jetzt sot tani danas sada sad');
-export const TOMORROW = words('tomorrow morgen neser sutra');
+export const TOMORROW = words('tomorrow tmr tmrw morgen neser sutra');
 export const YESTERDAY = words('yesterday gestern dje juce jucer');
 export const TIME_WORDS = words('time clock uhrzeit zeit spat ora sati sat vrijeme vreme vremena');
 export const AT_PLACE = words('in im at u');
@@ -60,7 +60,7 @@ export const HOLIDAYS: readonly [words: string[], month: number, day: number][] 
 ];
 
 export const NUMBER_WORDS: ReadonlyMap<string, number> = new Map([
-  ...['a', 'an', 'one', 'ein', 'eine', 'einen', 'einem', 'nje', 'jedan', 'jedna', 'jednu', 'jedne'].map(word => [word, 1] as const),
+  ...['a', 'an', 'one', 'ein', 'eine', 'einer', 'einen', 'einem', 'nje', 'jedan', 'jedna', 'jednu', 'jedne'].map(word => [word, 1] as const),
   ...['two', 'zwei', 'dy', 'dva', 'dvije', 'dve'].map(word => [word, 2] as const),
   ...['three', 'drei', 'tre', 'tri'].map(word => [word, 3] as const),
   ...['four', 'vier', 'kater', 'cetiri'].map(word => [word, 4] as const),

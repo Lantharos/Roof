@@ -19,7 +19,7 @@ export function followBatteries() {
       const prior = warnings.get(device);
       if (item.state === 1 || item.state === 4) {
         if (prior && prior.level !== Infinity) {
-          post("reminder", { device });
+          post("notice", { key: device });
           prior.level = Infinity;
         }
         continue;
@@ -35,7 +35,7 @@ export function followBatteries() {
       }
       warnings.set(device, { level, last: level, time });
       const name = (item.kind !== 13 && item.name.trim()) || t(names[item.kind] ?? "battery-device-other");
-      post("reminder", { device, source: t("quick-settings-battery"),
+      post("notice", { key: device, icon: "battery-low-symbolic", sound: "low-battery", source: t("quick-settings-battery"),
         title: t(level === 10 ? "battery-device-very-low" : "battery-device-low", { name }),
         body: t("battery-device-left", { percent: item.percent }),
       });

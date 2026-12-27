@@ -1,7 +1,7 @@
 import { BoardNotes } from "./windows/notes.tsx";
 import { boardShown } from "./windows/board.ts";
 import { followBatteries } from "./panels/notifications/battery.ts";
-import { followReminders } from "./panels/calendar/reminders.ts";
+import { followAlerts } from "./panels/calendar/alerts.ts";
 import { SendSheet } from "./share/sheet.tsx";
 import { Pickers } from "./pickers/pickers.tsx";
 import { WindowTools } from "./windows/picker.tsx";
@@ -40,7 +40,7 @@ confirmStartup(() => !!desktop());
 followExtensions();
 followRecent();
 followWindows();
-followReminders();
+followAlerts();
 followBatteries();
 followSounds();
 bindShortcuts();
