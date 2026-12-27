@@ -6,7 +6,7 @@ import { IconButton } from "../../button.tsx";
 import { suppliedPanel } from "../../panels/frame/panel.ts";
 import { panelRoom, type PanelPlace } from "../../panels/frame/placement.ts";
 import { barWith } from "../../taskbar/frame/layout.ts";
-import { alongOf, islandOf } from "../../taskbar/frame/model.ts";
+import { alongOf, idOf, islandOf } from "../../taskbar/frame/model.ts";
 import { layout } from "../../taskbar/frame/screens.ts";
 import { surfaces } from "../surfaces.ts";
 import { act, controls, held, type Control } from "../state.ts";
@@ -51,12 +51,12 @@ export function ExtensionPanel(props: { anchor: string; place: () => PanelPlace 
 function taskbarAnchor(output: number, anchor: string | undefined) {
   const shown = layout(output);
   if (!anchor || !shown) return;
-  const spot = islandOf(shown.arrangement, anchor)?.spot;
-  if (!spot) return;
+  const island = islandOf(shown.arrangement, anchor);
+  if (!island) return;
   const { edge, joined } = barWith(shown, anchor);
-  const shape = surfaces().find(item => item.id === "taskbar-" + output + "-" + (joined ? "joined-" + edge : spot));
+  const shape = surfaces().find(item => item.id === "taskbar-" + output + "-" + (joined ? "joined-" + edge : idOf(island)));
   if (!shape) return;
-  return { ...shape, along: alongOf(spot) };
+  return { ...shape, along: alongOf(island.spot) };
 }
 
 function floating(current: () => Control, output: number) {

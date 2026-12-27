@@ -7,7 +7,7 @@ import { palette } from "../../../../../../app/look/palette.ts";
 import { contextMenu } from "../../../../../../app/menu/anchor.tsx";
 import { alongBar, panelSide } from "../../panels/frame/placement.ts";
 import { PanelPopups } from "../../panels/frame/popups.tsx";
-import { ALONGS, boxOf, islandAt, placeAlong, spotAt, SPOTS, type Along, type Edge } from "../frame/model.ts";
+import { alongOf, boxOf, idOf, placeAlong, SPOTS, type Along, type Edge, type Island } from "../frame/model.ts";
 import type { AutoHide } from "../hiding/autohide.ts";
 import { arrival, type Fade } from "./fade.ts";
 import { dockSize } from "../dock/overflow.tsx";
@@ -47,24 +47,22 @@ function frameBox({ edge, vertical, metrics }: Bar): Style {
 export function BarContent(props: { output: number; bar: Bar; style?: () => Style }) {
   const { output, bar } = props;
   const { edge, vertical: across, metrics } = bar;
-  const groups = Object.fromEntries(ALONGS.map((along) => [along, islandAt(bar.islands, spotAt(edge, along))?.elements ?? []])) as Record<Along, string[]>;
   const peek = bar.apps && !bar.touch ? PEEK : 0;
   const [length, setLength] = createSignal(0);
-  const [lengths, setLengths] = createSignal<Record<Along, number>>({ start: 0, center: 0, end: 0 });
+  const [lengths, setLengths] = createSignal<Record<string, number>>({});
   const menu = contextMenu(() => taskbarMenu(output), { side: panelSide(edge) });
-  const present = ALONGS.filter((along) => groups[along].length > 0);
-  const measure = (along: Along) => (width: number, height: number) => setLengths({ ...lengths(), [along]: across ? height : width });
-  const starts = createMemo(() => {
-    const placed = placeAlong(
+  const measure = (island: Island) => (width: number, height: number) => setLengths({ ...lengths(), [idOf(island)]: across ? height : width });
+  const lengthOf = (island: Island) => lengths()[idOf(island)] ?? 0;
+  const starts = createMemo(() =>
+    placeAlong(
       { start: metrics.inset, end: length() - peek - metrics.inset },
-      present.map((along) => ({ along, length: lengths()[along] })),
+      bar.islands.map((island) => ({ along: alongOf(island.spot), length: lengthOf(island) })),
       metrics.inset,
       length() / 2,
-    );
-    return Object.fromEntries(present.map((along, index) => [along, placed[index]!])) as Record<Along, number>;
-  });
-  const groupStyle = (along: Along) => (): Style => {
-    const start = starts()[along];
+    ),
+  );
+  const groupStyle = (index: number) => (): Style => {
+    const start = starts()[index]!;
     const shown = length() > 0 ? 1 : 0;
     return across ? { position: "absolute", inset: [start, 0, null, 0], direction: "column", align: "center", opacity: shown } : { position: "absolute", inset: [0, null, 0, start], align: "center", opacity: shown };
   };
@@ -75,11 +73,12 @@ export function BarContent(props: { output: number; bar: Bar; style?: () => Styl
     height: across ? PEEK : "100%",
     hover: { background: palette.hover },
   };
-  const dock = dockSize(() => length() - peek - (present.length + 1) * metrics.inset
-    - present.reduce((total, along) => total + lengths()[along], 0));
+  const dock = dockSize(() => length() - peek - (bar.islands.length + 1) * metrics.inset
+    - bar.islands.reduce((total, island) => total + lengthOf(island), 0));
   const slot = { dock, output, edge, metrics, order: [] as number[] };
   const touching = { start: metrics.margin === 0, end: metrics.margin === 0 };
-  const panels = (along: Along) => !across && <PanelPopups output={output} elements={groups[along]} place={() => alongBar(edge, along, touching)} />;
+  const panels = (along: Along, elements: string[]) => !across && <PanelPopups output={output} elements={elements} place={() => alongBar(edge, along, touching)} />;
+  const elementsAt = (along: Along) => bar.islands.filter(({ spot }) => alongOf(spot) === along).flatMap(({ elements }) => elements);
   return (
     <view
       style={() => ({ width: "100%", height: "100%", radius: metrics.radius, clip: bar.touch, ...barHalo(edge) })}
@@ -96,15 +95,15 @@ export function BarContent(props: { output: number; bar: Bar; style?: () => Styl
         </view>
       )}
       <view style={() => ({ width: "100%", height: "100%", ...props.style?.() })}>
-        {present.map((along) => (
-          <view style={groupStyle(along)} onLayout={measure(along)}>
-            <Group elements={groups[along]} slot={{ ...slot, order: [SPOTS.indexOf(spotAt(edge, along))] }} touch={bar.touch} />
-            {along === "center" && panels("center")}
+        {bar.islands.map((island, index) => (
+          <view style={groupStyle(index)} onLayout={measure(island)}>
+            <Group elements={island.elements} slot={{ ...slot, order: [SPOTS.indexOf(island.spot), index] }} touch={bar.touch} />
+            {alongOf(island.spot) === "center" && panels("center", island.elements)}
           </view>
         ))}
       </view>
-      {panels("start")}
-      {panels("end")}
+      {panels("start", elementsAt("start"))}
+      {panels("end", elementsAt("end"))}
       {menu.view}
     </view>
   );
