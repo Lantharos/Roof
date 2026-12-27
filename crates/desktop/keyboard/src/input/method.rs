@@ -61,7 +61,8 @@ pub(super) struct Method {
     shown_field: Option<Field>,
     touchscreen: bool,
     touch: bool,
-    shown_touch: Option<bool>,
+    keyboard_attached: bool,
+    shown_touch_typing: Option<bool>,
 }
 
 impl Method {
@@ -81,7 +82,8 @@ impl Method {
             shown_field: None,
             touchscreen: false,
             touch: false,
-            shown_touch: None,
+            keyboard_attached: false,
+            shown_touch_typing: None,
         }
     }
 
@@ -96,10 +98,11 @@ impl Method {
         self.touchscreen || self.touch
     }
 
-    pub(super) fn take_touch(&mut self) -> Option<bool> {
-        (self.shown_touch != Some(self.touch)).then(|| {
-            self.shown_touch = Some(self.touch);
-            self.touch
+    pub(super) fn take_touch_typing(&mut self) -> Option<bool> {
+        let typing = self.touch && !self.keyboard_attached;
+        (self.shown_touch_typing != Some(typing)).then(|| {
+            self.shown_touch_typing = Some(typing);
+            typing
         })
     }
 
@@ -186,6 +189,9 @@ impl Dispatch<KestrelInputModeV1, ()> for Method {
     ) {
         match event {
             kestrel_input_mode_v1::Event::Touch { touch } => method.touch = touch != 0,
+            kestrel_input_mode_v1::Event::Keyboard { attached } => {
+                method.keyboard_attached = attached != 0;
+            }
             kestrel_input_mode_v1::Event::InputPanel { visible } if method.field.active => {
                 method.field.hidden = visible == 0;
                 method.pending.hidden = method.field.hidden;

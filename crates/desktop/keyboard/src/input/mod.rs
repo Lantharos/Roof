@@ -103,10 +103,10 @@ impl Feed for KeyboardFeed {
                 .to_string(),
             });
         }
-        if let Some(touch) = self.method.take_touch() {
+        if let Some(typing) = self.method.take_touch_typing() {
             updates.push(Update {
-                topic: "touch",
-                json: touch.to_string(),
+                topic: "touchTyping",
+                json: typing.to_string(),
             });
         }
         updates

@@ -2,7 +2,7 @@ import { after, createEffect, createMemo, createSignal, hideLayer, render, showL
 
 import { followScheme } from "../../../../app/look/scheme.ts";
 import { Emoji } from "./emoji.tsx";
-import { desktop, field, touch } from "./feeds.ts";
+import { desktop, field, touchTyping } from "./feeds.ts";
 import { height, MARGIN, PADDING } from "./geometry.ts";
 import { Keyboard } from "./keyboard.tsx";
 import { followLayout } from "./layout.ts";
@@ -20,7 +20,7 @@ let stopHiding: (() => void) | null = null;
 
 const active = createMemo(() => field()?.active && !field()?.hidden);
 
-const wanted = createMemo(() => active() && !dismissed() && (!!touch() || !!desktop()?.screenKeyboard));
+const wanted = createMemo(() => active() && !dismissed() && (!!touchTyping() || !!desktop()?.screenKeyboard));
 
 const activations = createMemo(() => field()?.activations ?? 0);
 

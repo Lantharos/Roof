@@ -41,6 +41,6 @@ export type EmojiEntry = string | [label: string, light: string];
 
 export const desktop = feed<Desktop>("desktop");
 export const field = feed<Field>("field");
-export const touch = feed<boolean>("touch");
+export const touchTyping = feed<boolean>("touchTyping");
 export const levels = feed<{ levels: ModelLevel[] }>("levels");
 export const emoji = feed<{ group: string; emoji: EmojiEntry[] }[]>("emoji");

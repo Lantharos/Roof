@@ -11,7 +11,8 @@ export type SignInPanel = ReturnType<typeof signInPanel>;
 export function signInPanel(available: Accessor<boolean>) {
   const [input, setInput] = createSignal<LocalInput | null>(null);
   const [dismissed, setDismissed] = createSignal(false);
-  const enabled = createMemo(() => available() && (inputMode().touch || !!accessibility()?.keyboard));
+  const touchTyping = () => inputMode().touch && !inputMode().keyboard;
+  const enabled = createMemo(() => available() && (touchTyping() || !!accessibility()?.keyboard));
   const shown = createMemo(() => enabled() && !dismissed() && !!input());
   const reserved = () => (shown() ? height() + MARGIN * 2 : 0);
 
