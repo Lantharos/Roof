@@ -136,7 +136,7 @@ async fn ring(connection: &Connection, notifier: &Notifier) -> zbus::Result<()> 
     let signals = Signals::follow(connection, [ringing, owner(NAME)?]).await?;
     loop {
         if let Some(alerts) = ask(connection, "Alerts", &()).await {
-            notifier.publish("calendar-alerts", alerts.to_string());
+            notifier.announce("calendar-alerts", alerts.to_string());
         }
         signals.changed().await?;
     }
