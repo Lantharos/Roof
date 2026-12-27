@@ -1,18 +1,18 @@
-import { createMemo, createSignal, cursor, For, onCleanup, outputs, type LayerPlace, type Output, type Style } from "@lantharos/adler";
+import { createMemo, cursor, For, onCleanup, outputs, type LayerPlace, type Output, type Style } from "@lantharos/adler";
 
 import { locked } from "../../feeds.ts";
 import { AreaSelector } from "./area.tsx";
 import { ScreenChooser, WindowChooser } from "./choosers.tsx";
+import { Docked } from "./docked.tsx";
 import { followKeys } from "./keys.ts";
-import { Markup, MarkupKeys } from "./markup/editor.tsx";
+import { Markup, MarkupKeys, MarkupToolbar } from "./markup/editor.tsx";
 import { marking } from "./markup/state.ts";
 import { Panel } from "./panel.tsx";
 import { Shot } from "./shot.tsx";
-import { area, dragging, mainOutput, mode, recorded, recording, shotsOfOutputs, shown } from "./state.ts";
+import { area, mainOutput, mode, recorded, recording, shotsOfOutputs, shown } from "./state.ts";
 
 const GAP = 16;
 const DOCKED_BOTTOM = 64;
-const FADE_MS = 200;
 
 const place = (output: Output): LayerPlace => ({
   output: output.id,
@@ -25,12 +25,9 @@ const place = (output: Output): LayerPlace => ({
   keyboard: output.main ? "exclusive" : "none",
 });
 
-const [panelSize, setPanelSize] = createSignal<[number, number]>([0, 0]);
-
 const panelOutput = createMemo(() => (mode() === "area" ? (area()?.output ?? mainOutput()?.id) : mainOutput()?.id));
 
-function panelPlace(output: Output): [number, number] {
-  const [width, height] = panelSize();
+function panelPlace(output: Output, width: number, height: number): [number, number] {
   const selected = area();
   const centered = (middle: number) => Math.round(Math.min(Math.max(middle - width / 2, GAP), output.width - width - GAP));
   if (mode() !== "area" || !selected) return [centered(output.width / 2), output.height - DOCKED_BOTTOM - height];
@@ -40,18 +37,6 @@ function panelPlace(output: Output): [number, number] {
   const above = selected.y - GAP - height;
   if (above >= GAP) return [left, above];
   return [left, selected.y + selected.height - GAP - height];
-}
-
-function Docked(props: { output: () => Output }) {
-  const style = (): Style => {
-    const [x, y] = panelPlace(props.output());
-    return { position: "absolute", inset: [y, null, null, x], opacity: dragging() ? 0.4 : 1, settle: "smooth", settleDuration: FADE_MS };
-  };
-  return (
-    <view style={style}>
-      <Panel measured={(width, height) => setPanelSize([Math.ceil(width), Math.ceil(height)])} />
-    </view>
-  );
 }
 
 function Surface(props: { output: () => Output }) {
@@ -67,9 +52,18 @@ function Surface(props: { output: () => Output }) {
           return <WindowChooser output={props.output} />;
         }}
       </view>
-      {() => !marking() && panelOutput() === props.output().id && <Docked output={props.output} />}
     </layer>
   );
+}
+
+function PanelLayer(props: { output: () => Output }) {
+  const here = createMemo(() => !marking() && panelOutput() === props.output().id);
+  return () =>
+    here() && (
+      <Docked output={props.output} at={(width, height) => panelPlace(props.output(), width, height)}>
+        {(measured) => <Panel measured={measured} />}
+      </Docked>
+    );
 }
 
 function Keys() {
@@ -115,7 +109,7 @@ export function ScreenshotUi() {
       shown() && [
         () => (marking() ? <MarkupKeys /> : <Keys />),
         <For each={outputs} by={(output) => output.id}>
-          {(output) => <Surface output={output} />}
+          {(output) => [<Surface output={output} />, <PanelLayer output={output} />, <MarkupToolbar output={output} />]}
         </For>,
       ],
   ];

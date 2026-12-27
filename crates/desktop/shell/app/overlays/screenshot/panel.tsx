@@ -1,18 +1,17 @@
-import { after, createSignal, onCleanup, tw, type Child, type Style } from "@lantharos/adler";
+import { tw, type Child, type Style } from "@lantharos/adler";
 
 import { locked } from "../../feeds.ts";
+import { tooltip } from "../../../../../../app/focus/tooltip.tsx";
 import { t } from "../../../../../../app/i18n/index.ts";
 import { palette } from "../../../../../../app/look/palette.ts";
 import { Glyph } from "../../glyph.tsx";
 import { capture, cast, close, draw, mode, pointer, setCast, setDraw, setMode, setPointer, type Mode } from "./state.ts";
 
-const TOOLTIP_DELAY_MS = 300;
 const RECORD = "#e01b24";
 
 export const bar = tw("flex items-center gap-2 p-2 rounded-full glass bg-glass-deep");
 export const group = tw("flex items-center gap-[3px] p-[3px] rounded-full bg-fill-10");
 export const separator = tw("w-px h-6 bg-fill-15");
-const tip = tw("px-3 py-1.5 rounded-full glass bg-bubble text-[13px] text-ink");
 
 const CLEAR = "#00000000";
 
@@ -30,26 +29,13 @@ interface ToolProps {
 }
 
 export function Tool(props: ToolProps) {
-  const [showing, setShowing] = createSignal(false);
-  let cancel = () => {};
-  onCleanup(() => cancel());
-  const hover = (entered: boolean) => {
-    cancel();
-    if (entered) cancel = after(TOOLTIP_DELAY_MS, () => setShowing(true));
-    else setShowing(false);
-  };
+  const tip = tooltip(() => props.label);
   return (
-    <view class="relative items-center" onHover={hover}>
+    <view class="items-center" onHover={tip.hover}>
       <view style={props.style} accessibility={() => ({ role: "button", label: props.label, checked: props.checked?.() })} onClick={props.press}>
         {props.children}
       </view>
-      {() =>
-        showing() && (
-          <view style={{ position: "absolute", inset: [-44, -200, null, -200], direction: "column", align: "center" }}>
-            <view style={tip}>{props.label}</view>
-          </view>
-        )
-      }
+      {tip.view}
     </view>
   );
 }

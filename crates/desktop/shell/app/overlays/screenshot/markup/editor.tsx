@@ -1,5 +1,6 @@
-import { createSignal, cursor, onCleanup, onKey, type AdlerNode, type Output, type Style } from "@lantharos/adler";
+import { createMemo, cursor, onCleanup, onKey, type AdlerNode, type Output, type Style } from "@lantharos/adler";
 
+import { Docked } from "../docked.tsx";
 import { Shot } from "../shot.tsx";
 import { close } from "../state.ts";
 import { CropFrame } from "./crop.tsx";
@@ -34,18 +35,18 @@ function Backdrop(props: { x: number; y: number; width: number; height: number }
   ];
 }
 
-function Docked(props: { output: () => Output }) {
-  const [size, setSize] = createSignal<[number, number]>([0, 0]);
-  const style = (): Style => {
-    const [width, height] = size();
+export function MarkupToolbar(props: { output: () => Output }) {
+  const here = createMemo(() => shot()?.output === props.output().id);
+  const at = (width: number, height: number): [number, number] => {
     const output = props.output();
-    return { position: "absolute", inset: [output.height - DOCKED_BOTTOM - height, null, null, Math.round((output.width - width) / 2)] };
+    return [Math.round((output.width - width) / 2), output.height - DOCKED_BOTTOM - height];
   };
-  return (
-    <view style={style}>
-      <Toolbar measured={(width, height) => setSize([Math.ceil(width), Math.ceil(height)])} />
-    </view>
-  );
+  return () =>
+    here() && (
+      <Docked output={props.output} at={at}>
+        {(measured) => <Toolbar measured={measured} />}
+      </Docked>
+    );
 }
 
 export function Markup(props: { output: () => Output }) {
@@ -63,7 +64,6 @@ export function Markup(props: { output: () => Output }) {
         {canvas}
         <CropFrame size={() => [width, height]} />
       </view>,
-      <Docked output={props.output} />,
     ];
   };
 }
