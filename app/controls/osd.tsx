@@ -13,7 +13,8 @@ export interface Notice {
 }
 
 export const HIDE_MS = 1500;
-export const FADE_MS = 83;
+export const FADE_MS = 200;
+const LEVEL_MS = 83;
 const BAR = 180;
 const ICON = 20;
 
@@ -30,7 +31,7 @@ function Level(props: { level: () => number; max: () => number }) {
   const width = (value: number) => (BAR * Math.min(value, props.max())) / props.max();
   const normal = () => width(Math.min(props.level(), 1));
   const over = () => Math.max(0, width(props.level()) - width(1));
-  const ease = { settle: "smooth" as const, settleDuration: FADE_MS };
+  const ease = { settle: "smooth" as const, settleDuration: LEVEL_MS };
   return (
     <view style={{ ...rail, width: BAR }}>
       <view style={() => ({ position: "absolute", inset: [0, null, 0, 0], width: normal(), ...round, background: accent.primary, ...ease })} />

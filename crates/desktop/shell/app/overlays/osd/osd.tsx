@@ -12,6 +12,7 @@ const ROOM: [number, number] = [640, 160];
 const GAP = 8;
 
 const [shown, setShown] = createSignal(false);
+const [present, setPresent] = createSignal(false);
 const [current, setCurrent] = createSignal<Notice | null>(null);
 const [size, setSize] = createSignal<[number, number]>(ROOM);
 let stopHiding = () => {};
@@ -22,15 +23,16 @@ createEffect(() => {
   untrack(() => {
     stopHiding();
     setCurrent(next);
+    setPresent(true);
     setShown(true);
     stopHiding = after(HIDE_MS, () => {
       setShown(false);
-      stopHiding = after(FADE_MS, () => setCurrent(null));
+      stopHiding = after(FADE_MS, () => setPresent(false));
     });
   });
 });
 
-const showing = createMemo(() => !!current() || stage() !== "hidden");
+const showing = createMemo(() => present() || stage() !== "hidden");
 
 createEffect(() => {
   if (!showing()) setSize(ROOM);
@@ -43,11 +45,8 @@ function measured(width: number, height: number) {
 }
 
 function Pill(props: { output: () => string }) {
-  return () => {
-    const showing = current();
-    if (!showing || !shownOn(showing, props.output())) return null;
-    return <Osd notice={() => current() ?? showing} level={() => levelOf(current() ?? showing, props.output())} shown={shown} />;
-  };
+  const visible = createMemo(() => present() && shownOn(current()!, props.output()));
+  return () => visible() && <Osd notice={() => current()!} level={() => levelOf(current()!, props.output())} shown={shown} />;
 }
 
 function place(output: Output): LayerPlace {
