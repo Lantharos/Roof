@@ -1,4 +1,4 @@
-import { createSignal, type Child, type LayerPlace, type Output } from "@lantharos/adler";
+import { createSignal, cursor, type Child, type LayerPlace, type Output } from "@lantharos/adler";
 
 import { locked } from "../../feeds.ts";
 import { dragging } from "./state.ts";
@@ -21,7 +21,7 @@ export function Docked(props: DockedProps) {
   };
   return (
     <layer class="w-full h-full items-center justify-center starting:opacity-0" place={place}>
-      <view class="shrink-0" style={() => ({ opacity: dragging() ? 0.4 : 1, settle: "smooth", settleDuration: FADE_MS })}>
+      <view class="shrink-0" onHover={(entered) => entered && cursor("default")} style={() => ({ opacity: dragging() ? 0.4 : 1, settle: "smooth", settleDuration: FADE_MS })}>
         {props.children((width, height) => setSize([Math.ceil(width), Math.ceil(height)]))}
       </view>
     </layer>
