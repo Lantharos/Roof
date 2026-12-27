@@ -9,7 +9,7 @@ fn main() {
     println!("cargo::rerun-if-changed=../../../app");
     println!("cargo::rerun-if-changed=../../../../adler/packages/adler/src");
     println!("cargo::rerun-if-changed=../../../../adler/packages/adler/tailwind");
-    println!("cargo::rerun-if-changed=../../../../luft/packages/web/ui/src/taskbar/arrangement");
+    println!("cargo::rerun-if-changed=../../../../luft/packages/web/taskbar/src");
     let status = Command::new("bun")
         .args(["run", "../../../interface.ts", &here, &out])
         .status()
