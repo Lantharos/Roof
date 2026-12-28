@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::time::Duration;
 
 use settings::Changes;
@@ -28,14 +29,14 @@ type Style = (String, u32, bool, LockStyle);
 
 /// Dresses the login screen in the look `uid` picked: their light or dark
 /// style, lock screen and wallpaper, written to the login screen's own
-/// settings so everything that follows them changes along. Says how long
-/// until the style changes by itself.
+/// settings so everything that follows them changes along. Says which
+/// wallpapers it hung, and how long until the style changes by itself.
 pub(super) async fn show(
     system: &Connection,
     session: &Connection,
     state: &State,
     uid: Option<u32>,
-) -> zbus::Result<Option<Duration>> {
+) -> zbus::Result<(Vec<PathBuf>, Option<Duration>)> {
     let style = match uid {
         Some(uid) => Some(current_style(system, uid).await?),
         None => None,
@@ -93,9 +94,11 @@ pub(super) async fn show(
         }
     }
     settings::change(session, &changes).await?;
-    Ok(until_change
+    let hung = wallpapers.map_or_else(Vec::new, |shown| vec![shown.light, shown.dark]);
+    let until_change = until_change
         .filter(|seconds| *seconds > 0)
-        .map(|seconds| Duration::from_secs(seconds.into())))
+        .map(|seconds| Duration::from_secs(seconds.into()));
+    Ok((hung, until_change))
 }
 
 async fn current_style(system: &Connection, uid: u32) -> zbus::Result<Style> {

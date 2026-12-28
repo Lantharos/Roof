@@ -40,11 +40,11 @@ function Frost() {
   );
 }
 
-export function Backdrop() {
+export function Backdrop({ ready }: { ready?: () => boolean }) {
   createEffect(() => {
     const { width, height } = screen();
     const shown = desktop();
-    if (!width || !height || !shown) return;
+    if (!width || !height || !shown || (ready && !ready())) return;
     const { material, clockColor, places, picture } = shown.lockLook;
     post("backdrop", { width, height, dark: shown.dark, picture: picture ?? shown.wallpaper, focus: picture ? null : shown.wallpaperFocus, material, clockColor, clockPlace: places.clock });
   });

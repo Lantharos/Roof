@@ -308,13 +308,14 @@ async fn serve(
                 Heard::Ended => return Ok(()),
             };
             shown = uid;
-            restyle = look::show(system, &session, state, uid)
+            let (wallpapers, until_change) = look::show(system, &session, state, uid)
                 .await
                 .inspect_err(|error| {
                     eprintln!("monument: the login screen's look didn't change: {error}")
                 })
-                .ok()
-                .flatten();
+                .unwrap_or_default();
+            restyle = until_change;
+            outbox.send("dressed", json!({ "wallpapers": wallpapers }).to_string());
         }
     };
     let (woke, listened) = future::zip(wakes, listen).await;

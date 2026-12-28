@@ -12,7 +12,7 @@ import { createWake } from "./faces/wake.ts";
 import { Controls } from "./controls/controls.tsx";
 import { desktop } from "./feeds.ts";
 import { followScreenReader, powerEntries, preferredSession, sessionControl } from "./greeter/choices.tsx";
-import { greeter, remembered, typed as lookedUp, wake, type Person, type Session } from "./greeter/feeds.ts";
+import { dressed, greeter, remembered, typed as lookedUp, wake, type Person, type Session } from "./greeter/feeds.ts";
 import { People } from "./greeter/people.tsx";
 import { signing } from "./greeter/signing.ts";
 import { Steps, steps } from "./greeter/steps.tsx";
@@ -42,6 +42,11 @@ const [held, setHeld] = createSignal<string | null>(null);
 const [switched, setSwitched] = createSignal(false);
 const ready = createMemo(() => !!desktop());
 const look = () => desktop()!.lockLook;
+const [wearsLook, setWearsLook] = createSignal(false);
+createEffect(() => {
+  const wallpapers = dressed()?.wallpapers;
+  if (wallpapers && (!wallpapers.length || wallpapers.includes(desktop()?.wallpaper ?? ""))) setWearsLook(true);
+});
 
 confirmStartup(() => ready() && !!greeter()?.sessions.length && !leaving());
 
@@ -257,7 +262,7 @@ function Login() {
 
 render(() => (
   <view class="w-full h-full relative">
-    <Backdrop />
+    <Backdrop ready={wearsLook} />
     <Covers />
     <view style={interfaceStyle} onLayout={startupLayout}>
       <view

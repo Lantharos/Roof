@@ -39,3 +39,5 @@ export const typed = feed<{ user: string; person: Person | null }>("typed");
 export const remembered = feed<{ user: string }>("remembered");
 export const scans = feed<Scans>("scans");
 export const wake = feed<number>("wake");
+/** The wallpapers of whoever is shown, once the login screen wears their look. */
+export const dressed = feed<{ wallpapers: string[] }>("dressed");
