@@ -41,18 +41,6 @@ impl Dim {
         let (outbox, inbox) = outbox::channel()?;
         if std::env::var_os("ROOF_SESSION_START").is_some() {
             outbox.send("signedIn", true.to_string());
-            let snapshot = settings::Snapshot::current();
-            if snapshot
-                .text("/com/lantharos/luft/lock-screen-transition")
-                .as_deref()
-                == Some("slide")
-                && snapshot
-                    .text("/com/lantharos/luft/lock-screen-material")
-                    .as_deref()
-                    != Some("clear")
-            {
-                outbox.send("uncover", true.to_string());
-            }
         }
         let fader = Fader(outbox);
         let following = fader.clone();

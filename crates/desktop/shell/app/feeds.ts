@@ -2,6 +2,7 @@ import { feed } from "@lantharos/adler";
 
 import type { Battery } from "../../../../app/session/battery.ts";
 import type { LayoutName } from "../../../../app/input/layouts.ts";
+import type { FrostLook } from "../../../../app/look/frost.tsx";
 import type { Look } from "../../../../app/look/scheme.ts";
 import type { Bars } from "./taskbar/frame/model.ts";
 
@@ -18,6 +19,8 @@ export interface StartLayout {
 export interface Desktop extends Look {
   pinned: string[];
   wallpaper: string | null;
+  wallpaperFocus: [number, number] | null;
+  lockLook: FrostLook;
   start: StartLayout | null;
   startPalette: boolean;
   pinNew: boolean;

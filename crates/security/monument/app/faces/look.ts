@@ -1,17 +1,14 @@
+import type { FrostLook } from "../../../../../app/look/frost.tsx";
 import type { Place, Places } from "../../../../../app/session/lock.ts";
 
 export const CLOCK_FACES = ["monument", "centered", "stacked", "serif", "heavy", "thin"] as const;
 
 export type ClockFace = (typeof CLOCK_FACES)[number];
 
-export interface LockLook {
-  transition: "fade" | "slide";
-  picture: string | null;
+export interface LockLook extends FrostLook {
   clock: ClockFace;
-  clockColor: string;
   clockSize: number;
   date: "above" | "below";
-  material: string;
   places: Places;
   widgets: string[];
 }

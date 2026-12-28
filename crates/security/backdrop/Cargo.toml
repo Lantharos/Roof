@@ -1,0 +1,17 @@
+[package]
+name = "backdrop"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+adler.workspace = true
+feeds.workspace = true
+pictures.workspace = true
+serde_json.workspace = true
+tones.workspace = true
+
+[lints]
+workspace = true

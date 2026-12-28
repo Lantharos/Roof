@@ -13,6 +13,7 @@ use adler::{AppOptions, Feed, Role, Update, run_script};
 use async_channel::{Receiver, Sender};
 use async_io::Timer;
 use auth::{Authenticator, Conversation, Picked, Scans, Ways};
+use backdrop::Backdrop;
 use feeds::LocaleFeed;
 use feeds::battery::BatteryFeed;
 use feeds::outbox::{self, Inbox, Outbox};
@@ -24,7 +25,6 @@ use serde_json::{Value, json};
 use zbus::Connection;
 
 use crate::L10N;
-use crate::backdrop::Backdrop;
 use crate::power::Power;
 use crate::session::follow_wakes;
 use state::{Policy, State};

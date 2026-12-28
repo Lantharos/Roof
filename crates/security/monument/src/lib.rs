@@ -1,4 +1,3 @@
-mod backdrop;
 mod greeter;
 mod lock;
 mod notices;

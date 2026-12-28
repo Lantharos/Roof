@@ -15,6 +15,7 @@ use ::feeds::LocaleFeed;
 use ::feeds::appearance::AppearanceFeed;
 use ::feeds::outbox;
 use adler::{AppOptions, Edges, GlassRole, KeyboardMode, Layer, LayerOptions, Role, run_script};
+use backdrop::Backdrop;
 use i18n::{Localizer, localizer};
 
 static L10N: Localizer = localizer!(
@@ -111,6 +112,7 @@ pub fn run() -> Result<(), adler::Error> {
             Box::new(overlays::Session::start()?),
             Box::new(alerts),
             Box::new(dim),
+            Box::new(Backdrop::start()?),
             Box::new(capture),
         ],
     )

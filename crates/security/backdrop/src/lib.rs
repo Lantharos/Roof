@@ -34,19 +34,19 @@ struct Wanted {
     size: (u32, u32),
 }
 
-pub(crate) struct Backdrop {
+pub struct Backdrop {
     inbox: Inbox,
     wanted: Sender<Wanted>,
 }
 
 impl Backdrop {
-    pub(crate) fn start() -> Result<Self, adler::Error> {
+    pub fn start() -> Result<Self, adler::Error> {
         Self::painting(false)
     }
 
     /// Also takes the accent and palettes from the wallpaper shown, under
     /// `appearance`, for the login screen, where no desktop part does.
-    pub(crate) fn tinting() -> Result<Self, adler::Error> {
+    pub fn tinting() -> Result<Self, adler::Error> {
         Self::painting(true)
     }
 

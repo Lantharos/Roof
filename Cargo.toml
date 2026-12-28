@@ -26,6 +26,7 @@ adler-scopes = { path = "../adler/crates/adler-scopes" }
 gio = "0.22"
 glib = "0.22"
 gvdb = { git = "https://github.com/felinira/gvdb-rs" }
+backdrop = { path = "crates/security/backdrop" }
 feeds = { path = "crates/system/feeds" }
 i18n = { path = "crates/system/i18n" }
 internet = { path = "crates/system/internet" }

@@ -1,5 +1,6 @@
 use adler::{AppOptions, Role, run_script};
 use auth::{Authenticator, Conversation, Fingerprint};
+use backdrop::Backdrop;
 use feeds::LocaleFeed;
 use feeds::appearance::AppearanceFeed;
 use feeds::battery::BatteryFeed;
@@ -11,7 +12,6 @@ use std::sync::{
 };
 
 use crate::L10N;
-use crate::backdrop::Backdrop;
 use crate::notices::Notices;
 use crate::osd::Osd;
 use crate::power::Power;
