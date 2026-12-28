@@ -1,5 +1,6 @@
 import { after, createSignal, onCleanup, symbol, tw, type Style } from "@lantharos/adler";
 
+import { FadingPopup } from "../../../../app/look/fading.tsx";
 import { palette } from "../../../../app/look/palette.ts";
 import type { ModelKey } from "./feeds.ts";
 import { GAP } from "./geometry.ts";
@@ -11,6 +12,7 @@ const character = tw("items-center justify-center rounded-xl bg-button active:bg
 const functional = tw("items-center justify-center rounded-xl bg-action active:bg-action-pressed text-[15px] font-semibold text-ink");
 const latched = tw("items-center justify-center rounded-xl bg-checked active:bg-checked-hover text-[15px] font-semibold text-ink");
 const alternate = tw("items-center justify-center rounded-xl bg-button active:bg-button-pressed text-[20px] font-semibold text-ink");
+const choices = tw("flex-row p-1.5 rounded-2xl glass bg-glass-deep");
 
 export interface KeyHandlers {
   tap(): void;
@@ -129,25 +131,21 @@ export function Key(props: {
           key.label ?? key.strings?.[0] ?? ""
         );
       }}
-      {() =>
-        held() && (
-          <popup side="top" grab={false} gap={6} onClose={() => setHeld(false)}>
-            <view class="flex-row p-1.5 rounded-2xl glass bg-glass-deep starting:opacity-0 starting:translate-y-2">
-              {props.alternates!.map((text) => (
-                <view
-                  style={{ ...alternate, width: unit() - GAP, height: unit() - GAP, margin: [GAP / 2, GAP / 2, GAP / 2, GAP / 2] }}
-                  onClick={() => {
-                    setHeld(false);
-                    props.onAlternate?.(text);
-                  }}
-                >
-                  <view>{text}</view>
-                </view>
-              ))}
+      {!!props.alternates?.length && (
+        <FadingPopup open={held} side="top" gap={6} look={choices} onClose={() => setHeld(false)}>
+          {() => props.alternates!.map((text) => (
+            <view
+              style={{ ...alternate, width: unit() - GAP, height: unit() - GAP, margin: [GAP / 2, GAP / 2, GAP / 2, GAP / 2] }}
+              onClick={() => {
+                setHeld(false);
+                props.onAlternate?.(text);
+              }}
+            >
+              <view>{text}</view>
             </view>
-          </popup>
-        )
-      }
+          ))}
+        </FadingPopup>
+      )}
     </view>
   );
 }

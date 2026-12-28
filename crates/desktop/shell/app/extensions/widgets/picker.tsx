@@ -9,6 +9,8 @@ import { palette } from "../../../../../../app/look/palette.ts";
 import { Scroller } from "../../../../../../app/controls/scroller.tsx";
 import { locked } from "../../feeds.ts";
 import { IconButton } from "../../button.tsx";
+import { Modal } from "../../modal.tsx";
+import { suppliedPanel } from "../../panels/frame/panel.ts";
 import { act, controls } from "../state.ts";
 import { WidgetTree } from "../views/tree.tsx";
 import { isEnter } from "../../../../../../app/input/keys.ts";
@@ -23,9 +25,9 @@ export const openWidgets = (output: number) => setTarget(output);
 export function WidgetPicker() {
   const screen = createMemo(() => outputs().find(item => item.id === target()));
   createEffect(() => { if (!screen() || !available() || locked()) close(); });
-  return () => {
-    const output = screen();
-    if (!output) return null;
+  const modal = suppliedPanel(screen);
+  return <For each={modal.items} by={item => item.id}>{shown => {
+    const output = shown();
     const fields = editor();
     const [query, find] = createSignal("");
     const filtered = () => catalog().filter(item => title(item).toLowerCase().includes(query().toLowerCase()));
@@ -50,11 +52,8 @@ export function WidgetPicker() {
       act(choice().id, "place");
       close();
     };
-    return <layer class="relative w-full h-full items-center justify-center" place={() => ({
-      output: output.id, anchor: ["top", "left", "bottom", "right"], exclusiveZone: -1, width: 0, height: 0,
-      level: "overlay", keyboard: "exclusive",
-    })} onKey={key => { if (key.key === "Escape") close(); else if (isEnter(key)) add(); else fields.key(key); }}>
-      <view class="absolute inset-0" onClick={close} />
+    return <Modal output={output.id} open={modal.open} onClose={close}
+      onKey={key => { if (key.key === "Escape") close(); else if (isEnter(key)) add(); else fields.key(key); }}>
       <view class="flex-col gap-4 rounded-3xl glass bg-glass p-5 border border-ink/10"
         style={{ maxHeight: output.height - 48, maxWidth: output.width - 48 }}>
         <view class="flex items-center gap-4">
@@ -100,6 +99,6 @@ export function WidgetPicker() {
           </view>
         </view>
       </view>
-    </layer>;
-  };
+    </Modal>;
+  }}</For>;
 }

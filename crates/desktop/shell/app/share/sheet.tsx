@@ -4,6 +4,8 @@ import { t } from "../../../../../app/i18n/index.ts";
 import { Scroller, type Scroll } from "../../../../../app/controls/scroller.tsx";
 import { locked } from "../feeds.ts";
 import { Glyph } from "../glyph.tsx";
+import { Modal } from "../modal.tsx";
+import { suppliedPanel } from "../panels/frame/panel.ts";
 import { isEnter } from "../../../../../app/input/keys.ts";
 
 interface Sheet {
@@ -42,14 +44,11 @@ export function SendSheet() {
     const sheet = request();
     if (sheet && locked()) choose(sheet);
   });
-  return () => {
-    const sheet = request();
-    if (!sheet || locked()) return null;
-    return <Dialog sheet={sheet} />;
-  };
+  const modal = suppliedPanel(() => locked() ? null : request());
+  return <For each={modal.items} by={(sheet) => sheet.serial}>{(sheet) => <Dialog sheet={sheet()} open={modal.open} />}</For>;
 }
 
-function Dialog(props: { sheet: Sheet }) {
+function Dialog(props: { sheet: Sheet; open: () => boolean }) {
   const sheet = props.sheet;
   const [selection, select] = createSignal("");
   const cancel = () => choose(sheet);
@@ -87,9 +86,7 @@ function Dialog(props: { sheet: Sheet }) {
       </view>
     )}</For>;
   }
-  return <layer class="w-full h-full items-center justify-center bg-scrim" place={{
-    level: "overlay", anchor: ["top", "bottom", "left", "right"], width: 0, height: 0, exclusiveZone: -1, keyboard: "exclusive",
-  }} onKey={(key) => {
+  return <Modal dim open={props.open} onClose={cancel} onKey={(key) => {
     if (key.key === "Escape") cancel();
     if (key.key === "Up" || key.key === "Down" || key.key === "Tab" || key.key === "ISO_Left_Tab") move(key.shift || key.key === "Up" ? -1 : 1);
     if (isEnter(key)) {
@@ -97,7 +94,6 @@ function Dialog(props: { sheet: Sheet }) {
       if (target) choose(sheet, target);
     }
   }}>
-    <view class="absolute inset-0" onClick={cancel} />
     <view class="w-[412px] flex-col p-5 gap-3 rounded-[26px] glass bg-glass-deep border border-ink/10" style={{ maxHeight: 490 }}>
       <view class="shrink-0 gap-3 items-center">
         <Glyph name="document-send" size={24} />
@@ -118,5 +114,5 @@ function Dialog(props: { sheet: Sheet }) {
         <view class="rounded-full px-5 py-2 bg-action hover:bg-fill-20 text-sm text-ink" onClick={cancel}>{t("send-cancel")}</view>
       </view>
     </view>
-  </layer>;
+  </Modal>;
 }

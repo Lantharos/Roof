@@ -35,11 +35,11 @@ export function TrayButton(props: TrayButtonProps) {
   };
   const press = then(props.press);
   return (
-    <view style={() => trayStyle(props.slot, props.open())} accessibility={() => ({ role: "button", label: props.label() })} onHover={tip.hover}
+    <view style={() => trayStyle(props.slot, props.open())} accessibility={() => ({ role: "button", label: props.label() })} onHover={(inside) => tip.hover(inside && !props.open())}
       onClick={press} onMenu={props.menu && then(props.menu)} onScroll={props.onScroll}>
       <KeyStop slot={props.slot} name={props.name} order={() => [props.order]} activate={press} />
       {props.children}
-      {() => !props.open() && tip.view()}
+      {tip.view()}
     </view>
   );
 }

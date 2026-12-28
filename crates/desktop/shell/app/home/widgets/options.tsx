@@ -2,6 +2,7 @@ import { createSignal, untrack } from "@lantharos/adler";
 import { accent } from "../../../../../../app/look/accent.ts";
 import { t } from "../../../../../../app/i18n/index.ts";
 import { act } from "../../extensions/state.ts";
+import { Modal } from "../../modal.tsx";
 import { editor, Entry } from "../../text/entry.tsx";
 import { defaultZones, validZones } from "./clocks.tsx";
 import { Calendars, Moments, Papers } from "./choices.tsx";
@@ -10,7 +11,7 @@ import { isEnter } from "../../../../../../app/input/keys.ts";
 
 export const editable = (kind: string) => ["month", "agenda", "clock", "analog", "world", "sticky", "quick", "countdown", "photo", "stack"].includes(kind);
 
-export function Options({ current, close }: Widget & { close: () => void }) {
+export function Options({ current, open, close }: Widget & { open: () => boolean; close: () => void }) {
   const { control, builtin, options, box } = current();
   const note = builtin === "sticky" || builtin === "quick";
   const photo = builtin === "photo" || builtin === "stack";
@@ -41,15 +42,11 @@ export function Options({ current, close }: Widget & { close: () => void }) {
     return <Entry edit={fields} node={() => ({ type: "entry", text: seed, placeholder })}
       change={value => update(key, value)} />;
   }
-  return <layer class="relative w-full h-full items-center justify-center" place={() => ({
-    output: box!.output, anchor: ["top", "bottom", "left", "right"], width: 0, height: 0, exclusiveZone: -1,
-    level: "overlay", keyboard: "exclusive",
-  })} onKey={key => {
+  return <Modal output={box!.output} open={open} onClose={close} onKey={key => {
     if (key.key === "Escape") close();
     else if (isEnter(key)) save();
     else fields.key(key);
   }}>
-    <view class="absolute inset-0" onClick={close} />
     <view class="w-[380px] flex-col glass bg-glass p-5 rounded-3xl gap-3 text-ink">
       <view class="text-lg font-semibold">{title(current())}</view>
       {cities && field("cities", t("widget-cities"), defaultZones)}
@@ -94,5 +91,5 @@ export function Options({ current, close }: Widget & { close: () => void }) {
         </view>
       </view>
     </view>
-  </layer>;
+  </Modal>;
 }

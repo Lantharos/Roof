@@ -1,6 +1,7 @@
 import { after, createEffect, feed, post } from "@lantharos/adler";
 
 import { laidOut } from "../../../../app/session/startup.ts";
+import { signedIn } from "./overlays/session/arrival.tsx";
 import { battery } from "./feeds.ts";
 import { bluez } from "./panels/quick/state.ts";
 
@@ -8,7 +9,6 @@ const SETTLE_MS = 300;
 const DISCHARGING = 2;
 const PLUGGED_IN = [1, 4, 5];
 
-const signedIn = feed<boolean>("signedIn");
 const plugged = feed<string[]>("plugged");
 const chime = (name: string) => post("chime", { name });
 

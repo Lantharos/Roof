@@ -14,6 +14,8 @@ export interface Notice {
 
 export const HIDE_MS = 1500;
 export const FADE_MS = 200;
+/** How far above the taskbar, or the edge, what shows for a moment sits. */
+export const OSD_GAP = 12;
 const LEVEL_MS = 83;
 const BAR = 180;
 const ICON = 20;

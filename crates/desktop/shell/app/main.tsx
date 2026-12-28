@@ -21,7 +21,8 @@ import { DisplayChange } from "./overlays/displays/change.tsx";
 import { followOsd, OsdLayers } from "./overlays/osd/osd.tsx";
 import { ScreenshotUi } from "./overlays/screenshot/screenshot.tsx";
 import { followCapture } from "./overlays/screenshot/state.ts";
-import { Dim, followDim, Uncover } from "./overlays/session/dim.tsx";
+import { Arrival } from "./overlays/session/arrival.tsx";
+import { Dim, followDim } from "./overlays/session/dim.tsx";
 import { SessionDialog } from "./overlays/session/session.tsx";
 import { Cycler, followCycler } from "./overlays/switchers/cycler/cycler.tsx";
 import { followLayoutSwitcher, LayoutSwitcher } from "./overlays/switchers/layouts/layouts.tsx";
@@ -80,7 +81,7 @@ render(() => (
     <DisplayChange />
     <SessionDialog />
     <ScreenshotUi />
-    <Uncover />
+    <Arrival />
     <Dim />
   </view>
 ));

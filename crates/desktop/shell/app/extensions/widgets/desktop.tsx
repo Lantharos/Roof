@@ -6,6 +6,7 @@ import { createEffect, createMemo, createSignal, displaysOn, For, windowsOver, t
 import { t } from "../../../../../../app/i18n/index.ts";
 import type { MenuEntry } from "../../../../../../app/menu/entries.ts";
 import { desktopMenu } from "../../home/menu.tsx";
+import { suppliedPanel } from "../../panels/frame/panel.ts";
 import { locked } from "../../feeds.ts";
 import { uncovered } from "../coverage.ts";
 import { act, controls, type Control } from "../state.ts";
@@ -26,6 +27,7 @@ function Widget({ current }: { current: () => Control }) {
 
   const [options, showOptions] = createSignal(false);
   const configure = () => showOptions(true);
+  const modal = suppliedPanel(() => options() && !locked() || null);
   const canEdit = !!builtin && editable(builtin);
   const entries = (): MenuEntry[] => [
     { label: t("home-appearance"), run: () => openSettings("appearance") },
@@ -56,7 +58,7 @@ function Widget({ current }: { current: () => Control }) {
     {() => !boardShown() && <layer class="w-full h-full" place={place} style={moving.opacity} onKey={key => edit.key(key)}>
       {body(false)}
     </layer>}
-    {() => options() && !locked() && <Options current={current} close={() => showOptions(false)} />}
+    <For each={modal.items} by={shown => shown}>{() => <Options current={current} open={modal.open} close={() => showOptions(false)} />}</For>
     {menu.layer}
     {moving.copy(() => body(true))}
   </view>;

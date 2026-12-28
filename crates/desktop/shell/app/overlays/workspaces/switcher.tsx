@@ -1,13 +1,12 @@
 import { after, createMemo, createSignal, For, onWorkspacePointed, outputs, tw, type LayerPlace, type Workspaces } from "@lantharos/adler";
 
-import { FADE_MS } from "../../../../../../app/controls/osd.tsx";
+import { FADE_MS, OSD_GAP } from "../../../../../../app/controls/osd.tsx";
 import { palette } from "../../../../../../app/look/palette.ts";
 
 const SHOWN_MS = 600;
 const CELL = 32;
 const GAP = 12;
 const PADDING: [number, number, number, number] = [10, 14, 10, 14];
-const MARGIN = 64;
 const pill = tw("flex items-center rounded-full glass bg-glass-deep");
 
 const [pointed, setPointed] = createSignal<Workspaces | null>(null);
@@ -55,7 +54,7 @@ export function WorkspaceSwitcher() {
     anchor: ["bottom"],
     width: count() * CELL + (count() - 1) * GAP + PADDING[1] * 2,
     height: CELL + PADDING[0] * 2,
-    margin: [0, 0, MARGIN, 0],
+    margin: [0, 0, OSD_GAP, 0],
     input: false,
   });
   return () =>

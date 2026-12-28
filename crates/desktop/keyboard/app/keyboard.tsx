@@ -189,7 +189,7 @@ export function Keyboard(props: KeyboardProps) {
           </view>
         ) : rows()
       }
-      {() => choosingLanguage() && <Languages close={() => setChoosingLanguage(false)} />}
+      <Languages open={choosingLanguage} close={() => setChoosingLanguage(false)} />
     </view>
   );
 }

@@ -1,20 +1,18 @@
 import { workArea } from "../taskbar/frame/screens.ts";
-import { createEffect, createMemo, createSignal, feed, forgetImage, outputs, post, untrack, type Key, type Output, type Style, type Child } from "@lantharos/adler";
+import { createEffect, createSignal, feed, For, forgetImage, outputs, post, untrack, type Child, type Key, type Output } from "@lantharos/adler";
 
 import { locked } from "../feeds.ts";
+import { areaPlace, Modal, type Area } from "../modal.tsx";
+import { suppliedPanel } from "../panels/frame/panel.ts";
 import { Clipboard } from "./clipboard.tsx";
 import { Emoji } from "./emoji.tsx";
 import { clipboardEntries, emojis } from "./index.ts";
 
 type Picker = "emoji" | "clipboard";
-interface Spot {
+interface Spot extends Area {
   picker: Picker;
   output: string;
   centered: boolean;
-  x: number;
-  y: number;
-  width: number;
-  height: number;
 }
 
 const spot = feed<Spot>("picker-spot");
@@ -32,23 +30,18 @@ interface Placement {
 }
 
 const MARGIN = 8;
-const GAP = 6;
+const GAP = 10;
+const LEAST = 240;
 
-function frame(anchor: Spot, output: Output, size: Placement): Style {
+/** The room for a picker next to the caret, on the side it fits on. */
+function room(anchor: Spot, output: Output, { width, height }: Placement) {
   const area = workArea(output);
-  const width = Math.min(size.width, area.width - 2 * MARGIN);
-  const bottom = area.y + area.height - MARGIN;
-  const start = area.y + MARGIN;
-  const above = anchor.y - GAP - start;
-  const below = bottom - anchor.y - anchor.height - GAP;
-  const flip = !anchor.centered && below < size.height && above > below;
-  const available = anchor.centered ? bottom - start : Math.max(240, flip ? above : below);
-  const height = Math.min(size.height, available, bottom - start);
-  const top = anchor.centered ? anchor.y + (anchor.height - height) / 2 : flip ? anchor.y - GAP - height : anchor.y + anchor.height + GAP;
-  const left = anchor.centered ? anchor.x + (anchor.width - width) / 2 : anchor.x;
-  const x = Math.round(Math.max(area.x + MARGIN, Math.min(left, area.x + area.width - MARGIN - width)));
-  const y = Math.round(Math.max(start, Math.min(top, bottom - height)));
-  return { position: "absolute", inset: [y, null, null, x], width, height };
+  const whole = area.height - 2 * MARGIN;
+  const above = anchor.y - GAP - area.y - MARGIN;
+  const below = area.y + area.height - MARGIN - anchor.y - anchor.height - GAP;
+  const side = below < height && above > below ? "top" as const : "bottom" as const;
+  const available = anchor.centered ? whole : Math.min(whole, Math.max(LEAST, above, below));
+  return { side, width: Math.min(width, area.width - 2 * MARGIN), height: Math.min(height, available) };
 }
 
 export interface Panel {
@@ -57,15 +50,15 @@ export interface Panel {
   node: Child;
 }
 
-function PanelLayer(props: { anchor: Spot; output: Output }) {
-  const panel = props.anchor.picker === "emoji" ? Emoji() : Clipboard();
-  return <layer class="relative w-full h-full" place={{
-    output: props.output.id, level: "overlay", anchor: ["top", "bottom", "left", "right"],
-    width: 0, height: 0, exclusiveZone: -1, keyboard: "exclusive",
-  }} onKey={panel.key}>
-    <view class="absolute inset-0" onClick={close} onMenu={close} />
-    <view class="flex-col p-2.5 rounded-[25px] glass bg-glass border border-ink/10 overflow-hidden"
-      style={() => frame(props.anchor, props.output, panel.size())}>{panel.node}</view>
+function PickerPopup(props: { anchor: Spot; output: Output; open: () => boolean }) {
+  const { anchor, output, open } = props;
+  const panel = anchor.picker === "emoji" ? Emoji() : Clipboard();
+  const fitted = () => room(anchor, output, panel.size());
+  const body = <view class="flex-col p-2.5 rounded-[25px] glass bg-glass border border-ink/10 overflow-hidden"
+    style={() => ({ width: fitted().width, height: fitted().height })}>{panel.node}</view>;
+  if (anchor.centered) return <Modal output={output.id} over={anchor} open={open} onKey={panel.key} onClose={close}>{body}</Modal>;
+  return <layer class="w-full h-full" place={areaPlace(output.id, anchor)}>
+    <popup side={untrack(fitted).side} gap={GAP} fromCenter fluid={open} onKey={panel.key} onClose={close}>{body}</popup>
   </layer>;
 }
 
@@ -76,7 +69,11 @@ export function Pickers() {
     for (const src of previews) if (!next.includes(src)) forgetImage(src);
     previews = next;
   });
-  const output = createMemo(() => outputs().find((item) => item.name === current()?.output));
+  const modal = suppliedPanel(() => {
+    const anchor = current();
+    const output = anchor && untrack(outputs).find((item) => item.name === anchor.output);
+    return output && { anchor, output };
+  });
   createEffect(() => {
     const received = spot();
     if (received && !untrack(locked)) show(received);
@@ -86,9 +83,7 @@ export function Pickers() {
     post("picker", { action: "lock", locked: value });
     if (value) close();
   });
-  return () => {
-    const screen = output();
-    const anchor = current();
-    return screen && anchor ? <PanelLayer anchor={anchor} output={screen} /> : null;
-  };
+  return <For each={modal.items} by={(shown) => shown.anchor}>
+    {(shown) => <PickerPopup anchor={shown().anchor} output={shown().output} open={modal.open} />}
+  </For>;
 }

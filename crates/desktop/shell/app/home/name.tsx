@@ -1,6 +1,8 @@
-import { createSignal, spawn, untrack } from "@lantharos/adler";
+import { createSignal, For, spawn, untrack } from "@lantharos/adler";
 import { accent } from "../../../../../app/look/accent.ts";
 import { t } from "../../../../../app/i18n/index.ts";
+import { Modal } from "../modal.tsx";
+import { suppliedPanel } from "../panels/frame/panel.ts";
 import { editor, Entry } from "../text/entry.tsx";
 import { remember, renamed } from "./places.ts";
 import { home, type File } from "./state.ts";
@@ -11,10 +13,10 @@ const uriName = (name: string) => encodeURIComponent(name).replace(/%(24|26|2B|2
 export function naming(output: number) {
   const [file, show] = createSignal<File | { point: [number, number] } | undefined>(undefined);
   const close = () => show(undefined);
-  function dialog() {
-    const item = file();
-    const folder = untrack(() => home()?.files?.folder);
-    if (!item || !folder) return null;
+  const folder = () => home()?.files?.folder;
+  const modal = suppliedPanel(() => untrack(folder) ? file() : undefined);
+  const dialog = () => <For each={modal.items} by={item => item}>{shown => {
+    const item = shown();
     const fields = editor();
     const fresh = "point" in item;
     const initial = fresh ? "" : item.name;
@@ -23,7 +25,7 @@ export function naming(output: number) {
       !home()?.files?.entries.some(other => other.name === name() && other.group === "files");
     const accept = () => {
       if (!valid()) return;
-      const uri = folder + "/" + uriName(name());
+      const uri = folder() + "/" + uriName(name());
       if ("point" in item) {
         const [x, y] = item.point;
         remember([uri], { output, x, y });
@@ -34,15 +36,11 @@ export function naming(output: number) {
       }
       close();
     };
-    return <layer class="relative w-full h-full items-center justify-center" place={() => ({
-      output, level: "overlay", anchor: ["top", "bottom", "left", "right"],
-      width: 0, height: 0, exclusiveZone: -1, keyboard: "exclusive",
-    })} onKey={key => {
+    return <Modal output={output} open={modal.open} onClose={close} onKey={key => {
       if (key.key === "Escape") close();
       else if (isEnter(key)) accept();
       else fields.key(key);
     }}>
-      <view class="absolute inset-0" onClick={close} />
       <view class="w-[360px] flex-col glass bg-glass rounded-3xl p-5 gap-3 text-ink">
         <view class="text-lg font-semibold">{t(fresh ? "home-new-folder" : "home-rename")}</view>
         <Entry selectOnOpen={!fresh} node={() => ({ type: "entry", text: initial, placeholder: t("home-name") })} edit={fields} change={set} />
@@ -53,7 +51,7 @@ export function naming(output: number) {
           })} onClick={accept}>{t("home-done")}</view>
         </view>
       </view>
-    </layer>;
-  }
+    </Modal>;
+  }}</For>;
   return { dialog, show };
 }

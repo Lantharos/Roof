@@ -35,7 +35,7 @@ export function Elements({ slot, vertical, id }: { slot: Slot; vertical: boolean
         if (hovered === inside) return;
         hovered = inside;
         if (current().expandable) act(control, "hover", inside);
-        if (!id) tip.hover(inside);
+        if (!id) tip.hover(inside && !menu());
       };
       onCleanup(() => hover(false));
       const open = () => {
@@ -59,8 +59,8 @@ export function Elements({ slot, vertical, id }: { slot: Slot; vertical: boolean
         accessibility={() => ({ role: "button", label: label() })} onHover={hover} onClick={click} onMenu={open} onFiles={current().drops ? { hover: setOver, drop } : undefined}>
         <KeyStop slot={slot} name={`extension:${control}`} order={() => [0, elements().findIndex(item => item.control === control)]} activate={click} />
         {id ? <Tree current={current} /> : () => <Glyph name={current().icon} />}
-        {() => menu() ? <BarMenu slot={slot} side={panelSide(slot.edge)} entries={() => actions(current())} onClose={() => showMenu(false)} /> :
-          tip.view()}
+        {() => menu() && <BarMenu slot={slot} side={panelSide(slot.edge)} entries={() => actions(current())} onClose={() => showMenu(false)} />}
+        {tip.view()}
       </view>;
     }}
   </For>;

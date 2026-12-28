@@ -1,7 +1,9 @@
-import { app, createSignal, feed, launch, post, spawn, tw, type Key } from "@lantharos/adler";
+import { app, createSignal, feed, For, launch, post, spawn, tw, type Key } from "@lantharos/adler";
 import { t } from "../../../../../app/i18n/index.ts";
 import type { MenuEntry } from "../../../../../app/menu/entries.ts";
+import { Modal } from "../modal.tsx";
 import { AlertView } from "../overlays/alerts/view.tsx";
+import { suppliedPanel } from "../panels/frame/panel.ts";
 import { allowed } from "../start/search/access.ts";
 import type { File } from "./state.ts";
 
@@ -42,14 +44,10 @@ export function fileActions(current: () => File, output: number, selected: () =>
     show(false);
     if (index === 1) spawn("gio", "trash", "--empty");
   };
-  function dialog() {
-    if (!confirm()) return;
+  const modal = suppliedPanel(() => confirm() || null);
+  const dialog = () => <For each={modal.items} by={asked => asked}>{() => {
     let handle: (key: Key) => void;
-    return <layer class="relative w-full h-full items-center justify-center" place={() => ({
-      output, level: "overlay", anchor: ["top", "bottom", "left", "right"],
-      width: 0, height: 0, exclusiveZone: -1, keyboard: "exclusive",
-    })} onKey={key => handle(key)}>
-      <view class="absolute inset-0" onClick={() => answer(null)} />
+    return <Modal output={output} open={modal.open} onClose={() => answer(null)} onKey={key => handle(key)}>
       <AlertView
         alert={{
           title: t("desktop-icons-empty-trash-title"), message: t("desktop-icons-empty-trash-detail"), field: null, details: null,
@@ -59,7 +57,7 @@ export function fileActions(current: () => File, output: number, selected: () =>
         take={handler => (handle = handler)}
         style={card}
       />
-    </layer>;
-  }
+    </Modal>;
+  }}</For>;
   return { load, entries, dialog };
 }

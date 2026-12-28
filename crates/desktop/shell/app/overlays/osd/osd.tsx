@@ -1,13 +1,12 @@
 import { after, createEffect, createMemo, createSignal, For, outputs, untrack, type LayerPlace, type Output } from "@lantharos/adler";
 
-import { FADE_MS, HIDE_MS, levelOf, Osd, shownOn, type Notice } from "../../../../../../app/controls/osd.tsx";
+import { FADE_MS, HIDE_MS, levelOf, Osd, OSD_GAP, shownOn, type Notice } from "../../../../../../app/controls/osd.tsx";
 import { followDictation } from "./dictation/keys.ts";
 import { DictationPill } from "./dictation/pill.tsx";
 import { stage } from "./dictation/pill-state.ts";
 import { notice } from "./feeds.ts";
 import { followKeys } from "./keys.ts";
 
-const MARGIN = 24;
 const ROOM: [number, number] = [640, 160];
 const GAP = 8;
 
@@ -51,7 +50,7 @@ function Pill(props: { output: () => string }) {
 
 function place(output: Output): LayerPlace {
   const [width, height] = size();
-  return { output: output.id, level: "overlay", anchor: ["bottom"], width, height, margin: [0, 0, MARGIN, 0], input: false };
+  return { output: output.id, level: "overlay", anchor: ["bottom"], width, height, margin: [0, 0, OSD_GAP, 0], input: false };
 }
 
 function OsdLayer(props: { output: () => Output }) {

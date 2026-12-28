@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, onKey, onKeyRelease, post, symbol, untrack } from "@lantharos/adler";
+import { type Accessor, createEffect, createMemo, createSignal, onKey, onKeyRelease, post, symbol, untrack } from "@lantharos/adler";
 
 import { t } from "../../../../../../app/i18n/index.ts";
 import { palette } from "../../../../../../app/look/palette.ts";
@@ -15,8 +15,13 @@ interface Choice extends DialogChoice {
   signal?: Signal;
 }
 
-export function Dialog(props: { session: Session }) {
-  const { session } = props;
+interface DialogProps {
+  session: Session;
+  leaving: Accessor<boolean>;
+  leaveMs: number;
+}
+
+export function Dialog({ session, leaving, leaveMs }: DialogProps) {
   const failed = () => install() === "failed";
   const kind = createMemo((): Kind => {
     const updating = session.kind === "update-restart" || (session.kind === "restart" && !!stagedUpdate()?.scheduled);
@@ -47,6 +52,9 @@ export function Dialog(props: { session: Session }) {
   };
   const cancel = () => post("answer", { signal: "Canceled" });
   const { left, stop } = countdown(session.seconds, () => confirm(signal));
+  createEffect(() => {
+    if (leaving()) stop();
+  });
   createEffect(() => {
     if (!failed()) return;
     untrack(() => {
@@ -92,8 +100,12 @@ export function Dialog(props: { session: Session }) {
     if (key.key.startsWith("Alt")) setAlternate(false);
   });
 
-  return (
-    <view class="w-[458px] flex-col gap-6 p-6 rounded-3xl glass bg-glass-deep starting:opacity-0">
+  return (<>
+    <view class="absolute inset-0" onClick={() => !inert() && cancel()} />
+    <view
+      class="w-[458px] flex-col gap-6 p-6 rounded-3xl glass bg-glass-deep starting:opacity-0 starting:scale-90"
+      style={() => (leaving() ? { opacity: 0, scale: 0.94, settle: "smooth", settleDuration: leaveMs } : { opacity: 1, scale: 1, settle: "arrive" })}
+    >
       <view class="flex-col gap-4">
         <view class="flex-col gap-2">
           <view class="size-11 mb-2 items-center justify-center rounded-[14px] bg-hover">
@@ -123,5 +135,5 @@ export function Dialog(props: { session: Session }) {
         </view>
       )}
     </view>
-  );
+  </>);
 }

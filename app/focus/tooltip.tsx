@@ -1,6 +1,10 @@
-import { after, createSignal, onCleanup, type PopupProps } from "@lantharos/adler";
+import { after, createSignal, onCleanup, tw, type PopupProps } from "@lantharos/adler";
+
+import { FadingPopup } from "../look/fading.tsx";
 
 const DELAY_MS = 550;
+
+const look = tw("rounded-xl px-3 py-2 glass bg-glass-deep text-ink text-sm");
 
 export function tooltip(label: () => string, side: PopupProps["side"] = "top") {
   const [shown, show] = createSignal(false);
@@ -16,6 +20,6 @@ export function tooltip(label: () => string, side: PopupProps["side"] = "top") {
       hide();
       if (inside) cancel = after(DELAY_MS, () => show(true));
     },
-    view: () => shown() && <popup side={side} grab={false} gap={8} class="rounded-xl px-3 py-2 glass bg-glass-deep text-ink text-sm">{label}</popup>,
+    view: () => <FadingPopup open={shown} side={side} gap={8} look={look}>{label}</FadingPopup>,
   };
 }
