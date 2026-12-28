@@ -50,7 +50,7 @@ migration-waiting-title = Your key is ready
 # $names lists the people who still need a key, such as "Mira, Ada"
 migration-waiting-detail = Everyone needs a key before the upgrade. Still missing: { $names }.
 migration-encrypt-title = Encrypt this computer
-migration-encrypt-detail = The upgrade can take several hours and can’t be undone. After the restart, everyone needs their new recovery key.
+migration-encrypt-detail = Each account gets its own encryption, so nobody else can open its files. This takes hours and can’t be undone, so start it when you don’t need the computer, such as overnight. After the restart, everyone needs their new recovery key.
 migration-personal-key-detail = Use the 12 words you saved earlier.
 # Makes a new recovery key for someone who lost the one they saved for the upgrade
 migration-new-key = Make a new key
@@ -60,7 +60,7 @@ migration-settings-detail = The new system decides these itself: { $names }.
 # $names lists the first few files, and $count is how many there are besides
 migration-settings-more = { $names } and { $count } more
 migration-protect-title = Protect your files
-migration-protect-detail = The upgrade can take several hours and can’t be undone. After the restart, you need the original disk key and everyone’s new key.
+migration-protect-detail = Each account gets its own encryption, so nobody else can open its files. This takes hours and can’t be undone, so start it when you don’t need the computer, such as overnight. After the restart, you need the original disk key and everyone’s new key.
 migration-key-title = Enter the original disk recovery key
 migration-key-detail = Use the 12 words you saved when you encrypted this computer. If you don’t have them, upgrade later and look in Settings, under Privacy and security.
 migration-power-title = Connect your charger
