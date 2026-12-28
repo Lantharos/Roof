@@ -7,7 +7,7 @@ use std::path::Path;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread;
 
-use adler_apps::{STYLED_NOW, styled_icons};
+use adler_apps::{GLASS_LOOK, STYLED_NOW, styled_icons};
 use pictures::kept;
 
 use super::super::glyphs::{self, Raster};
@@ -98,5 +98,6 @@ fn look_of(paint: &Paint) -> Result<String, Error> {
     env!("CARGO_PKG_VERSION").hash(&mut hasher);
     format!("{paint:?}").hash(&mut hasher);
     fs::read(glyphs::sources())?.hash(&mut hasher);
-    Ok(format!("{:016x}", hasher.finish()))
+    let kind = if paint.is_glass() { GLASS_LOOK } else { "" };
+    Ok(format!("{kind}{:016x}", hasher.finish()))
 }

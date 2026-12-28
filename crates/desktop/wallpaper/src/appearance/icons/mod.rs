@@ -1,4 +1,5 @@
 mod bake;
+mod glass;
 mod wardrobe;
 
 use std::collections::HashMap;
@@ -22,6 +23,12 @@ pub(super) struct Paint {
     ink: [u8; 4],
     shade: [u8; 4],
     rim: f64,
+}
+
+impl Paint {
+    fn is_glass(&self) -> bool {
+        self.rim > 0.0
+    }
 }
 
 pub(super) type Styles = [(&'static str, Paint); 3];
