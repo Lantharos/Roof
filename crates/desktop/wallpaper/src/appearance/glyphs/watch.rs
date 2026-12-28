@@ -5,8 +5,6 @@ use adler_apps::{AppChanges, AppWatch};
 use rustix::event::{PollFd, PollFlags, poll};
 use settings::{Snapshot, Watcher};
 
-use super::{CUSTOM_ICONS, data_home};
-
 const SETTLE: Duration = Duration::from_secs(2);
 const ICON_THEME: &str = "/org/gnome/desktop/interface/icon-theme";
 const DEFAULT_ICON_THEME: &str = "Mochi";
@@ -20,7 +18,7 @@ pub(super) struct Changes {
 impl Changes {
     pub(super) fn new() -> Self {
         Self {
-            folders: AppWatch::new(data_home().map(|home| home.join(CUSTOM_ICONS))).ok(),
+            folders: AppWatch::new().ok(),
             settings: Watcher::new().ok(),
             icon_theme: icon_theme(&Snapshot::current()),
         }
@@ -57,7 +55,7 @@ impl Changes {
                 if folders.drain(&mut changes).is_err() {
                     return false;
                 }
-                if !changes.is_empty() {
+                if changes.changed_sources() {
                     thread::sleep(SETTLE);
                     return folders.drain(&mut changes).is_ok();
                 }

@@ -6,33 +6,35 @@ mod sampling;
 mod theme;
 mod watch;
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::env;
 use std::fs;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::Sender;
 use std::thread;
 use std::time::UNIX_EPOCH;
 
-use adler_apps::{InstalledApp, installed_apps};
+use adler_apps::{InstalledApp, installed_apps, own_icons};
 use adler_scene::Image;
 use pictures::kept;
 
+use super::icons::Order;
 use crate::wallpaper::Error;
-use raster::Raster;
+pub(super) use raster::Raster;
 use theme::{Found, IconTheme};
 use watch::Changes;
 
-const GLYPH_SIZE: usize = 96;
+pub(super) const GLYPH_SIZE: usize = 96;
 const DERIVED_FILL: f64 = 0.86;
 const DERIVED_OVERSAMPLE: usize = 4;
 const SOURCES: &str = ".sources.json";
+const OWN_GLYPHS: &str = "icons/hicolor/symbolic/apps";
 const FALLBACK_ICON: &str = "application-x-executable";
-const CUSTOM_ICONS: &str = "luft/app-icons";
 const LAYERS: &str = ".success { fill: #000 !important }
     path[d], rect[width], circle[r], ellipse[rx], ellipse[ry], polygon[points] { fill: #fff !important }";
 
-pub(crate) fn directory() -> PathBuf {
+pub(super) fn directory() -> PathBuf {
     env::var_os("XDG_CACHE_HOME")
         .map(PathBuf::from)
         .or_else(|| env::var_os("HOME").map(|home| Path::new(&home).join(".cache")))
@@ -40,14 +42,23 @@ pub(crate) fn directory() -> PathBuf {
         .join("kestrel/app-glyphs")
 }
 
-pub(crate) fn follow() {
+pub(super) fn sources() -> PathBuf {
+    directory().join(SOURCES)
+}
+
+pub(super) fn follow(icons: Sender<Order>) {
     thread::Builder::new()
         .name("roof-app-glyphs".into())
-        .spawn(|| {
+        .spawn(move || {
             let mut changes = Changes::new();
             loop {
-                if let Err(error) = sync(&directory(), changes.icon_theme()) {
-                    eprintln!("wallpaper: the app glyphs weren't saved: {error}");
+                match sync(&directory(), changes.icon_theme()) {
+                    Ok(()) => icons
+                        .send(Order::Glyphs)
+                        .expect("the icons are drawn as long"),
+                    Err(error) => {
+                        eprintln!("wallpaper: the app glyphs weren't saved: {error}");
+                    }
                 }
                 if !changes.wait() {
                     return;
@@ -63,10 +74,7 @@ enum SourceIcon {
 }
 
 impl SourceIcon {
-    fn of(app: &InstalledApp, custom: &HashMap<String, PathBuf>) -> Self {
-        if let Some(path) = custom.get(&app.id) {
-            return Self::File(path.clone());
-        }
+    fn of(app: &InstalledApp) -> Self {
         let icon = app.icon_name.as_deref().unwrap_or(FALLBACK_ICON);
         if Path::new(icon).is_absolute() {
             return Self::File(icon.into());
@@ -77,26 +85,6 @@ impl SourceIcon {
             .unwrap_or(icon);
         Self::Named(name.strip_suffix("-symbolic").unwrap_or(name).to_owned())
     }
-}
-
-fn custom_icons() -> HashMap<String, PathBuf> {
-    let Some(folder) = data_home().map(|home| home.join(CUSTOM_ICONS)) else {
-        return HashMap::new();
-    };
-    fs::read_dir(folder)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter_map(|file| {
-            let path = file.path();
-            let name = path.file_name()?.to_str()?;
-            if !name.ends_with(".png") && !name.ends_with(".svg") {
-                return None;
-            }
-            let (id, _) = name.rsplit_once('~')?;
-            Some((id.to_owned(), path))
-        })
-        .collect()
 }
 
 fn data_home() -> Option<PathBuf> {
@@ -113,6 +101,14 @@ enum Source {
 }
 
 impl Source {
+    /// Drawn from the icon the person picked, unless they picked a glyph too.
+    fn own(id: &str, icon: &Path) -> Self {
+        data_home()
+            .map(|home| home.join(format!("{OWN_GLYPHS}/{id}-symbolic.svg")))
+            .filter(|glyph| glyph.exists())
+            .map_or_else(|| Self::Derived(icon.to_owned()), Self::Glyph)
+    }
+
     fn of(id: &str, icon: &SourceIcon, theme: &IconTheme) -> Option<Self> {
         let themed = match icon {
             SourceIcon::File(_) => None,
@@ -206,19 +202,23 @@ fn is_png(path: &Path) -> bool {
 
 fn sync(directory: &Path, icon_theme: &str) -> Result<(), Error> {
     fs::create_dir_all(directory)?;
-    let sources_file = directory.join(SOURCES);
+    let sources_file = sources();
     let saved: HashMap<String, String> = fs::read(&sources_file)
         .ok()
         .and_then(|contents| serde_json::from_slice(&contents).ok())
         .unwrap_or_default();
-    let mut sources = HashMap::new();
+    let mut kept_sources = BTreeMap::new();
     let mut names = HashSet::from([SOURCES.to_owned()]);
     let theme = IconTheme::load(icon_theme);
-    let custom = custom_icons();
+    let custom = own_icons();
     for app in installed_apps() {
         let name = format!("{}.png", app.id);
         names.insert(name.clone());
-        let Some(source) = Source::of(&app.id, &SourceIcon::of(&app, &custom), &theme) else {
+        let source = match custom.get(&app.id) {
+            Some(icon) => Some(Source::own(&app.id, icon)),
+            None => Source::of(&app.id, &SourceIcon::of(&app), &theme),
+        };
+        let Some(source) = source else {
             continue;
         };
         let Some(stamp) = source.stamp() else {
@@ -226,18 +226,18 @@ fn sync(directory: &Path, icon_theme: &str) -> Result<(), Error> {
         };
         let path = directory.join(&name);
         if saved.get(&name) == Some(&stamp) && path.exists() {
-            sources.insert(name, stamp);
+            kept_sources.insert(name, stamp);
             continue;
         }
         match source.render() {
             Ok(rgba) => {
                 kept::write_rgba(&path, (GLYPH_SIZE as u32, GLYPH_SIZE as u32), &rgba)?;
-                sources.insert(name, stamp);
+                kept_sources.insert(name, stamp);
             }
             Err(error) => eprintln!("wallpaper: couldn't draw {}'s glyph: {error}", app.id),
         }
     }
-    fs::write(&sources_file, serde_json::to_vec(&sources)?)?;
+    fs::write(&sources_file, serde_json::to_vec(&kept_sources)?)?;
     for entry in fs::read_dir(directory)?.flatten() {
         if !entry
             .file_name()

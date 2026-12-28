@@ -12,11 +12,11 @@ const SUBSAMPLE: usize = 1 << SUBSAMPLE_BITS;
 const SUBSAMPLE_MASK: i64 = SUBSAMPLE as i64 - 1;
 const SCALE_SHIFT: u32 = 16;
 
-pub(super) struct Raster {
+pub(in super::super) struct Raster {
     pub(super) width: usize,
     pub(super) height: usize,
     pub(super) alpha: bool,
-    pub(super) rgba: Vec<[u8; 4]>,
+    pub(in super::super) rgba: Vec<[u8; 4]>,
 }
 
 impl Raster {
@@ -46,7 +46,7 @@ impl Raster {
         }
     }
 
-    pub(super) fn open(path: &Path) -> Result<Self, Error> {
+    pub(in super::super) fn open(path: &Path) -> Result<Self, Error> {
         if path.extension().is_some_and(|extension| extension == "png") {
             return Self::open_png(path);
         }
