@@ -3,7 +3,7 @@ import { For, type LayerPlace } from "@lantharos/adler";
 import { palette } from "../../../../../../app/look/palette.ts";
 import { Card } from "./card.tsx";
 import { screenOutput } from "./screen.ts";
-import { closeTaskView, closing, opened, placed, progress, following } from "./state.ts";
+import { closeTaskView, closing, opened, placed, progress, following, stacked } from "./state.ts";
 import { Strip } from "./strip.tsx";
 
 export { followTaskViewKeys as followTaskView } from "./keys.ts";
@@ -34,7 +34,7 @@ export function TaskView() {
           })}
           onClick={closeTaskView}
         />
-        <For each={placed} by={(card) => card.window.id}>
+        <For each={stacked} by={(card) => card.window.id}>
           {(card) => <Card placed={card} index={() => placed().findIndex((shown) => shown.window.id === card().window.id)} />}
         </For>
         <Strip />

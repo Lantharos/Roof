@@ -1,5 +1,6 @@
 import { after, createEffect, createMemo, createSignal, feed, measureToplevels, motion, outputs, peek, toplevels, untrack, workspaces, type Toplevel } from "@lantharos/adler";
 
+import { recentWindows } from "../../../../../../app/session/windows.ts";
 import { locked } from "../../feeds.ts";
 import { onActiveWorkspace } from "../switchers/switchable.ts";
 import { setDragging } from "./drag.ts";
@@ -21,6 +22,7 @@ const [opened, setOpened] = createSignal(false);
 const [progress, setProgress] = createSignal(0);
 const [following, setFollowing] = createSignal(false);
 export const [focused, setFocused] = createSignal(0);
+const [raised, setRaised] = createSignal<number | null>(null);
 let stopClosing = () => {};
 
 export const closing = createMemo(() => progress() === 0 && !following());
@@ -50,6 +52,14 @@ export const placed = createMemo<Placed[]>(() => {
     const y = home.y - screen.y + frame.y - slot.y - CARD_HEADER * scale;
     return { window, slot, origin: { x, y, scale } };
   });
+});
+
+/** The cards from the bottom one up, as their windows are stacked. */
+export const stacked = createMemo(() => {
+  const first = raised();
+  const recent = recentWindows().map((window) => window.id).sort((a, b) => Number(b === first) - Number(a === first));
+  const depth = ({ window }: Placed) => recent.indexOf(window.id) - (window.alwaysOnTop ? recent.length : 0);
+  return placed().toSorted((a, b) => depth(b) - depth(a));
 });
 
 const arrangement = createMemo(() => JSON.stringify(toplevels(), ["id", "output", "workspace", "minimized", "maximized", "fullscreen"]));
@@ -91,10 +101,17 @@ export function closeTaskView() {
   const finish = () => {
     peek(false);
     setOpened(false);
+    setRaised(null);
     setCornerOutput(undefined);
   };
   if (motion() === "off") finish();
   else stopClosing = after(CLOSE_MS, finish);
+}
+
+/** Closes with a window's card above the others, as the window is about to be. */
+export function closeOnto(window: number) {
+  setRaised(window);
+  closeTaskView();
 }
 
 export function toggleTaskView() {
