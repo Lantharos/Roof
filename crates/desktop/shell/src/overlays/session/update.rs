@@ -13,17 +13,18 @@ const VERSION_LABEL: &str = "org.opencontainers.image.version";
 const STAGED: &str = "/var/lib/updater/staged";
 
 /// What the dialog offers before the updater, which takes seconds to start, has answered. It
-/// writes the file when it stages a version, which only lasts until the computer restarts.
+/// writes the version it staged to the file, which only lasts until the computer restarts.
 pub(super) fn expected() -> Value {
     let uptime = clock_gettime(ClockId::Boottime);
     let uptime = Duration::new(uptime.tv_sec as u64, uptime.tv_nsec as u32);
     let staged = fs::metadata(STAGED)
         .and_then(|file| file.modified())
         .is_ok_and(|at| at.elapsed().is_ok_and(|ago| ago < uptime));
-    if staged {
-        json!({ "version": null, "scheduled": false, "prepared": true })
-    } else {
-        Value::Null
+    match fs::read_to_string(STAGED) {
+        Ok(version) if staged => {
+            json!({ "version": version, "scheduled": false, "prepared": true })
+        }
+        _ => Value::Null,
     }
 }
 
