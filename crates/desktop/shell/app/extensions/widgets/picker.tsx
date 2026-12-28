@@ -10,7 +10,7 @@ import { Scroller } from "../../../../../../app/controls/scroller.tsx";
 import { locked } from "../../feeds.ts";
 import { IconButton } from "../../button.tsx";
 import { act, controls } from "../state.ts";
-import { Tree } from "../views/tree.tsx";
+import { WidgetTree } from "../views/tree.tsx";
 import { isEnter } from "../../../../../../app/input/keys.ts";
 
 const closeButton = tw("size-7 items-center justify-center rounded-full hover:bg-fill-12");
@@ -84,7 +84,7 @@ export function WidgetPicker() {
               <For each={() => filtered().filter(item => item.control === choice().id && item.box)} by={item => String(item.control) + item.size}>
                 {item => <view class="rounded-3xl bg-fill-10 items-center justify-center overflow-hidden"
                   style={() => ({ width: item().box!.width, height: item().box!.height })}>
-                  {item().builtin ? <Builtin current={item} /> : <Tree current={item} />}
+                  {item().builtin ? <Builtin current={item} /> : <WidgetTree current={item} />}
                 </view>}
               </For>
             </view>

@@ -12,7 +12,7 @@ import { act, controls, type Control } from "../state.ts";
 import { actions } from "../views.tsx";
 import { movingSurface } from "../views/drag.tsx";
 import { editor } from "../../text/entry.tsx";
-import { Tree } from "../views/tree.tsx";
+import { WidgetTree } from "../views/tree.tsx";
 import { sizeName } from "./size.ts";
 import { openWidgets, WidgetPicker } from "./picker.tsx";
 
@@ -49,7 +49,7 @@ function Widget({ current }: { current: () => Control }) {
     <view class="w-full h-full relative items-center justify-center rounded-3xl overflow-hidden text-ink"
       onMenu={(x, y) => menu.open(x + left, y + top)} onDrag={moving.drag}>
       {!plain && <view class="absolute inset-0 rounded-3xl glass bg-glass" />}
-      {() => visible() && (builtin ? <Builtin current={current} edit={configure} /> : <Tree current={current} edit={copy ? editor() : edit} />)}
+      {() => visible() && (builtin ? <Builtin current={current} edit={configure} /> : <WidgetTree current={current} edit={copy ? editor() : edit} />)}
     </view>
   );
   return <view>

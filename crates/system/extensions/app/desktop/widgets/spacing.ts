@@ -1,32 +1,22 @@
 export const UNIT = 168;
 
-const MARGIN = 24;
-const GAPS = { least: 8, wanted: 16 };
+const MARGIN = 16;
+const GAP = 16;
 
-export interface Spacing {
-  columns: number;
-  rows: number;
-  margin: number;
-  gaps: { x: number; y: number };
-}
+/** How long a widget is that spans `cells` of the grid. */
+export const spanned = (cells: number) => cells * (UNIT + GAP) - GAP;
 
-const mostCells = (length: number) => Math.max(1, Math.floor((length - 2 * MARGIN + GAPS.least) / (UNIT + GAPS.least)));
+/** One direction of a screen's grid, which keeps to both edges and leaves what room is spare in the middle. */
+export class Lane {
+  readonly cells: number;
 
-function spaced(width: number, height: number, columns: number, rows: number): Spacing {
-  const spare = (length: number, count: number) => length - 2 * MARGIN - count * UNIT - (count - 1) * GAPS.least;
-  const [spareX, spareY] = [spare(width, columns), spare(height, rows)];
-  const leftForMargins = (left: number, count: number) => (left - (count - 1) * (GAPS.wanted - GAPS.least)) / 2;
-  const extra = Math.max(0, Math.min(leftForMargins(spareX, columns), leftForMargins(spareY, rows)));
-  const gap = (left: number, count: number) => count > 1 ? GAPS.least + (left - 2 * extra) / (count - 1) : GAPS.wanted;
-  return { columns, rows, margin: MARGIN + extra, gaps: { x: gap(spareX, columns), y: gap(spareY, rows) } };
-}
+  constructor(private readonly start: number, private readonly length: number) {
+    this.cells = Math.max(1, Math.floor((length - 2 * MARGIN + GAP) / (UNIT + GAP)));
+  }
 
-const unevenness = ({ margin, gaps: { x, y } }: Spacing) =>
-  (x - GAPS.wanted) ** 2 + (y - GAPS.wanted) ** 2 + (x - y) ** 2 + ((margin - MARGIN) / 4) ** 2;
-
-export function spacingFor(width: number, height: number): Spacing {
-  const [columns, rows] = [mostCells(width), mostCells(height)];
-  const counts = (most: number) => most > 2 ? [most, most - 1] : [most];
-  return counts(columns).flatMap(across => counts(rows).map(down => spaced(width, height, across, down)))
-    .reduce((best, next) => unevenness(next) < unevenness(best) ? next : best);
+  /** Where a widget spanning `cells` starts, measured from the edge it's nearer to. */
+  at(cell: number, cells: number) {
+    if (2 * cell + cells <= this.cells) return this.start + MARGIN + cell * (UNIT + GAP);
+    return this.start + this.length - MARGIN - spanned(this.cells - cell);
+  }
 }

@@ -35,22 +35,23 @@ function Picture({ node }: { node: () => Node }) {
   const size = () => Math.min(node().width!, node().height!);
   const dimensions = (): Style => {
     const { fill, width, height } = node();
-    return fill ? { grow: 1 } : { width, height, shrink: 0 };
+    return fill ? { height, minHeight: 0, grow: 1 } : { width, height, shrink: 0 };
   };
   const image = (): Style => {
+    if (node().fill) return { grow: 1, radius: node().radius };
     if (node().progress === undefined) return { ...dimensions(), radius: node().radius };
     const inside = size() - 8;
     return { width: inside, height: inside, radius: inside / 2 };
   };
   const ring = createMemo(() => node().progress !== undefined);
   const path = createMemo(() => node().path!);
-  return <view class="relative flex items-center justify-center" style={dimensions}>
+  return <view class="relative flex justify-center" style={() => ({ ...dimensions(), align: node().fill ? "stretch" : "center" })}>
     <image src={path} style={image} fit="cover" />
     {() => ring() && <RingImage size={size} stroke={() => 2} value={() => node().progress ?? 0} tint={palette.ink} />}
   </view>;
 }
 
-type Context = { control: number; edit: ReturnType<typeof editor>; taskbar: boolean };
+type Context = { control: number; edit: ReturnType<typeof editor>; taskbar: boolean; fills: boolean };
 
 function part(context: Context, node: () => Node): Child {
   const { control, edit, taskbar } = context;
@@ -65,10 +66,10 @@ function part(context: Context, node: () => Node): Child {
     case "row":
       return <view style={() => {
         const { spacing, align } = node();
-        return { direction: type, gap: spacing ?? 8, align: align === "fill" ? "stretch" : align ?? (type === "row" ? "center" : "stretch") };
+        return { direction: type, grow: context.fills || (type === "column" && align === "fill") ? 1 : undefined, minHeight: context.fills ? 0 : undefined, justify: context.fills ? "center" : undefined, gap: spacing ?? 8, align: align === "fill" ? "stretch" : align ?? (type === "row" ? "center" : "stretch") };
       }}>
         <For each={() => node().children!.map((child, index) => ({ child, index }))} by={entry => entry.index + entry.child.type}>
-          {entry => part(context, () => entry().child)}
+          {entry => part({ ...context, fills: false }, () => entry().child)}
         </For>
       </view>;
     case "icon": return <view class="shrink-0">{glyph}</view>;
@@ -126,9 +127,14 @@ function part(context: Context, node: () => Node): Child {
   }
 }
 
-export function Tree({ current, edit = editor() }: { current: () => Control; edit?: ReturnType<typeof editor> }) {
-  const context = { control: current().control, taskbar: current().kind === "element", edit };
+export function Tree({ current, edit = editor(), fills = false }: { current: () => Control; edit?: ReturnType<typeof editor>; fills?: boolean }) {
+  const context = { control: current().control, taskbar: current().kind === "element", edit, fills };
   return <For each={() => [current().content]} by={item => item.type}>
     {node => part(context, node)}
   </For>;
+}
+
+/** What an extension's widget shows, with the same room around it in every size. */
+export function WidgetTree(props: { current: () => Control; edit?: ReturnType<typeof editor> }) {
+  return <view class="w-full h-full flex-col p-5"><Tree {...props} fills /></view>;
 }

@@ -1,7 +1,7 @@
 import type { WidgetSize } from '@luft/extension-api';
 import { readKeys, watchDconf, writeKey } from '../../platform/dconf.ts';
 import { state, watch } from '../state.ts';
-import { spacingFor, UNIT } from './spacing.ts';
+import { Lane, spanned } from './spacing.ts';
 
 const path = '/com/lantharos/luft/widgets/placed';
 const spans: Record<WidgetSize, [number, number]> = {
@@ -94,39 +94,44 @@ function commit(next: Placement[]) {
 }
 
 class Board {
-  private readonly grid;
+  private readonly across;
+  private readonly down;
   constructor(private readonly screen: Screen) {
-    this.grid = spacingFor(screen.work.width, screen.work.height);
+    const { x, y, width, height } = screen.work;
+    this.across = new Lane(x, width);
+    this.down = new Lane(y, height);
   }
 
-  box({ size, column, row }: Placement) {
-    const { margin, gaps, columns, rows } = this.grid;
-    const [across, down] = spans[size];
-    if (column < 0 || row < 0 || column + across > columns || row + down > rows) return;
-    const width = Math.round(across * UNIT + (across - 1) * gaps.x);
-    const height = Math.round(down * UNIT + (down - 1) * gaps.y);
-    const left = Math.round(this.screen.work.x + margin + column * (UNIT + gaps.x));
-    const top = Math.round(this.screen.work.y + margin + row * (UNIT + gaps.y));
-    return { output: this.screen.id, width, height, left, top };
+  private place({ size, column, row }: Placement) {
+    const [width, height] = spans[size];
+    return { left: Math.round(this.across.at(column, width)), top: Math.round(this.down.at(row, height)) };
+  }
+
+  box(item: Placement) {
+    const [width, height] = spans[item.size];
+    const { column, row } = item;
+    if (column < 0 || row < 0 || column + width > this.across.cells || row + height > this.down.cells) return;
+    return { output: this.screen.id, width: spanned(width), height: spanned(height), ...this.place(item) };
   }
 
   free(item: Placement, dx = 0, dy = 0) {
-    const { columns, rows, gaps } = this.grid;
     const [width, height] = spans[item.size];
-    const x = item.column + dx / (UNIT + gaps.x);
-    const y = item.row + dy / (UNIT + gaps.y);
+    const from = this.place(item);
+    const [x, y] = [from.left + dx, from.top + dy];
     const occupied = arranged.filter(other => other.display === item.display && other.id !== item.id);
     let closest: Placement | undefined;
     let distance = Infinity;
-    for (let row = 0; row + height <= rows; row++) {
-      for (let column = 0; column + width <= columns; column++) {
-        const score = (x - column) ** 2 + (y - row) ** 2;
+    for (let row = 0; row + height <= this.down.cells; row++) {
+      for (let column = 0; column + width <= this.across.cells; column++) {
+        const spot = { ...item, column, row };
+        const { left, top } = this.place(spot);
+        const score = (x - left) ** 2 + (y - top) ** 2;
         if (score >= distance || occupied.some(other => {
           const [w, h] = spans[other.size];
           return column < other.column + w && column + width > other.column && row < other.row + h && row + height > other.row;
         })) continue;
         distance = score;
-        closest = { ...item, column, row };
+        closest = spot;
       }
     }
     return closest;

@@ -32,7 +32,7 @@ function Sweep() {
 export function ProgressBar(props: { progress: () => number | null }) {
   const sweeping = createMemo(() => props.progress() === null);
   return (
-    <view class="w-full h-1.5 rounded-full bg-fill-12 overflow-hidden">
+    <view class="w-full h-1.5 rounded-full bg-fill-24 overflow-hidden">
       {() => (sweeping() ? <Sweep /> : <view style={() => ({ width: `${(props.progress() ?? 0) * 100}%`, height: "100%", radius: 999, background: palette.ink })} />)}
     </view>
   );

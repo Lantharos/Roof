@@ -11,7 +11,7 @@ export function Text(props: { node: () => Node; taskbar: boolean }) {
     const number = node().style === "number";
     const caption = node().style === "caption";
     const fontSize = caption ? 12 : props.taskbar ? 13 : title ? 15 : number ? 22 : 13;
-    return { fontSize, fontWeight: title || number ? 600 : 400, tabular: number, color: caption ? palette.quiet : palette.ink };
+    return { fontSize, fontWeight: title || number ? 600 : 400, tabular: number || caption, color: caption ? palette.quiet : palette.ink };
   };
   const text = createMemo(() => node().text ?? "");
   const overflow = createMemo(() => {
