@@ -1,10 +1,10 @@
 use super::super::glyphs::{GLYPH_SIZE, Raster};
+use super::plate::Edge;
 use super::{Paint, glass};
 
 /// Leaves the glyph 64% of the icon, so its pixels are used as they are.
 pub(super) const ICON_SIZE: usize = GLYPH_SIZE * 25 / 16;
 const INSET: usize = (ICON_SIZE - GLYPH_SIZE) / 2;
-pub(super) const CORNER: f32 = 0.225;
 
 /// A colour whose channels are multiplied by its opacity.
 #[derive(Clone, Copy)]
@@ -56,18 +56,6 @@ impl Color {
     }
 }
 
-/// How far a pixel is outside the plate, below zero inside it.
-fn outside(x: usize, y: usize) -> f32 {
-    let half = ICON_SIZE as f32 / 2.0;
-    let radius = ICON_SIZE as f32 * CORNER;
-    let [across, down] = [x, y].map(|at| (at as f32 + 0.5 - half).abs() - half + radius);
-    across.max(0.0).hypot(down.max(0.0)) + across.max(down).min(0.0) - radius
-}
-
-pub(super) fn cover(outside: f32) -> f32 {
-    (0.5 - outside).clamp(0.0, 1.0)
-}
-
 pub(super) fn glyph_at(glyph: &Raster, x: usize, y: usize) -> [u8; 4] {
     let inside = INSET..INSET + GLYPH_SIZE;
     if inside.contains(&x) && inside.contains(&y) {
@@ -87,7 +75,7 @@ pub(super) fn bake(paint: &Paint, glyph: &Raster) -> Vec<u8> {
             let icon = if paint.is_glass() {
                 glass::pixel(plate, ink, glyph, [x, y])
             } else {
-                ink.times(alpha).over(plate.times(cover(outside(x, y))))
+                ink.times(alpha).over(plate.times(Edge::at([x, y]).cover()))
             };
             icon.straight()
         })

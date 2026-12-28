@@ -1,5 +1,6 @@
 mod bake;
 mod glass;
+mod plate;
 mod wardrobe;
 
 use std::collections::HashMap;
