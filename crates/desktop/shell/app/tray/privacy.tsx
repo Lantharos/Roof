@@ -14,7 +14,7 @@ function seen(): boolean {
 export function Privacy({ side, slot }: Pick<MenuProps, "side"> & { slot: Slot }) {
   return () =>
     (entries()?.length ?? 0) > 0 && (
-      <TrayButton slot={slot} name="privacy" order={1} label={() => usesText((entries() ?? []).flatMap((entry) => entry.uses))} side={side}
+      <TrayButton slot={slot} name="privacy" round order={1} label={() => usesText((entries() ?? []).flatMap((entry) => entry.uses))} side={side}
         open={() => opened(privacy)} press={privacy.toggle}>
         <view class="group-active:squeeze">
           <view style={() => ({ width: 8, height: 8, radius: 4, background: seen() ? SEEING : HEARING })} />
