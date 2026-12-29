@@ -39,8 +39,8 @@ function described(setting: SettingDescription, instance: ExtensionInstance): Fi
     type: text(setting.type),
     label: text(translations.t(setting.label)),
     description: text(translations.has(`${setting.label}.description`) ? translations.t(`${setting.label}.description`) : ''),
-    value: typed('v', settingVariant(values.get(setting.key))),
-    default: typed('v', settingVariant(setting.default)),
+    value: settingVariant(values.get(setting.key)),
+    default: settingVariant(setting.default),
   };
   if (setting.depends) fields.depends = text(setting.depends);
   if (Array.isArray(setting.when)) fields.when = typed('av', setting.when.map(settingVariant));
