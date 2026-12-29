@@ -21,7 +21,7 @@ import { MethodEntry } from "./prompt/entry.tsx";
 import { signInPanel, SignInKeyboard } from "./prompt/panel.tsx";
 import { Prompt, type Entry, type Talk } from "./prompt/prompt.tsx";
 import { RecoveryBox } from "./prompt/recovery.tsx";
-import { Shade, shade } from "./shade.tsx";
+import { light, Shade, shade } from "./shade.tsx";
 
 const PEOPLE_BOTTOM = 24 + 40 + 28;
 const LEAVE_MS = 300;
@@ -171,7 +171,11 @@ createEffect(() => {
     if (!talk.busy()) ask();
   });
 });
-createEffect(() => wake() && untrack(() => post("greeter", { do: "show", uid: person()?.uid })));
+createEffect(() => {
+  if (!wake()) return;
+  light();
+  untrack(() => post("greeter", { do: "show", uid: person()?.uid }));
+});
 
 createEffect(() => {
   if (remembered()) leave("remembered");

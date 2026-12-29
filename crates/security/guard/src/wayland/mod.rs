@@ -53,6 +53,7 @@ pub(crate) struct Heard {
     pub(crate) reset: bool,
     pub(crate) idled: Vec<(Watch, bool)>,
     pub(crate) locked: Option<bool>,
+    pub(crate) displays_on: Option<bool>,
     pub(crate) abandoned: bool,
     pub(crate) asked: Vec<Asked>,
     pub(crate) cancelled: Vec<KestrelShortcutInhibitRequestV1>,
@@ -67,7 +68,7 @@ pub(crate) struct Desk {
     seat: wl_seat::WlSeat,
     dim: Option<ExtIdleNotificationV1>,
     blank: Option<ExtIdleNotificationV1>,
-    power: Option<KestrelDisplayPowerV1>,
+    power: KestrelDisplayPowerV1,
     _prompter: Option<KestrelShortcutInhibitPrompterV1>,
     _lock: KestrelLockManagerV1,
     _windows: Option<ExtForeignToplevelListV1>,
@@ -85,9 +86,8 @@ impl Desk {
                 .ok()
         });
         let power = globals
-            .bind::<KestrelDisplayPowerManagerV1, _, _>(&handle, 1..=1, ())
-            .ok()
-            .map(|manager| manager.get_power(&handle, ()));
+            .bind::<KestrelDisplayPowerManagerV1, _, _>(&handle, 1..=1, ())?
+            .get_power(&handle, ());
         let notifier = globals.bind(&handle, 1..=2, ())?;
         let seat = globals.bind(&handle, 1..=9, ())?;
         let prompter = globals.bind(&handle, 1..=1, ()).ok();
@@ -130,9 +130,7 @@ impl Desk {
     }
 
     pub(crate) fn set_displays(&self, on: bool) {
-        if let Some(power) = &self.power {
-            power.set_mode(if on { Mode::On } else { Mode::Off });
-        }
+        self.power.set_mode(if on { Mode::On } else { Mode::Off });
     }
 
     pub(crate) fn prepare(&mut self) -> Result<ReadEventsGuard, Error> {

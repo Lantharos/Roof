@@ -22,11 +22,12 @@ use futures_lite::{StreamExt, future};
 use futures_util::future::join_all;
 use luft_sessions::Session;
 use serde_json::{Value, json};
-use zbus::Connection;
+use zbus::message::Type;
+use zbus::{Connection, MatchRule, MessageStream};
 
 use crate::L10N;
 use crate::power::Power;
-use crate::session::follow_wakes;
+use crate::session::{LOGIN, MANAGER};
 use state::{Policy, State};
 
 const GREETD_SOCKET: &str = "GREETD_SOCK";
@@ -94,7 +95,7 @@ impl Greeter {
         let (requests, received) = async_channel::unbounded();
         outbox.send(
             "shade",
-            json!({ "dark": false, "awake": true, "idle": ASLEEP_AFTER_MS }).to_string(),
+            json!({ "awake": true, "idle": ASLEEP_AFTER_MS }).to_string(),
         );
         thread::Builder::new()
             .name("monument-greeter".into())
@@ -220,6 +221,24 @@ async fn tell_ways(system: &Connection, outbox: &Outbox, uid: u32) {
         "ways",
         json!({ "uid": uid, "ways": ways.list() }).to_string(),
     );
+}
+
+async fn follow_wakes(system: &Connection, outbox: &Outbox) -> zbus::Result<()> {
+    let sleeps = MatchRule::builder()
+        .msg_type(Type::Signal)
+        .sender(LOGIN)
+        .interface(MANAGER)
+        .member("PrepareForSleep")
+        .build()?;
+    let mut sleeps = MessageStream::for_match_rule(sleeps, system, None).await?;
+    let mut wakes = 0u32;
+    while let Some(message) = sleeps.next().await {
+        if matches!(message?.body().deserialize::<bool>(), Ok(false)) {
+            wakes += 1;
+            outbox.send("wake", wakes.to_string());
+        }
+    }
+    Ok(())
 }
 
 enum Heard {

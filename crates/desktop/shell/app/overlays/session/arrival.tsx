@@ -40,7 +40,7 @@ export function Arrival() {
             place={() => ({ output: output().id, level: "overlay", anchor: ["top", "right", "bottom", "left"], width: 0, height: 0, exclusiveZone: -1, input: false })}
           >
             <Lifted lifting={lifting} look={look} height={() => output().height} scale={1.04}>
-              <Frost still />
+              <Frost still={() => true} />
             </Lifted>
           </layer>
         )}

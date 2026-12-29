@@ -10,7 +10,6 @@ use rustix::pipe::{PipeFlags, pipe_with};
 use rustix::process::{Pid, PidfdFlags, pidfd_open};
 
 const READY_FD: &str = "LOCK_READY_FD";
-const DARK: &str = "ROOF_LOCK_DARK";
 const STEADY: Duration = Duration::from_secs(5);
 const RETRY: Duration = Duration::from_secs(1);
 
@@ -39,7 +38,6 @@ pub(crate) struct Locker {
     running: Option<Running>,
     respawn_at: Option<Instant>,
     again: bool,
-    sleep: Option<OwnedFd>,
 }
 
 impl Locker {
@@ -49,7 +47,6 @@ impl Locker {
             running: None,
             respawn_at: None,
             again: false,
-            sleep: None,
         }
     }
 
@@ -59,7 +56,7 @@ impl Locker {
 
     /// Shows the lock screen, or shows it again as soon as one that is
     /// already lifting has gone.
-    pub(crate) fn lock(&mut self, dark: bool) -> io::Result<()> {
+    pub(crate) fn lock(&mut self) -> io::Result<()> {
         if let Some(running) = &self.running {
             self.again |= running.phase == Phase::Lifting;
             return Ok(());
@@ -69,9 +66,6 @@ impl Locker {
         let announce_raw = announce.as_raw_fd();
         let mut command = Command::new(&self.program);
         command.env(READY_FD, announce_raw.to_string());
-        if dark {
-            command.env(DARK, "1");
-        }
         unsafe {
             command.pre_exec(move || {
                 let fd = BorrowedFd::borrow_raw(announce_raw);
@@ -91,14 +85,12 @@ impl Locker {
         Ok(())
     }
 
-    pub(crate) fn hold_sleep_until_locked(&mut self, inhibitor: OwnedFd) {
-        let locking = self
+    pub(crate) fn starting(&self) -> bool {
+        let starting = self
             .running
             .as_ref()
             .is_some_and(|running| running.phase == Phase::Starting && running.progress.is_some());
-        if locking || self.again || self.respawn_at.is_some() {
-            self.sleep = Some(inhibitor);
-        }
+        starting || self.again || self.respawn_at.is_some()
     }
 
     pub(crate) fn progress_fd(&self) -> Option<BorrowedFd<'_>> {
@@ -127,7 +119,6 @@ impl Locker {
         let locked = running.phase == Phase::Starting;
         if locked {
             running.phase = Phase::Locked;
-            self.sleep = None;
         } else {
             running.phase = Phase::Lifting;
         }
@@ -140,8 +131,6 @@ impl Locker {
         if running.child.wait()?.success() {
             if again {
                 self.respawn_at = Some(Instant::now());
-            } else {
-                self.sleep = None;
             }
             return Ok(Ended::Unlocked);
         }
@@ -161,7 +150,7 @@ impl Locker {
 
     pub(crate) fn respawn_if_due(&mut self) -> io::Result<()> {
         if self.respawn_in() == Some(Duration::ZERO) {
-            self.lock(false)?;
+            self.lock()?;
         }
         Ok(())
     }

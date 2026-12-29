@@ -1,5 +1,6 @@
 use std::env;
 use std::io::ErrorKind;
+use std::os::fd::OwnedFd;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -36,6 +37,8 @@ pub(crate) struct Guard {
     locker: Locker,
     locked: bool,
     dimmed: bool,
+    displays_on: bool,
+    sleep: Option<OwnedFd>,
     prompts: Prompts,
     lock_at: Option<Instant>,
     shared: Shared,
@@ -90,6 +93,8 @@ impl Guard {
             locker: Locker::new(here.join(LOCKER)),
             locked: false,
             dimmed: false,
+            displays_on: true,
+            sleep: None,
             lock_at: None,
             recordings: Recordings::new(shared.sharing.clone()),
             shared,
@@ -112,8 +117,14 @@ impl Guard {
                 self.locked = locked;
                 self.usb.set(locked);
             }
+            if let Some(on) = heard.displays_on {
+                self.displays_on = on;
+                if on && self.sleep.is_some() {
+                    self.desk.set_displays(false);
+                }
+            }
             if heard.abandoned {
-                self.locker.lock(false)?;
+                self.locker.lock()?;
             }
             for (watch, idled) in heard.idled {
                 match (watch, idled) {
@@ -145,12 +156,15 @@ impl Guard {
             }
             if self.lock_at.is_some_and(|at| at <= Instant::now()) {
                 self.lock_at = None;
-                self.lock(true)?;
+                self.lock()?;
             }
             if woke.requests {
                 self.answer_requests()?;
             }
             self.locker.respawn_if_due()?;
+            if !self.displays_on && !self.locker.starting() {
+                self.sleep = None;
+            }
             if self.engaged() != engaged {
                 screensaver::announce(&self.bus, &self.shield, self.engaged());
                 self.watch_blank();
@@ -165,9 +179,9 @@ impl Guard {
 
     /// Locks the screen, unless a lock screen this guard didn't start holds
     /// it already.
-    fn lock(&mut self, dark: bool) -> Result<(), Error> {
+    fn lock(&mut self) -> Result<(), Error> {
         if !self.locked || self.locker.engaged() {
-            self.locker.lock(dark)?;
+            self.locker.lock()?;
         }
         Ok(())
     }
@@ -254,15 +268,19 @@ impl Guard {
         for request in self.inbox.drain() {
             match request {
                 Request::Lock if self.kiosk => {}
-                Request::Lock => self.lock(false)?,
-                Request::Sleeping(inhibitor) if self.locking.enabled => {
-                    self.lock(false)?;
-                    if let Some(inhibitor) = inhibitor {
-                        self.locker.hold_sleep_until_locked(inhibitor);
+                Request::Lock => self.lock()?,
+                Request::Sleeping(inhibitor) => {
+                    self.sleep = inhibitor;
+                    self.desk.set_displays(false);
+                    if self.locking.enabled {
+                        self.lock()?;
                     }
                 }
-                Request::Sleeping(_) => self.desk.set_displays(false),
-                Request::Woke => self.desk.set_displays(true),
+                Request::Woke => {
+                    self.sleep = None;
+                    self.desk.set_displays(true);
+                    self.watch_blank();
+                }
                 Request::StopRecording(key) => self.recordings.stop(key),
             }
         }

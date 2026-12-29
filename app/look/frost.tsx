@@ -43,12 +43,12 @@ function shownPictures() {
   return pictures;
 }
 
-export function Frost({ still }: { still?: boolean }) {
+export function Frost({ still }: { still: Accessor<boolean> }) {
   const pictures = shownPictures();
   return (
-    <view class="absolute inset-0 bg-paper" style={still ? {} : tw("starting:scale-[1.04] ease-smooth")}>
+    <view class="absolute inset-0 bg-paper" style={() => (still() ? {} : tw("starting:scale-[1.04] ease-smooth"))}>
       <For each={pictures} by={(picture) => picture}>
-        {(picture) => <image class="absolute inset-0" style={still ? {} : tw("starting:opacity-0 ease-smooth")} src={picture()} fit="cover" />}
+        {(picture) => <image class="absolute inset-0" style={untrack(still) ? {} : tw("starting:opacity-0 ease-smooth")} src={picture()} fit="cover" />}
       </For>
     </view>
   );

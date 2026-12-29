@@ -1,4 +1,4 @@
-import { after, type Child, createSignal, quit, revealSession, screen } from "@lantharos/adler";
+import { after, type Child, createSignal, displaysOn, quit, revealSession, screen } from "@lantharos/adler";
 
 import { Frost, Lifted, liftTime } from "../../../../app/look/frost.tsx";
 import { desktop } from "./feeds.ts";
@@ -19,7 +19,7 @@ export function lift() {
 export function LiftedFrost() {
   return (
     <Lifted lifting={lifting} look={look} height={height} scale={1.04}>
-      <Frost />
+      <Frost still={() => !displaysOn()} />
     </Lifted>
   );
 }

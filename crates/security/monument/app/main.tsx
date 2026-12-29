@@ -1,4 +1,4 @@
-import { after, post, createEffect, createMemo, outputs, quit, render } from "@lantharos/adler";
+import { after, post, createEffect, createMemo, displaysOn, outputs, quit, render, tw } from "@lantharos/adler";
 
 import { followScheme } from "../../../../app/look/scheme.ts";
 import { Backdrop, clockInk, Covers } from "./backdrop.tsx";
@@ -58,7 +58,7 @@ const look = () => desktop()!.lockLook;
 createEffect(() => {
   if (session()?.unlocked) quit();
 });
-shade(sleep);
+shade(sleep, awake);
 const panel = signInPanel(() => awake() && !talk.waiting() && sign.way() !== "fingerprint");
 
 function SignInEntry(entry: Entry) {
@@ -72,8 +72,7 @@ render(() => (
     <Covers />
     <LiftedInterface>
       <view
-        class="starting:opacity-0 starting:scale-[1.03] delay-[196ms] ease-smooth"
-        style={panel.space}
+        style={() => ({ ...panel.space(), ...(displaysOn() ? tw("starting:opacity-0 starting:scale-[1.03] delay-[196ms] ease-smooth") : {}) })}
         onClick={() => { if (!held) wake(); }}
         onDrag={pull}
         onScroll={(delta) => delta && (delta > 0 ? wake() : sleep())}

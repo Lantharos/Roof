@@ -16,11 +16,10 @@ use settings::Watcher;
 
 use feeds::outbox::{self, Inbox, Outbox};
 
-const LOGIN: &str = "org.freedesktop.login1";
+pub(crate) const LOGIN: &str = "org.freedesktop.login1";
 const LOGIN_PATH: &str = "/org/freedesktop/login1";
-const MANAGER: &str = "org.freedesktop.login1.Manager";
+pub(crate) const MANAGER: &str = "org.freedesktop.login1.Manager";
 const SESSION: &str = "org.freedesktop.login1.Session";
-const DARK: &str = "ROOF_LOCK_DARK";
 
 pub(crate) struct Session {
     edit: Arc<AtomicBool>,
@@ -35,16 +34,12 @@ impl Session {
         let idle = Watcher::new()?.locking().idle;
         outbox.send(
             "shade",
-            json!({
-                "dark": env::var_os(DARK).is_some(),
-                "idle": idle.map(|idle| idle.as_millis() as u64),
-            })
-            .to_string(),
+            json!({ "idle": idle.map(|idle| idle.as_millis() as u64) }).to_string(),
         );
         thread::Builder::new()
             .name("monument-session".into())
             .spawn(move || {
-                if let Err(error) = zbus::block_on(follow(&outbox)) {
+                if let Err(error) = zbus::block_on(follow_unlock(&outbox)) {
                     eprintln!("monument: the login session can't be followed: {error}");
                 }
             })?;
@@ -96,36 +91,12 @@ impl Feed for Session {
     }
 }
 
-async fn follow(outbox: &Outbox) -> zbus::Result<()> {
+async fn follow_unlock(outbox: &Outbox) -> zbus::Result<()> {
     let bus = Connection::system().await?;
-    let (woke, unlocked) =
-        futures_lite::future::zip(follow_wakes(&bus, outbox), follow_unlock(outbox, &bus)).await;
-    woke.and(unlocked)
-}
-
-pub(crate) async fn follow_wakes(bus: &Connection, outbox: &Outbox) -> zbus::Result<()> {
-    let resumes = MatchRule::builder()
-        .msg_type(Type::Signal)
-        .sender(LOGIN)
-        .interface(MANAGER)
-        .member("PrepareForSleep")
-        .build()?;
-    let mut resumes = MessageStream::for_match_rule(resumes, bus, None).await?;
-    let mut wakes = 0u32;
-    while let Some(message) = resumes.next().await {
-        if matches!(message?.body().deserialize::<bool>(), Ok(false)) {
-            wakes += 1;
-            outbox.send("wake", wakes.to_string());
-        }
-    }
-    Ok(())
-}
-
-async fn follow_unlock(outbox: &Outbox, bus: &Connection) -> zbus::Result<()> {
-    let Some(session) = own_session(bus).await? else {
+    let Some(session) = own_session(&bus).await? else {
         return Ok(());
     };
-    set_locked_hint(bus, &session, true).await?;
+    set_locked_hint(&bus, &session, true).await?;
     let rule = MatchRule::builder()
         .msg_type(Type::Signal)
         .sender(LOGIN)
@@ -133,7 +104,7 @@ async fn follow_unlock(outbox: &Outbox, bus: &Connection) -> zbus::Result<()> {
         .member("Unlock")
         .path(session.as_ref())
         .build()?;
-    let mut unlocks = MessageStream::for_match_rule(rule, bus, None).await?;
+    let mut unlocks = MessageStream::for_match_rule(rule, &bus, None).await?;
     if unlocks.next().await.is_some() {
         outbox.send("session", json!({ "unlocked": true }).to_string());
     }
