@@ -1,4 +1,4 @@
-import { For, createSignal, onCleanup, type Style } from "@lantharos/adler";
+import { For, createMemo, createSignal, onCleanup, type Style } from "@lantharos/adler";
 import type { MenuEntry } from "../../../../../app/menu/entries.ts";
 import { t } from "../../../../../app/i18n/index.ts";
 import { palette } from "../../../../../app/look/palette.ts";
@@ -22,10 +22,12 @@ export function actions(item: Control): MenuEntry[] {
 export function Elements({ slot, vertical, id }: { slot: Slot; vertical: boolean; id?: string }) {
   const { button, buttonRadius, padding } = slot.metrics;
   const frame: Style = vertical ? { width: button, padding: [padding, 0, padding, 0] } : { height: button, padding: [0, padding, 0, padding] };
-  const elements = () => (controls() ?? []).filter(item => id ? item.kind === "element" && item.id === id && item.shown : item.kind === "item");
+  const elements = () => (controls() ?? []).filter(item => id ? item.kind === "element" && item.id === id : item.kind === "item");
   return <For each={elements} by={item => item.control}>
     {current => {
       const control = current().control;
+      let last = current();
+      const showing = createMemo(() => (last = current().shown ? current() : last));
       const [menu, showMenu] = createSignal(false);
       const [over, setOver] = createSignal(false);
       const label = () => current().label;
@@ -34,7 +36,7 @@ export function Elements({ slot, vertical, id }: { slot: Slot; vertical: boolean
       const hover = (inside: boolean) => {
         if (hovered === inside) return;
         hovered = inside;
-        if (current().expandable) act(control, "hover", inside);
+        if (current().expandable || (id && !inside)) act(control, "hover", inside);
         if (!id) tip.hover(inside && !menu());
       };
       onCleanup(() => hover(false));
@@ -58,7 +60,7 @@ export function Elements({ slot, vertical, id }: { slot: Slot; vertical: boolean
         style={() => ({ ...frame, radius: buttonRadius, background: over() ? palette.plate : undefined })}
         accessibility={() => ({ role: "button", label: label() })} onHover={hover} onClick={click} onMenu={open} onFiles={current().drops ? { hover: setOver, drop } : undefined}>
         <KeyStop slot={slot} name={`extension:${control}`} order={() => [0, elements().findIndex(item => item.control === control)]} activate={click} />
-        {id ? <Tree current={current} /> : () => <Glyph name={current().icon} />}
+        {id ? <Tree current={showing} /> : () => <Glyph name={current().icon} />}
         {() => menu() && <BarMenu slot={slot} side={panelSide(slot.edge)} entries={() => actions(current())} onClose={() => showMenu(false)} />}
         {tip.view()}
       </view>;

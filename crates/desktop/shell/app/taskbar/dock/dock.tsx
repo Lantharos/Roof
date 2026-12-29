@@ -104,7 +104,7 @@ function Dots(props: { group: () => Group; focused: () => boolean; slot: Slot })
   );
 }
 
-function AppButton(props: { group: () => Group; slot: Slot; index: number }) {
+function AppButton(props: { group: () => Group; slot: Slot; index: () => number }) {
   const { slot } = props;
   const group = props.group;
   const initial = group();
@@ -139,7 +139,16 @@ function AppButton(props: { group: () => Group; slot: Slot; index: number }) {
   const previews = previewsFor(group, slot);
   const menu = buttonMenu(slot, () => appEntries(group().app, false, group().windows), closePreviews);
   const click = () => activate(group(), previews.openNow);
-  const keyed = focusable({ id: `${slot.output}:app:${initial.key}`, output: slot.output, edge: slot.edge, order: [...slot.order, props.index], activate: click, open: previews.openNow });
+  const keyed = focusable({
+    id: `${slot.output}:app:${initial.key}`,
+    output: slot.output,
+    edge: slot.edge,
+    get order() {
+      return [...slot.order, props.index()];
+    },
+    activate: click,
+    open: previews.openNow,
+  });
   return (
     <view
       style={() => rounded({ ...(keyed() ? focusedButton : button), width: size, height: size })}
@@ -214,8 +223,8 @@ export function Apps(props: { slot: Slot }) {
   return (
     <view style={{ direction: vertical(slot.edge) ? "column" : "row", align: "center", gap: slot.metrics.gap }}
       onLayout={(width, height) => slot.dock!.measure(vertical(slot.edge) ? height : width)}>
-      <For each={buttons} by={(item) => `${item.group.key}:${item.group.windows.map((w) => w.id).join(",")}:${item.index}`}>
-        {(item) => <AppButton group={() => item().group} index={item().index} slot={slot} />}
+      <For each={buttons} by={(item) => `${item.group.key}:${item.group.windows.map((w) => w.id).join(",")}`}>
+        {(item) => <AppButton group={() => item().group} index={() => item().index} slot={slot} />}
       </For>
       {() => overflowing() && <MoreApps slot={slot} items={() => divided().hidden} />}
     </view>

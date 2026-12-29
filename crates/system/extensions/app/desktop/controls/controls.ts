@@ -83,7 +83,7 @@ export function content(context: ApiContext) {
   };
 }
 
-const anchors = new WeakMap<object, string>();
+const anchors = new WeakMap<object, { id: string; shown(): boolean }>();
 
 export function menuEntries(menu: ActionItem[] = []) {
   return menu.map((entry, index) => {
@@ -104,9 +104,11 @@ export function taskbar(context: ApiContext): Taskbar {
     addElement(options) {
       const id = context.manifest.id + '/' + options.key;
       const tree = content(context);
+      const shown = () => options.shown !== false;
+      let inside = false;
       let expanded = false;
-      function expand(inside: boolean) {
-        const next = inside && !!options.expanded && options.shown !== false;
+      function expand() {
+        const next = inside && !!options.expanded && shown();
         if (expanded === next) return;
         expanded = next;
         options.onExpandedChanged?.(expanded);
@@ -115,13 +117,15 @@ export function taskbar(context: ApiContext): Taskbar {
         const view = expanded ? options.expanded! : options.content;
         const layout = state().barElements[id] ?? state().element;
         return {
-          id, shown: options.shown !== false, label: options.label, expandable: !!options.expanded,
+          id, shown: shown(), label: options.label, expandable: !!options.expanded,
           menu: menuEntries(options.menu), drops: !!options.onDrop,
           content: tree.render(view(layout)),
         };
       }, (action, value) => {
-        if (action === 'hover') expand(value === true);
-        else if (action === 'click') options.onClick?.();
+        if (action === 'hover') {
+          inside = value === true;
+          expand();
+        } else if (action === 'click') options.onClick?.();
         else if (action === 'drop') options.onDrop?.(value as string[]);
         else if (action.startsWith('menu-')) menuAction(context, options.menu, action);
         else tree.act(action, value);
@@ -130,11 +134,11 @@ export function taskbar(context: ApiContext): Taskbar {
         dispose: handle.dispose, refresh: () => refresh(context),
         update(changes: Partial<typeof options>) {
           options = { ...options, ...changes };
-          expand(expanded);
+          expand();
           refresh(context);
         },
       };
-      anchors.set(element, id);
+      anchors.set(element, { id, shown });
       return element;
     },
     addItem(options) {
@@ -142,7 +146,7 @@ export function taskbar(context: ApiContext): Taskbar {
         label: options.label, icon: icon(context, options.icon), menu: menuEntries(options.menu), clickable: !!options.onClick,
       }), action => action === 'click' ? options.onClick?.() : menuAction(context, options.menu, action));
       const item = { dispose: handle.dispose, update(changes: Partial<typeof options>) { options = { ...options, ...changes }; refresh(context); } };
-      anchors.set(item, 'tray');
+      anchors.set(item, { id: 'tray', shown: () => true });
       return item;
     },
   };
@@ -177,7 +181,7 @@ export function popups(context: ApiContext): Popups {
     let view = options.content;
     let placement: Placement | undefined;
     let open = true;
-    const anchored = element && state().barElements[element] ? element : undefined;
+    const anchored = element && element.shown() && state().barElements[element.id] ? element.id : undefined;
     const cancel = anchored && !window ? null : placePopup(point, at => { placement = at; refresh(context); });
     const handle = register(context, 'popup', () => ({
       title, width, window, anchor: anchored, position, placement,

@@ -5,7 +5,7 @@ import { fades, type Bar } from "../frame/layout.ts";
 import { EDGES, type Edge } from "../frame/model.ts";
 import { createAutoHide } from "../hiding/autohide.ts";
 import { EdgeLayer } from "../hiding/edge.tsx";
-import { StatusCorner } from "./corner.tsx";
+import { StatusCorner, type CornerLayout } from "./corner.tsx";
 import { EdgeGradient } from "./gradient.tsx";
 import { held } from "./held.ts";
 import { Islands } from "./islands.tsx";
@@ -44,10 +44,16 @@ function OnEdge(props: { output: number; edge: Edge; primary: () => boolean; lay
 }
 
 function Corner(props: { output: number; primary: () => boolean }) {
-  const corner = held(() => {
+  const stored = createMemo(() => {
     const current = layout(props.output);
-    return current && (current.shown || !props.primary() ? null : current);
-  }, ({ main }) => main.edge);
+    if (!current) return undefined;
+    const { shown, startButton, main: { edge, metrics } } = current;
+    return JSON.stringify(shown || !props.primary() ? null : { startButton, edge, metrics });
+  });
+  const corner = held(() => {
+    const text = stored();
+    return text === undefined ? undefined : (JSON.parse(text) as CornerLayout | null);
+  }, ({ edge }) => edge);
   return () => {
     const current = corner.shown();
     return current ? <StatusCorner output={props.output} current={current} fade={corner.fade()} /> : null;

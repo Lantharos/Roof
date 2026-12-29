@@ -113,12 +113,13 @@ function regularBars(settings: TaskbarSettings, arrangement: Arrangement): Bar[]
   return bars.map((bar, index) => ({ ...bar, ends: endsOf(frames[index]!, frames) }));
 }
 
-export function taskbarLayout(settings: TaskbarSettings, touch: boolean, extensions: string[]): TaskbarLayout {
+export function taskbarLayout(settings: TaskbarSettings, touch: boolean, extensions: string[], absent: string[]): TaskbarLayout {
   const elements = [...BUILT_IN_ELEMENTS, ...extensions];
   const startButton = touch || settings.startButton;
   const complete = completeArrangement(presentIn(parseArrangement(settings.arrangement), id => elements.includes(id)), elements);
   const stored = presentIn(complete, id => startButton || id !== "gust");
-  const bars = touch ? [touchBar(settings, stored)] : regularBars(settings, stored);
+  const visible = stored.filter(({ spot }) => elementsOn(stored, edgeOf(spot)).some(id => !absent.includes(id)));
+  const bars = touch ? [touchBar(settings, stored)] : regularBars(settings, visible);
   const main = bars.find(({ apps }) => apps)!;
   const shown = touch || settings.shown;
   return {

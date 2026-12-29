@@ -1,7 +1,7 @@
 import { TaskbarDrop } from "../../share/drop.tsx";
 import { startupLayout } from "../../../../../../app/session/startup.ts";
 import { trackBar } from "../../extensions/surfaces.ts";
-import { For, outputs, type AdlerNode, type LayerPlace, type Style } from "@lantharos/adler";
+import { createMemo, For, outputs, type AdlerNode, type LayerPlace, type Style } from "@lantharos/adler";
 
 import { contextMenu } from "../../../../../../app/menu/anchor.tsx";
 import { alongBar, panelSide } from "../../panels/frame/placement.ts";
@@ -18,6 +18,7 @@ import type { Laying } from "./laying.ts";
 import { surfaceOf } from "./look.ts";
 import { taskbarMenu } from "../menu.ts";
 import { above, HEADROOM, onEdge, vertical } from "../frame/place.ts";
+import { allHidden } from "../frame/presence.ts";
 import { scrollWorkspaces } from "../frame/scroll.ts";
 
 function placed(output: number, box: IslandBox, margin: number): LayerPlace {
@@ -48,16 +49,19 @@ function IslandLayer(props: { dock: ReturnType<typeof dockSize>; output: number;
   const menu = contextMenu(() => taskbarMenu(output), { side: panelSide(edge) });
   const fallback: IslandBox = { id, spot: island.spot, edge, x: 0, y: 0, width: metrics.thickness, height: metrics.thickness };
   const focus = layerFocus((entry) => entry.output === output && order.every((at, depth) => entry.order[depth] === at));
-  const place = (): LayerPlace => ({ ...placed(output, props.box() ?? fallback, metrics.margin), input: !!props.box() && hide.revealed(), passive: above(edge), keyboard: focus.keyboard() });
+  const shown = () => !!props.box() && !allHidden(island.elements);
+  let last = fallback;
+  const settled = createMemo(() => (last = props.box() ?? last));
+  const place = (): LayerPlace => ({ ...placed(output, settled(), metrics.margin), input: shown() && hide.revealed(), passive: above(edge), keyboard: focus.keyboard() });
   const room = onEdge(edge, metrics.margin).map((margin, side) => margin + above(edge)[side]!) as [number, number, number, number];
   const frame = (): Style => ({
     ...slide(edge, clearance, hide),
     padding: room,
-    ...(props.box() ? props.fade.style() : { opacity: 0 }),
+    ...(shown() ? props.fade.style() : { opacity: 0 }),
   });
   const surface = (): Style => ({ position: "absolute", inset: room, radius: metrics.radius, ...surfaceOf(bar, true) });
   const touching = () => {
-    const box = props.box() ?? fallback;
+    const box = settled();
     const screen = outputs().find((candidate) => candidate.id === output);
     if (across) return { start: box.y <= 0, end: box.y + box.height >= (screen?.height ?? 0) };
     return { start: box.x <= 0, end: box.x + box.width >= (screen?.width ?? 0) };

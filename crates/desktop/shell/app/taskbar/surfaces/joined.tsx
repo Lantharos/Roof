@@ -72,8 +72,8 @@ export function BarContent(props: { output: number; bar: Bar; style?: () => Styl
     height: across ? PEEK : "100%",
     hover: { background: palette.hover },
   };
-  const dock = dockSize(() => length() - peek - (bar.islands.length + 1) * metrics.inset
-    - bar.islands.reduce((total, island) => total + lengthOf(island), 0));
+  const dock = dockSize(() => bar.islands.map(lengthOf).filter((taken) => taken > 0)
+    .reduce((room, taken) => room - taken - metrics.inset, length() - peek - metrics.inset));
   const slot = { dock, output, edge, metrics, order: [] as number[] };
   const touching = { start: metrics.margin === 0, end: metrics.margin === 0 };
   const panels = (along: Along, elements: string[]) => !across && <PanelPopups output={output} elements={elements} place={() => alongBar(edge, along, touching)} />;

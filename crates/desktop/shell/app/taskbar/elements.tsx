@@ -1,5 +1,5 @@
 import { Elements } from "../extensions/views.tsx";
-import { withScheme, type Child } from "@lantharos/adler";
+import { createMemo, refreshHover, untrack, withScheme, type Child, type Style } from "@lantharos/adler";
 
 import { Apps, StartButton, type Slot } from "./dock/dock.tsx";
 import { Banners } from "../banners/banners.tsx";
@@ -13,15 +13,25 @@ import { Tray } from "../tray/tray.tsx";
 import { panelOutput } from "./frame/anchors.ts";
 import { BarEdge } from "./frame/edge.tsx";
 import { vertical } from "./frame/place.ts";
+import { presenceOf } from "./frame/presence.ts";
 import { layout } from "./frame/screens.ts";
 import { Clock } from "./widgets/clock.tsx";
 import { statusHalo } from "./ink/scope.ts";
+import { fadeOf } from "./surfaces/fade.ts";
 import { Status } from "./widgets/status.tsx";
 
-export function Anchored(props: { slot: Slot; element: string; children: Child }) {
+interface AnchoredProps {
+  slot: Slot;
+  element: string;
+  children: Child;
+  style?: () => Style;
+  onLayout?: (width: number, height: number) => void;
+}
+
+export function Anchored(props: AnchoredProps) {
   const { slot } = props;
   return (
-    <view style={{ align: "center" }}>
+    <view style={() => ({ align: "center", ...props.style?.() })} onLayout={props.onLayout}>
       {props.children}
       {vertical(slot.edge) && !slot.island && (
         <BarEdge slot={slot}>
@@ -46,15 +56,54 @@ function TrayElement(props: { vertical: boolean; slot: Slot }) {
   );
 }
 
-export function Element(props: { name: string; slot: Slot; vertical: boolean }) {
+function StartElement({ slot }: { slot: Slot }) {
+  const shown = createMemo(() => layout(slot.output)?.startButton);
+  return (
+    <Anchored slot={slot} element="gust">
+      {() => shown() && <StartButton slot={slot} />}
+    </Anchored>
+  );
+}
+
+interface ElementProps {
+  name: string;
+  slot: Slot;
+  vertical: boolean;
+  gap: number;
+}
+
+function ExtensionElement({ name, slot, vertical, gap }: ElementProps) {
+  const { present, leaving } = presenceOf(name);
+  let entering = !untrack(present);
+  let size = [0, 0];
+  const folded = (): Style => {
+    if (present()) return {};
+    const [width, height] = size;
+    return { width, height, margin: vertical ? [0, 0, -height - gap, 0] : [0, -width - gap, 0, 0] };
+  };
+  const measure = (width: number, height: number) => (size = [width, height]);
+  return (
+    <Anchored slot={slot} element={name} style={folded} onLayout={measure}>
+      {() => {
+        if (!present()) return null;
+        const fade = fadeOf(leaving, entering);
+        if (entering) refreshHover();
+        entering = true;
+        return (
+          <view style={fade.style}>
+            <Elements slot={slot} vertical={vertical} id={name} />
+          </view>
+        );
+      }}
+    </Anchored>
+  );
+}
+
+export function Element(props: ElementProps) {
   const { slot, vertical } = props;
   switch (props.name) {
     case "gust":
-      return (
-        <Anchored slot={slot} element="gust">
-          {() => layout(slot.output)?.startButton && <StartButton slot={slot} />}
-        </Anchored>
-      );
+      return <StartElement slot={slot} />;
     case "dock":
       return <Apps slot={slot} />;
     case "tray":
@@ -77,10 +126,6 @@ export function Element(props: { name: string; slot: Slot; vertical: boolean }) 
         </Anchored>
       );
     default:
-      return (
-        <Anchored slot={slot} element={props.name}>
-          <Elements slot={slot} vertical={vertical} id={props.name} />
-        </Anchored>
-      );
+      return <ExtensionElement {...props} />;
   }
 }

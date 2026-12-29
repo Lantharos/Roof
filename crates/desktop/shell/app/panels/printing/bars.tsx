@@ -21,6 +21,7 @@ function Sweep() {
           radius: 999,
           background: palette.ink,
           x: far() ? width() * (1 - SWEEP) : 0,
+          starting: { x: 0 },
           settle: "smooth",
           settleDuration: SWEEP_MS,
         })}

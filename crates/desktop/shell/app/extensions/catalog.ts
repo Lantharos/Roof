@@ -24,6 +24,9 @@ createEffect(() => {
   for (const request of update.actions) post("quick", request);
 });
 
-export const taskbarKeys = createMemo(() =>
-  JSON.stringify((controls() ?? []).filter(item => item.kind === "element" && item.shown).map(item => item.id)),
-);
+const elements = createMemo(() => (controls() ?? []).filter(item => item.kind === "element"));
+const opensPanel = (id: string) => controls()?.some(item => item.kind === "popup" && !item.window && item.anchor === id);
+export const taskbarKeys = createMemo(() => JSON.stringify(elements().map(item => item.id)));
+const hidden = createMemo(() => elements().filter(item => !item.shown).map(item => item.id));
+export const hiddenKeys = createMemo(() => JSON.stringify(hidden()));
+export const absentKeys = createMemo(() => JSON.stringify(hidden().filter(id => !opensPanel(id))));

@@ -13,11 +13,17 @@ import { PANEL_ELEMENTS, PanelPopups } from "../../panels/frame/popups.tsx";
 import { panelOutput, usePanelsOn } from "../frame/anchors.ts";
 import type { Edge } from "../frame/model.ts";
 import { Anchored } from "../elements.tsx";
-import type { TaskbarLayout } from "../frame/layout.ts";
+import type { Metrics } from "../frame/layout.ts";
 import { vertical } from "../frame/place.ts";
 import { TimeText } from "../widgets/clock.tsx";
 import { StatusIcons } from "../widgets/status.tsx";
 import { scrollWorkspaces } from "../frame/scroll.ts";
+
+export interface CornerLayout {
+  startButton: boolean;
+  edge: Edge;
+  metrics: Metrics;
+}
 
 const MARGIN = 12;
 const PILL = 36;
@@ -48,9 +54,9 @@ function Pill(props: { panel: Panel; output: number; children: Child }) {
   );
 }
 
-export function StatusCorner(props: { output: number; current: TaskbarLayout; fade: Fade }) {
+export function StatusCorner(props: { output: number; current: CornerLayout; fade: Fade }) {
   const { output, current } = props;
-  const { edge, metrics } = current.main;
+  const { edge, metrics } = current;
   const across = vertical(edge);
   const [size, setSize] = createSignal<[number, number]>([1, 1]);
   const slot = { output, edge, metrics: { ...metrics, button: PILL, buttonRadius: PILL / 2 }, order: [] as number[] };

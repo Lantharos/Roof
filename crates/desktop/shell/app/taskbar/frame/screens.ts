@@ -1,7 +1,7 @@
 import { boardShown } from "../../windows/board.ts";
 import { createMemo, feed, inputMode, outputs, type Output } from "@lantharos/adler";
 
-import { taskbarKeys } from "../../extensions/catalog.ts";
+import { absentKeys, taskbarKeys } from "../../extensions/catalog.ts";
 import { desktop, type TaskbarSettings } from "../../feeds.ts";
 import { taskbarLayout, type Bar, type TaskbarLayout } from "./layout.ts";
 import type { Edge } from "./model.ts";
@@ -30,10 +30,11 @@ const settings = createMemo(() => JSON.stringify(desktop()?.taskbar ?? null));
 const tablet = createMemo(() => inputMode().tablet);
 
 function layouts(touch: boolean) {
-  return createMemo<TaskbarLayout | undefined>(() => {
+  const laid = createMemo(() => {
     const chosen = JSON.parse(settings()) as TaskbarSettings | null;
-    return chosen ? taskbarLayout(chosen, touch, JSON.parse(taskbarKeys())) : undefined;
+    return JSON.stringify(chosen && taskbarLayout(chosen, touch, JSON.parse(taskbarKeys()), JSON.parse(absentKeys())));
   });
+  return createMemo(() => (JSON.parse(laid()) as TaskbarLayout | null) ?? undefined);
 }
 
 const regularBar = layouts(false);
