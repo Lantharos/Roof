@@ -4,6 +4,7 @@ mod launches;
 mod lifetime;
 mod processes;
 mod prompt;
+mod rest;
 mod scopes;
 mod screen;
 mod sharing;

@@ -49,7 +49,7 @@ pub(crate) struct Model {
 pub(crate) enum Order {
     Activate(u64),
     Observe(u32),
-    Activity,
+    Sees(Option<u64>),
     Color(u32),
     Caption(String, Option<[i32; 2]>),
     Handoff(u64, bool),
@@ -121,7 +121,7 @@ impl Desk {
 
     pub(crate) fn observe(&self, mode: u32) {
         if mode == 0 {
-            self.color(u32::MAX);
+            *self.accent.lock().expect("never poisoned") = u32::MAX;
         }
         self.order(Order::Observe(mode));
     }

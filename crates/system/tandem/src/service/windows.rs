@@ -70,7 +70,7 @@ impl Service {
         let window = self
             .permitted(caller, window, Level::See, connection)
             .await?;
-        self.windows.activity();
+        self.windows.sees(Some(window.id));
         let nodes = self.windows.inspect(connection, &window).await?;
         self.require_open(connection).await?;
         let current = self.windows.by_id(window.id)?;

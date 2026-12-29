@@ -108,6 +108,7 @@ impl Service {
             return Err(TandemError::Denied(t!(L10N, "tandem-error-not-allowed")));
         };
         self.require_open(connection).await?;
+        access.touch(&owner, connection).await?;
         access.watch(&owner)
     }
 
@@ -293,7 +294,7 @@ impl Service {
         let window = self
             .permitted(&caller, window, Level::See, connection)
             .await?;
-        self.windows.activity();
+        self.windows.sees(Some(window.id));
         let subject = Subject::Window {
             identifier: &window.identifier,
             settled: self.redrawing(),
@@ -313,7 +314,7 @@ impl Service {
         self.require_open(connection).await?;
         self.policy.require(&caller, Level::See, connection).await?;
         self.require_open(connection).await?;
-        self.windows.activity();
+        self.windows.sees(None);
         let late = TandemError::TimedOut(t!(L10N, "tandem-error-screen-picture-late"));
         capture(Subject::Screen, output.into(), late).await
     }
@@ -482,5 +483,15 @@ impl Service {
     ) -> Result<(), TandemError> {
         let (caller, _) = self.identify(&header, connection).await?;
         self.policy.stop(&handle, &caller).await
+    }
+
+    async fn finish(
+        &self,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] connection: &Connection,
+    ) -> Result<(), TandemError> {
+        let (caller, _) = self.identify(&header, connection).await?;
+        self.desktop()?.finish(&caller, connection);
+        Ok(())
     }
 }

@@ -9,20 +9,24 @@ use zbus::Connection;
 use super::callers::Caller;
 use super::launches::Launches;
 use super::prompt::{self, Reply};
+use super::rest::Rest;
 use super::{Level, lifetime, sharing};
 use crate::L10N;
 use crate::errors::{Answer, TandemError};
 use crate::tasks;
 
-struct Grant {
+pub(super) struct Grant {
     color: u32,
     revoked: std::os::fd::OwnedFd,
     _lifetime: std::os::fd::OwnedFd,
-    windows: std::collections::HashSet<u64>,
+    pub(super) windows: std::collections::HashSet<u64>,
     scopes: Vec<String>,
-    input: Arc<crate::control::Input>,
-    level: Level,
-    shared: String,
+    pub(super) input: Arc<crate::control::Input>,
+    pub(super) level: Level,
+    pub(super) kept: String,
+    /// What the privacy menu lists it as, unless the program is resting.
+    pub(super) shared: Option<String>,
+    pub(super) rest: Rest,
     _watch: Task<()>,
 }
 
@@ -31,16 +35,17 @@ type Key = (Caller, Level);
 /// What the person allowed each program to do with their windows, until
 /// it quits, and what they declined.
 pub(crate) struct WindowAccess {
-    desk: Arc<crate::control::Desk>,
+    pub(super) desk: Arc<crate::control::Desk>,
     pub(crate) switch: super::switch::Switch,
     pub(crate) launches: Arc<Launches>,
-    grants: Mutex<HashMap<Caller, Grant>>,
+    pub(super) grants: Mutex<HashMap<Caller, Grant>>,
+    pub(super) waking: async_lock::Mutex<()>,
     asking: Mutex<HashMap<Key, Arc<OnceCell<bool>>>>,
     declined: Mutex<HashMap<Key, Task<()>>>,
     prompting: async_lock::Mutex<()>,
 }
 
-fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+pub(super) fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().expect("never poisoned")
 }
 
@@ -110,7 +115,11 @@ impl WindowAccess {
         }
         Err(busy())
     }
-    pub(crate) async fn scope(&self, caller: &Caller, launch: Arc<super::Launch>) -> Answer<()> {
+    pub(crate) async fn scope(
+        self: &Arc<Self>,
+        caller: &Caller,
+        launch: Arc<super::Launch>,
+    ) -> Answer<()> {
         {
             let mut grants = locked(&self.grants);
             let grant = grants
@@ -119,10 +128,19 @@ impl WindowAccess {
             grant.scopes.push(launch.unit.clone());
             self.desk.scope(launch.unit.clone(), true);
         }
-        let desk = self.desk.clone();
+        let access = Arc::downgrade(self);
+        let caller = caller.clone();
         tasks::spawn(async move {
             launch.gone().await;
-            desk.scope(launch.unit.clone(), false)
+            let Some(access) = access.upgrade() else {
+                return;
+            };
+            access.desk.scope(launch.unit.clone(), false);
+            let mut grants = locked(&access.grants);
+            if let Some(grant) = grants.get_mut(&caller) {
+                grant.scopes.retain(|unit| *unit != launch.unit);
+                access.presence(&grants);
+            }
         })
         .detach();
         self.desk.measure().await;
@@ -163,6 +181,7 @@ impl WindowAccess {
             asking: Mutex::default(),
             declined: Mutex::default(),
             prompting: async_lock::Mutex::new(()),
+            waking: async_lock::Mutex::new(()),
         }))
     }
 
@@ -254,7 +273,9 @@ impl WindowAccess {
         };
         for grant in grants.into_values() {
             grant.input.revoke();
-            sharing::end(connection, grant.shared);
+            if let Some(shared) = grant.shared {
+                sharing::end(connection, shared);
+            }
         }
     }
 
@@ -302,7 +323,9 @@ impl WindowAccess {
             scopes: Vec::new(),
             input: Arc::default(),
             level,
-            shared,
+            kept: id.to_owned(),
+            shared: Some(shared),
+            rest: self.rest_after(super::rest::IDLE, caller, connection),
             _watch: watch,
         };
         let mut grants = locked(&self.grants);
@@ -314,7 +337,9 @@ impl WindowAccess {
             grant.input = old.input;
             grant.revoked = old.revoked;
             grant._lifetime = old._lifetime;
-            sharing::end(connection, old.shared);
+            if let Some(shared) = old.shared {
+                sharing::end(connection, shared);
+            }
         }
         grants.insert(caller.clone(), grant);
         self.presence(&grants);
@@ -328,15 +353,17 @@ impl WindowAccess {
         }
     }
 
-    fn presence(&self, grants: &HashMap<Caller, Grant>) {
-        self.desk
-            .observe(if grants.values().any(|g| g.level >= Level::See) {
+    pub(super) fn presence(&self, grants: &HashMap<Caller, Grant>) {
+        let awake = |grant: &Grant| grant.shared.is_some();
+        self.desk.observe(
+            if grants.values().any(|g| awake(g) && g.level >= Level::See) {
                 2
-            } else if !grants.is_empty() {
+            } else if grants.values().any(|g| awake(g) || !g.scopes.is_empty()) {
                 1
             } else {
                 0
-            });
+            },
+        );
     }
 
     pub(crate) fn revoke(&self, caller: &Caller, connection: &Connection) {
@@ -352,13 +379,15 @@ impl WindowAccess {
         }
         self.presence(&grants);
         grant.input.revoke();
-        sharing::end(connection, grant.shared);
+        if let Some(shared) = grant.shared {
+            sharing::end(connection, shared);
+        }
     }
 
     pub(crate) fn revoke_shared(self: &Arc<Self>, shared: &str, connection: &Connection) {
         let caller = locked(&self.grants)
             .iter()
-            .find(|(_, grant)| grant.shared == shared)
+            .find(|(_, grant)| grant.shared.as_deref() == Some(shared))
             .map(|(caller, _)| caller.clone());
         if let Some(caller) = caller {
             self.decline(&caller, Level::Private);

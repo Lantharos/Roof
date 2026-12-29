@@ -76,8 +76,9 @@ impl Windows {
         .await
     }
 
-    pub(crate) fn activity(&self) {
-        self.desk.order(super::desk::Order::Activity);
+    /// Notes that the agent looks at a window, or at the whole screen.
+    pub(crate) fn sees(&self, window: Option<u64>) {
+        self.desk.order(super::desk::Order::Sees(window));
     }
 
     pub(crate) fn caption(&self, text: String, at: Option<[i32; 2]>) {

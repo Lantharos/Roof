@@ -29,6 +29,7 @@ impl Service {
         let (caller, _) = self.identify(header, connection).await?;
         self.require_open(connection).await?;
         let access = self.desktop()?;
+        access.touch(&caller, connection).await?;
         access.require(&caller, Level::Private, connection).await?;
         self.require_open(connection).await?;
         access.apply_color(&caller, color)
@@ -86,6 +87,7 @@ impl Service {
         match &self.policy {
             Policy::Desktop { access } => {
                 access.switch.generation()?;
+                access.touch(&caller, connection).await?;
             }
             Policy::Hidden { input, .. } => input.watch(crate::host::check(&process).await?)?,
         }
