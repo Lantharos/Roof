@@ -48,9 +48,10 @@ impl Clock {
         }
     }
 
-    pub(crate) fn elapsed(&self) -> io::Result<()> {
+    pub(crate) fn jumped(&self) -> io::Result<bool> {
         match io::read(&self.0, &mut [0; 8]) {
-            Ok(_) | Err(Errno::CANCELED) => Ok(()),
+            Ok(_) => Ok(false),
+            Err(Errno::CANCELED) => Ok(true),
             Err(error) => Err(error),
         }
     }

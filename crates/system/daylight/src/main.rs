@@ -101,7 +101,7 @@ impl Daylight {
         }
         let mut smooth = true;
         if clock {
-            self.clock.elapsed()?;
+            smooth = !self.clock.jumped()?;
         }
         let changed = settings && self.reread_settings();
         if !clock && !inbox && !changed {
