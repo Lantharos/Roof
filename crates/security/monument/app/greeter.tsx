@@ -16,7 +16,6 @@ import { dressed, greeter, remembered, typed as lookedUp, wake, type Person, typ
 import { People } from "./greeter/people.tsx";
 import { signing } from "./greeter/signing.ts";
 import { Steps, steps } from "./greeter/steps.tsx";
-import { upgrade } from "./greeter/upgrade.ts";
 import { MethodEntry } from "./prompt/entry.tsx";
 import { signInPanel, SignInKeyboard } from "./prompt/panel.tsx";
 import { Prompt, type Entry, type Talk } from "./prompt/prompt.tsx";
@@ -91,7 +90,7 @@ const { progress, awake, wake: wakeUp, sleep: rest, drag } = createWake({
     if (!talk.done()) sign.stop();
   },
 });
-const guide = steps(talk, upgrade);
+const guide = steps(talk);
 const sign = signing(talk, person, () => awake() && !asksName() && !guide.step() && !talk.done());
 
 const prompt: Talk = {

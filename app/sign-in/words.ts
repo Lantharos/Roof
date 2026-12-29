@@ -5,14 +5,13 @@ export type Way = "password" | "fingerprint" | "security-key" | "smart-card";
 const PASSWORD_QUESTIONS = ["Password:", "Password: "];
 export const isRecoveryQuestion = (text: string) => /recovery key: $/i.test(text);
 /** Whether a question is one of Luft's own steps rather than a field to fill in. */
-export const isStep = (text: string) => /^luft-\w+:/.test(text);
+export const isStep = (text: string) => text.startsWith("luft-managed:");
 const PASSWORD_FIELD = "auth-prompt-password";
 const QUESTION_FIELDS: Record<string, string> = {
   "Security key PIN: ": "auth-prompt-key-pin",
   "Smart card PIN: ": "auth-prompt-card-pin",
 };
 const MESSAGES: Record<string, string> = {
-  "Finish setting up your encrypted home": "auth-prompt-activate-home",
   "That isn't your personal recovery key": "auth-prompt-wrong-personal-key",
   "Everyone must save a recovery key before trusted startup can be enabled.": "auth-prompt-waiting-for-recovery",
   "An administrator must sign in to enable trusted startup.": "auth-prompt-startup-admin",
@@ -66,8 +65,7 @@ export const fieldFor = (way: string) => WAY_FIELDS[way] ?? PASSWORD_FIELD;
 export const fieldHint = (field: string) => (OWN_FIELDS.has(field) ? t(field) : field);
 export const switchIcon = (way: Way) => SWITCH_ICONS[way];
 export const isWrongAnswer = (text: string) => WRONG_ANSWERS.includes(text);
-export const needsStartupRecovery = (text: string) =>
-  MESSAGES[text] === "auth-prompt-startup-recovery" || MESSAGES[text] === "auth-prompt-activate-home";
+export const needsStartupRecovery = (text: string) => MESSAGES[text] === "auth-prompt-startup-recovery";
 
 /** The field a question is answered in: one of Luft's own, or the question itself when another module asks it. */
 export const questionField = (question: string): string =>

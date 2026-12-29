@@ -1,7 +1,6 @@
 mod crashes;
 mod incidents;
 mod memory;
-mod moving;
 mod notices;
 mod updates;
 
@@ -74,7 +73,6 @@ fn main() -> Result<(), Error> {
         }
     })?;
     on_system_bus("updates", &notices, updates::follow)?;
-    on_system_bus("moving", &notices, moving::follow)?;
     let incidents = notices.clone();
     thread::Builder::new()
         .name("notices-incidents".into())

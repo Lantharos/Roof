@@ -11,7 +11,6 @@ auth-prompt-password-delay =
 auth-prompt-key-pin = Security key PIN
 # Placeholder of the field for a smart card's PIN
 auth-prompt-card-pin = Smart card PIN
-auth-prompt-activate-home = Enter your personal recovery key to finish setting up your account.
 auth-prompt-wrong-personal-key = That isn’t your personal recovery key.
 auth-prompt-waiting-for-recovery = Everyone needs to sign in and save a recovery key first.
 auth-prompt-startup-admin = An administrator needs to sign in to enable trusted startup.

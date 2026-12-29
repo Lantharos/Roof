@@ -8,42 +8,31 @@ import { onFreeKey } from "../keys.ts";
 import type { SignInPanel } from "../prompt/panel.tsx";
 import { RecoveryPrompt } from "../prompt/prompt.tsx";
 
-const STEP = /^luft-\w+:|.+ recovery key: $/;
-const SAVE = /^luft-\w+:save:(.*)$/;
+const SAVE = /^luft-managed:save:(.*)$/;
 const CONFIRM = "Confirm personal recovery key: ";
 const CHECK = "Check personal recovery key: ";
 const TRUSTED_STARTUP = "Trusted startup recovery key: ";
 const SETTLE_MS = 500;
 
-export interface Action {
+interface Action {
   label: string;
   run: () => void;
 }
 
 /** What someone does on the way to their desktop, on the whole screen. */
-export interface Step {
+interface Step {
   title: string;
   detail: string;
-  amount?: number;
-  names?: string;
   main?: Action;
   other?: Action;
   /** What is under way once they went on. */
   busy?: string;
-  /** How much of that is done, in percent. */
-  done?: number;
-  /** There is nothing to do but wait. */
-  waiting?: boolean;
 }
 
-/** Steps that aren't about someone's own recovery key, by the question they answer. */
-export type Further = (talk: Conversation, asked: Accessor<string | null>) => () => Step | null;
-
-export function steps(talk: Conversation, further: Further) {
+export function steps(talk: Conversation) {
   const [asked, setAsked] = createSignal<string | null>(null);
   const [words, setWords] = createSignal<string[]>([]);
   const [reading, setReading] = createSignal(false);
-  const others = further(talk, asked);
   let opened = 0;
   const read = (shown: boolean) => {
     opened = Date.now();
@@ -63,7 +52,7 @@ export function steps(talk: Conversation, further: Further) {
     if (question === TRUSTED_STARTUP) return { title: "recovery-enter-title", detail: "recovery-startup-detail", busy };
     if (words().length > 0 && question === CONFIRM) return { title: "recovery-copy-title", detail: "recovery-copy-detail", other: review, busy };
     if (words().length > 0 && question === CHECK) return { title: "recovery-wrong-title", detail: "recovery-wrong-detail", other: review, busy };
-    return others();
+    return null;
   });
   const clear = () => {
     setWords([]);
@@ -75,7 +64,7 @@ export function steps(talk: Conversation, further: Further) {
       const saved = SAVE.exec(reply.text)?.[1];
       if (saved) setWords(saved.split(" "));
       else if (reply.text !== CONFIRM && reply.text !== CHECK) setWords([]);
-      setAsked(STEP.test(reply.text) ? reply.text : null);
+      setAsked(reply.text);
       read(!!saved);
     }
     if (reply.kind === "failed" || reply.kind === "success") clear();
@@ -134,14 +123,11 @@ interface Props {
 
 export function Steps({ steps, talk, panel, back }: Props) {
   const { step, words, reading, typing } = steps;
-  const working = createMemo(() => !!step()?.waiting || talk.busy());
   const advance = () => {
-    if (!working() && steps.settled()) step()?.main?.run();
+    if (!talk.busy() && steps.settled()) step()?.main?.run();
   };
   onFreeKey(({ key, repeat }) => {
-    if (repeat || typing() || working()) return;
-    if (key === "Return" || key === "KP_Enter" || key === "space") advance();
-    if (key === "Escape" && !reading()) back();
+    if (!repeat && (key === "Return" || key === "KP_Enter" || key === "space")) advance();
   });
   return (
     <view class="w-full h-full flex-col items-center justify-center px-6">
@@ -149,17 +135,17 @@ export function Steps({ steps, talk, panel, back }: Props) {
         <image class="size-14 mb-5" src={() => symbol(typing() ? "key-round" : "system-lock-screen")} fit="contain" tint={palette.ink} />
         <view class="text-[28px] font-semibold text-ink">{() => {
           const shown = step();
-          return shown ? t(shown.title, { amount: shown.amount ?? 0 }) : "";
+          return shown ? t(shown.title) : "";
         }}</view>
         <view class="mt-2 mb-6 max-w-[560px] text-[15px] text-center font-medium text-ink-80">{() => {
           const shown = step();
-          return shown ? t(shown.detail, { names: shown.names ?? "" }) : "";
+          return shown ? t(shown.detail) : "";
         }}</view>
-        {() => !working() && reading() && <Words words={words} />}
+        {() => !talk.busy() && reading() && <Words words={words} />}
         {() => {
-          if (working()) {
-            const shown = step();
-            return <view class="h-11 items-center justify-center text-[15px] font-medium text-ink">{shown?.busy ? t(shown.busy, { percent: shown.done ?? 0 }) : ""}</view>;
+          if (talk.busy()) {
+            const busy = step()?.busy;
+            return <view class="h-11 items-center justify-center text-[15px] font-medium text-ink">{busy ? t(busy) : ""}</view>;
           }
           if (typing()) return <RecoveryPrompt panel={panel} conversation={talk} />;
           const main = step()?.main;
@@ -172,7 +158,7 @@ export function Steps({ steps, talk, panel, back }: Props) {
         }}
         {() => {
           const shown = step();
-          return !working() && shown && (
+          return !talk.busy() && shown && (
             <view class="flex-row mt-3 gap-1">
               {shown.other && <Quiet text={t(shown.other.label)} run={shown.other.run} />}
               <Quiet text={t("step-back")} run={back} />

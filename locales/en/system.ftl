@@ -40,10 +40,6 @@ health-gpu-reset-body =
     }
 # Notification button that opens the System page in Settings, which lists recent problems
 health-gpu-reset-details = Details
-health-luft-moved-title = Luft has moved
-health-luft-moved-body = It now has all the space it was given.
-health-luft-move-paused-title = Luft couldn’t finish moving
-health-luft-move-paused-body = It carries on the next time the computer starts.
 
 ## Memory
 

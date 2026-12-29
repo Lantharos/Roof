@@ -1,14 +1,11 @@
 app/sign-in/words.ts	An administrator must sign in to enable trusted startup.
 app/sign-in/words.ts	Everyone must save a recovery key before trusted startup can be enabled.
-app/sign-in/words.ts	Finish setting up your encrypted home
 app/sign-in/words.ts	Insert your smart card
-app/sign-in/words.ts	Password sign-in is back on
 app/sign-in/words.ts	Password sign-in is turned off
 app/sign-in/words.ts	Plug in your security key
 app/sign-in/words.ts	Security keys and smart cards only work at the computer itself
 app/sign-in/words.ts	Something went wrong. Try again.
 app/sign-in/words.ts	Startup could not be verified
-app/sign-in/words.ts	That isn't this computer's recovery key
 app/sign-in/words.ts	That isn't your password
 app/sign-in/words.ts	That isn't your personal recovery key
 app/sign-in/words.ts	The PIN is blocked
@@ -18,8 +15,6 @@ app/sign-in/words.ts	Trusted startup is unavailable. Check Secure Boot and the T
 app/sign-in/words.ts	Wrong PIN
 crates/desktop/shell/app/overlays/session/dialog.tsx	Canceled
 crates/desktop/shell/src/feeds/quick/audio.rs	Roof controls
-crates/desktop/shell/src/feeds/status/sound.rs	PulseAudio refused a context
-crates/desktop/shell/src/feeds/status/sound.rs	PulseAudio's main loop failed to start
 crates/desktop/shell/src/osd/brightness/ddc.rs	Invalid display
 crates/desktop/shell/src/osd/sound/headset/apply.rs	Roof headset
 crates/desktop/shell/src/osd/sound/headset/mod.rs	Roof headset
@@ -37,8 +32,6 @@ crates/desktop/wallpaper/src/appearance/files/ghostty.rs	Roof wallpaper colors
 crates/desktop/wallpaper/src/appearance/files/gtk.rs	Roof wallpaper colors
 crates/desktop/wallpaper/src/appearance/files/gtk.rs	Roof window edges
 crates/desktop/wallpaper/src/appearance/glyphs/theme/index.rs	Icon Theme
-crates/desktop/wallpaper/src/appearance/service.rs	Sandboxed apps can't import a theme
-crates/desktop/wallpaper/src/appearance/service.rs	The caller is unknown
 crates/roof/src/main.rs	The foreground application stopped unexpectedly
 crates/security/auth/src/polkit.rs	Confirm with (
 crates/security/guard/src/permissions/drives.rs	Another drive is being asked about
@@ -83,7 +76,6 @@ crates/system/screencast/src/service.rs	Service is already recording
 crates/system/screencast/src/service.rs	Stopped before recording started
 crates/system/screencast/src/service.rs	The recorder crashed
 crates/system/screencast/src/service.rs	Your organization turned off screen recording
-crates/system/status/src/peer.rs	The caller is unknown
 crates/desktop/shell/app/start/search/providers/web.ts	DuckDuckGo
 crates/desktop/shell/app/start/search/providers/web.ts	Google
 crates/desktop/shell/app/start/search/providers/web.ts	Bing
@@ -98,7 +90,6 @@ crates/system/extensions/app/desktop/controls/accelerators.ts	Shift
 crates/system/extensions/app/desktop/controls/accelerators.ts	Meta
 crates/system/extensions/app/desktop/controls/accelerators.ts	Hyper
 crates/system/extensions/app/api/v1/services/secrets.ts	Completed
-crates/system/extensions/app/main.ts	Extension discovery is read-only
 crates/system/extensions/src/service.rs	Sandboxed apps cannot {action}
 crates/system/extensions/app/desktop/services/files.ts	Response
 crates/system/extensions/app/desktop/services/organizer.ts	Changed
