@@ -1,6 +1,6 @@
 import { app as lookup, controlToplevel, createSignal, launch, onCleanup, post, toplevels, type Toplevel, type AppInfo } from "@lantharos/adler";
 import { t } from "../../../../../../app/i18n/index.ts";
-import type { MenuEntry } from "../../../../../../app/menu/entries.ts";
+import { grouped, type MenuEntry } from "../../../../../../app/menu/entries.ts";
 import { desktop } from "../../feeds.ts";
 import { MenuAnchor, type MenuAt } from "../../../../../../app/menu/anchor.tsx";
 import { bare } from "../../taskbar/dock/groups.ts";
@@ -47,21 +47,21 @@ export function appEntries(app: AppInfo, inside = false, visible?: Toplevel[]): 
     closeStart();
     controlToplevel(recent.id, "activate");
   };
-  const entries: MenuEntry[] = app.launchable ? [{ label: t("gust-open"), run: present }] : [];
+  const opening: MenuEntry[] = app.launchable ? [{ label: t("gust-open"), run: present }] : [];
   if (app.launchable && !app.actions.some(action => action.id === "new-window"))
-    entries.push({ label: t("window-menu-new-window"), run: () => open(app) });
-  for (const action of app.actions) entries.push({ label: action.name, run: () => {
+    opening.push({ label: t("window-menu-new-window"), run: () => open(app) });
+  for (const action of app.actions) opening.push({ label: action.name, run: () => {
     recordLaunch("command:" + id + ":" + action.id);
     closeStart();
     launch(app.id, [], action.id);
   } });
-  for (const window of windows) entries.push({ label: window.title || app.name, run: () => {
+  const windowed: MenuEntry[] = windows.map(window => ({ label: window.title || app.name, run: () => {
     closeStart();
     controlToplevel(window.id, "activate");
-  } });
+  } }));
   if (windows.length === 1) {
     const window = windows[0]!;
-    entries.push({
+    windowed.push({
       label: t(window.minimized ? "window-menu-restore" : "window-menu-minimize"),
       run: () => controlToplevel(window.id, window.minimized ? "activate" : "minimize"),
     }, {
@@ -69,26 +69,27 @@ export function appEntries(app: AppInfo, inside = false, visible?: Toplevel[]): 
       run: () => controlToplevel(window.id, window.maximized ? "unmaximize" : "maximize"),
     });
   }
+  const managing: MenuEntry[] = [];
   const prefs = desktop();
   if (app.launchable && prefs?.taskbar.showPinned) {
     const pinned = prefs.pinned.some(other => bare(other) === bare(id));
-    entries.push({ label: t(pinned ? "window-menu-unpin" : "window-menu-pin"), run: () =>
+    managing.push({ label: t(pinned ? "window-menu-unpin" : "window-menu-pin"), run: () =>
       post("start", { favorites: pinned ? prefs.pinned.filter(other => bare(other) !== bare(id)) : [...prefs.pinned, id] }) });
   }
   if (!visible && !prefs?.startPalette) {
     const pinned = pinnedIds().has(bare(id));
-    entries.push({ label: t(pinned ? "gust-unpin" : "gust-pin"), run: () => pinned ? unpin(id) : move(id, null) });
-    if (inside) entries.push({ label: t("gust-move-out-of-folder"), run: () => move(id, null) });
+    managing.push({ label: t(pinned ? "gust-unpin" : "gust-pin"), run: () => pinned ? unpin(id) : move(id, null) });
+    if (inside) managing.push({ label: t("gust-move-out-of-folder"), run: () => move(id, null) });
   }
   const monitor = "com.lantharos.barometer";
   if (windows.length && app.launchable && bare(id) !== monitor && allowed(monitor) && lookup(monitor).launchable)
-    entries.push({ label: t("window-menu-show-in-barometer"), run: () => {
+    managing.push({ label: t("window-menu-show-in-barometer"), run: () => {
       closeStart();
       launch(monitor, ["barometer:" + id]);
     } });
-  if (windows.length) entries.push({ label: t("window-menu-close", { count: windows.length }),
-    run: () => windows.forEach(window => controlToplevel(window.id, "close")) });
-  return entries;
+  const closing: MenuEntry[] = windows.length ? [{ label: t("window-menu-close", { count: windows.length }),
+    run: () => windows.forEach(window => controlToplevel(window.id, "close")) }] : [];
+  return grouped([opening, windowed, managing, closing]);
 }
 
 export function cellEntries(cell: Cell): MenuEntry[] {
