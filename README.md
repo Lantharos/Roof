@@ -11,7 +11,7 @@ git clone https://github.com/Lantharos/Kestrel ../kestrel
 git clone https://github.com/Lantharos/Adler ../adler
 git clone https://github.com/Lantharos/Luft ../luft
 bun install && cargo build && tools/link.sh
-kestrel sh -c "target/debug/roof & gtk3-widget-factory"
+KESTREL_LUFT_APPS=$PWD/target/debug kestrel sh -c "target/debug/roof & gtk3-widget-factory"
 ```
 
 [The Vulkan compositor](https://docs.luft.computer/inside/desktop/vulkan-compositor/#roof) lists what each part does.

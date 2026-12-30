@@ -10,7 +10,6 @@ mod sharing;
 mod sound;
 mod store;
 
-use std::env;
 use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -64,7 +63,6 @@ impl Center {
             store: notifications.store.clone(),
             media: Arc::new(Mutex::new("null".into())),
             commands: commands.clone(),
-            locker: env::current_exe()?.with_file_name("monument"),
         };
         let shown = media::Shown {
             media: lock.media.clone(),

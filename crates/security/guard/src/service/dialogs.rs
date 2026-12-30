@@ -5,6 +5,8 @@ use zbus::message::Header;
 use zbus::{fdo, interface};
 
 use super::showing::{Showing, client_request};
+use crate::permissions::TANDEM;
+use luft_identity::caller::luft_program;
 use status::peer::refuse_sandboxed;
 
 pub(crate) const PATH: &str = "/com/lantharos/Roof/Dialogs";
@@ -205,14 +207,7 @@ impl Dialogs {
         #[zbus(connection)] connection: &zbus::Connection,
     ) -> fdo::Result<(String, String)> {
         let (app, revision) = identity;
-        let sender = header.sender().ok_or(zbus::Error::MissingField)?;
-        if !status::peer::runs(
-            connection,
-            sender,
-            std::path::Path::new("/usr/libexec/roof/tandem"),
-        )
-        .await
-        {
+        if luft_program(connection, &header, &[TANDEM]).await.is_none() {
             return Err(fdo::Error::AccessDenied(i18n::t!(
                 crate::L10N,
                 "guard-tandem-required"

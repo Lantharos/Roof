@@ -1,12 +1,11 @@
 use std::collections::HashMap;
-use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
 
 use futures_lite::{StreamExt, future};
 use luft_dbus::idle::Idle;
+use luft_identity::caller::luft_program;
 use settings::Snapshot;
-use status::peer;
 use status::policy::Policy;
 use zbus::message::Header;
 use zbus::names::OwnedUniqueName;
@@ -18,6 +17,7 @@ use crate::files;
 use crate::recorder::{self, Area, Started};
 
 pub(crate) const PATH: &str = "/com/lantharos/Roof/Screencast";
+const SHELL: &str = "/usr/libexec/roof/shell";
 const LOCKDOWN: &str = "/org/gnome/desktop/lockdown/disable-save-to-disk";
 const DRAW_CURSOR: &str = "draw-cursor";
 const DISPLAY: &str = "output";
@@ -26,15 +26,13 @@ type Options = HashMap<String, OwnedVariant>;
 type Recorders = Arc<Mutex<HashMap<OwnedUniqueName, recorder::Recorder>>>;
 
 pub(crate) struct Service {
-    shell: PathBuf,
     recorders: Recorders,
     idle: Arc<Idle>,
 }
 
 impl Service {
-    pub(crate) fn new(shell: PathBuf, idle: Arc<Idle>) -> Self {
+    pub(crate) fn new(idle: Arc<Idle>) -> Self {
         Self {
-            shell,
             recorders: Recorders::default(),
             idle,
         }
@@ -55,10 +53,10 @@ impl Service {
                     .into(),
             )
         };
+        luft_program(connection, header, &[SHELL])
+            .await
+            .ok_or_else(denied)?;
         let sender = header.sender().ok_or_else(denied)?;
-        if !peer::runs(connection, sender, &self.shell).await {
-            return Err(denied());
-        }
         Ok(sender.to_owned().into())
     }
 

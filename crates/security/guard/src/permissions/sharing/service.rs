@@ -3,6 +3,7 @@ use std::pin::pin;
 use std::sync::Arc;
 
 use futures_lite::StreamExt;
+use luft_identity::caller::luft_program;
 use luft_identity::permissions::{self, WINDOW_CAPTURE, YES};
 use status::peer::refuse_sandboxed;
 use zbus::fdo::DBusProxy;
@@ -11,6 +12,7 @@ use zbus::object_server::SignalEmitter;
 use zbus::{Connection, OwnedVariant, Variant, fdo, interface};
 
 use super::{Listed, Sharing, Stop};
+use crate::permissions::TANDEM;
 use crate::requests::{Request, Requests};
 
 pub(crate) const PATH: &str = "/com/lantharos/Roof/Sharing";
@@ -165,14 +167,7 @@ impl Service {
             kind.as_str(),
             "windows-use" | "windows-see" | "windows-private"
         );
-        if tandem
-            && !status::peer::runs(
-                connection,
-                header.sender().ok_or(zbus::Error::MissingField)?,
-                std::path::Path::new("/usr/libexec/roof/tandem"),
-            )
-            .await
-        {
+        if tandem && luft_program(connection, &header, &[TANDEM]).await.is_none() {
             return Err(fdo::Error::AccessDenied(i18n::t!(
                 crate::L10N,
                 "guard-tandem-required"

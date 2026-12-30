@@ -1,15 +1,15 @@
-use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use async_channel::Sender;
+use luft_identity::caller::luft_program;
 use serde_json::Value;
-use status::peer;
 use zbus::message::Header;
 use zbus::{Connection, fdo, interface};
 
 use super::Command;
 use super::store::Store;
 
+const LOCKER: &str = "/usr/libexec/roof/monument";
 pub(super) const LOCK_PATH: &str = "/com/lantharos/Roof/LockScreen";
 pub(super) const LOCK_INTERFACE: &str = "com.lantharos.Roof.LockScreen";
 
@@ -18,7 +18,6 @@ pub(super) struct LockScreen {
     pub(super) store: Arc<Mutex<Store>>,
     pub(super) media: Arc<Mutex<String>>,
     pub(super) commands: Sender<Command>,
-    pub(super) locker: PathBuf,
 }
 
 #[interface(name = "com.lantharos.Roof.LockScreen")]
@@ -60,12 +59,9 @@ impl LockScreen {
 
 impl LockScreen {
     async fn admit(&self, header: &Header<'_>, connection: &Connection) -> fdo::Result<()> {
-        let admitted = match header.sender() {
-            Some(sender) => peer::runs(connection, sender, &self.locker).await,
-            None => false,
-        };
-        admitted
-            .then_some(())
+        luft_program(connection, header, &[LOCKER])
+            .await
+            .map(drop)
             .ok_or_else(|| fdo::Error::AccessDenied("only the lock screen may ask".into()))
     }
 }

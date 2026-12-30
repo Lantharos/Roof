@@ -25,6 +25,8 @@ use crate::requests::Requests;
 use crate::screensaver::Shield;
 use crate::service::{OnScreen, Showing};
 
+pub(crate) const TANDEM: &str = "/usr/libexec/roof/tandem";
+
 /// What the permission services share with the guard's main thread.
 #[derive(Clone)]
 pub(crate) struct Shared {

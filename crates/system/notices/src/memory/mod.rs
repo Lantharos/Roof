@@ -2,15 +2,11 @@ mod closed;
 pub(crate) mod units;
 pub(crate) mod windows;
 
-use std::fs;
-use std::os::fd::AsFd;
-use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 use i18n::t;
-use luft_identity::caller::{self, Caller};
+use luft_identity::caller;
 use zbus::message::Header;
-use zbus::names::BusName;
 use zbus::{Connection, fdo, interface};
 
 use crate::notices::{Action, Notice, Notices};
@@ -18,6 +14,7 @@ use units::Holder;
 use windows::{Listed, Windows};
 
 pub(crate) const PATH: &str = "/com/lantharos/Roof/Memory";
+const WATCHER: &str = "/usr/libexec/luft-settings";
 const MEGABYTE: f64 = 1e6;
 const GIGABYTE: f64 = 1e9;
 
@@ -33,35 +30,11 @@ pub(crate) struct Memory {
     warning: Arc<Mutex<Option<Warning>>>,
 }
 
-fn is_watcher(program: &Path) -> bool {
-    #[cfg(debug_assertions)]
-    if let Some(built) = std::env::var_os("KESTREL_LUFT_APPS")
-        && program == Path::new(&built).join("luft-settings")
-    {
-        return true;
-    }
-    program == Path::new("/usr/libexec/luft-settings")
-}
-
 async fn admit(header: &Header<'_>, connection: &Connection) -> fdo::Result<()> {
-    let denied = || fdo::Error::AccessDenied("Only luft-settings can report low memory".into());
-    let sender = header.sender().ok_or_else(denied)?;
-    let credentials = fdo::DBusProxy::new(connection)
-        .await?
-        .get_connection_credentials(BusName::from(sender.to_owned()))
-        .await?;
-    let process = credentials.process_fd().ok_or_else(denied)?;
-    let pidfd = process.as_fd();
-    if caller::sandboxed(pidfd) != Caller::You {
-        return Err(denied());
-    }
-    let pid = caller::pid_of(pidfd).ok_or_else(denied)?;
-    let program = fs::read_link(format!("/proc/{pid}/exe")).map_err(|_| denied())?;
-    if is_watcher(&program) && caller::pid_of(pidfd) == Some(pid) {
-        Ok(())
-    } else {
-        Err(denied())
-    }
+    caller::luft_program(connection, header, &[WATCHER])
+        .await
+        .map(drop)
+        .ok_or_else(|| fdo::Error::AccessDenied("Only luft-settings can report low memory".into()))
 }
 
 pub(crate) fn size(bytes: u64) -> String {
