@@ -1,5 +1,5 @@
 import { createEffect, createMemo, createSignal, For, tw, untrack } from "@lantharos/adler";
-import { Caret, textCursor } from "../../../../../app/controls/text-input.tsx";
+import { textCursor } from "../../../../../app/controls/text-input.tsx";
 
 import { t } from "../../../../../app/i18n/index.ts";
 import { revealOffset, scrollFade } from "../../../../../app/controls/scroller.tsx";
@@ -7,6 +7,8 @@ import { palette } from "../../../../../app/look/palette.ts";
 import { wheelSteps } from "../../../../../app/input/wheel.ts";
 import { Glyph } from "../glyph.tsx";
 import { writeSetting } from "../panels/quick/state.ts";
+import { textLine } from "../text/line.ts";
+import { lineView } from "../text/view.tsx";
 import { describe, SKIN_TONES, withTone, type Item, type Tab } from "./catalog/catalog.ts";
 import { copyEmoji, emojis, insertEmoji, recent, tone, tones } from "./index.ts";
 import { close, type Panel } from "./pickers.tsx";
@@ -16,6 +18,9 @@ import { GridLayout, CELL_SIZE as CELL } from "./layout.ts";
 type Zone = "grid" | "tone" | "tabs" | "tones";
 const zones: Zone[] = ["grid", "tone", "tabs"];
 const TABS = 9;
+const PADDING = 12;
+const ICON = 16;
+const GAP = 10;
 const cell = tw("justify-center items-center rounded-[10px] hover:bg-fill-10 text-ink");
 const chosen = tw("justify-center items-center rounded-[10px] bg-fill-20 text-ink");
 const picture = tw("font-emoji text-[29px] text-ink");
@@ -52,7 +57,9 @@ function browse(): Browser {
 }
 
 export function Emoji(): Panel {
-  const [query, search] = createSignal("");
+  const line = textLine({ changed: reset });
+  const query = line.text;
+  const { view: search, placing } = lineView({ line, fontSize: 14, focused: () => true, placeholder: () => t("emoji-search") });
   const [zone, focus] = createSignal<Zone>("grid");
   const [focusedTab, highlightTab] = createSignal(0);
   const [focusedTone, highlightTone] = createSignal(0);
@@ -99,7 +106,7 @@ export function Emoji(): Panel {
   function change(index: number) {
     const tab = tabs()[index];
     if (!tab) return;
-    search("");
+    line.set("");
     const grid = groups().layout;
     const row = grid.tabRows.get(tab) ?? 0;
     const top = grid.rows[row]?.y ?? 0;
@@ -135,7 +142,7 @@ export function Emoji(): Panel {
       const here = zone();
       if (key.key === "Escape") {
         if (toneOpen()) setZone("tone");
-        else if (query()) { search(""); reset(); }
+        else if (query()) { line.set(""); reset(); }
         else close();
         return;
       }
@@ -154,7 +161,8 @@ export function Emoji(): Panel {
         if (item) use(item, key.ctrl);
         return;
       }
-      if (vertical || horizontal) {
+      const editing = here === "grid" && !!query() && (key.shift || key.ctrl || line.selecting());
+      if (vertical || (horizontal && !editing)) {
         if (here === "grid") return move(horizontal, vertical);
         if (here === "tone") return setZone("tabs");
         if (vertical) return setZone(vertical > 0 ? "grid" : "tone");
@@ -167,21 +175,15 @@ export function Emoji(): Panel {
         }
         return;
       }
-      if (item && key.ctrl && key.key === "c") return use(item, true);
-      if (key.key === "BackSpace") search(Array.from(query()).slice(0, -1).join(""));
-      else if (key.text && key.text >= " " && !key.ctrl && !key.alt && !key.logo) search(query() + key.text);
-      else return;
-      reset();
+      if (item && key.ctrl && key.key === "c" && !line.selecting()) return use(item, true);
+      line.key(key);
     },
     node: <view class="flex-col grow min-h-0">
       <view class="items-center gap-2 shrink-0 h-[38px]">
-        <view class="grow h-full rounded-full bg-fill-13 items-center gap-2.5 px-3" onHover={textCursor()} onClick={() => focus("grid")}>
-          <Glyph name="system-search" tint={palette.quiet} />
-          <view class="grow items-center overflow-hidden">
-            {() => query() && <view class="pb-0.5 text-sm text-ink truncate">{query()}</view>}
-            <Caret watch={query} />
-            {() => !query() && <view class="pb-0.5 text-sm text-quiet pl-px">{t("emoji-search")}</view>}
-          </view>
+        <view class="grow min-w-0 h-full rounded-full bg-fill-13 items-center" style={{ gap: GAP, padding: [0, PADDING, 0, PADDING] }}
+          onHover={textCursor()} onClick={() => focus("grid")} onDrag={placing(PADDING + ICON + GAP)}>
+          <Glyph name="system-search" size={ICON} tint={palette.quiet} />
+          <view class="grow min-w-0 flex-col pb-0.5">{search}</view>
         </view>
         <view class="size-9 items-center justify-center rounded-full hover:bg-fill-10 font-emoji text-xl text-ink" style={() => ({ background: zone() === "tone" ? palette.plate : undefined })} onClick={() => setZone(toneOpen() ? "grid" : "tones")}>
           {() => "✋" + SKIN_TONES[tone()]}
