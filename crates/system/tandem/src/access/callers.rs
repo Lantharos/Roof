@@ -1,6 +1,10 @@
 use super::processes::{process_unit, stat_of};
+use luft_identity::program;
+use rustix::process::{Pid, PidfdFlags, pidfd_open};
 use std::fs;
+use std::os::fd::AsFd;
 use std::os::unix::fs::MetadataExt;
+use std::path::Path;
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub(crate) struct Caller {
@@ -29,7 +33,12 @@ pub(crate) fn identify(pid: u32) -> Option<Caller> {
 fn origin(pid: u32, unit: &str) -> Option<(String, String)> {
     let started = stat_of(pid)?.started;
     let proc = format!("/proc/{pid}/exe");
-    let program = fs::read_link(&proc).ok()?;
+    let pidfd = pidfd_open(Pid::from_raw(pid as i32)?, PidfdFlags::empty()).ok()?;
+    let installed = program::installed_path(pidfd.as_fd());
+    let program = match &installed {
+        Some(installed) => installed.clone(),
+        None => fs::read_link(&proc).ok()?,
+    };
     let path = program.to_str()?;
     if !program.is_absolute()
         || matches!(
@@ -55,22 +64,21 @@ fn origin(pid: u32, unit: &str) -> Option<(String, String)> {
     {
         return None;
     }
-    let file = fs::metadata(&program).ok()?;
-    let running = fs::metadata(proc).ok()?;
-    if file.dev() != running.dev()
-        || file.ino() != running.ino()
-        || file.mode() & 0o022 != 0
-        || process_unit(pid)? != unit
-        || stat_of(pid)?.started != started
-    {
-        return None;
-    }
-    let revision = if file.uid() == 0 && program.starts_with("/usr") {
+    let revision = if installed.is_some() {
         String::from("system")
-    } else if program.starts_with(std::env::home_dir()?) {
-        format!("{}-{}-{}", file.ino(), file.ctime(), file.ctime_nsec())
     } else {
-        return None;
+        home_revision(&program, &proc)?
     };
-    Some((path.to_owned(), revision))
+    (process_unit(pid)? == unit && stat_of(pid)?.started == started)
+        .then(|| (path.to_owned(), revision))
+}
+
+fn home_revision(program: &Path, proc: &str) -> Option<String> {
+    let file = fs::metadata(program).ok()?;
+    let running = fs::metadata(proc).ok()?;
+    (program.starts_with(std::env::home_dir()?)
+        && file.dev() == running.dev()
+        && file.ino() == running.ino()
+        && file.mode() & 0o022 == 0)
+        .then(|| format!("{}-{}-{}", file.ino(), file.ctime(), file.ctime_nsec()))
 }

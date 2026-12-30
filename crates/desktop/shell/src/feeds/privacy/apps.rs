@@ -3,6 +3,7 @@ use std::fs;
 use std::os::fd::AsFd;
 
 use luft_identity::caller::{self, Caller};
+use luft_identity::program;
 use rustix::process::{Pid, PidfdFlags, pidfd_open};
 use serde::Serialize;
 
@@ -72,7 +73,8 @@ fn process(pid: u32) -> Option<Who> {
     match caller::sandboxed(pidfd.as_fd()) {
         Caller::App(app) => Some(Who::app(&app)),
         Caller::You => {
-            let program = fs::read_link(format!("/proc/{pid}/exe")).ok()?;
+            let program = program::installed_path(pidfd.as_fd())
+                .or_else(|| fs::read_link(format!("/proc/{pid}/exe")).ok())?;
             Some(match adler_apps::app_running(&program) {
                 Some(app) => Who::app(&app),
                 None => Who {

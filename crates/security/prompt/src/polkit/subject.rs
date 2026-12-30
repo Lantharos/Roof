@@ -3,6 +3,7 @@ use std::os::fd::AsFd;
 use std::path::Path;
 
 use luft_identity::caller::{self, Caller};
+use luft_identity::program;
 use rustix::process::{Pid, PidfdFlags, pidfd_open};
 use serde_json::{Value, json};
 
@@ -46,7 +47,8 @@ fn identify(pid: u32) -> Option<Value> {
     match caller::sandboxed(pidfd.as_fd()) {
         Caller::App(app) => Some(json!({ "app": app })),
         Caller::You => {
-            let program = fs::read_link(format!("/proc/{pid}/exe")).ok()?;
+            let program = program::installed_path(pidfd.as_fd())
+                .or_else(|| fs::read_link(format!("/proc/{pid}/exe")).ok())?;
             (caller::pid_of(pidfd.as_fd()) == Some(pid)).then(|| json!({ "program": program }))
         }
         Caller::Unknown => None,
