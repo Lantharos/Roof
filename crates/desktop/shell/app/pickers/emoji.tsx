@@ -4,6 +4,7 @@ import { textCursor } from "../../../../../app/controls/text-input.tsx";
 import { t } from "../../../../../app/i18n/index.ts";
 import { revealOffset, scrollFade } from "../../../../../app/controls/scroller.tsx";
 import { palette } from "../../../../../app/look/palette.ts";
+import { pointing } from "../../../../../app/input/pointing.ts";
 import { wheelSteps } from "../../../../../app/input/wheel.ts";
 import { Glyph } from "../glyph.tsx";
 import { writeSetting } from "../panels/quick/state.ts";
@@ -21,7 +22,7 @@ const TABS = 9;
 const PADDING = 12;
 const ICON = 16;
 const GAP = 10;
-const cell = tw("justify-center items-center rounded-[10px] hover:bg-fill-10 text-ink");
+const cell = tw("justify-center items-center rounded-[10px] text-ink");
 const chosen = tw("justify-center items-center rounded-[10px] bg-fill-20 text-ink");
 const picture = tw("font-emoji text-[29px] text-ink");
 const character = tw("text-[23px] text-ink");
@@ -67,6 +68,7 @@ export function Emoji(): Panel {
   const [choice, choose] = createSignal(0);
   const [offset, scroll] = createSignal(0);
   const [room, measure] = createSignal(272);
+  const pointer = pointing();
   const groups = createMemo(browse);
   const tabs = () => groups().tabs;
   const layout = createMemo(() => query()
@@ -139,6 +141,7 @@ export function Emoji(): Panel {
   return {
     size: () => ({ width: 394, height: 414 }),
     key(key) {
+      pointer.rest();
       const here = zone();
       if (key.key === "Escape") {
         if (toneOpen()) setZone("tone");
@@ -190,7 +193,7 @@ export function Emoji(): Panel {
         </view>
       </view>
       <view class="shrink-0 h-[50px] items-center" onScroll={(delta, sideways) => scrollTabs(delta || sideways)}>
-        {() => toneOpen() ? tones.map((_, index) => <view style={() => ({ ...(index === focusedTone() ? chosen : cell), width: 60, height: CELL })} onHover={(over) => { if (over) highlightTone(index); }} onClick={() => setTone(index)}>
+        {() => toneOpen() ? tones.map((_, index) => <view style={() => ({ ...(index === focusedTone() ? chosen : cell), width: 60, height: CELL })} {...pointer.onto(() => highlightTone(index))} onClick={() => setTone(index)}>
             <view class="font-emoji text-xl text-ink">{"✋" + SKIN_TONES[index]}</view>
           </view>) :
           tabs().slice(firstTab(), firstTab() + TABS).map((item, index) => {
@@ -203,7 +206,7 @@ export function Emoji(): Panel {
       </view>
       <view class="relative grow min-h-0 overflow-hidden" onLayout={(_, height) => measure(height)}
         style={() => ({ scrollFade: scrollFade(offset(), length() - room() - offset()) })}
-        onScroll={(delta) => scroll(clamp(offset() + delta))}>
+        onScroll={(delta) => { pointer.use(); scroll(clamp(offset() + delta)); }}>
         {() => query() && !length() && <view class="text-sm text-quiet p-3">{t("emoji-no-results")}</view>}
         <For each={visible} by={(row) => row.y}>
           {(row) => <view class="absolute" style={() => ({
@@ -215,7 +218,7 @@ export function Emoji(): Panel {
                 return <view style={() => ({
                   ...(zone() === "grid" && entry.index === choice() ? chosen : cell), width: CELL * entry.span, height: CELL,
                 })} onClick={() => use(item)} onMenu={() => use(item, true)}
-                  onHover={(hover) => { if (hover && !toneOpen()) { choose(entry.index); focus("grid"); } }}>
+                  {...pointer.onto(() => { if (!toneOpen()) { choose(entry.index); focus("grid"); } })}>
                   <view style={item.kind === "emoji" ? picture : item.kind === "character" ? character : label}>
                     {() => item.kind === "emoji" ? withTone(item, tone()) : item.face}
                   </view>

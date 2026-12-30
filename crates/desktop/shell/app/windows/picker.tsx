@@ -5,6 +5,7 @@ import { layout } from "../taskbar/frame/screens.ts";
 import { locked } from "../feeds.ts";
 import { DIRECTIONS, neighbor, type Box } from "./layouts/geometry.ts";
 import type { Space } from "./space.ts";
+import { pointing } from "../../../../../app/input/pointing.ts";
 import { isEnter } from "../../../../../app/input/keys.ts";
 
 type Zone = [number, number, number, number];
@@ -92,6 +93,7 @@ export function followPicker() {
 }
 
 function Choices({ choices }: Picker) {
+  const pointer = pointing();
   return choices.map((choice, index) => (
     <view
       style={() => ({
@@ -99,7 +101,7 @@ function Choices({ choices }: Picker) {
         background: index === selected() ? palette["ink-75"] : palette["fill-24"],
         padding: choice.target ? undefined : [3, 3, 3, 3],
       })}
-      onHover={over => { if (over) setSelected(index); }}
+      {...pointer.onto(() => setSelected(index))}
       onClick={() => choose(choice)}
     >
       {!choice.target && <preview class="w-full h-full" toplevel={choice.id} />}

@@ -1,12 +1,13 @@
 import { createMemo, createSignal, For, post, tw } from "@lantharos/adler";
 
 import { t } from "../../../../../app/i18n/index.ts";
+import { pointing } from "../../../../../app/input/pointing.ts";
 import { Menu } from "../../../../../app/menu/menu.tsx";
 import { Scroller, type Scroll } from "../../../../../app/controls/scroller.tsx";
 import { clipboardEntries, pasteEntry, copyEntry, type ClipboardEntry } from "./index.ts";
 import { close, type Panel } from "./pickers.tsx";
 
-const row = tw("shrink-0 flex-col rounded-xl px-3 py-2 hover:bg-fill-10 overflow-hidden");
+const row = tw("shrink-0 flex-col rounded-xl px-3 py-2 overflow-hidden");
 const selected = tw("shrink-0 flex-col rounded-xl px-3 py-2 bg-fill-13 hover:bg-fill-20 overflow-hidden");
 const height = (entry: ClipboardEntry) => entry.kind === "image" ? 144 : 54;
 const total = (entries: ClipboardEntry[]) => entries.reduce((value, entry) => value + height(entry), 0);
@@ -16,6 +17,7 @@ export function Clipboard(): Panel {
   const [menu, open] = createSignal<number | null>(null);
   const entries = clipboardEntries;
   const highlighted = createMemo(() => Math.min(choice(), entries().length - 1));
+  const pointer = pointing();
   let scroll: Scroll;
   function move(step: number) {
     const i = Math.max(0, Math.min(entries().length - 1, highlighted() + step));
@@ -33,6 +35,7 @@ export function Clipboard(): Panel {
     size: () => ({ width: 420, height: entries().length ? Math.min(480, total(entries()) + 56) : 60 }),
     key(key) {
       if (menu() !== null) return;
+      pointer.rest();
       const entry = entries()[highlighted()];
       if (key.key === "Escape") close();
       else if (key.key === "Down" || key.key === "Up") move(key.key === "Down" ? 1 : -1);
@@ -48,7 +51,7 @@ export function Clipboard(): Panel {
           {(entry) => {
             const value = entry();
             return <view style={() => ({ ...(entries()[highlighted()]?.id === value.id ? selected : row), height: height(value) })}
-              onHover={(over) => { if (over) select(entries().indexOf(entry())); }}
+              {...pointer.onto(() => select(entries().indexOf(entry())))}
               onClick={() => use(value)} onMenu={() => open(value.id)}>
               {value.kind === "text" ?
                 <view class="text-sm text-ink truncate">{value.text.slice(0, 256)}</view> :
