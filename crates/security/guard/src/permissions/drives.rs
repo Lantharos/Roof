@@ -17,7 +17,7 @@ use super::focus::Focus;
 use crate::screensaver::Shield;
 
 pub(crate) const PATH: &str = "/com/lantharos/Roof/DriveAccess";
-const SCHELF: &str = "/usr/lib/luft/apps/com.lantharos.schelf/schelf";
+const SANDBOX: &str = "/usr/lib/luft/apps/com.lantharos.schelf/sandbox";
 const UDISKS: &str = "org.freedesktop.UDisks2";
 const UDISKS_PATH: &str = "/org/freedesktop/UDisks2";
 const BLOCK: &str = "org.freedesktop.UDisks2.Block";
@@ -169,7 +169,7 @@ impl DriveAccess {
         refuse_sandboxed(&header, connection, "Sandboxed apps can't ask for drives")
             .await
             .map_err(zbus::Error::from)?;
-        if caller::luft_program(connection, &header, &[SCHELF])
+        if caller::luft_program(connection, &header, &[SANDBOX])
             .await
             .is_none()
         {
