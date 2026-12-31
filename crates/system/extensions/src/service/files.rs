@@ -6,7 +6,7 @@ use zbus::object_server::SignalEmitter;
 use zbus::{Connection, OwnedVariant, fdo, interface};
 
 pub const PATH: &str = "/com/lantharos/Roof/FileActions";
-const ROVER: &str = "/usr/lib/sabine/com.lantharos.rover/rover";
+const ROVER: &str = "/usr/lib/luft/apps/com.lantharos.rover/rover";
 pub struct FileActions(pub Extensions);
 
 impl FileActions {

@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 use std::os::fd::AsFd;
+use std::path::Path;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -16,6 +17,8 @@ use zbus::{
     message::Header,
     names::BusName,
 };
+
+const APPS: [&str; 2] = ["/usr/lib/luft/apps", "/usr/lib/sabine"];
 
 #[derive(Deserialize, Clone, PartialEq)]
 pub(super) struct Focus {
@@ -57,7 +60,8 @@ impl Admission {
                     || (app.starts_with("com.lantharos.")
                         && !app.contains('/')
                         && program::of_process(caller).is_some_and(|program| {
-                            program.path().starts_with(format!("/usr/lib/sabine/{app}"))
+                            APPS.iter()
+                                .any(|apps| program.path().starts_with(Path::new(apps).join(app)))
                         }))
             }
             Caller::Unknown => false,

@@ -17,7 +17,7 @@ use super::focus::Focus;
 use crate::screensaver::Shield;
 
 pub(crate) const PATH: &str = "/com/lantharos/Roof/DriveAccess";
-const SCHELF: &str = "/usr/lib/sabine/com.lantharos.schelf/schelf";
+const SCHELF: &str = "/usr/lib/luft/apps/com.lantharos.schelf/schelf";
 const UDISKS: &str = "org.freedesktop.UDisks2";
 const UDISKS_PATH: &str = "/org/freedesktop/UDisks2";
 const BLOCK: &str = "org.freedesktop.UDisks2.Block";

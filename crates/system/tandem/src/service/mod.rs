@@ -47,7 +47,7 @@ impl Service {
         #[zbus(connection)] connection: &Connection,
         #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
     ) -> Result<(), TandemError> {
-        const SETTINGS: &str = "/usr/lib/sabine/com.lantharos.settings/settings";
+        const SETTINGS: &str = "/usr/lib/luft/apps/com.lantharos.settings/settings";
         const KESTREL: &str = "/usr/bin/kestrel";
         let allowed: &[&str] = if enabled {
             &[SETTINGS]
