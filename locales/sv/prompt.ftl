@@ -37,7 +37,7 @@ screenshot-take = Ta en skärmbild
 inhibit-shortcuts-title = Skicka alla kortkommandon till den här appen?
 inhibit-shortcuts-app = Lufts egna kortkommandon fungerar inte medan { $appName } använder dem.
 inhibit-shortcuts-unknown-app = Lufts egna kortkommandon fungerar inte medan appen använder dem.
-inhibit-shortcuts-titled-app = En app med fönstret ”{ $title }” vill blockera kortkommandon
+inhibit-shortcuts-titled-app = Lufts egna kortkommandon fungerar inte så länge appen med fönstret ”{ $title }” har tagit över dem.
 inhibit-shortcuts-deny = Neka
 inhibit-shortcuts-allow = Tillåt
 shortcuts-consent-title = Tillåt { $appName } att använda kortkommandon?
@@ -78,7 +78,7 @@ crash-reports-close = Stäng
 
 ## Plugged-in audio
 
-audio-device-title = Välj ljudenhet
+audio-device-title = Vilken ljudenhet kopplade du in?
 audio-device-cancel = Avbryt
 audio-device-sound-settings = Ljudinställningar
 audio-device-headphones = Hörlurar
