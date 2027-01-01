@@ -1,4 +1,4 @@
-use super::{Desktop, NOTICES, follow_name, glib, open};
+use super::{Desktop, NOTICES, follow_name, glib, installed};
 use crate::L10N;
 use gio::prelude::*;
 use i18n::t;
@@ -6,6 +6,13 @@ use std::{cell::RefCell, rc::Rc};
 
 const NM: &str = "org.freedesktop.NetworkManager";
 const PATH: &str = "/org/freedesktop/NetworkManager";
+const SIGN_IN: &str = "com.lantharos.signin.desktop";
+
+fn sign_in() {
+    if let Some(app) = installed(SIGN_IN) {
+        let _ = app.launch(&[], gio::AppLaunchContext::NONE);
+    }
+}
 
 pub(super) fn watch(desk: &Desktop) -> Option<[gio::SignalSubscription; 3]> {
     let system = gio::bus_get_sync(gio::BusType::System, gio::Cancellable::NONE).ok()?;
@@ -55,9 +62,6 @@ pub(super) fn watch(desk: &Desktop) -> Option<[gio::SignalSubscription; 3]> {
                 .get("Id")
                 .and_then(|v| v.str())
                 .unwrap_or_default();
-            let uri = value("ConnectivityCheckUri");
-            let encode = |s: &str| glib::Uri::escape_string(s, None, false);
-            let link = format!("luft-signin:?network={}&url={}", encode(name), encode(uri));
             let title = t!(L10N, "network-menu-sign-in");
             let id = desk
                 .notify(
@@ -65,7 +69,7 @@ pub(super) fn watch(desk: &Desktop) -> Option<[gio::SignalSubscription; 3]> {
                     "network-wireless",
                     title.clone(),
                     name.into(),
-                    vec![(title, Box::new(move || open(&link)))],
+                    vec![(title, Box::new(sign_in))],
                 )
                 .await;
             if previous.borrow().0 != current {

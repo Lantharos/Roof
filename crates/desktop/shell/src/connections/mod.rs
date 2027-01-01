@@ -163,6 +163,12 @@ fn follow_name(
     )
 }
 
+fn installed(app: &str) -> Option<gio::AppInfo> {
+    gio::AppInfo::all()
+        .into_iter()
+        .find(|info| info.id().is_some_and(|id| id == app))
+}
+
 fn open(uri: &str) {
     gio::AppInfo::launch_default_for_uri_async(
         uri,

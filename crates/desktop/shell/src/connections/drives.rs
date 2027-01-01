@@ -1,4 +1,4 @@
-use super::{Actions, Desktop, Fields, Variant, glib};
+use super::{Actions, Desktop, Fields, Variant, glib, installed};
 use crate::L10N;
 use gio::prelude::*;
 use i18n::t;
@@ -220,11 +220,8 @@ fn ask(op: &gio::MountOperation, bus: &gio::DBusConnection, method: &str, args: 
 }
 
 async fn report(desk: &Desktop, volume: &gio::Volume) {
-    let disks = gio::AppInfo::all()
-        .into_iter()
-        .find(|app| app.id().is_some_and(|id| id == DISKS));
     let mut buttons = Actions::new();
-    if let Some(disks) = disks
+    if let Some(disks) = installed(DISKS)
         && let Some(device) = volume.identifier(gio::VOLUME_IDENTIFIER_KIND_UNIX_DEVICE)
     {
         buttons.push(open_with(disks, gio::File::for_path(device).uri()));
