@@ -68,6 +68,7 @@ name = "adler-build"
 version = "0.1.0"
 dependencies = [
  "adler-engine",
+ "adler-shaders",
  "serde",
  "serde_json",
  "thermal-apps",
@@ -104,13 +105,13 @@ name = "adler-render"
 version = "0.1.0"
 dependencies = [
  "adler-scene",
+ "adler-shaders",
  "adler-text",
  "ash",
  "bytemuck",
  "drm",
  "drm-ffi",
  "libc",
- "naga",
  "rustix 1.1.7",
 ]
 
@@ -151,6 +152,14 @@ dependencies = [
  "serde_json",
  "smallvec",
  "v8",
+]
+
+[[package]]
+name = "adler-shaders"
+version = "0.1.0"
+dependencies = [
+ "naga",
+ "serde",
 ]
 
 [[package]]
