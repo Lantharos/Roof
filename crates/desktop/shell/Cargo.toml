@@ -56,7 +56,7 @@ zgvariant.workspace = true
 luft-dbus-macros.workspace = true
 
 [build-dependencies]
-adler-engine.workspace = true
+adler-build.workspace = true
 
 [lints]
 workspace = true

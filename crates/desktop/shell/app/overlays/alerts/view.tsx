@@ -1,4 +1,5 @@
-import { createSignal, post, tw, type Child, type Key, type Style } from "@lantharos/adler";
+import { createSignal, tw, type Child, type Key, type Style } from "@lantharos/adler";
+import { post } from "@lantharos/adler/shell";
 
 import { accent } from "../../../../../../app/look/accent.ts";
 import { Details } from "./details.tsx";

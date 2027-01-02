@@ -18,8 +18,9 @@ async-process = "2.6"
 blocking = "1.7"
 auth = { path = "crates/security/auth" }
 event-listener = "5.4"
-adler = { path = "../adler/crates/adler" }
+adler = { package = "adler-shell", path = "../adler/crates/adler-shell" }
 adler-apps = { path = "../adler/crates/adler-apps" }
+adler-build = { path = "../adler/crates/adler-build" }
 adler-engine = { path = "../adler/crates/adler-engine" }
 adler-scene = { path = "../adler/crates/adler-scene" }
 adler-scopes = { path = "../adler/crates/adler-scopes" }
@@ -62,7 +63,7 @@ tokio = { version = "1", features = ["rt-multi-thread", "time"] }
 toml = "1.2"
 url = "2"
 v8 = "158.1"
-zbus = { version = "6.9", default-features = false, features = ["default-rt", "proxy", "service"] }
+zbus = { version = "6.12", default-features = false, features = ["default-rt", "proxy", "service"] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
 pictures = { path = "crates/system/pictures" }
 png = "0.18"
@@ -86,6 +87,12 @@ debug = false
 [profile.release]
 lto = "fat"
 codegen-units = 1
+
+[patch."https://github.com/Lantharos/Kestrel"]
+kestrel-protocols = { path = "../kestrel/crates/kestrel-protocols" }
+
+[patch."https://github.com/Lantharos/Sabine"]
+thermal-apps = { path = "../sabine/crates/thermal-apps" }
 
 [patch.crates-io]
 blocking = { git = "https://github.com/smol-rs/blocking", rev = "3886a395058267a2eb444be9f6f63425516b9ced" }

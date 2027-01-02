@@ -1,4 +1,5 @@
-import { after, createEffect, createMemo, createSignal, onCleanup, outputs, untrack, windowsOver, type Area } from "@lantharos/adler";
+import { after, createEffect, createMemo, createSignal, onCleanup, untrack } from "@lantharos/adler";
+import { outputs, windowsOver, type Area } from "@lantharos/adler/shell";
 
 import { recentWindows } from "../../../../../../app/session/windows.ts";
 import { statusPage, statusPanel } from "../../panels/frame/status.ts";

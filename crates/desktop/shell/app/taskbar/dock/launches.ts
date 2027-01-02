@@ -1,4 +1,5 @@
-import { createMemo, launching, motion } from "@lantharos/adler";
+import { createMemo, motion } from "@lantharos/adler";
+import { launching } from "@lantharos/adler/shell";
 
 import { bare } from "./groups.ts";
 

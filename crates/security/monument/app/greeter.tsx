@@ -1,4 +1,5 @@
-import { after, createEffect, createMemo, createSignal, idle, onKey, post, quit, render, untrack, type Style } from "@lantharos/adler";
+import { after, createEffect, createMemo, createSignal, onKey, quit, render, untrack, type Style } from "@lantharos/adler";
+import { idle, post } from "@lantharos/adler/shell";
 
 import { t } from "../../../../app/i18n/index.ts";
 import { confirmStartup, startupLayout } from "../../../../app/session/startup.ts";

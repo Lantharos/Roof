@@ -1,4 +1,4 @@
-import { controlToplevel, type Direction, type Toplevel } from "@lantharos/adler";
+import { controlToplevel, type Direction, type Toplevel } from "@lantharos/adler/shell";
 
 import { t } from "../../../../../app/i18n/index.ts";
 import type { MenuEntry } from "../../../../../app/menu/entries.ts";

@@ -1,4 +1,5 @@
-import { createEffect, every, feed, onCleanup, post } from "@lantharos/adler";
+import { createEffect, every, onCleanup } from "@lantharos/adler";
+import { feed, post } from "@lantharos/adler/shell";
 import { formats } from "../../../../app/i18n/index.ts";
 import { batterySvg } from "../../../../app/session/battery.ts";
 import { dial, lunarPhase, MINUTE, moonGlyph, wallClock } from "../../../../app/session/time.ts";

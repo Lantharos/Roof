@@ -1,4 +1,5 @@
-import { app, createSignal, outputs, post, symbol, toplevels, tw } from "@lantharos/adler";
+import { createSignal, symbol, tw } from "@lantharos/adler";
+import { app, outputs, post, toplevels } from "@lantharos/adler/shell";
 
 import { t } from "../../../../../app/i18n/index.ts";
 import { palette } from "../../../../../app/look/palette.ts";

@@ -1,4 +1,5 @@
-import { after, createEffect, createMemo, createSignal, feed, measureToplevels, motion, outputs, peek, toplevels, untrack, workspaces, type Toplevel } from "@lantharos/adler";
+import { after, createEffect, createMemo, createSignal, motion, untrack } from "@lantharos/adler";
+import { feed, measureToplevels, outputs, peek, toplevels, workspaces, type Toplevel } from "@lantharos/adler/shell";
 
 import { recentWindows } from "../../../../../../app/session/windows.ts";
 import { locked } from "../../feeds.ts";

@@ -1,4 +1,5 @@
-import { createEffect, createMemo, createSignal, post, untrack } from "@lantharos/adler";
+import { createEffect, createMemo, createSignal, untrack } from "@lantharos/adler";
+import { post } from "@lantharos/adler/shell";
 
 import { desktop, field, levels, type ModelKey, type ModelLevel } from "./feeds.ts";
 import { columns, unitFor } from "./geometry.ts";

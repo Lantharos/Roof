@@ -1,4 +1,5 @@
-import { createMemo, highContrast, outputs, windowsOver, type Area, type Style } from "@lantharos/adler";
+import { createMemo, highContrast, type Style } from "@lantharos/adler";
+import { outputs, windowsOver, type Area } from "@lantharos/adler/shell";
 
 import type { Edge } from "../frame/model.ts";
 import { toneOf } from "../ink/color.ts";

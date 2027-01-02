@@ -1,4 +1,5 @@
-import { createMemo, For, forgetImage, onCleanup, post, spawn, symbol, untrack, type Style } from "@lantharos/adler";
+import { createMemo, For, forgetImage, onCleanup, symbol, untrack, type Style } from "@lantharos/adler";
+import { post, spawn } from "@lantharos/adler/shell";
 import { t } from "../../../../../app/i18n/index.ts";
 import { desktopMenu } from "./menu.tsx";
 import { selection } from "./selection.ts";

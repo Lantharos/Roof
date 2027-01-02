@@ -1,4 +1,5 @@
-import { createSignal, post, symbol } from "@lantharos/adler";
+import { createSignal, symbol } from "@lantharos/adler";
+import { post } from "@lantharos/adler/shell";
 
 import { Checkbox } from "../../../../app/controls/checkbox.tsx";
 import { t } from "../../../../app/i18n/index.ts";

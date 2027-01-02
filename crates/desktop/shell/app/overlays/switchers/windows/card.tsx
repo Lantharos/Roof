@@ -1,4 +1,5 @@
-import { controlToplevel, symbol, tw, type Accessor, type Toplevel } from "@lantharos/adler";
+import { symbol, tw, type Accessor } from "@lantharos/adler";
+import { controlToplevel, type Toplevel } from "@lantharos/adler/shell";
 
 export interface Size {
   width: number;

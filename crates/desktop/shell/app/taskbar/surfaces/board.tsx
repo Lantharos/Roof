@@ -1,4 +1,5 @@
-import { createMemo, For, symbol, toplevels, tw, workspaces, type Toplevel } from "@lantharos/adler";
+import { createMemo, For, symbol, tw } from "@lantharos/adler";
+import { toplevels, workspaces, type Toplevel } from "@lantharos/adler/shell";
 
 import { entered, enterWindow } from "../../windows/board.ts";
 

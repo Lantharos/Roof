@@ -1,4 +1,5 @@
-import { app, createMemo, createSignal, launch, post, type AppInfo } from "@lantharos/adler";
+import { createMemo, createSignal } from "@lantharos/adler";
+import { app, launch, post, type AppInfo } from "@lantharos/adler/shell";
 
 import { t } from "../../../../../app/i18n/index.ts";
 import { Dialog, type Choice } from "../dialog.tsx";

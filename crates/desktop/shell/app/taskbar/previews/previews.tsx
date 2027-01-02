@@ -1,4 +1,5 @@
-import { createEffect, createMemo, outputs, tw, untrack, withScheme } from "@lantharos/adler";
+import { createEffect, createMemo, tw, untrack, withScheme } from "@lantharos/adler";
+import { outputs } from "@lantharos/adler/shell";
 
 import { Scroller } from "../../../../../../app/controls/scroller.tsx";
 import type { Slot } from "../dock/dock.tsx";

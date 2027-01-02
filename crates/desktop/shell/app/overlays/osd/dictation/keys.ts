@@ -1,4 +1,5 @@
-import { after, createEffect, createMemo, launch, onCleanup, shortcut, untrack } from "@lantharos/adler";
+import { after, createEffect, createMemo, onCleanup, untrack } from "@lantharos/adler";
+import { launch, shortcut } from "@lantharos/adler/shell";
 
 import { locked } from "../../../feeds.ts";
 import { writeSetting } from "../../../panels/quick/state.ts";

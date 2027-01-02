@@ -1,4 +1,5 @@
-import { after, createEffect, createSignal, feed, For, post, tw, untrack, type Accessor, type Child, type Style } from "@lantharos/adler";
+import { after, createEffect, createSignal, For, tw, untrack, type Accessor, type Child, type Style } from "@lantharos/adler";
+import { feed, post } from "@lantharos/adler/shell";
 
 const CROSS_FADE_MS = 1000;
 const FADE_MS = 560;

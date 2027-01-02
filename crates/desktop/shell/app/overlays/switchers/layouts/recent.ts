@@ -1,4 +1,5 @@
-import { createEffect, createSignal, inputSources, post, untrack } from "@lantharos/adler";
+import { createEffect, createSignal, untrack } from "@lantharos/adler";
+import { inputSources, post } from "@lantharos/adler/shell";
 
 import { sourceKey } from "../../../../../../../app/input/layouts.ts";
 import { desktop } from "./feeds.ts";

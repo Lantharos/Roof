@@ -1,5 +1,6 @@
 import { controls } from "../../extensions/catalog.ts";
-import { app, createEffect, createMemo, createSignal, For, post, tw } from "@lantharos/adler";
+import { createEffect, createMemo, createSignal, For, tw } from "@lantharos/adler";
+import { app, post } from "@lantharos/adler/shell";
 
 import { Stop } from "../../../../../../app/focus/stop.tsx";
 import { formats, t } from "../../../../../../app/i18n/index.ts";

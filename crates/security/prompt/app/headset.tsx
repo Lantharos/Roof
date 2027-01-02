@@ -1,4 +1,5 @@
-import { open, post } from "@lantharos/adler";
+import { open } from "@lantharos/adler";
+import { post } from "@lantharos/adler/shell";
 
 import { t } from "../../../../app/i18n/index.ts";
 import { Dialog } from "./dialog.tsx";

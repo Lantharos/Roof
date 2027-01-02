@@ -1,4 +1,5 @@
-import { app, createEffect, createMemo, displaysOn, feed, forgetImage, launch, onCleanup, post, symbol, tw } from "@lantharos/adler";
+import { createEffect, createMemo, forgetImage, onCleanup, symbol, tw } from "@lantharos/adler";
+import { app, displaysOn, feed, launch, post } from "@lantharos/adler/shell";
 
 import { palette } from "../../../../../app/look/palette.ts";
 import { Stop } from "../../../../../app/focus/stop.tsx";

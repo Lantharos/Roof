@@ -1,4 +1,5 @@
-import { app, createSignal, feed, For, launch, post, spawn, tw, type Key } from "@lantharos/adler";
+import { createSignal, For, tw, type Key } from "@lantharos/adler";
+import { app, feed, launch, post, spawn } from "@lantharos/adler/shell";
 import { t } from "../../../../../app/i18n/index.ts";
 import type { MenuEntry } from "../../../../../app/menu/entries.ts";
 import { Modal } from "../modal.tsx";

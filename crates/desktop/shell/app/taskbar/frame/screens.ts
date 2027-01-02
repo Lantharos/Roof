@@ -1,5 +1,6 @@
 import { boardShown } from "../../windows/board.ts";
-import { createMemo, feed, inputMode, outputs, type Output } from "@lantharos/adler";
+import { createMemo, inputMode } from "@lantharos/adler";
+import { feed, outputs, type Output } from "@lantharos/adler/shell";
 
 import { absentKeys, taskbarKeys } from "../../extensions/catalog.ts";
 import { desktop, type TaskbarSettings } from "../../feeds.ts";

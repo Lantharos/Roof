@@ -1,4 +1,5 @@
-import { For, createMemo, controlToplevel, createSignal, launch, untrack, post, symbol, tw, type Files, type Style } from "@lantharos/adler";
+import { For, createMemo, createSignal, untrack, symbol, tw, type Files, type Style } from "@lantharos/adler";
+import { controlToplevel, launch, post } from "@lantharos/adler/shell";
 
 import { accent } from "../../../../../../app/look/accent.ts";
 import { palette } from "../../../../../../app/look/palette.ts";

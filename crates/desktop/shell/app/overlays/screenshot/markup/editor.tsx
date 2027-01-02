@@ -1,4 +1,5 @@
-import { createMemo, cursor, onCleanup, onKey, type AdlerNode, type Output, type Style } from "@lantharos/adler";
+import { createMemo, cursor, onCleanup, onKey, type AdlerNode, type Style } from "@lantharos/adler";
+import { type Output } from "@lantharos/adler/shell";
 
 import { Docked } from "../docked.tsx";
 import { Shot } from "../shot.tsx";

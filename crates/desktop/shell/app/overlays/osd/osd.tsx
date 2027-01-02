@@ -1,4 +1,5 @@
-import { after, createEffect, createMemo, createSignal, For, outputs, untrack, type LayerPlace, type Output } from "@lantharos/adler";
+import { after, createEffect, createMemo, createSignal, For, untrack } from "@lantharos/adler";
+import { outputs, type LayerPlace, type Output } from "@lantharos/adler/shell";
 
 import { FADE_MS, HIDE_MS, levelOf, Osd, OSD_GAP, shownOn, type Notice } from "../../../../../../app/controls/osd.tsx";
 import { followDictation } from "./dictation/keys.ts";

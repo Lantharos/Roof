@@ -1,4 +1,5 @@
-import { createMemo, feed, outputs, post, symbol, type LayerPlace } from "@lantharos/adler";
+import { createMemo, symbol } from "@lantharos/adler";
+import { feed, outputs, post, type LayerPlace } from "@lantharos/adler/shell";
 
 import { t } from "../../../../../../app/i18n/index.ts";
 import { palette } from "../../../../../../app/look/palette.ts";

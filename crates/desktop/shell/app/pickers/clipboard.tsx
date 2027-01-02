@@ -1,4 +1,5 @@
-import { createMemo, createSignal, For, post, tw } from "@lantharos/adler";
+import { createMemo, createSignal, For, tw } from "@lantharos/adler";
+import { post } from "@lantharos/adler/shell";
 
 import { t } from "../../../../../app/i18n/index.ts";
 import { pointing } from "../../../../../app/input/pointing.ts";

@@ -1,4 +1,5 @@
-import { app, createEffect, createMemo, createSignal, feed, For, post, toplevels, tw, untrack } from "@lantharos/adler";
+import { createEffect, createMemo, createSignal, For, tw, untrack } from "@lantharos/adler";
+import { app, feed, post, toplevels } from "@lantharos/adler/shell";
 
 import { t } from "../../../../../app/i18n/index.ts";
 import { Scroller, type Scroll } from "../../../../../app/controls/scroller.tsx";

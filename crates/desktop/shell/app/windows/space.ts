@@ -1,4 +1,4 @@
-import { controlToplevel, type Toplevel } from "@lantharos/adler";
+import { controlToplevel, type Toplevel } from "@lantharos/adler/shell";
 
 import { Dwindle } from "./layouts/dwindle.ts";
 import { MasterStack } from "./layouts/master.ts";

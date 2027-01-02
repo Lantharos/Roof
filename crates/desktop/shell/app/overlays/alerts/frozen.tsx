@@ -1,4 +1,5 @@
-import { after, controlToplevel, createEffect, createMemo, createSignal, onCleanup, post, symbol, tw, type Accessor, type Key, type Toplevel } from "@lantharos/adler";
+import { after, createEffect, createMemo, createSignal, onCleanup, symbol, tw, type Accessor, type Key } from "@lantharos/adler";
+import { controlToplevel, post, type Toplevel } from "@lantharos/adler/shell";
 
 import { accent } from "../../../../../../app/look/accent.ts";
 import { t } from "../../../../../../app/i18n/index.ts";

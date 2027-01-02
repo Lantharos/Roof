@@ -1,5 +1,6 @@
 import { workArea } from "../taskbar/frame/screens.ts";
-import { createEffect, createSignal, feed, For, forgetImage, outputs, post, untrack, type Child, type Key, type Output } from "@lantharos/adler";
+import { createEffect, createSignal, For, forgetImage, untrack, type Child, type Key } from "@lantharos/adler";
+import { feed, outputs, post, type Output } from "@lantharos/adler/shell";
 
 import { locked } from "../feeds.ts";
 import { areaPlace, Modal, type Area } from "../modal.tsx";

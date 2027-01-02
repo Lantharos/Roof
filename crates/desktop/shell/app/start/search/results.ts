@@ -1,4 +1,5 @@
-import { after, createMemo, createEffect, feed, onCleanup, post, symbol, type AppInfo } from "@lantharos/adler";
+import { after, createMemo, createEffect, onCleanup, symbol } from "@lantharos/adler";
+import { feed, post, type AppInfo } from "@lantharos/adler/shell";
 import { formats, t } from "../../../../../../app/i18n/index.ts";
 import { act, controls } from "../../extensions/state.ts";
 import { desktop } from "../../feeds.ts";

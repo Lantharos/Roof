@@ -1,4 +1,5 @@
-import { createMemo, createSignal, For, scheme, tone, toplevels, untrack, withScheme, type Accessor, type Toplevel } from "@lantharos/adler";
+import { createMemo, createSignal, For, scheme, tone, untrack, withScheme, type Accessor } from "@lantharos/adler";
+import { toplevels, type Toplevel } from "@lantharos/adler/shell";
 
 import { palette } from "../../../../../../app/look/palette.ts";
 import { KeyChange } from "../osd/key-change.tsx";

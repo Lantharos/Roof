@@ -1,4 +1,5 @@
-import { after, createEffect, createMemo, createSignal, hideLayer, render, showLayer, untrack } from "@lantharos/adler";
+import { after, createEffect, createMemo, createSignal, render, untrack } from "@lantharos/adler";
+import { hideLayer, showLayer } from "@lantharos/adler/shell";
 
 import { followScheme } from "../../../../app/look/scheme.ts";
 import { Emoji } from "./emoji.tsx";

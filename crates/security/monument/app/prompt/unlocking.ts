@@ -1,4 +1,5 @@
-import { createEffect, post, untrack } from "@lantharos/adler";
+import { createEffect, untrack } from "@lantharos/adler";
+import { post } from "@lantharos/adler/shell";
 
 import { confirming } from "../../../../../app/sign-in/confirming.ts";
 import { conversation } from "../../../../../app/sign-in/conversation.ts";

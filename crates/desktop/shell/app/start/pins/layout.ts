@@ -1,4 +1,4 @@
-import { post, type AppInfo } from "@lantharos/adler";
+import { post, type AppInfo } from "@lantharos/adler/shell";
 import { t } from "../../../../../../app/i18n/index.ts";
 import { desktop, type StartLayout } from "../../feeds.ts";
 import { editName } from "../search/edit.ts";

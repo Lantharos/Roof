@@ -1,4 +1,5 @@
-import { createMemo, feed, outputs } from "@lantharos/adler";
+import { createMemo } from "@lantharos/adler";
+import { feed, outputs } from "@lantharos/adler/shell";
 
 import type { Edge } from "../frame/model.ts";
 import { primaryOutput } from "../frame/screens.ts";

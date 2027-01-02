@@ -1,4 +1,5 @@
-import { after, post, createEffect, createMemo, displaysOn, outputs, quit, render, tw } from "@lantharos/adler";
+import { after, createEffect, createMemo, quit, render, tw } from "@lantharos/adler";
+import { post, displaysOn, outputs } from "@lantharos/adler/shell";
 
 import { followScheme } from "../../../../app/look/scheme.ts";
 import { Backdrop, clockInk, Covers } from "./backdrop.tsx";

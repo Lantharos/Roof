@@ -1,4 +1,5 @@
-import { after, createEffect, createMemo, createSignal, onCleanup, toplevels, untrack, type Accessor, type Drag } from "@lantharos/adler";
+import { after, createEffect, createMemo, createSignal, onCleanup, untrack, type Accessor, type Drag } from "@lantharos/adler";
+import { toplevels } from "@lantharos/adler/shell";
 
 import { STRIP_HEIGHT, type Bar } from "../frame/layout.ts";
 

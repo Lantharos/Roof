@@ -1,4 +1,4 @@
-import { feed } from "@lantharos/adler";
+import { feed } from "@lantharos/adler/shell";
 export const access = feed<{ home: string; apps: string[] | null; hidden: string[] | null }>("search-access");
 export const unrestricted = () => access()?.apps === null;
 export function allowed(id: string) {

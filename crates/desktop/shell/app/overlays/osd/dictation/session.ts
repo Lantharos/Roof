@@ -1,4 +1,5 @@
-import { after, inputSources, post, shortcut } from "@lantharos/adler";
+import { after } from "@lantharos/adler";
+import { inputSources, post, shortcut } from "@lantharos/adler/shell";
 
 import { t } from "../../../../../../../app/i18n/index.ts";
 import { insertText } from "../../../pickers/index.ts";

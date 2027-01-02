@@ -1,4 +1,5 @@
-import { createSignal, post } from "@lantharos/adler";
+import { createSignal } from "@lantharos/adler";
+import { post } from "@lantharos/adler/shell";
 
 export const BACKSPACE = 0xff08;
 

@@ -1,4 +1,5 @@
-import { createMemo, createSignal, post, type Accessor } from "@lantharos/adler";
+import { createMemo, createSignal, type Accessor } from "@lantharos/adler";
+import { post } from "@lantharos/adler/shell";
 
 import type { Conversation } from "./conversation.ts";
 import { reading } from "./fingerprint.ts";

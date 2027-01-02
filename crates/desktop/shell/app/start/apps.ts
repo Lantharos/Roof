@@ -1,4 +1,5 @@
-import { createMemo, type AppInfo } from "@lantharos/adler";
+import { createMemo } from "@lantharos/adler";
+import { type AppInfo } from "@lantharos/adler/shell";
 import { installed } from "./installed.ts";
 
 import type { SearchItem } from "./search/item.ts";

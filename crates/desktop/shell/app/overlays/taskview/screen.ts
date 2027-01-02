@@ -1,4 +1,5 @@
-import { createMemo, createSignal, outputs } from "@lantharos/adler";
+import { createMemo, createSignal } from "@lantharos/adler";
+import { outputs } from "@lantharos/adler/shell";
 
 export const THUMBNAIL_HEIGHT = 84;
 export const ITEM_PADDING = 6;

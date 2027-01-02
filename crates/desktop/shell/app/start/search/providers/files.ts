@@ -1,4 +1,5 @@
-import { createMemo, feed, open, spawn } from "@lantharos/adler";
+import { createMemo, open } from "@lantharos/adler";
+import { feed, spawn } from "@lantharos/adler/shell";
 import { t } from "../../../../../../../app/i18n/index.ts";
 import { copyText } from "../../../pickers/index.ts";
 import { closeStart } from "../../state.ts";

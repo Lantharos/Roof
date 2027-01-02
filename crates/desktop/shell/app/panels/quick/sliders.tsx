@@ -1,4 +1,5 @@
-import { createMemo, For, post, tw } from "@lantharos/adler";
+import { createMemo, For, tw } from "@lantharos/adler";
+import { post } from "@lantharos/adler/shell";
 
 import { t } from "../../../../../../app/i18n/index.ts";
 import { SoundMenu } from "./pages/sound.tsx";

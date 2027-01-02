@@ -1,4 +1,5 @@
-import { symbol, tw, type AppInfo } from "@lantharos/adler";
+import { symbol, tw } from "@lantharos/adler";
+import { type AppInfo } from "@lantharos/adler/shell";
 import { textCursor } from "../../../../../app/controls/text-input.tsx";
 
 import { t } from "../../../../../app/i18n/index.ts";

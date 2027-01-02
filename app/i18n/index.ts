@@ -1,4 +1,5 @@
-import { createEffect, createMemo, feed, setAppLanguage } from "@lantharos/adler";
+import { createEffect, createMemo } from "@lantharos/adler";
+import { feed, setAppLanguage } from "@lantharos/adler/shell";
 
 import { type Args, Catalog } from "./catalog.ts";
 

@@ -1,4 +1,5 @@
-import { createEffect, feed, post, untrack } from "@lantharos/adler";
+import { createEffect, untrack } from "@lantharos/adler";
+import { feed, post } from "@lantharos/adler/shell";
 
 import { t } from "../../../../../../app/i18n/index.ts";
 import type { CalendarEvent } from "./events.ts";

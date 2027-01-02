@@ -1,4 +1,4 @@
-import { spawn } from "@lantharos/adler";
+import { spawn } from "@lantharos/adler/shell";
 
 import { desktop } from "../../feeds.ts";
 import { writeSetting } from "./state.ts";

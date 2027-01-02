@@ -1,4 +1,5 @@
-import { after, createEffect, createSignal, onKey, post, untrack } from "@lantharos/adler";
+import { after, createEffect, createSignal, onKey, untrack } from "@lantharos/adler";
+import { post } from "@lantharos/adler/shell";
 
 import { t } from "../../../../../app/i18n/index.ts";
 import { palette } from "../../../../../app/look/palette.ts";

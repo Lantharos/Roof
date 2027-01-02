@@ -1,4 +1,5 @@
-import { createEffect, createSignal, feed, tw, type Key, type LayerPlace } from "@lantharos/adler";
+import { createEffect, createSignal, tw, type Key } from "@lantharos/adler";
+import { feed, type LayerPlace } from "@lantharos/adler/shell";
 
 import { t } from "../../../../../../app/i18n/index.ts";
 import { locked } from "../../feeds.ts";

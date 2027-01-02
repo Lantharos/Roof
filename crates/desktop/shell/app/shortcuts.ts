@@ -1,7 +1,8 @@
 import { boardShown, setBoard } from "./windows/board.ts";
 import { closeStart, start } from "./start/state.ts";
 import { togglePicker } from "./pickers/pickers.tsx";
-import { createEffect, createMemo, feed, launch, onCleanup, outputs, shortcut, untrack, type ShortcutHandlers, type ShortcutOptions } from "@lantharos/adler";
+import { createEffect, createMemo, onCleanup, untrack } from "@lantharos/adler";
+import { feed, launch, outputs, shortcut, type ShortcutHandlers, type ShortcutOptions } from "@lantharos/adler/shell";
 
 import { open as openScreenshot, snapScreen, snapWindow, toggleRecording } from "./overlays/screenshot/state.ts";
 import { focusBanner } from "./panels/notifications/queue.ts";

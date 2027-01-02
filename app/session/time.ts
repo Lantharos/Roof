@@ -1,4 +1,5 @@
-import { after, createEffect, createMemo, createSignal, displaysOn, feed, onCleanup, timeZoneChanged, type Accessor } from "@lantharos/adler";
+import { after, createEffect, createMemo, createSignal, onCleanup, timeZoneChanged, type Accessor } from "@lantharos/adler";
+import { displaysOn, feed } from "@lantharos/adler/shell";
 
 export const SECOND = 1000;
 export const MINUTE = 60_000;

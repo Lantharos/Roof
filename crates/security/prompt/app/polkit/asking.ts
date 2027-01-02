@@ -1,4 +1,4 @@
-import { app, appRunning, type AppInfo } from "@lantharos/adler";
+import { app, appRunning, type AppInfo } from "@lantharos/adler/shell";
 
 import type { Launcher } from "../feeds.ts";
 

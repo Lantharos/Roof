@@ -17,7 +17,7 @@
     "@luft/extension-api": "workspace:*"
   },
   "workspaces": [
-    "../adler/packages/adler",
+    "../adler",
     "../luft/packages/extension-api"
   ]
 }

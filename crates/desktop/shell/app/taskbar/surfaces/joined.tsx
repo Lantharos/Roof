@@ -1,7 +1,8 @@
 import { TaskbarDrop } from "../../share/drop.tsx";
 import { startupLayout } from "../../../../../../app/session/startup.ts";
 import { trackBar } from "../../extensions/surfaces.ts";
-import { outputs, createMemo, createSignal, untrack, type Accessor, type AdlerNode, type LayerPlace, type Style } from "@lantharos/adler";
+import { createMemo, createSignal, untrack, type Accessor, type AdlerNode, type Style } from "@lantharos/adler";
+import { outputs, type LayerPlace } from "@lantharos/adler/shell";
 
 import { palette } from "../../../../../../app/look/palette.ts";
 import { contextMenu } from "../../../../../../app/menu/anchor.tsx";

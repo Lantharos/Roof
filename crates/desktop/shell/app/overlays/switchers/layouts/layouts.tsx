@@ -1,4 +1,5 @@
-import { activateInputSource, after, createEffect, createMemo, createSignal, For, onCleanup, onKey, onModifiers, shortcut, tw, type LayerPlace } from "@lantharos/adler";
+import { after, createEffect, createMemo, createSignal, For, onCleanup, onKey, onModifiers, tw } from "@lantharos/adler";
+import { activateInputSource, shortcut, type LayerPlace } from "@lantharos/adler/shell";
 
 import { listed, type Source } from "../../../../../../../app/input/layouts.ts";
 import { desktop } from "./feeds.ts";

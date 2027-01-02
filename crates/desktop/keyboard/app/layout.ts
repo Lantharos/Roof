@@ -1,4 +1,5 @@
-import { createEffect, createMemo, inputSources, post } from "@lantharos/adler";
+import { createEffect, createMemo } from "@lantharos/adler";
+import { inputSources, post } from "@lantharos/adler/shell";
 
 import { field } from "./feeds.ts";
 import { purposeName } from "./hints.ts";

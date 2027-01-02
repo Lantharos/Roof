@@ -1,4 +1,5 @@
-import { createEffect, createSignal, feed, post, untrack } from "@lantharos/adler";
+import { createEffect, createSignal, untrack } from "@lantharos/adler";
+import { feed, post } from "@lantharos/adler/shell";
 
 import { t } from "../i18n/index.ts";
 import { fieldFor, fieldHint, isKnownMessage, isRecoveryQuestion, isStep, isWrongAnswer, messageText, needsStartupRecovery, questionField, waitingIcon } from "./words.ts";

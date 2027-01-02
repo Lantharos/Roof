@@ -1,4 +1,5 @@
-import { onKey, outputs, type Key } from "@lantharos/adler";
+import { onKey, type Key } from "@lantharos/adler";
+import { outputs } from "@lantharos/adler/shell";
 
 import { area, capture, cast, close, draw, mainOutput, mode, pointer, resetArea, setArea, setCast, setDraw, setMode, setPointer } from "./state.ts";
 

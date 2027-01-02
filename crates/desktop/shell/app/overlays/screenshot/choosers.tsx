@@ -1,4 +1,5 @@
-import { createMemo, For, type Output, type Style, type Toplevel } from "@lantharos/adler";
+import { createMemo, For, type Style } from "@lantharos/adler";
+import { type Output, type Toplevel } from "@lantharos/adler/shell";
 
 import { accent } from "../../../../../../app/look/accent.ts";
 import { Glyph } from "../../glyph.tsx";

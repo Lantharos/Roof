@@ -1,4 +1,4 @@
-import { app } from "@lantharos/adler";
+import { app } from "@lantharos/adler/shell";
 
 export function appPicture(appId: string) {
   const icon = appId && app(appId).icon;

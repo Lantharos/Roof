@@ -1,4 +1,5 @@
-import { For, type LayerPlace } from "@lantharos/adler";
+import { For } from "@lantharos/adler";
+import { type LayerPlace } from "@lantharos/adler/shell";
 
 import { palette } from "../../../../../../app/look/palette.ts";
 import { Card } from "./card.tsx";

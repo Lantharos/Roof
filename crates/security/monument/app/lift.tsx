@@ -1,4 +1,5 @@
-import { after, type Child, createSignal, displaysOn, quit, revealSession, screen } from "@lantharos/adler";
+import { after, type Child, createSignal, quit, screen } from "@lantharos/adler";
+import { displaysOn, revealSession } from "@lantharos/adler/shell";
 
 import { Frost, Lifted, liftTime } from "../../../../app/look/frost.tsx";
 import { desktop } from "./feeds.ts";

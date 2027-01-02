@@ -1,4 +1,5 @@
-import { createMemo, outputs, toplevels } from "@lantharos/adler";
+import { createMemo } from "@lantharos/adler";
+import { outputs, toplevels } from "@lantharos/adler/shell";
 import { t } from "../../../../../../app/i18n/index.ts";
 import { desktop } from "../../feeds.ts";
 import { panelOutput } from "../../taskbar/frame/anchors.ts";

@@ -1,4 +1,5 @@
-import { batch, copyFile, createEffect, createMemo, createSignal, forgetImage, inputMode, measureToplevels, outputs, post, toplevels, untrack, type Output, type Toplevel } from "@lantharos/adler";
+import { batch, copyFile, createEffect, createMemo, createSignal, forgetImage, inputMode, untrack } from "@lantharos/adler";
+import { measureToplevels, outputs, post, toplevels, type Output, type Toplevel } from "@lantharos/adler/shell";
 
 import { locked } from "../../feeds.ts";
 import { outputPictures, recordingNow, refused, taken, windowPictures, type Picture, type PointerPicture } from "./feeds.ts";

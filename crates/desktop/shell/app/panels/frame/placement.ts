@@ -1,4 +1,4 @@
-import { outputs } from "@lantharos/adler";
+import { outputs } from "@lantharos/adler/shell";
 
 import { panelOutput } from "../../taskbar/frame/anchors.ts";
 import type { Along, Edge } from "../../taskbar/frame/model.ts";

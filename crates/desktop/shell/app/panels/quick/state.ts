@@ -1,4 +1,5 @@
-import { createMemo, feed, open, post, spawn } from "@lantharos/adler";
+import { createMemo, open } from "@lantharos/adler";
+import { feed, post, spawn } from "@lantharos/adler/shell";
 
 export interface Network {
   ssid: string;

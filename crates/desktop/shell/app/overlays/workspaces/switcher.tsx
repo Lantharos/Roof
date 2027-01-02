@@ -1,4 +1,5 @@
-import { after, createMemo, createSignal, For, onWorkspacePointed, outputs, tw, type LayerPlace, type Workspaces } from "@lantharos/adler";
+import { after, createMemo, createSignal, For, tw } from "@lantharos/adler";
+import { onWorkspacePointed, outputs, type LayerPlace, type Workspaces } from "@lantharos/adler/shell";
 
 import { FADE_MS, OSD_GAP } from "../../../../../../app/controls/osd.tsx";
 import { palette } from "../../../../../../app/look/palette.ts";

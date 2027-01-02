@@ -1,4 +1,5 @@
-import { controlToplevel, createSignal } from "@lantharos/adler";
+import { createSignal } from "@lantharos/adler";
+import { controlToplevel } from "@lantharos/adler/shell";
 
 import { fullscreenWindows } from "../../windows/workspaces.ts";
 import { contains } from "./grid.ts";

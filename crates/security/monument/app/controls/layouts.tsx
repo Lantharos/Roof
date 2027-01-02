@@ -1,4 +1,5 @@
-import { createEffect, createMemo, onCleanup, shortcut, type Accessor } from "@lantharos/adler";
+import { createEffect, createMemo, onCleanup, type Accessor } from "@lantharos/adler";
+import { shortcut } from "@lantharos/adler/shell";
 
 import { current, cycle, switchable } from "../../../../../app/input/layouts.ts";
 import { desktop } from "../feeds.ts";

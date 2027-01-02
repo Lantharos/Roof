@@ -1,4 +1,4 @@
-import { controlToplevel, toplevels, type Toplevel } from "@lantharos/adler";
+import { controlToplevel, toplevels, type Toplevel } from "@lantharos/adler/shell";
 
 import { symbolIcon } from "../icons.ts";
 import type { Ranked, SearchItem } from "../item.ts";

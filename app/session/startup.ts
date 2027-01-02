@@ -1,4 +1,5 @@
-import { after, createEffect, createMemo, createSignal, feed, onCleanup, post, type Accessor } from "@lantharos/adler";
+import { after, createEffect, createMemo, createSignal, onCleanup, type Accessor } from "@lantharos/adler";
+import { feed, post } from "@lantharos/adler/shell";
 
 const SETTLE_MS = 5000;
 const trial = feed<boolean>("startupTrial");

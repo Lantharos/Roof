@@ -1,4 +1,5 @@
-import { after, controlToplevel, createEffect, createMemo, createSignal, feed, For, onCleanup, onKey, onModifiers, post, shortcut, symbol, tw, untrack, type LayerPlace } from "@lantharos/adler";
+import { after, createEffect, createMemo, createSignal, For, onCleanup, onKey, onModifiers, symbol, tw, untrack } from "@lantharos/adler";
+import { controlToplevel, feed, post, shortcut, type LayerPlace } from "@lantharos/adler/shell";
 
 import { hasModifiers, holdsAny, modifiersOf } from "../../../../../../../app/input/held.ts";
 import { t } from "../../../../../../../app/i18n/index.ts";

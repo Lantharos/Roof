@@ -1,4 +1,5 @@
-import { createMemo, displaysOn, outputs, windowsOver, type Area } from "@lantharos/adler";
+import { createMemo } from "@lantharos/adler";
+import { displaysOn, outputs, windowsOver, type Area } from "@lantharos/adler/shell";
 import { locked } from "../feeds.ts";
 import { workArea } from "../taskbar/frame/screens.ts";
 

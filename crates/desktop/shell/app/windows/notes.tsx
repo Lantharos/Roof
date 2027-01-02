@@ -1,4 +1,5 @@
-import { createEffect, createMemo, createSignal, feed, For, measureText, outputs, untrack, workspaces, type Accessor, type Style } from "@lantharos/adler";
+import { createEffect, createMemo, createSignal, For, measureText, untrack, type Accessor, type Style } from "@lantharos/adler";
+import { feed, outputs, workspaces } from "@lantharos/adler/shell";
 
 import { palette } from "../../../../../app/look/palette.ts";
 import { t } from "../../../../../app/i18n/index.ts";

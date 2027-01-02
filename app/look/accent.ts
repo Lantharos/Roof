@@ -1,4 +1,5 @@
-import { createMemo, feed, highContrast, type Color, type Scheme } from "@lantharos/adler";
+import { createMemo, highContrast, type Color, type Scheme } from "@lantharos/adler";
+import { feed } from "@lantharos/adler/shell";
 
 import { palette } from "./palette.ts";
 

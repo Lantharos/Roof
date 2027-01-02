@@ -1,4 +1,4 @@
-import { apps, post } from "@lantharos/adler";
+import { apps, post } from "@lantharos/adler/shell";
 import { desktop } from "../../feeds.ts";
 import { allowed } from "../../start/search/access.ts";
 import { launcher } from "../../start/pins/layout.ts";

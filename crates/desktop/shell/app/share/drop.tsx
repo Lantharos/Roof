@@ -1,4 +1,5 @@
-import { createSignal, post } from "@lantharos/adler";
+import { createSignal } from "@lantharos/adler";
+import { post } from "@lantharos/adler/shell";
 import { pinDrop } from "../taskbar/dock/pins.ts";
 import { leaveFocus } from "../taskbar/keyboard/focus.ts";
 import { palette } from "../../../../../app/look/palette.ts";

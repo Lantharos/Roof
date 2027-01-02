@@ -1,4 +1,5 @@
-import { createMemo, cursor, type Cursor, type Output, type Style } from "@lantharos/adler";
+import { createMemo, cursor, type Cursor, type Style } from "@lantharos/adler";
+import { type Output } from "@lantharos/adler/shell";
 
 import { area, setArea, setDragging, type Area } from "./state.ts";
 

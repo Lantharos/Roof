@@ -1,4 +1,5 @@
-import { app, createEffect, createSignal, focusLayer, tw, type AdlerNode, type Key, type LayerPlace } from "@lantharos/adler";
+import { createEffect, createSignal, tw, type AdlerNode, type Key } from "@lantharos/adler";
+import { app, focusLayer, type LayerPlace } from "@lantharos/adler/shell";
 
 import { markAlerting } from "./alerting.ts";
 import type { Alert } from "./feeds.ts";

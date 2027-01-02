@@ -1,5 +1,6 @@
 import { shownPage } from "../access.ts";
-import { createEffect, createMemo, feed, post } from "@lantharos/adler";
+import { createEffect, createMemo } from "@lantharos/adler";
+import { feed, post } from "@lantharos/adler/shell";
 import { language, t } from "../../../../../../../app/i18n/index.ts";
 import { openSettings } from "../../../panels/quick/state.ts";
 import { recordLaunch } from "../history.ts";

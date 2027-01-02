@@ -1,4 +1,5 @@
-import { type Accessor, createEffect, createMemo, createSignal, onKey, onKeyRelease, post, symbol, untrack } from "@lantharos/adler";
+import { type Accessor, createEffect, createMemo, createSignal, onKey, onKeyRelease, symbol, untrack } from "@lantharos/adler";
+import { post } from "@lantharos/adler/shell";
 
 import { t } from "../../../../../../app/i18n/index.ts";
 import { palette } from "../../../../../../app/look/palette.ts";

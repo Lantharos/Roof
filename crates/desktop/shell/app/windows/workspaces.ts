@@ -1,4 +1,5 @@
-import { createMemo, toplevels, workspaces, type Toplevel } from "@lantharos/adler";
+import { createMemo } from "@lantharos/adler";
+import { toplevels, workspaces, type Toplevel } from "@lantharos/adler/shell";
 
 export const fullscreenWindows = createMemo(() => {
   const spaces = new Map<number, Toplevel>();

@@ -1,4 +1,5 @@
-import { after, createSignal, onCleanup, post } from "@lantharos/adler";
+import { after, createSignal, onCleanup } from "@lantharos/adler";
+import { post } from "@lantharos/adler/shell";
 
 const STEPS: readonly [number, number][] = [[0, -6], [80, 5], [170, -3], [260, 1.5], [340, 0]];
 

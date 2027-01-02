@@ -1,4 +1,5 @@
-import { after, createEffect, createMemo, createSignal, displaysOn, feed, idle, untrack, type Style } from "@lantharos/adler";
+import { after, createEffect, createMemo, createSignal, untrack, type Style } from "@lantharos/adler";
+import { displaysOn, feed, idle } from "@lantharos/adler/shell";
 
 import { backdrop } from "../../../../app/look/frost.tsx";
 import { powerRefused } from "./feeds.ts";

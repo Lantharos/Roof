@@ -1,4 +1,5 @@
-import { createMemo, workspaces } from "@lantharos/adler";
+import { createMemo } from "@lantharos/adler";
+import { workspaces } from "@lantharos/adler/shell";
 
 import type { Rect } from "./grid.ts";
 import { ITEM_GAP, ITEM_HEIGHT, ITEM_PADDING, screenOutput, stripTop, THUMBNAIL_HEIGHT } from "./screen.ts";

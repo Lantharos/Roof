@@ -1,4 +1,5 @@
-import { createSignal, onKey, open, post, type Child } from "@lantharos/adler";
+import { createSignal, onKey, open, type Child } from "@lantharos/adler";
+import { post } from "@lantharos/adler/shell";
 
 import { t } from "../../../../../app/i18n/index.ts";
 import { Dialog, type Choice } from "../dialog.tsx";

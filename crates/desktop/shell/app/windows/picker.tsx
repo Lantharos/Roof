@@ -1,4 +1,5 @@
-import { controlToplevel, createEffect, createMemo, createSignal, onKey, toplevels, type LayerPlace, type Style, type Toplevel } from "@lantharos/adler";
+import { createEffect, createMemo, createSignal, onKey, type Style } from "@lantharos/adler";
+import { controlToplevel, toplevels, type LayerPlace, type Toplevel } from "@lantharos/adler/shell";
 
 import { palette } from "../../../../../app/look/palette.ts";
 import { layout } from "../taskbar/frame/screens.ts";

@@ -1,4 +1,5 @@
-import { app, feed, post, symbol } from "@lantharos/adler";
+import { symbol } from "@lantharos/adler";
+import { app, feed, post } from "@lantharos/adler/shell";
 
 export interface KeyringRequest {
   title?: string;

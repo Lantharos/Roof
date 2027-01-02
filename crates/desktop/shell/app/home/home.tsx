@@ -1,6 +1,7 @@
 import { boardShown } from "../windows/board.ts";
 import { openSettings } from "../panels/quick/state.ts";
-import { createEffect, feed, For, open, post, untrack } from "@lantharos/adler";
+import { createEffect, For, open, untrack } from "@lantharos/adler";
+import { feed, post } from "@lantharos/adler/shell";
 import { t } from "../../../../../app/i18n/index.ts";
 import { unrestricted } from "../start/search/access.ts";
 import { remember } from "./places.ts";

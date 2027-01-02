@@ -1,4 +1,5 @@
-import { after, createEffect, feed, post } from "@lantharos/adler";
+import { after, createEffect } from "@lantharos/adler";
+import { feed, post } from "@lantharos/adler/shell";
 
 import { laidOut } from "../../../../app/session/startup.ts";
 import { signedIn } from "./overlays/session/arrival.tsx";

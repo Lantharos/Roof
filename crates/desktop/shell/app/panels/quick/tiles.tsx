@@ -1,4 +1,5 @@
-import { post, type Child } from "@lantharos/adler";
+import { type Child } from "@lantharos/adler";
+import { post } from "@lantharos/adler/shell";
 
 import { t } from "../../../../../../app/i18n/index.ts";
 import { airplane, battery, desktop } from "../../feeds.ts";

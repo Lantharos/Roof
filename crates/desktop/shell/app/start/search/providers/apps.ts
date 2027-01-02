@@ -1,4 +1,4 @@
-import { launch, type AppInfo } from "@lantharos/adler";
+import { launch, type AppInfo } from "@lantharos/adler/shell";
 
 import { appKey, recordLaunch } from "../history.ts";
 import { appIcon } from "../icons.ts";

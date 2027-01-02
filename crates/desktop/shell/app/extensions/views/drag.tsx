@@ -1,4 +1,5 @@
-import { createMemo, createSignal, untrack, type Child, type LayerPlace } from "@lantharos/adler";
+import { createMemo, createSignal, untrack, type Child } from "@lantharos/adler";
+import { type LayerPlace } from "@lantharos/adler/shell";
 
 interface Distance { dx: number; dy: number }
 

@@ -1,4 +1,5 @@
-import { createEffect, For, outputs, screen } from "@lantharos/adler";
+import { createEffect, For, screen } from "@lantharos/adler";
+import { outputs } from "@lantharos/adler/shell";
 
 import { backdrop, paintBackdrop } from "../../../../app/look/frost.tsx";
 import { desktop } from "./feeds.ts";

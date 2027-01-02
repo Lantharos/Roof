@@ -1,4 +1,5 @@
-import { app, symbol, tw, type Accessor, type Child } from "@lantharos/adler";
+import { symbol, tw, type Accessor, type Child } from "@lantharos/adler";
+import { app } from "@lantharos/adler/shell";
 
 import { t } from "../../../../../app/i18n/index.ts";
 import { palette } from "../../../../../app/look/palette.ts";

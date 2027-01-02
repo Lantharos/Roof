@@ -1,4 +1,5 @@
-import { after, controlToplevel, createEffect, createMemo, createSignal, For, onCleanup, onKey, onKeyRelease, onModifiers, onScroll, screen, shortcut, toplevels, tw, type LayerPlace, type Toplevel } from "@lantharos/adler";
+import { after, createEffect, createMemo, createSignal, For, onCleanup, onKey, onKeyRelease, onModifiers, onScroll, screen, tw } from "@lantharos/adler";
+import { controlToplevel, shortcut, toplevels, type LayerPlace, type Toplevel } from "@lantharos/adler/shell";
 
 import { hasModifiers, holdsAny, modifiersOf } from "../../../../../../../app/input/held.ts";
 import { wheelSteps } from "../../../../../../../app/input/wheel.ts";

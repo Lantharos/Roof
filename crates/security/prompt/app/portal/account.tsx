@@ -1,4 +1,5 @@
-import { post, symbol } from "@lantharos/adler";
+import { symbol } from "@lantharos/adler";
+import { post } from "@lantharos/adler/shell";
 
 import { t } from "../../../../../app/i18n/index.ts";
 import { palette } from "../../../../../app/look/palette.ts";

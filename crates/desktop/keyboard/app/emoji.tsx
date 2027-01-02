@@ -1,4 +1,5 @@
-import { createMemo, createSignal, post, tw } from "@lantharos/adler";
+import { createMemo, createSignal, tw } from "@lantharos/adler";
+import { post } from "@lantharos/adler/shell";
 
 import { t } from "../../../../app/i18n/index.ts";
 import { emoji, type EmojiEntry } from "./feeds.ts";

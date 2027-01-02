@@ -1,4 +1,5 @@
-import { app, toplevels, createMemo, feed, post } from "@lantharos/adler";
+import { createMemo } from "@lantharos/adler";
+import { app, toplevels, feed, post } from "@lantharos/adler/shell";
 
 import { language } from "../../../../../app/i18n/index.ts";
 import { desktop } from "../feeds.ts";

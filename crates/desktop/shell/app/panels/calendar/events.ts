@@ -1,5 +1,6 @@
 import { controls, type Control } from "../../extensions/state.ts";
-import { createMemo, feed } from "@lantharos/adler";
+import { createMemo } from "@lantharos/adler";
+import { feed } from "@lantharos/adler/shell";
 
 import { formats, t } from "../../../../../../app/i18n/index.ts";
 import { dateOf, dayNumber } from "./days.ts";

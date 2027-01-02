@@ -1,4 +1,4 @@
-import { app, launching, toplevels, workspaces, type AppInfo, type Toplevel } from "@lantharos/adler";
+import { app, launching, toplevels, workspaces, type AppInfo, type Toplevel } from "@lantharos/adler/shell";
 
 import { allowed } from "../../start/search/access.ts";
 import { alertingApps } from "../../overlays/alerts/alerting.ts";

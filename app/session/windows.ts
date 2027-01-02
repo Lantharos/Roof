@@ -1,4 +1,5 @@
-import { createEffect, createSignal, toplevels, untrack, type Toplevel } from "@lantharos/adler";
+import { createEffect, createSignal, untrack } from "@lantharos/adler";
+import { toplevels, type Toplevel } from "@lantharos/adler/shell";
 
 const [order, setOrder] = createSignal<number[]>([]);
 

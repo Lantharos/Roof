@@ -1,4 +1,4 @@
-import { workspaces, type Toplevel } from "@lantharos/adler";
+import { workspaces, type Toplevel } from "@lantharos/adler/shell";
 
 import { recentWindows } from "../../../../../../app/session/windows.ts";
 import { desktop } from "./windows/feeds.ts";

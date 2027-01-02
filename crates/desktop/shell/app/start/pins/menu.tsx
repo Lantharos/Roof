@@ -1,4 +1,5 @@
-import { app as lookup, controlToplevel, createSignal, launch, onCleanup, post, toplevels, type Toplevel, type AppInfo } from "@lantharos/adler";
+import { createSignal, onCleanup } from "@lantharos/adler";
+import { app as lookup, controlToplevel, launch, post, toplevels, type Toplevel, type AppInfo } from "@lantharos/adler/shell";
 import { t } from "../../../../../../app/i18n/index.ts";
 import { grouped, type MenuEntry } from "../../../../../../app/menu/entries.ts";
 import { desktop } from "../../feeds.ts";

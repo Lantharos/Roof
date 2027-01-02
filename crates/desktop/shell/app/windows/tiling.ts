@@ -1,5 +1,6 @@
 import { boardShown } from "./board.ts";
-import { controlToplevel, createEffect, createMemo, createSignal, onCleanup, outputs, shortcut, toplevels, workspaces, type Toplevel } from "@lantharos/adler";
+import { createEffect, createMemo, createSignal, onCleanup } from "@lantharos/adler";
+import { controlToplevel, outputs, shortcut, toplevels, workspaces, type Toplevel } from "@lantharos/adler/shell";
 
 import { desktop, locked, type Desktop } from "../feeds.ts";
 import { writeSetting } from "../panels/quick/state.ts";

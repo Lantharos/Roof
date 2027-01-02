@@ -10,7 +10,8 @@ import { Home } from "./home/home.tsx";
 import { DesktopWidgets } from "./extensions/widgets/desktop.tsx";
 import { FloatingPopups } from "./extensions/popups/panel.tsx";
 import { followExtensions } from "./extensions/state.ts";
-import { For, hideLayer, outputs, render } from "@lantharos/adler";
+import { For, render } from "@lantharos/adler";
+import { hideLayer, outputs } from "@lantharos/adler/shell";
 
 import { followScheme } from "../../../../app/look/scheme.ts";
 import { confirmStartup } from "../../../../app/session/startup.ts";

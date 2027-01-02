@@ -1,4 +1,5 @@
-import { after, controlToplevel, peek } from "@lantharos/adler";
+import { after } from "@lantharos/adler";
+import { controlToplevel, peek } from "@lantharos/adler/shell";
 
 import { recentWindows } from "../../../../../../app/session/windows.ts";
 import { onActiveWorkspace } from "../../overlays/switchers/switchable.ts";

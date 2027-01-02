@@ -1,4 +1,5 @@
-import { createSignal, onModifiers, open, post, spawn, type Drag, type Key } from "@lantharos/adler";
+import { createSignal, onModifiers, open, type Drag, type Key } from "@lantharos/adler";
+import { post, spawn } from "@lantharos/adler/shell";
 
 import { clipboardFiles, copyFiles, hasFiles } from "../pickers/index.ts";
 import { home, screens, type File } from "./state.ts";

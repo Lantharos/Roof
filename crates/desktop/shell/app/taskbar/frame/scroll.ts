@@ -1,4 +1,4 @@
-import { stepWorkspace } from "@lantharos/adler";
+import { stepWorkspace } from "@lantharos/adler/shell";
 
 const DETENT = 15;
 const RESET_MS = 180;

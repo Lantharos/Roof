@@ -1,4 +1,5 @@
-import { controlToplevel, createMemo, symbol, tw, type Style } from "@lantharos/adler";
+import { createMemo, symbol, tw, type Style } from "@lantharos/adler";
+import { controlToplevel } from "@lantharos/adler/shell";
 
 import { palette } from "../../../../../../app/look/palette.ts";
 import type { Group } from "../dock/groups.ts";

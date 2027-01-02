@@ -1,4 +1,5 @@
-import { createMemo, cursor, For, onCleanup, outputs, type LayerPlace, type Output, type Style } from "@lantharos/adler";
+import { createMemo, cursor, For, onCleanup, type Style } from "@lantharos/adler";
+import { outputs, type LayerPlace, type Output } from "@lantharos/adler/shell";
 
 import { locked } from "../../feeds.ts";
 import { AreaSelector } from "./area.tsx";

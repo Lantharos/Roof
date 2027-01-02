@@ -1,4 +1,5 @@
-import { createSignal, For, spawn, untrack } from "@lantharos/adler";
+import { createSignal, For, untrack } from "@lantharos/adler";
+import { spawn } from "@lantharos/adler/shell";
 import { accent } from "../../../../../app/look/accent.ts";
 import { t } from "../../../../../app/i18n/index.ts";
 import { Modal } from "../modal.tsx";

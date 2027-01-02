@@ -1,4 +1,5 @@
-import { cursor, createSignal, For, onCleanup, onKey, outputs, post, tw, type Output } from "@lantharos/adler";
+import { cursor, createSignal, For, onCleanup, onKey, tw } from "@lantharos/adler";
+import { outputs, post, type Output } from "@lantharos/adler/shell";
 
 import { loupe } from "./feeds.ts";
 

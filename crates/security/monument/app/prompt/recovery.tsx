@@ -1,4 +1,5 @@
-import { createEffect, feed, post, symbol, untrack, type Style } from "@lantharos/adler";
+import { createEffect, symbol, untrack, type Style } from "@lantharos/adler";
+import { feed, post } from "@lantharos/adler/shell";
 import { Caret, textCursor } from "../../../../../app/controls/text-input.tsx";
 
 import { accent } from "../../../../../app/look/accent.ts";

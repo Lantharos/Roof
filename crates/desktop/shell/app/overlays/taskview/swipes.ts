@@ -1,5 +1,5 @@
 import { boardShown, setBoard, trackBoard } from "../../windows/board.ts";
-import { onSwipe, settleWorkspaces, slideWorkspaces, workspaces } from "@lantharos/adler";
+import { onSwipe, settleWorkspaces, slideWorkspaces, workspaces } from "@lantharos/adler/shell";
 
 import { panStrip } from "../../windows/tiling.ts";
 import { desktop, locked } from "../../feeds.ts";

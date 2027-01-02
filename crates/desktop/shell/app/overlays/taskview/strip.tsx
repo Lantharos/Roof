@@ -1,4 +1,5 @@
-import { activateWorkspace, createMemo, feed, For, toplevels, workspaces, type Accessor } from "@lantharos/adler";
+import { createMemo, For, type Accessor } from "@lantharos/adler";
+import { activateWorkspace, feed, toplevels, workspaces } from "@lantharos/adler/shell";
 
 import { t } from "../../../../../../app/i18n/index.ts";
 import { palette } from "../../../../../../app/look/palette.ts";

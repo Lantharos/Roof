@@ -1,4 +1,4 @@
-import { feed } from "@lantharos/adler";
+import { feed } from "@lantharos/adler/shell";
 
 import type { LayoutName } from "../../../../app/input/layouts.ts";
 import type { Look } from "../../../../app/look/scheme.ts";

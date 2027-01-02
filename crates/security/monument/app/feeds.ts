@@ -1,4 +1,4 @@
-import { feed } from "@lantharos/adler";
+import { feed } from "@lantharos/adler/shell";
 
 import type { Battery } from "../../../../app/session/battery.ts";
 import type { LayoutName } from "../../../../app/input/layouts.ts";

@@ -1,4 +1,5 @@
-import type { Accessor, Child, Key, LayerPlace } from "@lantharos/adler";
+import type { Accessor, Child, Key } from "@lantharos/adler";
+import type { LayerPlace } from "@lantharos/adler/shell";
 
 const WHOLE: LayerPlace = { level: "overlay", anchor: ["top", "right", "bottom", "left"], width: 0, height: 0, exclusiveZone: -1, input: false };
 

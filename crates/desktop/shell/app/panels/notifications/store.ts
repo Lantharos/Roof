@@ -1,4 +1,5 @@
-import { app, createMemo, feed, launch, post } from "@lantharos/adler";
+import { createMemo } from "@lantharos/adler";
+import { app, feed, launch, post } from "@lantharos/adler/shell";
 
 export interface Action {
   key: string;

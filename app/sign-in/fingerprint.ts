@@ -1,4 +1,5 @@
-import { createEffect, feed } from "@lantharos/adler";
+import { createEffect } from "@lantharos/adler";
+import { feed } from "@lantharos/adler/shell";
 
 import { t } from "../i18n/index.ts";
 import type { Told } from "./conversation.ts";

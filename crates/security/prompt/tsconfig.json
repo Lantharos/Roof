@@ -1,4 +1,11 @@
 {
-  "extends": "../../../../adler/packages/adler/tsconfig.json",
-  "include": ["app"]
+  "extends": "@lantharos/adler/tsconfig.json",
+  "compilerOptions": {
+    "types": [
+      "bun"
+    ]
+  },
+  "include": [
+    "app"
+  ]
 }

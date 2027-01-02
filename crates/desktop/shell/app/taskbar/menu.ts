@@ -1,6 +1,6 @@
 import { openSettings } from "../panels/quick/state.ts";
 import { available, openWidgets } from "../extensions/widgets/picker.tsx";
-import { app, apps, launch } from "@lantharos/adler";
+import { app, apps, launch } from "@lantharos/adler/shell";
 
 import { t } from "../../../../../app/i18n/index.ts";
 import { contextMenu } from "../../../../../app/menu/anchor.tsx";

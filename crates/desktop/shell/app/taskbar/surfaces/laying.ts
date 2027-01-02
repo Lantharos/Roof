@@ -1,4 +1,5 @@
-import { createMemo, createSignal, outputs, type Accessor } from "@lantharos/adler";
+import { createMemo, createSignal, type Accessor } from "@lantharos/adler";
+import { outputs } from "@lantharos/adler/shell";
 
 import { frameOf, type Bar } from "../frame/layout.ts";
 import { idOf, layIslands, type IslandBox } from "../frame/model.ts";

@@ -1,4 +1,5 @@
-import { createEffect, createMemo, onCleanup, onKey, shortcut } from "@lantharos/adler";
+import { createEffect, createMemo, onCleanup, onKey } from "@lantharos/adler";
+import { shortcut } from "@lantharos/adler/shell";
 
 import { desktop } from "../../feeds.ts";
 import { followSwipes } from "./swipes.ts";

@@ -1,4 +1,5 @@
-import { createEffect, createMemo, createSignal, onCleanup, outputs } from "@lantharos/adler";
+import { createEffect, createMemo, createSignal, onCleanup } from "@lantharos/adler";
+import { outputs } from "@lantharos/adler/shell";
 
 import { desktop } from "../feeds.ts";
 import type { Box, Edge } from "../taskbar/frame/model.ts";

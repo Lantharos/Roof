@@ -1,4 +1,4 @@
-import { feed, post } from "@lantharos/adler";
+import { feed, post } from "@lantharos/adler/shell";
 
 const HALF_LIFE_SECONDS = 14 * 24 * 60 * 60;
 const FORGOTTEN_BELOW = 0.1;

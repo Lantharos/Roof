@@ -1,4 +1,5 @@
-import { createSignal, post, tw, type Key } from "@lantharos/adler";
+import { createSignal, tw, type Key } from "@lantharos/adler";
+import { post } from "@lantharos/adler/shell";
 
 import { t } from "../../../../../app/i18n/index.ts";
 import { Dialog } from "../dialog.tsx";

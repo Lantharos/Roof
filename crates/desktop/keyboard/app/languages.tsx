@@ -1,4 +1,5 @@
-import { activateInputSource, tw, type Accessor } from "@lantharos/adler";
+import { tw, type Accessor } from "@lantharos/adler";
+import { activateInputSource } from "@lantharos/adler/shell";
 
 import { listed } from "../../../../app/input/layouts.ts";
 import { FadingPopup } from "../../../../app/look/fading.tsx";

@@ -1,5 +1,6 @@
 import { t } from "../../../../../../app/i18n/index.ts";
-import { after, createEffect, createSignal, feed, post, untrack } from "@lantharos/adler";
+import { after, createEffect, createSignal, untrack } from "@lantharos/adler";
+import { feed, post } from "@lantharos/adler/shell";
 
 import { connecting, problems, type Problem } from "./reasons.ts";
 

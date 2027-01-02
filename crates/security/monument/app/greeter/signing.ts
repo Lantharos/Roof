@@ -1,4 +1,5 @@
-import { createEffect, createMemo, createSignal, post, untrack, type Accessor } from "@lantharos/adler";
+import { createEffect, createMemo, createSignal, untrack, type Accessor } from "@lantharos/adler";
+import { post } from "@lantharos/adler/shell";
 
 import type { Conversation, Reply } from "../../../../../app/sign-in/conversation.ts";
 import type { Reading } from "../../../../../app/sign-in/fingerprint.ts";

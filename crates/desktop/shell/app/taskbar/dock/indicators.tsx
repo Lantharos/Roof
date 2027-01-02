@@ -1,4 +1,5 @@
-import { after, createMemo, createSignal, feed, onCleanup, type Style } from "@lantharos/adler";
+import { after, createMemo, createSignal, onCleanup, type Style } from "@lantharos/adler";
+import { feed } from "@lantharos/adler/shell";
 
 import { accent } from "../../../../../../app/look/accent.ts";
 import { palette } from "../../../../../../app/look/palette.ts";

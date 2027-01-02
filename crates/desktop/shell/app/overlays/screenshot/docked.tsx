@@ -1,4 +1,5 @@
-import { createSignal, cursor, type Child, type LayerPlace, type Output } from "@lantharos/adler";
+import { createSignal, cursor, type Child } from "@lantharos/adler";
+import { type LayerPlace, type Output } from "@lantharos/adler/shell";
 
 import { locked } from "../../feeds.ts";
 import { dragging } from "./state.ts";

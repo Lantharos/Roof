@@ -1,4 +1,5 @@
-import { controlToplevel, createEffect, createMemo, displaysOn, launch, lockKeys, onCleanup, outputs, post, run, shortcut, untrack } from "@lantharos/adler";
+import { createEffect, createMemo, lockKeys, onCleanup, untrack } from "@lantharos/adler";
+import { controlToplevel, displaysOn, launch, outputs, post, run, shortcut } from "@lantharos/adler/shell";
 
 import { recentWindows } from "../../../../../../app/session/windows.ts";
 import { keys, launches, type Key, type Launch } from "./feeds.ts";

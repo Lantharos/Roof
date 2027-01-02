@@ -1,4 +1,5 @@
-import { createMemo, feed, post } from "@lantharos/adler";
+import { createMemo } from "@lantharos/adler";
+import { feed, post } from "@lantharos/adler/shell";
 
 const state = feed<{ shown: boolean; entered: string }>("board");
 export const boardShown = createMemo(() => state()?.shown ?? false);

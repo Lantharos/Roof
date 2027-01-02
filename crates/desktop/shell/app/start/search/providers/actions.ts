@@ -1,4 +1,5 @@
-import { createMemo, post } from "@lantharos/adler";
+import { createMemo } from "@lantharos/adler";
+import { post } from "@lantharos/adler/shell";
 import { t } from "../../../../../../../app/i18n/index.ts";
 import { airplane, desktop } from "../../../feeds.ts";
 import { awake, keepAwake } from "../../../panels/quick/pages/power.tsx";

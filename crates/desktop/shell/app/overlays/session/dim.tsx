@@ -1,4 +1,5 @@
-import { createEffect, cursor, feed, For, onCleanup, outputs, type LayerPlace, type Output, type Style } from "@lantharos/adler";
+import { createEffect, cursor, For, onCleanup, type Style } from "@lantharos/adler";
+import { feed, outputs, type LayerPlace, type Output } from "@lantharos/adler/shell";
 
 interface Fade {
   ms: number;

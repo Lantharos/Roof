@@ -1,4 +1,5 @@
-import { app, createMemo, createSignal, For, open, tw, untrack } from "@lantharos/adler";
+import { createMemo, createSignal, For, open, tw, untrack } from "@lantharos/adler";
+import { app } from "@lantharos/adler/shell";
 
 import { t } from "../../../../../../app/i18n/index.ts";
 import { Stop } from "../../../../../../app/focus/stop.tsx";

@@ -1,4 +1,5 @@
-import { createEffect, createMemo, createSignal, focusLayer, onCleanup, type AdlerNode, type LayerPlace } from "@lantharos/adler";
+import { createEffect, createMemo, createSignal, onCleanup, type AdlerNode } from "@lantharos/adler";
+import { focusLayer, type LayerPlace } from "@lantharos/adler/shell";
 
 import type { Edge } from "../frame/model.ts";
 

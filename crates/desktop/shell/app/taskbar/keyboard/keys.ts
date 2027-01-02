@@ -1,4 +1,5 @@
-import { controlToplevel, onKey } from "@lantharos/adler";
+import { onKey } from "@lantharos/adler";
+import { controlToplevel } from "@lantharos/adler/shell";
 
 import type { Edge } from "../frame/model.ts";
 import { closePreviews, cardFocus, previewed, setCardFocus } from "../previews/state.ts";

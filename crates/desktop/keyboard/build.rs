@@ -2,24 +2,15 @@ use std::env;
 use std::fmt::Write;
 use std::fs;
 use std::path::Path;
-use std::process::Command;
 
 fn main() {
     let here = env::var("CARGO_MANIFEST_DIR").expect("cargo sets CARGO_MANIFEST_DIR");
     let out = env::var("OUT_DIR").expect("cargo sets OUT_DIR");
-    println!("cargo::rerun-if-changed=app");
     println!("cargo::rerun-if-changed=layouts");
-    println!("cargo::rerun-if-changed=../../../interface.ts");
-    println!("cargo::rerun-if-changed=../../../app");
-    println!("cargo::rerun-if-changed=../../../../adler/packages/adler/src");
-    println!("cargo::rerun-if-changed=../../../../adler/packages/adler/tailwind");
     write_layouts(Path::new(&here).join("layouts"), Path::new(&out));
-    let status = Command::new("bun")
-        .args(["run", "../../../interface.ts", &here, &out])
-        .status()
-        .expect("building the interface needs Bun");
-    assert!(status.success(), "the interface failed to build");
-    adler_engine::compile(&out, "main");
+    adler_build::Build::new()
+        .interface("main", "app/main.tsx")
+        .run();
 }
 
 /// The layouts are built in without their indentation.

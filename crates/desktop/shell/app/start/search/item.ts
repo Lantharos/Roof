@@ -1,5 +1,5 @@
 import type { MenuEntry } from "../../../../../../app/menu/entries.ts";
-import type { AppInfo } from "@lantharos/adler";
+import type { AppInfo } from "@lantharos/adler/shell";
 
 export interface Icon {
   src: string;

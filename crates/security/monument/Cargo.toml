@@ -28,7 +28,7 @@ zbus.workspace = true
 zgvariant.workspace = true
 
 [build-dependencies]
-adler-engine.workspace = true
+adler-build.workspace = true
 
 [lints]
 workspace = true

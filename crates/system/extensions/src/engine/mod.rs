@@ -237,6 +237,7 @@ mod tests {
         register(kind => run[kind](), () => {});
     ",
         code: &[],
+        map: None,
     };
 
     #[test]

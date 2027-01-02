@@ -1,4 +1,5 @@
-import { after, controlToplevel, createEffect, createMemo, createSignal, measureToplevels, onCleanup, onKey, onModifiers, shortcut, toplevels, type LayerPlace } from "@lantharos/adler";
+import { after, createEffect, createMemo, createSignal, onCleanup, onKey, onModifiers } from "@lantharos/adler";
+import { controlToplevel, measureToplevels, shortcut, toplevels, type LayerPlace } from "@lantharos/adler/shell";
 
 import { accent } from "../../../../../../../app/look/accent.ts";
 import { hasModifiers, holdsAny, modifiersOf } from "../../../../../../../app/input/held.ts";

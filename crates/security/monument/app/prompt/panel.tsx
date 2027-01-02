@@ -1,4 +1,5 @@
-import { createEffect, createMemo, createSignal, inputMode, post, type Accessor, type Style } from "@lantharos/adler";
+import { createEffect, createMemo, createSignal, inputMode, type Accessor, type Style } from "@lantharos/adler";
+import { post } from "@lantharos/adler/shell";
 
 import { cycle } from "../../../../../app/input/layouts.ts";
 import { height, MARGIN, PADDING } from "../../../../desktop/keyboard/app/geometry.ts";

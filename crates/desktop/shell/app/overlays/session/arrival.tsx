@@ -1,4 +1,5 @@
-import { after, createEffect, createMemo, createSignal, feed, For, outputs, revealSession, untrack } from "@lantharos/adler";
+import { after, createEffect, createMemo, createSignal, For, untrack } from "@lantharos/adler";
+import { feed, outputs, revealSession } from "@lantharos/adler/shell";
 
 import { backdrop, Frost, Lifted, liftTime, paintBackdrop } from "../../../../../../app/look/frost.tsx";
 import { laidOut } from "../../../../../../app/session/startup.ts";

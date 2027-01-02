@@ -1,4 +1,5 @@
-import { symbol, type AppInfo } from "@lantharos/adler";
+import { symbol } from "@lantharos/adler";
+import { type AppInfo } from "@lantharos/adler/shell";
 
 import type { Icon } from "./item.ts";
 

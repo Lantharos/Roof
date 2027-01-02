@@ -1,4 +1,5 @@
-import { app, createMemo, createSignal, post } from "@lantharos/adler";
+import { createMemo, createSignal } from "@lantharos/adler";
+import { app, post } from "@lantharos/adler/shell";
 
 import { t } from "../../../../../app/i18n/index.ts";
 import type { MenuEntry } from "../../../../../app/menu/entries.ts";

@@ -1,4 +1,5 @@
-import { app, createSignal, inputSources, launch } from "@lantharos/adler";
+import { createSignal } from "@lantharos/adler";
+import { app, inputSources, launch } from "@lantharos/adler/shell";
 
 import { t } from "../../../../../app/i18n/index.ts";
 import { current, cycle, layoutEntries, listed, switchable } from "../../../../../app/input/layouts.ts";

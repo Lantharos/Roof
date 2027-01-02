@@ -1,4 +1,4 @@
-import { activateInputProperty, type InputProperty } from "@lantharos/adler";
+import { activateInputProperty, type InputProperty } from "@lantharos/adler/shell";
 
 import type { MenuEntry } from "../../../../../app/menu/entries.ts";
 

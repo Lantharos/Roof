@@ -1,5 +1,6 @@
 import { held } from "../../extensions/state.ts";
-import { after, batch, createEffect, createSignal, post, toplevels, untrack } from "@lantharos/adler";
+import { after, batch, createEffect, createSignal, untrack } from "@lantharos/adler";
+import { post, toplevels } from "@lantharos/adler/shell";
 
 import { desktop, locked } from "../../feeds.ts";
 import { bare } from "../../taskbar/dock/groups.ts";

@@ -1,4 +1,5 @@
-import { createEffect, createMemo, createSignal, feed, post } from "@lantharos/adler";
+import { createEffect, createMemo, createSignal } from "@lantharos/adler";
+import { feed, post } from "@lantharos/adler/shell";
 import type { Control } from "./state.ts";
 
 interface Views {

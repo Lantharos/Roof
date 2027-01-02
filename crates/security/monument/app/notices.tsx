@@ -1,4 +1,5 @@
-import { createMemo, feed, For, post, symbol, tw, type Accessor } from "@lantharos/adler";
+import { createMemo, For, symbol, tw, type Accessor } from "@lantharos/adler";
+import { feed, post } from "@lantharos/adler/shell";
 
 import { palette } from "../../../../app/look/palette.ts";
 

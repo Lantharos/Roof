@@ -1,4 +1,4 @@
-import type { LayerPlace } from "@lantharos/adler";
+import type { LayerPlace } from "@lantharos/adler/shell";
 
 import type { Edge, Ends } from "./model.ts";
 

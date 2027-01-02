@@ -1,4 +1,5 @@
-import { launch, spawn, type AppInfo, type GivenFiles } from "@lantharos/adler";
+import { type GivenFiles } from "@lantharos/adler";
+import { launch, spawn, type AppInfo } from "@lantharos/adler/shell";
 
 import { appKey, recordLaunch } from "./search/history.ts";
 import { closeStart, type SessionAction } from "./state.ts";

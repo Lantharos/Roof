@@ -1,4 +1,5 @@
-import { batch, createSignal, post, showInk, type AdlerNode, type InkSample, type InkTool } from "@lantharos/adler";
+import { batch, createSignal, showInk, type AdlerNode, type InkSample, type InkTool } from "@lantharos/adler";
+import { post } from "@lantharos/adler/shell";
 
 import { locked } from "../../../feeds.ts";
 import type { Picture, PointerPicture } from "../feeds.ts";

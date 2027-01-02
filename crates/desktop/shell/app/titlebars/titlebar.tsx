@@ -1,4 +1,5 @@
-import { controlToplevel, createMemo, For, symbol, toplevels, tw, type Toplevel, type ToplevelAction } from "@lantharos/adler";
+import { createMemo, For, symbol, tw } from "@lantharos/adler";
+import { controlToplevel, toplevels, type Toplevel, type ToplevelAction } from "@lantharos/adler/shell";
 
 import { contextMenu } from "../../../../../app/menu/anchor.tsx";
 import { windowMenu } from "./menu.ts";
