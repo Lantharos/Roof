@@ -1,6 +1,7 @@
 import { controlToplevel, createMemo, For, symbol, toplevels, tw, type Toplevel, type ToplevelAction } from "@lantharos/adler";
 
 import { contextMenu } from "../../../../../app/menu/anchor.tsx";
+import { desktop } from "../feeds.ts";
 import { windowMenu } from "./menu.ts";
 
 const BUTTONS = ["minimize", "maximize", "close"] as const satisfies readonly ToplevelAction[];
@@ -11,15 +12,16 @@ const bar = {
 };
 const glyph = tw("size-4 tint-bar-quiet group-hover:tint-bar-ink");
 const closeGlyph = tw("size-4 tint-bar-quiet group-hover:tint-bar-close-ink");
-const circle = tw("size-5 items-center justify-center rounded-full bg-bar-button group-hover:bg-bar-hover");
-const close = tw("size-5 items-center justify-center rounded-full bg-bar-button group-hover:bg-bar-close");
+const plate = tw("size-5 items-center justify-center bg-bar-button group-hover:bg-bar-hover");
+const closePlate = tw("size-5 items-center justify-center bg-bar-button group-hover:bg-bar-close");
+const plateRadius = createMemo(() => (desktop()?.taskbar.roundedCorners === false ? 0 : 10));
 
 function Button(props: { window: () => Toplevel; action: (typeof BUTTONS)[number] }) {
   const closing = props.action === "close";
   const restores = () => props.action === "maximize" && props.window().maximized;
   return (
     <view class="group w-7 h-full items-center justify-center" onClick={() => controlToplevel(props.window().id, restores() ? "unmaximize" : props.action)}>
-      <view style={closing ? close : circle}>
+      <view style={() => ({ ...(closing ? closePlate : plate), radius: plateRadius() })}>
         <image
           style={closing ? closeGlyph : glyph}
           src={() => symbol(`window-${restores() ? "restore" : props.action}`)}
