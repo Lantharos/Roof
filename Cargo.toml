@@ -73,7 +73,7 @@ wayland-client = "0.31"
 wayland-protocols = { version = "0.32", features = ["client", "staging"] }
 wayland-protocols-misc = { version = "0.3", features = ["client"] }
 wayland-protocols-wlr = { version = "0.3", features = ["client"] }
-zgvariant = "2.0"
+zgvariant = "2.1"
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
