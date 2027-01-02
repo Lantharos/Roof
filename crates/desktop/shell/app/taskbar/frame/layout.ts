@@ -54,14 +54,14 @@ export function frameOf({ edge, shape, metrics, autoHide }: Bar): BarFrame {
 
 export const barWith = ({ bars, main }: TaskbarLayout, element: string) => bars.find(({ islands }) => islands.some(({ elements }) => elements.includes(element))) ?? main;
 
-function metricsOf(thickness: number, shape: Shape, rounded: boolean): Metrics {
+function metricsOf(thickness: number, shape: Shape): Metrics {
   const size = taskbarSize(thickness);
   const lifted = shape !== "bar";
   const around = (size.thickness - size.button) / 2;
   return {
     ...size,
     margin: marginOf(shape),
-    radius: lifted && rounded ? size.buttonRadius + around : 0,
+    radius: lifted ? size.buttonRadius + around : 0,
     inset: shape === "floating" ? around : shape === "separate" ? 0 : BAR_INSET,
     gap: SLOT_GAP,
   };
@@ -69,7 +69,7 @@ function metricsOf(thickness: number, shape: Shape, rounded: boolean): Metrics {
 
 function barOn(settings: TaskbarSettings, arrangement: Arrangement, edge: Edge): Omit<Bar, "ends"> {
   const { shape, look, autoHide } = settings.bars[edge];
-  const metrics = metricsOf(sizeOf(settings.bars, arrangement, edge), shape, settings.roundedCorners);
+  const metrics = metricsOf(sizeOf(settings.bars, arrangement, edge), shape);
   const clearance = metrics.thickness + metrics.margin;
   return {
     edge,

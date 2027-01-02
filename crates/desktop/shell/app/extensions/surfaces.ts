@@ -1,7 +1,7 @@
-import { createEffect, createSignal, onCleanup, outputs } from "@lantharos/adler";
+import { createEffect, createMemo, createSignal, onCleanup, outputs } from "@lantharos/adler";
 
-import type { Box } from "../taskbar/frame/model.ts";
-import type { Edge } from "../taskbar/frame/model.ts";
+import { desktop } from "../feeds.ts";
+import type { Box, Edge } from "../taskbar/frame/model.ts";
 
 interface Outline extends Box {
   id: string;
@@ -9,6 +9,9 @@ interface Outline extends Box {
   edge: Edge;
   radii: number[];
 }
+
+const square = createMemo(() => !!desktop()?.squareCorners);
+const cornered = (radius: number) => (square() ? 0 : radius);
 
 const [regions, setRegions] = createSignal<Record<string, Outline>>({});
 export const surfaces = () => Object.values(regions());
@@ -19,7 +22,8 @@ export function trackBar(output: number, key: string, edge: Edge, radius: number
     const box = read();
     const screen = outputs().find(item => item.id === output);
     if (!box || !screen) return;
-    setRegions(current => ({ ...current, [id]: { ...box, id, edge, output: screen.name, radii: [radius, radius, radius, radius] } }));
+    const corner = cornered(radius);
+    setRegions(current => ({ ...current, [id]: { ...box, id, edge, output: screen.name, radii: [corner, corner, corner, corner] } }));
     onCleanup(() => setRegions(({ [id]: removed, ...others }) => others));
   });
 }
@@ -43,7 +47,7 @@ export function trackPanel(kind: PanelKind, output: () => number | null | undefi
     const screen = outputs().find(item => item.id === output());
     const measured = size();
     if (!screen || !measured) return;
-    const panel = { ...measured, output: screen.name, kind, radius: 24 };
+    const panel = { ...measured, output: screen.name, kind, radius: cornered(24) };
     setPanels(current => [...current, panel]);
     onCleanup(() => setPanels(current => current.filter(item => item !== panel)));
   });

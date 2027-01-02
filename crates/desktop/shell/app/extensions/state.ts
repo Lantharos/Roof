@@ -30,7 +30,7 @@ export function followExtensions() {
     },
     () => {
       const settings = desktop();
-      return settings && { squareCorners: !settings.taskbar.roundedCorners, banners: settings.showBanners };
+      return settings && { squareCorners: settings.squareCorners, banners: settings.showBanners };
     },
     () => ({ notices: notices()?.filter(n => n.enabled && n.urgency !== 2).map(({ id, name }) => ({ id, name })) ?? [] }),
     () => ({ privacy: privacy()?.flatMap(item => item.uses) ?? [] }),

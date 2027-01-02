@@ -58,7 +58,6 @@ pub struct Taskbar {
     pub windows_per_workspace: bool,
     pub badges: bool,
     pub flash: bool,
-    pub rounded_corners: bool,
     pub pure_black: bool,
     pub touch_off: Vec<String>,
     pub weekday: bool,
@@ -105,7 +104,6 @@ impl Taskbar {
             windows_per_workspace: flag("taskbar-windows-per-workspace", false),
             badges: flag("taskbar-badges", true),
             flash: flag("taskbar-flash", true),
-            rounded_corners: flag("rounded-window-corners", true),
             pure_black: flag("pure-black", false),
             touch_off: stored
                 .list(&format!("{KESTREL}touch-taskbar-off"))
@@ -132,7 +130,6 @@ impl Taskbar {
             "windowsPerWorkspace": self.windows_per_workspace,
             "badges": self.badges,
             "flash": self.flash,
-            "roundedCorners": self.rounded_corners,
             "pureBlack": self.pure_black,
             "touchOff": self.touch_off,
             "weekday": self.weekday,

@@ -41,7 +41,7 @@ function Picture({ node }: { node: () => Node }) {
     if (node().fill) return { grow: 1, radius: node().radius };
     if (node().progress === undefined) return { ...dimensions(), radius: node().radius };
     const inside = size() - 8;
-    return { width: inside, height: inside, radius: inside / 2 };
+    return { width: inside, height: inside, radius: inside / 2, round: true };
   };
   const ring = createMemo(() => node().progress !== undefined);
   const path = createMemo(() => node().path!);

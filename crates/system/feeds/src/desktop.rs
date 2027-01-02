@@ -83,6 +83,7 @@ impl Feed for DesktopFeed {
                 "dark": settings.dark,
                 "highContrast": settings.high_contrast,
                 "textScale": settings.text_scale,
+                "squareCorners": settings.square_corners,
                 "wallpaper": settings.wallpaper,
                 "wallpaperFocus": settings.wallpaper_focus,
                 "weekStart": settings.week_start,

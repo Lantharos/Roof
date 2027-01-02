@@ -66,7 +66,6 @@ export interface TaskbarSettings {
   windowsPerWorkspace: boolean;
   badges: boolean;
   flash: boolean;
-  roundedCorners: boolean;
   pureBlack: boolean;
   touchOff: string[];
   weekday: boolean;

@@ -74,6 +74,7 @@ pub struct Settings {
     pub dark: bool,
     pub high_contrast: bool,
     pub text_scale: f64,
+    pub square_corners: bool,
     pub week_start: Option<String>,
     pub last_profile: String,
     pub lock_content: bool,
@@ -188,6 +189,7 @@ impl Settings {
             dark,
             high_contrast: stored.flag(HIGH_CONTRAST, false),
             text_scale: stored.number(TEXT_SCALE, 1.0),
+            square_corners: !stored.flag("/com/lantharos/luft/rounded-window-corners", true),
             week_start: stored.text(WEEK_START).filter(|start| start != "automatic"),
             last_profile: text(
                 "/com/lantharos/luft/last-selected-power-profile",
