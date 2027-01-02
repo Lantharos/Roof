@@ -24,6 +24,15 @@ struct Drawn {
     focus: (f64, f64),
 }
 
+impl Drawn {
+    fn buffer(&self, name: u32) -> Option<Rc<Buffer>> {
+        self.shared
+            .as_ref()
+            .or_else(|| self.composed.get(&name))
+            .cloned()
+    }
+}
+
 pub(crate) struct Drawing {
     drawn: Option<Drawn>,
     failed: Option<(PathBuf, Style, Vec<Target>)>,
@@ -110,7 +119,8 @@ impl Drawing {
             if !moved || same_buffer(style, &drawn.targets, &targets) {
                 self.failed = None;
                 let refocused = drawn.focus != focus && style == Style::Zoom;
-                if moved || refocused {
+                let returned = targets.iter().any(|target| !wall.shows(target.name));
+                if moved || refocused || returned {
                     drawn.focus = focus;
                     drawn.targets = targets;
                     wall.place(drawn);
@@ -195,11 +205,7 @@ impl Drawing {
             }
             self.failed = None;
             for target in &drawn.targets {
-                let buffer = drawn
-                    .shared
-                    .clone()
-                    .or_else(|| drawn.composed.get(&target.name).cloned());
-                if let Some(buffer) = buffer {
+                if let Some(buffer) = drawn.buffer(target.name) {
                     let fade = crossfade && wall.shows(target.name);
                     wall.show(target.name, buffer, source(&drawn, target, wall), fade);
                 }
@@ -215,8 +221,8 @@ impl Wall {
             let source = source(drawn, target, self);
             if self.shows(target.name) {
                 self.reframe(target.name, source);
-            } else if let Some(buffer) = &drawn.shared {
-                self.show(target.name, buffer.clone(), source, false);
+            } else if let Some(buffer) = drawn.buffer(target.name) {
+                self.show(target.name, buffer, source, false);
             }
         }
     }
