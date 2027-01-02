@@ -13,20 +13,20 @@ end-session-log-out-countdown = { $seconds ->
 end-session-log-out-button = Logga ut
 end-session-awake-reason = Räknar ned till avstängning, omstart eller utloggning
 end-session-power-off-title = Vill du stänga av datorn?
-end-session-power-off-updates-title = Installera uppdateringar och stäng av
+end-session-power-off-updates-title = Vill du installera uppdateringen och stänga av datorn?
 end-session-power-off-countdown = { $seconds ->
     [one] Om { $seconds } sekund stängs öppna appar och datorn stängs av.
    *[other] Om { $seconds } sekunder stängs öppna appar och datorn stängs av.
 }
 end-session-power-off-button = Stäng av
 end-session-restart-title = Vill du starta om datorn?
-end-session-restart-updates-title = Installera uppdateringar och starta om
+end-session-restart-updates-title = Vill du installera uppdateringen och starta om?
 end-session-restart-countdown = { $seconds ->
     [one] Om { $seconds } sekund stängs öppna appar och datorn startas om.
    *[other] Om { $seconds } sekunder stängs öppna appar och datorn startas om.
 }
 end-session-restart-button = Starta om
-end-session-update-restart-title = Starta om och installera uppdateringar
+end-session-update-restart-title = Vill du starta om och installera uppdateringen?
 end-session-update-restart-countdown = { $seconds ->
     [one] Om { $seconds } sekund stängs öppna appar och datorn startas om för att installera uppdateringen.
    *[other] Om { $seconds } sekunder stängs öppna appar och datorn startas om för att installera uppdateringen.

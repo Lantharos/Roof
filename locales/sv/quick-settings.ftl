@@ -57,7 +57,7 @@ quick-settings-devices = { $count ->
     [one] { $count } enhet
    *[other] { $count } enheter
 }
-quick-settings-battery-full-short = Full
+quick-settings-battery-full-short = Fulladdat
 quick-settings-no-devices = Inga enheter
 quick-settings-bluetooth-off = Bluetooth är avstängt
 quick-settings-wifi-off = Wi-Fi är avstängt

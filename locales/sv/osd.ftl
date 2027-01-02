@@ -13,7 +13,7 @@ media-keys-bluetooth-off = Bluetooth av
 ## Dictation
 
 dictation-setup-title = Skriv genom att tala
-dictation-setup-body = Prata för att skriva det du säger, i vilken app som helst. Talet tolkas på den här datorn, så talmodellen måste installeras först.
+dictation-setup-body = Du kan diktera i alla appar och det du säger lämnar aldrig datorn. Först behöver du installera talmodellen.
 dictation-setup-action = Konfigurera diktering
 dictation-unsupported-title = Diktering på { $language } är inte tillgänglig på den här datorn
 dictation-unsupported-body = Processorn klarar inte den taligenkänning som { $language } kräver. Du kan diktera på ett annat språk.
